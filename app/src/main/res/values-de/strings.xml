@@ -229,4 +229,13 @@
     <string name="conflict_confirm_delete_anyway">Kombu löscht das Rezept beim nächsten Abgleich in Nextcloud. Die Änderungen in Nextcloud werden verworfen.</string>
     <string name="conflict_confirm_keep_server">Kombu behält die Version aus Nextcloud. Dein Löschen wird verworfen.</string>
     <string name="conflict_changed_meanwhile">Dieses Rezept hat sich inzwischen erneut geändert. Es wurde nichts angewendet; prüfe den Konflikt noch einmal.</string>
+    <!-- Kochmodus (Spec cooking-mode) -->
+    <string name="cooking_close">Kochmodus schließen</string>
+    <string name="cooking_previous">Zurück</string>
+    <string name="cooking_next">Nächster Schritt</string>
+    <string name="cooking_start">Loskochen</string>
+    <string name="cooking_continue">Weiter mit Schritt %1$d</string>
+    <string name="cooking_no_steps">Dieses Rezept hat keine Schritte.</string>
+    <string name="cooking_step_of">Schritt %1$d von %2$d</string>
+    <string name="cooking_segment">Schritt %1$d</string>
 </resources>

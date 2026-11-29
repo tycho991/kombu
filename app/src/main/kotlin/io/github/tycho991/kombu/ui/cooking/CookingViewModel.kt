@@ -1,0 +1,145 @@
+package io.github.tycho991.kombu.ui.cooking
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.tycho991.kombu.cookbookclient.ImageSize
+import io.github.tycho991.kombu.cookbookclient.RecipeFields
+import io.github.tycho991.kombu.cookbookclient.RecipeValues
+import io.github.tycho991.kombu.data.recipes.RecipeRepository
+import io.github.tycho991.kombu.data.recipes.RecipeState
+import io.github.tycho991.kombu.ingredientparser.ScaledText
+import io.github.tycho991.kombu.ui.recipes.detail.IngredientRow
+import io.github.tycho991.kombu.ui.recipes.scaledIngredients
+import io.github.tycho991.kombu.ui.recipes.scaledSteps
+import io.github.tycho991.kombu.ui.recipes.scalingFactor
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import java.io.File
+import java.util.Locale
+
+/** The state of cooking mode. */
+sealed interface CookingUiState {
+    /** The recipe is being read. */
+    data object Loading : CookingUiState
+
+    /** The recipe no longer exists or was deleted here; cooking mode closes. */
+    data object Gone : CookingUiState
+
+    /**
+     * The recipe at the chosen [servings]: its [ingredients] and the quantities in its [steps] scaled to them,
+     * the [ticked] ingredient indices, and the step page the user left for the overview ([lastStep], from 1).
+     * The raw [values] give the step texts as stored, for finding their timers.
+     */
+    data class Shown(
+        val values: RecipeValues,
+        val image: File?,
+        val imageVersion: Long,
+        val servings: Int?,
+        val ingredients: List<IngredientRow>,
+        val steps: List<ScaledText>,
+        val ticked: Set<Int>,
+        val lastStep: Int?,
+    ) : CookingUiState {
+        /** The recipe's name, empty when it has none. */
+        val name: String get() = values.name.orEmpty()
+    }
+}
+
+/**
+ * Cooking mode for the recipe with [localId] (spec cooking-mode, design D4). Servings, the open page, the last step
+ * and the ticked ingredients live in [saved]: they survive rotation and process death, and a new cooking session,
+ * which gets a new handle, starts without ticks. Ingredients are ticked by index, so a tick stays on its line when
+ * the servings change.
+ *
+ * @param startServings the servings the recipe view showed, or `null` for the recipe's own.
+ * @param startStep the step (from 1) to open, from a timer notification; `null` opens the overview.
+ */
+class CookingViewModel(
+    private val localId: Long,
+    startServings: Int?,
+    startStep: Int?,
+    private val recipes: RecipeRepository,
+    private val saved: SavedStateHandle,
+    private val locale: Locale,
+    computation: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+    init {
+        if (!saved.contains(PAGE)) saved[PAGE] = startStep ?: OVERVIEW
+        if (!saved.contains(SERVINGS) && startServings != null) saved[SERVINGS] = startServings
+    }
+
+    /** The page to show first: 0 is the overview, step pages count from 1. */
+    val initialPage: Int get() = saved[PAGE] ?: OVERVIEW
+
+    private val loaded = recipes.recipe(localId)
+        .map { row -> row?.takeIf { it.state != RecipeState.DELETED }?.shown?.let { it to row.localId } }
+        .flowOn(computation)
+
+    /** The state of the screen. */
+    val state: StateFlow<CookingUiState> =
+        combine(
+            loaded,
+            saved.getStateFlow<Int?>(SERVINGS, null),
+            saved.getStateFlow(TICKED, arrayListOf<Int>()),
+            saved.getStateFlow<Int?>(LAST_STEP, null),
+        ) { recipe, chosen, ticked, lastStep ->
+            if (recipe == null) {
+                CookingUiState.Gone
+            } else {
+                val values = RecipeFields.read(recipe.first)
+                val stored = values.servings
+                val servings = if (stored == null) null else chosen ?: stored
+                val factor = scalingFactor(stored, servings)
+                val image = recipes.imageFile(recipe.second, ImageSize.FULL)
+                CookingUiState.Shown(
+                    values = values,
+                    image = image,
+                    imageVersion = image?.lastModified() ?: 0,
+                    servings = servings,
+                    ingredients = scaledIngredients(values.ingredients, factor, locale),
+                    steps = scaledSteps(values.steps, factor, locale),
+                    ticked = ticked.toSet(),
+                    lastStep = lastStep,
+                )
+            }
+        }.flowOn(computation)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CookingUiState.Loading)
+
+    /** Shows the recipe for [servings], at least one. */
+    fun setServings(servings: Int) {
+        saved[SERVINGS] = servings.coerceAtLeast(1)
+    }
+
+    /** Ticks the ingredient line at [index] off, or unticks it. */
+    fun toggle(index: Int) {
+        val ticked = saved.get<ArrayList<Int>>(TICKED).orEmpty()
+        saved[TICKED] = ArrayList(if (index in ticked) ticked - index else ticked + index)
+    }
+
+    /** Remembers the [page] the user is on, so that it survives process death. */
+    fun setPage(page: Int) {
+        saved[PAGE] = page
+    }
+
+    /** The user went from the step page [step] back to the overview; the overview offers to continue there. */
+    fun returnToOverview(step: Int) {
+        saved[LAST_STEP] = step
+        saved[PAGE] = OVERVIEW
+    }
+
+    private companion object {
+        const val OVERVIEW = 0
+        const val PAGE = "page"
+        const val SERVINGS = "servings"
+        const val TICKED = "ticked"
+        const val LAST_STEP = "lastStep"
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}

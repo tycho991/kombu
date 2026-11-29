@@ -11,11 +11,10 @@ import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.UploadError
-import io.github.tycho991.kombu.ingredientparser.IngredientLine
-import io.github.tycho991.kombu.ingredientparser.IngredientParser
-import io.github.tycho991.kombu.ingredientparser.Rational
 import io.github.tycho991.kombu.ingredientparser.ScaledText
-import io.github.tycho991.kombu.ingredientparser.StepQuantities
+import io.github.tycho991.kombu.ui.recipes.scaledIngredients
+import io.github.tycho991.kombu.ui.recipes.scaledSteps
+import io.github.tycho991.kombu.ui.recipes.scalingFactor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -98,19 +97,12 @@ class RecipeDetailViewModel(
             } else {
                 val stored = recipe.values.servings
                 val servings = if (stored == null) null else chosen ?: stored
-                val factor = if (stored == null || servings == null) {
-                    Rational.ONE
-                } else {
-                    Rational.of(
-                        servings.toLong(),
-                        stored.toLong(),
-                    )
-                }
+                val factor = scalingFactor(stored, servings)
                 RecipeDetailUiState.Shown(
                     recipe = recipe,
                     servings = servings,
-                    ingredients = rows(recipe.values.ingredients, factor),
-                    steps = recipe.values.steps.map { StepQuantities.display(it, locale, factor) },
+                    ingredients = scaledIngredients(recipe.values.ingredients, factor, locale),
+                    steps = scaledSteps(recipe.values.steps, factor, locale),
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeDetailUiState.Loading)
@@ -141,20 +133,6 @@ class RecipeDetailViewModel(
             },
             inConflict = row.state == RecipeState.CONFLICT,
         )
-    }
-
-    private fun rows(lines: List<String>, factor: Rational): List<IngredientRow> {
-        val scaling = factor != Rational.ONE
-        return lines.map { line ->
-            when (val parsed = IngredientParser.parse(line)) {
-                is IngredientLine.Heading -> IngredientRow(parsed.text, heading = true)
-
-                // Also at the stored servings, so that `1/2 Limette` reads `½ Limette` either way.
-                is IngredientLine.Measured -> IngredientRow(parsed.displayText(locale, factor))
-
-                is IngredientLine.Unmeasured -> IngredientRow(parsed.original, unscaled = scaling)
-            }
-        }
     }
 
     private companion object {

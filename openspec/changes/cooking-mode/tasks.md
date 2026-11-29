@@ -32,15 +32,15 @@
 
 ## 3. Cooking mode screen (`app`)
 
-- [ ] 3.1 Implement `CookingViewModel` with `servings`, `page`, `lastStep` and `ticked` in `SavedStateHandle` (design D4). Verify with view-model tests:
+- [x] 3.1 Implement `CookingViewModel` with `servings`, `page`, `lastStep` and `ticked` in `SavedStateHandle` (design D4). Verify with view-model tests:
   - starting servings;
   - ticks surviving scaling and a recreated view model;
   - ticks cleared for a new session;
   - `lastStep` set by a return to the overview;
   - a recipe without steps;
   - a recipe deleted while open.
-- [ ] 3.2 Build the overview page: name, servings control, scaled ingredient lines with tick boxes, the step list opening a step, "continue with step N", and the "no steps" note (spec "Overview", "Ticking off ingredients"). Add the strings in English and German. Verify with Compose tests in both languages.
-- [ ] 3.3 Build the step pages:
+- [x] 3.2 Build the overview page: name, servings control, scaled ingredient lines with tick boxes, the step list opening a step, "continue with step N", and the "no steps" note (spec "Overview", "Ticking off ingredients"). Add the strings in English and German. Verify with Compose tests in both languages.
+- [x] 3.3 Build the step pages:
   - a `HorizontalPager` with large type and scaled, highlighted quantities;
   - the segmented progress bar with tappable segments;
   - previous and next buttons;

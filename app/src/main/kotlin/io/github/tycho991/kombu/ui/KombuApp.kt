@@ -22,6 +22,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.tycho991.kombu.ui.account.AccountScreen
+import io.github.tycho991.kombu.ui.cooking.CookingRoute
+import io.github.tycho991.kombu.ui.cooking.CookingViewModel
 import io.github.tycho991.kombu.ui.login.LoginRoute
 import io.github.tycho991.kombu.ui.login.LoginViewModel
 import io.github.tycho991.kombu.ui.navigation.Route
@@ -84,6 +86,7 @@ private fun SignedIn(current: MainUiState.SignedIn, main: MainViewModel, depende
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
+            entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
             entry<Route.SyncStatus> { SyncStatusEntry(dependencies, backStack) }
             entry<Route.Account> {
                 AccountScreen(
@@ -161,7 +164,29 @@ private fun RecipeDetailEntry(
         onClose = { backStack.remove(key) },
         onEdit = { backStack.add(Route.RecipeEditor(key.localId)) },
         onResolve = { backStack.add(Route.Conflict(key.localId)) },
+        onCook = { servings -> backStack.add(Route.Cooking(key.localId, servings)) },
     )
+}
+
+@Composable
+private fun CookingEntry(key: Route.Cooking, dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
+    val locale = LocalConfiguration.current.locales[0]
+    val cooking = viewModel<CookingViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                CookingViewModel(
+                    key.localId,
+                    key.servings,
+                    key.step,
+                    dependencies.recipes,
+                    createSavedStateHandle(),
+                    locale,
+                )
+            }
+        },
+    )
+    // Leaving ends the cooking session; its ticks go with the entry (spec "Ticking off ingredients").
+    CookingRoute(viewModel = cooking, onClose = { backStack.remove(key) })
 }
 
 @Composable

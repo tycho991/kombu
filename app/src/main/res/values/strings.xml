@@ -231,4 +231,13 @@
     <string name="conflict_confirm_delete_anyway">Kombu deletes the recipe in Nextcloud at the next sync. The changes made in Nextcloud are discarded.</string>
     <string name="conflict_confirm_keep_server">Kombu keeps the version from Nextcloud. Your deletion is discarded.</string>
     <string name="conflict_changed_meanwhile">This recipe changed again in the meantime. Nothing was applied; check the conflict again.</string>
+    <!-- Cooking mode (spec cooking-mode) -->
+    <string name="cooking_close">Close cooking mode</string>
+    <string name="cooking_previous">Back</string>
+    <string name="cooking_next">Next step</string>
+    <string name="cooking_start">Start cooking</string>
+    <string name="cooking_continue">Continue with step %1$d</string>
+    <string name="cooking_no_steps">This recipe has no steps.</string>
+    <string name="cooking_step_of">Step %1$d of %2$d</string>
+    <string name="cooking_segment">Step %1$d</string>
 </resources>

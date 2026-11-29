@@ -138,7 +138,7 @@ private fun Times(state: RecipeDetailUiState.Shown) {
 }
 
 @Composable
-private fun Servings(servings: Int, onServings: (Int) -> Unit) {
+internal fun Servings(servings: Int, onServings: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onServings(servings - 1) }, enabled = servings > 1) {
             Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.detail_servings_decrease))
