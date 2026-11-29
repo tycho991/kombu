@@ -11,6 +11,8 @@ dependencies {
     implementation(project(":ingredient-parser"))
     // Cooking mode finds timers in step text (spec cooking-mode, "Timers from step text").
     implementation(project(":duration-parser"))
+    // Shared recipe text becomes a draft in the editor (spec recipe-import).
+    implementation(project(":recipe-import"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.core.ktx)

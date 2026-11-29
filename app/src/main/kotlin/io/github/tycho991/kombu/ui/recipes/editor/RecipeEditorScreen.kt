@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -31,10 +33,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.recipeimport.ImportNote
 import io.github.tycho991.kombu.ui.recipes.label
 
 private val ContentPadding = 16.dp
 private val FieldSpacing = 12.dp
+private val NoteSpacing = 4.dp
 
 /** The editor with its [viewModel]; [onDone] is called when it was saved or left (spec recipe-editing). */
 @Composable
@@ -108,6 +112,7 @@ fun RecipeEditorScreen(state: EditorUiState, modifier: Modifier = Modifier, acti
                 if (state.saveFailed) {
                     Text(stringResource(R.string.editor_save_failed), color = MaterialTheme.colorScheme.error)
                 }
+                if (state.imported) ImportNotes(state.importNotes)
                 EditorFields(state, actions.onChange)
             }
         }
@@ -164,4 +169,29 @@ private fun Question(
         confirmButton = { TextButton(onClick = confirm.second) { Text(confirm.first) } },
         dismissButton = { TextButton(onClick = dismiss.second) { Text(dismiss.first) } },
     )
+}
+
+/** What the import of shared text tells the user before saving (spec recipe-import, "Import notes in the editor"). */
+@Composable
+private fun ImportNotes(notes: Set<ImportNote>) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(ContentPadding),
+            verticalArrangement = Arrangement.spacedBy(NoteSpacing),
+        ) {
+            Text(stringResource(R.string.editor_import_check), style = MaterialTheme.typography.titleSmall)
+            ImportNote.entries.filter { it in notes }.forEach { note ->
+                Text(
+                    stringResource(
+                        when (note) {
+                            ImportNote.SERVINGS_MISSING -> R.string.editor_import_no_servings
+                            ImportNote.NOTES_LEFT_OUT -> R.string.editor_import_notes_left_out
+                            ImportNote.LITTLE_FOUND -> R.string.editor_import_little_found
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
 }

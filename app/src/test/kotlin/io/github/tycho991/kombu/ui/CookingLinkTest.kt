@@ -12,8 +12,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
-import io.github.tycho991.kombu.ui.navigation.CookingLink
-import io.github.tycho991.kombu.ui.navigation.cookingLink
+import io.github.tycho991.kombu.ui.navigation.AppLink
+import io.github.tycho991.kombu.ui.navigation.appLink
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,7 +23,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Task 4.5 of cooking-mode: a timer notification opens cooking mode at its step (design D6). */
+/**
+ * Task 4.5 of cooking-mode and task 2.2 of recipe-share-import: a timer notification opens cooking mode at its step
+ * (design D6), and shared text opens the editor with its draft, also after a login (design D5).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w400dp-h2000dp")
 class CookingLinkTest {
@@ -33,7 +36,7 @@ class CookingLinkTest {
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
-    private var link: CookingLink? by mutableStateOf(null)
+    private var link: AppLink? by mutableStateOf(null)
     private var handled = 0
     private var back: OnBackPressedDispatcher? = null
 
@@ -87,15 +90,15 @@ class CookingLinkTest {
             .putExtra(AndroidTimerSystem.EXTRA_LOCAL_ID, 7L)
             .putExtra(AndroidTimerSystem.EXTRA_STEP, 2)
 
-        assertEquals(CookingLink(7, 2), intent.cookingLink())
-        assertNull(Intent().cookingLink())
+        assertEquals(AppLink.Cooking(7, 2), intent.appLink())
+        assertNull(Intent().appLink())
     }
 
     @Test
     fun aColdStartOpensTheStepAboveTheRecipeView() {
         val testApp = apps.create(FakeAccountService(signedIn = testCredentials))
         val localId = testApp.insert(cake).localId
-        link = CookingLink(localId, 2)
+        link = AppLink.Cooking(localId, 2)
         composeRule.setContent {
             back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             KombuTheme { KombuApp(testApp.dependencies, link = link, onLinkHandled = { handled++ }) }
@@ -114,7 +117,7 @@ class CookingLinkTest {
         shows("Recipes")
         val localId = testApp.insert(cake).localId
 
-        link = CookingLink(localId, 3)
+        link = AppLink.Cooking(localId, 3)
 
         shows("Step 3 of 3")
         waitForHandled(1)
@@ -124,11 +127,11 @@ class CookingLinkTest {
     fun cookingModeAlreadyOnTopIsNotOpenedTwice() {
         val testApp = show()
         val localId = testApp.insert(cake).localId
-        link = CookingLink(localId, 1)
+        link = AppLink.Cooking(localId, 1)
         shows("Step 1 of 3")
         waitForHandled(1)
 
-        link = CookingLink(localId, 1)
+        link = AppLink.Cooking(localId, 1)
         waitForHandled(2)
 
         pressBack()
@@ -140,11 +143,39 @@ class CookingLinkTest {
         show()
         shows("Recipes")
 
-        link = CookingLink(99, 1)
+        link = AppLink.Cooking(99, 1)
 
         waitForHandled(1)
         shows("Recipes")
         composeRule.onNodeWithText("Step 1", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSharedRecipeOpensTheEditorWithItsDraft() {
+        show()
+        shows("Recipes")
+
+        link = AppLink.Import("Gemüsebrühe\nZUTATEN\n• 1000 g Wasser\nSCHRITTE\n1. Aufkochen.")
+
+        shows("Gemüsebrühe")
+        shows("1000 g Wasser")
+        waitForHandled(1)
+    }
+
+    @Test
+    fun aRecipeSharedWhileSignedOutOpensAfterTheLogin() {
+        val testApp = apps.create(FakeAccountService())
+        composeRule.setContent {
+            KombuTheme { KombuApp(testApp.dependencies, link = link, onLinkHandled = { handled++ }) }
+        }
+        link = AppLink.Import("Gemüsebrühe\nZUTATEN\n• 1000 g Wasser")
+        composeRule.waitForIdle()
+        assertEquals(0, handled)
+
+        testApp.accounts.accountState.value = testCredentials
+
+        shows("Gemüsebrühe")
+        waitForHandled(1)
     }
 
     private companion object {

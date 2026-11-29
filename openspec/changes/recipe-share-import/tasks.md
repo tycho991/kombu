@@ -21,16 +21,16 @@
 
 ## 2. Share target and editor (`app`)
 
-- [ ] 2.1 Replace `CookingLink` by the sealed `AppLink` with `Cooking` and `Import` (design D5). Add the `SEND` `text/plain` intent filter, and read `EXTRA_TEXT` in `MainActivity` on a first start and in `onNewIntent`, ignoring blank text and cutting at 20,000 characters. Verify with Robolectric tests:
+- [x] 2.1 Replace `CookingLink` by the sealed `AppLink` with `Cooking` and `Import` (design D5). Add the `SEND` `text/plain` intent filter, and read `EXTRA_TEXT` in `MainActivity` on a first start and in `onNewIntent`, ignoring blank text and cutting at 20,000 characters. Verify with Robolectric tests:
   - links from send intents (text, blank, cut) and from timer intents;
   - the existing cooking link tests still passing.
-- [ ] 2.2 Add `sharedText` to `Route.RecipeEditor` and `RecipeEditorViewModel`. Parse it on the first open, store the import notes in `SavedStateHandle`, and expose them in `EditorUiState` (design D6). Make `KombuApp` push the editor for an import link. Verify with tests:
+- [x] 2.2 Add `sharedText` to `Route.RecipeEditor` and `RecipeEditorViewModel`. Parse it on the first open, store the import notes in `SavedStateHandle`, and expose them in `EditorUiState` (design D6). Make `KombuApp` push the editor for an import link. Verify with tests:
   - the filled form and the notes;
   - a recreated view model keeping both;
   - saving creating a new recipe with the card's fields, marked "not uploaded yet";
   - discarding after the "unsaved changes" question creating none;
   - a share before login opening the editor after it.
-- [ ] 2.3 Show the import notes in a card above the editor's fields, with the strings in English and German (spec "Import notes in the editor"). Verify with Compose tests in both languages for the general note, "no servings found", "notes were not imported" and "little recognised", and that a recipe typed in shows none.
+- [x] 2.3 Show the import notes in a card above the editor's fields, with the strings in English and German (spec "Import notes in the editor"). Verify with Compose tests in both languages for the general note, "no servings found", "notes were not imported" and "little recognised", and that a recipe typed in shows none.
 
 ## 3. Docs and verification
 

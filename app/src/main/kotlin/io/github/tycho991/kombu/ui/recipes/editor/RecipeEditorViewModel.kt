@@ -11,6 +11,8 @@ import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.recipes.EditResult
 import io.github.tycho991.kombu.data.recipes.RecipeChange
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
+import io.github.tycho991.kombu.recipeimport.ImportNote
+import io.github.tycho991.kombu.recipeimport.RecipeImport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +48,10 @@ data class EditorUiState(
     val finished: Boolean = false,
     val categories: List<String> = emptyList(),
     val keywords: List<String> = emptyList(),
+    /** Whether the form is a draft of shared text, to be checked before saving (spec recipe-import). */
+    val imported: Boolean = false,
+    /** What the import could not take over; empty for a recipe typed in. */
+    val importNotes: Set<ImportNote> = emptySet(),
 )
 
 /**
@@ -58,6 +64,8 @@ class RecipeEditorViewModel(
     private val recipes: RecipeRepository,
     private val saved: SavedStateHandle,
     locale: Locale,
+    /** Text shared from another app; a new recipe starts from its draft (design D6 of recipe-share-import). */
+    private val sharedText: String? = null,
 ) : ViewModel() {
     private val errors = MutableStateFlow(emptySet<FormError>())
     private val dialog = MutableStateFlow<EditorDialog?>(null)
@@ -74,10 +82,15 @@ class RecipeEditorViewModel(
     /** The state of the screen. */
     val state: StateFlow<EditorUiState> =
         combine(
-            combine(saved.getStateFlow<String?>(OPENED, null), saved.getStateFlow<String?>(FORM, null), ::Pair),
+            combine(
+                saved.getStateFlow<String?>(OPENED, null),
+                saved.getStateFlow<String?>(FORM, null),
+                saved.getStateFlow(IMPORT_NOTES, arrayListOf<String>()),
+                ::Triple,
+            ),
             combine(errors, dialog, saveFailed, finished, ::Flags),
             combine(recipes.categories(locale), recipes.keywords(locale), ::Pair),
-        ) { (openedText, formText), flags, (categories, keywords) ->
+        ) { (openedText, formText, importNotes), flags, (categories, keywords) ->
             val current = formText?.let(::decodeForm)
             EditorUiState(
                 loading = openedText == null || current == null,
@@ -90,6 +103,10 @@ class RecipeEditorViewModel(
                 finished = flags.finished,
                 categories = categories,
                 keywords = keywords,
+                imported = localId == null && sharedText != null,
+                importNotes = importNotes.mapNotNull { name ->
+                    ImportNote.entries.firstOrNull { it.name == name }
+                }.toSet(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), EditorUiState())
 
@@ -150,8 +167,10 @@ class RecipeEditorViewModel(
             finished.value = true
             return
         }
+        val imported = sharedText?.takeIf { localId == null }?.let(RecipeImport::parse)
+        if (imported != null) saved[IMPORT_NOTES] = ArrayList(imported.notes.map { it.name })
         saved[OPENED] = recipe.encode()
-        saved[FORM] = encodeForm(EditorForm.of(RecipeFields.read(recipe)))
+        saved[FORM] = encodeForm(EditorForm.of(imported?.values ?: RecipeFields.read(recipe)))
     }
 
     private suspend fun saveForm() {
@@ -201,6 +220,7 @@ class RecipeEditorViewModel(
     private companion object {
         const val OPENED = "opened"
         const val FORM = "form"
+        const val IMPORT_NOTES = "importNotes"
         const val STOP_TIMEOUT_MILLIS = 5_000L
         val EMPTY = RemoteRecipe(JsonObject(emptyMap()))
         private val json = Json { ignoreUnknownKeys = true }

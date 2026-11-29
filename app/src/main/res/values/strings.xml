@@ -256,4 +256,9 @@
     <string name="timer_other_recipe_text">%1$s · step %2$d · %3$s</string>
     <string name="timer_hint_no_notifications">Kombu may not show notifications, so timers ring only while cooking mode is open.</string>
     <string name="timer_hint_inexact">Exact alarms are off, so timers may ring late.</string>
+    <!-- Import of shared recipe text (spec recipe-import) -->
+    <string name="editor_import_check">Imported from shared text. Check the fields before saving.</string>
+    <string name="editor_import_no_servings">No servings found.</string>
+    <string name="editor_import_notes_left_out">The notes were not imported.</string>
+    <string name="editor_import_little_found">Little was recognised in the shared text.</string>
 </resources>

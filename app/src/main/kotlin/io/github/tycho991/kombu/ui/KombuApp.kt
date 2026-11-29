@@ -27,7 +27,7 @@ import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
 import io.github.tycho991.kombu.ui.login.LoginRoute
 import io.github.tycho991.kombu.ui.login.LoginViewModel
-import io.github.tycho991.kombu.ui.navigation.CookingLink
+import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictRoute
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictViewModel
@@ -47,7 +47,7 @@ import kotlinx.coroutines.flow.first
  * leaves the signed-in part, so its back stack starts again at the recipe list after the next login.
  */
 @Composable
-fun KombuApp(dependencies: KombuDependencies, link: CookingLink? = null, onLinkHandled: () -> Unit = {}) {
+fun KombuApp(dependencies: KombuDependencies, link: AppLink? = null, onLinkHandled: () -> Unit = {}) {
     val factory =
         viewModelFactory {
             initializer { MainViewModel(dependencies.accounts, dependencies.status) }
@@ -78,19 +78,18 @@ private fun SignedIn(
     current: MainUiState.SignedIn,
     main: MainViewModel,
     dependencies: KombuDependencies,
-    link: CookingLink?,
+    link: AppLink?,
     onLinkHandled: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(Route.RecipeList)
-    // A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode).
     LaunchedEffect(link) {
-        if (link == null) return@LaunchedEffect
-        val top = backStack.lastOrNull()
-        val alreadyOpen = top is Route.Cooking && top.localId == link.localId
-        val exists = dependencies.recipes.recipe(link.localId).first() != null
-        if (exists && !alreadyOpen) {
-            backStack.add(Route.RecipeDetail(link.localId))
-            backStack.add(Route.Cooking(link.localId, step = link.step))
+        when (link) {
+            null -> return@LaunchedEffect
+
+            is AppLink.Cooking -> openCooking(link, backStack, dependencies)
+
+            // A shared recipe opens the editor with its draft (design D5 of recipe-share-import).
+            is AppLink.Import -> backStack.add(Route.RecipeEditor(sharedText = link.text))
         }
         onLinkHandled()
     }
@@ -228,7 +227,15 @@ private fun RecipeEditorEntry(
     val locale = LocalConfiguration.current.locales[0]
     val editor = viewModel<RecipeEditorViewModel>(
         factory = viewModelFactory {
-            initializer { RecipeEditorViewModel(key.localId, dependencies.recipes, createSavedStateHandle(), locale) }
+            initializer {
+                RecipeEditorViewModel(
+                    key.localId,
+                    dependencies.recipes,
+                    createSavedStateHandle(),
+                    locale,
+                    key.sharedText,
+                )
+            }
         },
     )
     RecipeEditorRoute(viewModel = editor, onDone = { backStack.remove(key) })
@@ -248,4 +255,19 @@ private fun SyncStatusEntry(dependencies: KombuDependencies, backStack: NavBackS
             onSignInAgain = { backStack.add(Route.SignInAgain) },
         ),
     )
+}
+
+/** A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode). */
+private suspend fun openCooking(
+    link: AppLink.Cooking,
+    backStack: NavBackStack<NavKey>,
+    dependencies: KombuDependencies,
+) {
+    val top = backStack.lastOrNull()
+    val alreadyOpen = top is Route.Cooking && top.localId == link.localId
+    val exists = dependencies.recipes.recipe(link.localId).first() != null
+    if (exists && !alreadyOpen) {
+        backStack.add(Route.RecipeDetail(link.localId))
+        backStack.add(Route.Cooking(link.localId, step = link.step))
+    }
 }

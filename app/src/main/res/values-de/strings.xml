@@ -254,4 +254,9 @@
     <string name="timer_other_recipe_text">%1$s · Schritt %2$d · %3$s</string>
     <string name="timer_hint_no_notifications">Kombu darf keine Benachrichtigungen zeigen, darum klingeln Timer nur bei offenem Kochmodus.</string>
     <string name="timer_hint_inexact">Exakte Alarme sind aus, darum können Timer verspätet klingeln.</string>
+    <!-- Import aus geteiltem Text (Spec recipe-import) -->
+    <string name="editor_import_check">Aus geteiltem Text übernommen. Prüfe die Felder vor dem Speichern.</string>
+    <string name="editor_import_no_servings">Keine Portionen gefunden.</string>
+    <string name="editor_import_notes_left_out">Die Notizen wurden nicht übernommen.</string>
+    <string name="editor_import_little_found">Im geteilten Text wurde wenig erkannt.</string>
 </resources>

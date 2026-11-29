@@ -9,20 +9,20 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.KombuDependencies
-import io.github.tycho991.kombu.ui.navigation.CookingLink
-import io.github.tycho991.kombu.ui.navigation.cookingLink
+import io.github.tycho991.kombu.ui.navigation.AppLink
+import io.github.tycho991.kombu.ui.navigation.appLink
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** The single activity of the app; it hosts the Compose UI and passes on links from timer notifications. */
+/** The single activity of the app; it hosts the Compose UI and passes on timer links and shared recipe text. */
 class MainActivity : ComponentActivity() {
-    private val link = MutableStateFlow<CookingLink?>(null)
+    private val link = MutableStateFlow<AppLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // A recreated activity has already handled its intent; its back stack is restored instead.
-        if (savedInstanceState == null) link.value = intent.cookingLink()
+        if (savedInstanceState == null) link.value = intent.appLink()
         val container = (application as KombuApplication).container
         val dependencies = KombuDependencies(
             container.accounts,
@@ -42,6 +42,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.cookingLink()?.let { link.value = it }
+        intent.appLink()?.let { link.value = it }
     }
 }
