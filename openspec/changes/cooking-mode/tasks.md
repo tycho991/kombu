@@ -107,5 +107,5 @@
   - after `am kill` the alarm restarted the process and rang on time, and tapping the notification opened cooking mode at step 2 above the recipe view;
   - landscape in English and the largest font size (2.0) stayed readable, with timer buttons wrapping.
 
-- [ ] 5.3 Push and confirm that CI is green. Verify that `openspec validate cooking-mode --strict` passes.
+- [x] 5.3 Push and confirm that CI is green. Verify that `openspec validate cooking-mode --strict` passes.
 - [ ] 5.4 Phone test by the user: cook one real recipe in cooking mode with a timer and a locked phone.
