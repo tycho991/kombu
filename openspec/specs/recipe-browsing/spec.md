@@ -123,7 +123,7 @@ Above the list, Kombu SHALL show a compact sync status: the time of the last suc
 - **THEN** the bar shows that the user must sign in again, and the full status offers the sign-in
 
 ### Requirement: Recipe view
-Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, category, keywords, description, servings, preparation, cooking and total time, the ingredient lines, the numbered steps and the source link. A field the recipe does not have SHALL be left out without a placeholder.
+Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, category, keywords, description, servings, preparation, cooking and total time, the ingredient lines, the numbered steps and the source link. A field the recipe does not have SHALL be left out without a placeholder. The view SHALL offer to start cooking mode for the recipe.
 
 #### Scenario: Complete recipe
 - **WHEN** the user opens a recipe with all fields
@@ -141,6 +141,10 @@ Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, 
 - **WHEN** a recipe's cooking time is not a valid duration
 - **THEN** the view shows the value as it is stored
 
+#### Scenario: Start cooking
+- **WHEN** the user taps "Cook" in the recipe view
+- **THEN** cooking mode opens for that recipe
+
 ### Requirement: Reading without network
 The list, the search, the filters and the recipe view including images SHALL work without network. Opening the source link SHALL be the only action on these screens that needs the network.
 
@@ -149,7 +153,7 @@ The list, the search, the filters and the recipe view including images SHALL wor
 - **THEN** the user can search, filter and open every recipe with its image
 
 ### Requirement: Scaled servings
-The recipe view SHALL let the user change the number of servings when the recipe states how many it makes. The ingredient lines SHALL then show quantities scaled by the new number divided by the stored one. Lines without a quantity at their start SHALL stay as written. Scaling SHALL NOT change the stored recipe.
+The recipe view SHALL let the user change the number of servings when the recipe states how many it makes. The ingredient lines SHALL then show quantities scaled by the new number divided by the stored one, and the steps SHALL show their quantities with a measuring unit scaled the same way. Lines without a quantity at their start SHALL stay as written. Scaling SHALL NOT change the stored recipe.
 
 #### Scenario: Four to six servings
 - **WHEN** a recipe for 4 servings has the line `200 g Mehl` and the user sets 6 servings
@@ -158,6 +162,10 @@ The recipe view SHALL let the user change the number of servings when the recipe
 #### Scenario: Stored servings in the same form
 - **WHEN** a recipe for 2 servings with the line `1/2 Limette` is shown at 2 servings
 - **THEN** the line shows `½ Limette`, in the same form as a scaled quantity
+
+#### Scenario: Quantity in a step
+- **WHEN** a recipe for 4 servings has the step `200 g Mehl unterrühren` and the user sets 6 servings
+- **THEN** the step shows `300 g Mehl unterrühren`
 
 #### Scenario: Line without quantity
 - **WHEN** the user scales a recipe with the line `Salz und Pfeffer`
