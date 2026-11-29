@@ -11,4 +11,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Push and confirm two consecutive green CI runs on `main`. Verify that `openspec validate ci-stability --strict` passes.
+- [x] 3.1 Push and confirm two consecutive green CI runs on `main`. Verify that `openspec validate ci-stability --strict` passes.
