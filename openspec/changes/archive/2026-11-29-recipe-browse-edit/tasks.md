@@ -136,7 +136,7 @@
   - a sync during editing in another field and in the same field;
   - creating, renaming after `409`, and deleting.
 - [x] 8.2 Update the README (finding, reading, scaling, editing, conflicts; what the editor changes and leaves alone). Verify that `./gradlew build` passes locally with zero detekt and lint findings, no new baseline, and `app` at 70 % lines or higher.
-- [ ] 8.3 Test on the paired phone against the household server (manual, design Test strategy):
+- [x] 8.3 Test on the paired phone against the household server (manual, design Test strategy):
   - list, search and filters;
   - the view with images and scaling;
   - creating, editing and deleting a recipe;
