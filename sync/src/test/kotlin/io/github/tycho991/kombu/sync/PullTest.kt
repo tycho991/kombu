@@ -160,14 +160,54 @@ class PullTest : SyncTestBase() {
     // Recipe images
 
     @Test
-    fun recipeWithoutImageGetsNoPlaceholder() = runTest {
+    fun recipeWithoutImageGetsNoPlaceholderForOneRequest() = runTest {
         val id = server.add(FakeCookbookServer.recipe("Bread"))
 
         val (_, requests) = sync()
 
         assertEquals(ImageState.NONE, store.byRemoteId(id)?.imageState)
-        assertTrue(requests.none { it.startsWith(image(id)) })
+        assertEquals(1, requests.count { it.startsWith(image(id)) })
         assertTrue(store.images.isEmpty())
+    }
+
+    @Test
+    fun imageFileWithoutImageFieldIsStoredInBothSizes() = runTest {
+        // Cookbook serves a full.jpg in the recipe folder although the `image` field is empty.
+        val id = server.add(FakeCookbookServer.recipe("Bread"), image = true)
+
+        val (_, requests) = sync()
+
+        val local = checkNotNull(store.byRemoteId(id))
+        assertEquals(ImageState.PRESENT, local.imageState)
+        assertEquals(2, requests.count { it.startsWith(image(id)) })
+        val (full, thumb) = checkNotNull(store.images[local.localId])
+        assertArrayEquals(FakeCookbookServer.jpeg(id), full)
+        assertArrayEquals(FakeCookbookServer.jpeg(id), thumb)
+    }
+
+    @Test
+    fun unchangedRecipeWithoutImageIsNotAskedAgain() = runTest {
+        val id = server.add(FakeCookbookServer.recipe("Bread"))
+        sync()
+
+        val (_, requests) = sync()
+
+        assertTrue(requests.none { it.startsWith(image(id)) })
+        assertEquals(ImageState.NONE, store.byRemoteId(id)?.imageState)
+    }
+
+    @Test
+    fun imageFileAddedWithAChangeArrivesWithoutImageField() = runTest {
+        val id = server.add(FakeCookbookServer.recipe("Bread"))
+        sync()
+        server.setImage(id, FakeCookbookServer.jpeg("added"))
+        server.edit(id) { it.renamed("Rye bread") }
+
+        sync()
+
+        val local = checkNotNull(store.byRemoteId(id))
+        assertEquals(ImageState.PRESENT, local.imageState)
+        assertArrayEquals(FakeCookbookServer.jpeg("added"), store.images[local.localId]?.first)
     }
 
     @Test

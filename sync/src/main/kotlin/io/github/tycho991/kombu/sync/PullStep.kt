@@ -49,8 +49,11 @@ internal class PullStep(private val session: SyncSession) {
             store.replace(local, local.copy(baseModified = stub.dateModified))
             return
         }
-        val updated = local.copy(base = server, baseModified = stub.dateModified, imageState = imageStateOf(server))
-        if (store.replace(local, updated) && updated.imageState == ImageState.NONE) store.deleteImages(local.localId)
+        // The image is requested again; the image step replaces or removes the stored files by the server's answer.
+        store.replace(
+            local,
+            local.copy(base = server, baseModified = stub.dateModified, imageState = ImageState.MISSING),
+        )
     }
 
     private suspend fun updateConflict(local: LocalRecipe, stub: RecipeStub, server: RemoteRecipe) {
@@ -101,10 +104,7 @@ internal class PullStep(private val session: SyncSession) {
         base = server,
         baseModified = stub.dateModified,
         state = RecipeState.SYNCED,
-        imageState = imageStateOf(server),
+        // Cookbook also serves an image file when the `image` field is empty, so only its answer tells (design D1).
+        imageState = ImageState.MISSING,
     )
 }
-
-/** A recipe with an image needs a download; one without has nothing to store. */
-internal fun imageStateOf(recipe: RemoteRecipe): ImageState =
-    if (recipe.image == null) ImageState.NONE else ImageState.MISSING

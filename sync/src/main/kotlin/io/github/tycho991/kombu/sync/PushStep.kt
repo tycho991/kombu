@@ -177,12 +177,14 @@ internal class PushStep(private val session: SyncSession, private val stubs: Map
             row.state == RecipeState.DELETED -> base
 
             row.local == uploaded -> {
-                val imageKept = row.imageState == ImageState.PRESENT && row.base?.image == server.image
+                // Kombu uploads no images, so with the same `image` field the server's image files are unchanged
+                // and the row keeps what it knows (design D3 of recipe-image-files).
+                val imageKept = row.base?.image == server.image
                 base.copy(
                     local = null,
                     state = RecipeState.SYNCED,
                     localChangeAt = null,
-                    imageState = if (imageKept) ImageState.PRESENT else imageStateOf(server),
+                    imageState = if (imageKept) row.imageState else ImageState.MISSING,
                 )
             }
 

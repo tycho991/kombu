@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.sync
 
 import io.github.tycho991.kombu.data.recipes.ConflictKind
+import io.github.tycho991.kombu.data.recipes.ImageState
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.SyncProblem
@@ -9,6 +10,7 @@ import io.github.tycho991.kombu.testcookbookserver.FakeCookbookServer
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import mockwebserver3.MockResponse
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -41,6 +43,40 @@ class PushTest : SyncTestBase() {
         assertEquals(RecipeState.SYNCED, synced?.state)
         assertNull(synced?.local)
         assertSameContent(id, synced)
+    }
+
+    @Test
+    fun anUploadKeepsTheImageStateWithoutAskingAgain() = runTest {
+        val withImage = server.add(
+            FakeCookbookServer.recipe("Soup", image = "https://example.org/soup.jpg"),
+            image = true,
+        )
+        val (without, plain) = syncedRecipe("Bread")
+        val soup = checkNotNull(store.byRemoteId(withImage))
+        assertEquals(ImageState.PRESENT, soup.imageState)
+        assertEquals(ImageState.NONE, plain.imageState)
+        store.edit(soup.localId) { it.renamed("Lentil soup") }
+        store.edit(plain.localId) { it.renamed("Rye bread") }
+
+        val (_, requests) = sync()
+
+        assertTrue(put(withImage) in requests && put(without) in requests)
+        assertTrue(requests.none { it.startsWith(image(withImage)) || it.startsWith(image(without)) })
+        assertEquals(ImageState.PRESENT, store.byRemoteId(withImage)?.imageState)
+        assertEquals(ImageState.NONE, store.byRemoteId(without)?.imageState)
+    }
+
+    @Test
+    fun anUploadThatChangesTheImageFieldAsksForTheImage() = runTest {
+        val (id, local) = syncedRecipe("Bread")
+        server.setImage(id, FakeCookbookServer.jpeg("linked"))
+        store.edit(local.localId) { it.with("image", JsonPrimitive("https://example.org/bread.jpg")) }
+
+        val (_, requests) = sync()
+
+        assertEquals(2, requests.count { it.startsWith(image(id)) })
+        assertEquals(ImageState.PRESENT, store.byRemoteId(id)?.imageState)
+        assertArrayEquals(FakeCookbookServer.jpeg("linked"), store.images[local.localId]?.first)
     }
 
     @Test

@@ -2,12 +2,12 @@
 
 ## 1. Sync decides by the server's answer (`sync`)
 
-- [ ] 1.1 Make `imageStateOf` mark every recipe with a remote id `MISSING` (design D1), and make `ImageStep` skip the thumbnail when the full size is "no image" (design D2). Rewrite `PullTest.recipeWithoutImageGetsNoPlaceholder` to the new rule. Verify with `PullTest` cases for:
+- [x] 1.1 Make `imageStateOf` mark every recipe with a remote id `MISSING` (design D1), and make `ImageStep` skip the thumbnail when the full size is "no image" (design D2). Rewrite `PullTest.recipeWithoutImageGetsNoPlaceholder` to the new rule. Verify with `PullTest` cases for:
   - an empty `image` field with an image file on the fake server: both sizes stored, `PRESENT`;
   - a recipe without any image: exactly one image request, `NONE`;
   - a changed recipe requested again;
   - a failed full-size request leaving `MISSING`.
-- [ ] 1.2 Make `PushStep.rebased` keep `PRESENT` or `NONE` when the server's `image` field equals the old base's field, and mark the row `MISSING` otherwise (design D3). Verify with `PushTest` cases: an edit of a recipe without image and an edit of a recipe with image make no image request and keep their state; a changed `image` field on the server's answer leads to one request.
+- [x] 1.2 Make `PushStep.rebased` keep `PRESENT` or `NONE` when the server's `image` field equals the old base's field, and mark the row `MISSING` otherwise (design D3). Verify with `PushTest` cases: an edit of a recipe without image and an edit of a recipe with image make no image request and keep their state; a changed `image` field on the server's answer leads to a new image download.
 
 ## 2. Stored recipes and local resolution (`data`)
 

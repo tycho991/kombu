@@ -24,7 +24,9 @@ internal class ImageStep(private val session: SyncSession) {
     private suspend fun download(recipe: LocalRecipe) {
         val remoteId = checkNotNull(recipe.remoteId)
         val full = fetch(remoteId, ImageSize.FULL) ?: return
-        val thumb = fetch(remoteId, ImageSize.THUMB) ?: return
+        // Without a full-size image there is none, so the thumbnail is not requested (design D2 of
+        // recipe-image-files): a recipe without image costs one request.
+        val thumb = if (full.value == null) full else fetch(remoteId, ImageSize.THUMB) ?: return
         val stored = full.value != null && thumb.value != null
         if (stored) store.saveImages(recipe.localId, checkNotNull(full.value), checkNotNull(thumb.value))
         val updated = recipe.copy(imageState = if (stored) ImageState.PRESENT else ImageState.NONE)
