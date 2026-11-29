@@ -64,7 +64,7 @@ The grammar is case-insensitive:
   - hours: `Std.`, `Stunde(n)`, `h`, `hr(s)`, `hour(s)`.
 
   The unit follows the number, with or without a space, and must end at a word boundary. A bare `s` is not a unit.
-- **Compound:** an hours finding directly followed by a minutes finding becomes one duration, joined by a space, `und` or `and`. So `1 Std. 30 Min.` is 1 h 30 min.
+- **Compound:** an hours finding directly followed by a minutes finding becomes one duration, joined by a space, a comma, `und` or `and`. So `1 Std. 30 Min.` is 1 h 30 min, and the Claude card's timer form `2h, 30 Min.` is 2 h 30 min.
 - **Word forms:** `eine Stunde`, `einer Stunde`, `eine halbe Stunde`, `einer halben Stunde`, `eine Viertelstunde`, `an hour`, `one hour`, `half an hour` and `a quarter of an hour`.
 - **Boundaries:** a number must not follow a letter or a digit, so `B12` and `Schritt2` do not count.
 

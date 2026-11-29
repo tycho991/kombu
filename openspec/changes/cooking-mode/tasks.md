@@ -2,7 +2,7 @@
 
 ## 1. Text recognition (pure modules)
 
-- [ ] 1.1 Implement `StepDurations.find` and `StepDuration` in `duration-parser`, with KDoc and the grammar of design D1. Verify with JUnit 5 tests:
+- [x] 1.1 Implement `StepDurations.find` and `StepDuration` in `duration-parser`, with KDoc and the grammar of design D1. Verify with JUnit 5 tests:
   - German and English minutes, hours and seconds in every listed spelling, glued and spaced;
   - decimals (`1,5 Std.`), fractions and mixed numbers (`1 1/2 Stunden`, `½ Stunde`);
   - ranges with `-`, `–`, `bis` and `to`, giving `min` and `max`;
@@ -14,7 +14,7 @@
   - empty and random text never throwing.
 
   Use invented sentences shaped like the household's steps, no private recipe text. Keep the module's Kover thresholds (90 % lines, 80 % branches) and update `duration-parser/Module.md`.
-- [ ] 1.2 Add `IngredientUnit.isMeasure` and implement `StepQuantities.find`, `StepQuantities.display` and `ScaledText` in `ingredient-parser`, with KDoc (design D2). Verify with JUnit 5 tests:
+- [x] 1.2 Add `IngredientUnit.isMeasure` and implement `StepQuantities.find`, `StepQuantities.display` and `ScaledText` in `ingredient-parser`, with KDoc (design D2). Verify with JUnit 5 tests:
   - the four scenarios of "Quantities in step text";
   - every measure unit, and that `4 Scheiben`, `2 Zehen`, `1 Dose`, `3 Eier`, `180 °C`, `20 Minuten` and `2 cm` are not found;
   - glued units and ranges;

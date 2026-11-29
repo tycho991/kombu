@@ -131,7 +131,16 @@ public enum class IngredientUnit {
      */
     public val isMetric: Boolean get() = this in METRIC
 
+    /**
+     * Whether this unit measures an amount: mass, volume, spoons, cups, pinches, dashes and drops. Quantities in
+     * such units scale with the servings wherever they appear, also in step text. Pieces, slices, cloves, bunches,
+     * cans, packages and the like count things instead: in a step, `in 4 Scheiben schneiden` must not scale.
+     */
+    public val isMeasure: Boolean get() = this in MEASURES
+
     private companion object {
         val METRIC = setOf(MILLIGRAM, GRAM, KILOGRAM, MILLILITER, CENTILITER, LITER)
+        val MEASURES =
+            METRIC + setOf(OUNCE, POUND, CUP, PINT, QUART, GALLON, TABLESPOON, COFFEESPOON, TEASPOON, PINCH, DASH, DROP)
     }
 }

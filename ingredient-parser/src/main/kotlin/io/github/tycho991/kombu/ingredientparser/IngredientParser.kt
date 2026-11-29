@@ -82,7 +82,7 @@ public object IngredientParser {
      * Finds the unit at the start of [text] and returns it with its text as written. Longer phrases are
      * tried first, so a two-word unit such as `measuring cup` wins over a one-word unit.
      */
-    private fun findUnit(text: String): Pair<IngredientUnit, String>? {
+    internal fun findUnit(text: String): Pair<IngredientUnit, String>? {
         val words = mutableListOf<MatchResult>()
         var position = 0
         while (words.size < UnitVocabulary.maxWords) {
