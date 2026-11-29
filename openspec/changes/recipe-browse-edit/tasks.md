@@ -72,6 +72,8 @@
 
   Add the strings, the plurals and the icon drawables in `values/` and `values-de/`. Verify with Compose tests in English and German for: each empty state; markers; a search with and without a match; "clear search and filters"; a category filter; two keywords; the attention filter; both sort orders; the order kept after recreation.
 - [x] 4.3 Build the sync status bar above the list (spec "Sync status bar"). Tapping it opens `SyncStatus`; its conflict count opens the list with the attention filter. Verify with Compose tests in both languages for: synced; running; offline with two pending changes; conflicts; credentials rejected, including the path to "sign in again".
+- [x] 4.4 Keep every keystroke in the search field (spec "Search", found in the emulator test: `suppe` arrived as `ue`, and slow typing moved the cursor). The field reads the search text from Compose state in the view model, not from the query result that a background dispatcher computes. Verify with a Compose test that types while the query dispatcher is paused and fails without the fix.
+- [x] 4.5 Label the "new recipe" button for screen readers (found in the emulator test: uiautomator reported it as an unlabelled button, because Material 3 keeps the text of an extended floating action button out of its merged semantics). Verify that a test finds the button by its label in the merged tree.
 
 ## 5. Recipe view (`app`)
 

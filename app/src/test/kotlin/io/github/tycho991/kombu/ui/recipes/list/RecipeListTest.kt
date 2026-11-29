@@ -1,8 +1,12 @@
 package io.github.tycho991.kombu.ui.recipes.list
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,8 +27,12 @@ import io.github.tycho991.kombu.data.recipes.UploadError
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.theme.KombuTheme
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -96,11 +104,14 @@ class RecipeListTest {
         insert(LocalRecipe(remoteId = "6", base = quiche, local = quiche, state = RecipeState.CHANGED))
     }
 
-    private fun viewModel(locale: Locale = Locale.ENGLISH, saved: SavedStateHandle = SavedStateHandle()) =
-        RecipeListViewModel(app.recipes, app.browse, status, running, saved, locale)
+    private fun viewModel(
+        locale: Locale = Locale.ENGLISH,
+        saved: SavedStateHandle = SavedStateHandle(),
+        computation: CoroutineDispatcher = Dispatchers.IO,
+    ) = RecipeListViewModel(app.recipes, app.browse, status, running, saved, locale, computation)
 
-    private fun show(locale: Locale = Locale.ENGLISH) {
-        val list = viewModel(locale)
+    private fun show(locale: Locale = Locale.ENGLISH, computation: CoroutineDispatcher = Dispatchers.IO) {
+        val list = viewModel(locale, computation = computation)
         composeRule.setContent {
             KombuTheme {
                 RecipeListRoute(
@@ -127,6 +138,18 @@ class RecipeListTest {
         composeRule.onNodeWithText(it).assertIsDisplayed()
     }
 
+    /** Lets [query] run until [text] shows; Room delivers on its own thread, so one advance may not be enough. */
+    private fun runQueryUntilShown(query: TestDispatcher, text: String) {
+        val deadline = System.currentTimeMillis() + TIMEOUT
+        while (composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() &&
+            System.currentTimeMillis() < deadline
+        ) {
+            query.scheduler.advanceUntilIdle()
+            composeRule.waitForIdle()
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
+
     private fun top(text: String) = composeRule.onNodeWithText(text).getBoundsInRoot().top
 
     @Test
@@ -138,7 +161,8 @@ class RecipeListTest {
         shows("Chana Masala", "Dal", "Linsensuppe", "Suppe & Eintopf")
         assertTrue(top("Chana Masala") < top("Dal"))
         composeRule.onNodeWithText("Dal").performClick()
-        composeRule.onNodeWithText("New recipe", useUnmergedTree = true).performClick()
+        // The merged tree is what screen readers read: the button must carry its label there.
+        composeRule.onNode(hasClickAction() and hasContentDescription("New recipe")).performClick()
         composeRule.onNodeWithContentDescription("Account").performClick()
         assertEquals("create", events[1])
         assertEquals("account", events[2])
@@ -190,6 +214,23 @@ class RecipeListTest {
         shows("Nothing found.")
         composeRule.onNodeWithText("Clear search and filters").performClick()
         shows("Chana Masala", "Dal", "Linsensuppe")
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun keepsEveryKeystrokeWhileTheQueryRuns() {
+        household()
+        val query = StandardTestDispatcher()
+        show(computation = query)
+
+        // Found on the emulator: a field fed from the query result lost keys and its cursor. Here the query does
+        // not run until the scheduler advances, so the field must show the keys without it.
+        "linsen".forEach { key -> composeRule.onNode(hasSetTextAction()).performTextInput("$key") }
+        composeRule.onNode(hasSetTextAction()).assertTextEquals("linsen")
+
+        runQueryUntilShown(query, "Linsensuppe")
+        shows("Linsensuppe")
+        composeRule.onNodeWithText("Dal").assertDoesNotExist()
     }
 
     @Test
@@ -316,5 +357,6 @@ class RecipeListTest {
 
     private companion object {
         const val TIMEOUT = 5_000L
+        const val POLL_MILLIS = 20L
     }
 }

@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,6 +79,7 @@ fun RecipeListRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     RecipeListScreen(
         state = state,
+        search = viewModel.search,
         actions = RecipeListActions(
             onSearch = viewModel::setSearch,
             onCategory = viewModel::setCategory,
@@ -102,6 +105,7 @@ fun RecipeListRoute(
 fun RecipeListScreen(
     state: RecipeListUiState,
     modifier: Modifier = Modifier,
+    search: String = state.listState.search,
     actions: RecipeListActions = RecipeListActions(),
 ) {
     Scaffold(
@@ -121,16 +125,20 @@ fun RecipeListScreen(
             )
         },
         floatingActionButton = {
+            val label = stringResource(R.string.recipes_new)
             ExtendedFloatingActionButton(
                 onClick = actions.onCreate,
+                // Material 3 1.4 keeps the text out of the button's merged semantics, so screen readers found an
+                // unlabelled button (seen on the emulator); the label goes on the button itself.
+                modifier = Modifier.semantics { contentDescription = label },
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                text = { Text(stringResource(R.string.recipes_new)) },
+                text = { Text(label) },
             )
         },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             SyncStatusBar(state.bar, onOpen = actions.onOpenSyncStatus, onShowAttention = actions.onShowAttention)
-            SearchField(state.listState.search, actions.onSearch)
+            SearchField(search, actions.onSearch)
             FilterRow(state, actions)
             when {
                 state.loading -> Centered { CircularProgressIndicator() }

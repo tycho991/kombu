@@ -1,5 +1,8 @@
 package io.github.tycho991.kombu.ui.recipes.list
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -132,8 +135,17 @@ class RecipeListViewModel(
         }.flowOn(computation)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeListUiState())
 
+    /**
+     * The search text for the text field. It is Compose state that changes as soon as the user types: the text in
+     * [state] arrives only after the query ran, and a field fed from it loses keystrokes and its cursor.
+     */
+    val search: String get() = searchText
+
+    private var searchText by mutableStateOf(saved[SEARCH] ?: "")
+
     /** Sets the search text. */
     fun setSearch(text: String) {
+        searchText = text
         saved[SEARCH] = text
     }
 
@@ -155,6 +167,7 @@ class RecipeListViewModel(
 
     /** Clears the search and every filter; the sort order stays. */
     fun clearSearchAndFilters() {
+        searchText = ""
         saved[SEARCH] = ""
         saved[CATEGORY] = null
         saved[KEYWORDS] = arrayListOf<String>()
