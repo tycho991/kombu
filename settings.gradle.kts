@@ -12,6 +12,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // dav4jvm is published only through JitPack; JitPack may deliver nothing else (design D1 of caldav-client).
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") { name = "JitPack" } }
+            filter { includeGroup("com.github.bitfireAT") }
+        }
     }
 }
 
@@ -23,9 +28,11 @@ include(":duration-parser")
 include(":recipe-import")
 include(":cookbook-client")
 include(":nextcloud-auth")
+include(":caldav-client")
 
 // Test support (pure Kotlin/JVM, used only by tests)
 include(":test-cookbook-server")
+include(":test-caldav-server")
 
 // Android modules
 include(":data")

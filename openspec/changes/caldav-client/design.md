@@ -37,6 +37,15 @@
 
 ## Decisions
 
+### D0 Java 21 bytecode
+
+Every maintained dav4jvm release, 3.0.0 and later, publishes Gradle metadata with `org.gradle.jvm.version` 21. A module built for 17, Kombu's level so far (design D3 of `project-scaffold`), cannot resolve it. The user chose to raise `TARGET_JVM` to 21 for all modules. The other options were:
+
+- the unmaintained dav4jvm 2.2.1 from January 2023, built for OkHttp 4;
+- a CalDAV client of Kombu's own.
+
+The JDK was already 21. Android's D8 dexes Java 21 bytecode for minSdk 29, and Java 21 library APIs that Android lacks would only matter if code called them. The device test of the sync change runs dav4jvm, Guava and ical4j on a phone.
+
 ### D1 Dependencies
 
 - **Repository:** `settings.gradle.kts` adds JitPack inside `exclusiveContent` with `includeGroup("com.github.bitfireAT")`, so that JitPack serves nothing else and dav4jvm comes from nowhere else.

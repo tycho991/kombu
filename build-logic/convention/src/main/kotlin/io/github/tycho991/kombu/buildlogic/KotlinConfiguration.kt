@@ -11,8 +11,11 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 /** JDK that runs Gradle and the compilers (design D3). */
 internal const val TOOLCHAIN_JDK = 21
 
-/** Bytecode level of all produced classes (design D3). */
-internal val TARGET_JVM: JavaVersion = JavaVersion.VERSION_17
+/**
+ * Bytecode level of all produced classes (design D3 of project-scaffold). Raised from 17 to 21 for dav4jvm, whose
+ * maintained versions are built for Java 21 (design D1 of caldav-client); Android's D8 handles Java 21 bytecode.
+ */
+internal val TARGET_JVM: JavaVersion = JavaVersion.VERSION_21
 
 /** Kotlin compiler settings shared by JVM and Android modules; warnings are errors (design D14). */
 internal fun Project.configureKotlinCompilation() {

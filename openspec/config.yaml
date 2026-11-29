@@ -29,8 +29,8 @@ context: |
     entry, the account password never reaches the app.
   - Distribution: first as a directly installed APK for the household; store choice
     (F-Droid, Google Play) comes later. The code must not depend on Google Play Services.
-  - Roadmap: v1 = recipes + cooking mode. Shopping list, meal plan and chores follow
-    after v1 (order still open).
+  - Roadmap: v1 = recipes + cooking mode (done). Next is the shopping list; meal plan
+    and chores follow (their order is still open).
 
   ## v1 scope (recipes + cooking mode)
   - Login to any Nextcloud instance.

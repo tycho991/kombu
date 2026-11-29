@@ -23,6 +23,7 @@ Decided with the user for this change:
 
 - **dav4jvm** (MPL-2.0) is used as fixed in the project context, although it is published only through JitPack. JitPack may deliver this one library and nothing else, at a pinned version.
 - **ical4j** is used as fixed, with its runtime dependencies.
+- **Java 21 bytecode for all modules:** every maintained dav4jvm version (3.0 and later, built on Ktor) is compiled for Java 21. Kombu raises its bytecode level from 17 (design D3 of `project-scaffold`) to 21, instead of using the unmaintained dav4jvm 2.2.1 or a CalDAV client of its own.
 
 ## What Changes
 
@@ -68,6 +69,7 @@ The change relies on the fixed decisions:
 
 ## Impact
 
+- `build-logic`: `TARGET_JVM` goes from 17 to 21 for every JVM and Android module. Android's D8 dexes Java 21 bytecode for minSdk 29, and the existing tests, lint and the debug build pass with it.
 - `settings.gradle.kts`: the JitPack repository, restricted to one group.
 - `gradle/libs.versions.toml`: dav4jvm, Ktor's OkHttp engine, ical4j.
 - `ModuleLayer.kt`: `caldav-client` and `test-caldav-server` as pure modules.

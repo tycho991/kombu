@@ -2,7 +2,7 @@
 
 ## 1. Build setup
 
-- [ ] 1.1 Add JitPack with `exclusiveContent` for `com.github.bitfireAT`, and add dav4jvm 5.0.0, `ktor-client-okhttp` 3.6.0 and ical4j 4.1.1 to the catalog (design D1). Create the pure modules `caldav-client` and `test-caldav-server` with `Module.md`, and register them in `ModuleLayer.kt`. Exclude xpp3 from `app`'s runtime classpath. Update the roadmap line of `openspec/config.yaml` (shopping list next) and `CONTRIBUTING.md` (JitPack, the two modules). Verify that `./gradlew check` and `checkForbiddenDependencies` pass, and that the `app` runtime classpath contains no xpp3.
+- [x] 1.1 Add JitPack with `exclusiveContent` for `com.github.bitfireAT`, and add dav4jvm 5.0.0, `ktor-client-okhttp` 3.6.0 and ical4j 4.1.1 to the catalog (design D1). Create the pure modules `caldav-client` and `test-caldav-server` with `Module.md`, and register them in `ModuleLayer.kt`. Exclude xpp3 from `app`'s runtime classpath. Update the roadmap line of `openspec/config.yaml` (shopping list next) and `CONTRIBUTING.md` (JitPack, the two modules). Verify that `./gradlew check` and `checkForbiddenDependencies` pass, and that the `app` runtime classpath contains no xpp3.
 
 ## 2. Client (`caldav-client`, `test-caldav-server`)
 

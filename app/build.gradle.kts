@@ -4,6 +4,10 @@ plugins {
     id("kombu.kotlin.serialization")
 }
 
+// dav4jvm's XML pull parser xpp3 never ships: Android has org.xmlpull.v1 built in, and xpp3's license is not
+// clearly GPL-compatible (design D1 of caldav-client).
+configurations.configureEach { exclude(group = "org.ogce", module = "xpp3") }
+
 dependencies {
     implementation(project(":sync"))
     implementation(project(":data"))

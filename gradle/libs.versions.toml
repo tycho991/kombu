@@ -41,7 +41,20 @@ robolectric = "4.17"
 robolectricAndroidAll36 = "16-robolectric-13921718-i7"
 robolectricAndroidAll37 = "17-robolectric-15733970-i7"
 
+# CalDAV (design D1 of caldav-client): dav4jvm from JitPack, on Ktor with OkHttp; ical4j for iCalendar.
+# xpp3 is dav4jvm's XML pull parser on the JVM; Android has its own, so it is used for JVM tests only.
+dav4jvm = "5.0.0"
+ktor = "3.6.0"
+ical4j = "4.1.1"
+xpp3 = "1.1.6"
+
 [libraries]
+# CalDAV
+dav4jvm = { module = "com.github.bitfireAT:dav4jvm", version.ref = "dav4jvm" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ical4j = { module = "org.mnode.ical4j:ical4j", version.ref = "ical4j" }
+xpp3 = { module = "org.ogce:xpp3", version.ref = "xpp3" }
+
 # AndroidX and Compose
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
