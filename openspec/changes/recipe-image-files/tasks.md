@@ -11,12 +11,12 @@
 
 ## 2. Stored recipes and local resolution (`data`)
 
-- [ ] 2.1 Raise `KombuDatabase` to version 2. Export `data/schemas/…/2.json`, and register `Migration(1, 2)` in `KombuDatabase.open` with the update from design D4. Update the class KDoc. Verify with a `MigrationTestHelper` test that migrates a version-1 database and checks the rows:
+- [x] 2.1 Raise `KombuDatabase` to version 2. Export `data/schemas/…/2.json`, and register `Migration(1, 2)` in `KombuDatabase.open` with the update from design D4. Update the class KDoc. Verify with a `MigrationTestHelper` test that migrates a version-1 database and checks the rows:
   - synced `NONE` becomes `MISSING`, also in conflict;
   - `PRESENT`, created (no remote id) and deleted here stay unchanged.
 
   Also verify that the exported-schema test covers version 2.
-- [ ] 2.2 Make `LocalEdits.withImageRefresh` mark the row `MISSING` whenever the new base has a remote id (design D1). Verify with a test in `RecipeRepositoryTest` or `RecipeEditTest`: taking the server's version of a conflict whose `image` field is empty marks the image for a request.
+- [x] 2.2 Make `LocalEdits.withImageRefresh` mark the row `MISSING` whenever the new base has a remote id (design D1). Verify with a test in `RecipeRepositoryTest` or `RecipeEditTest`: taking the server's version of a conflict whose `image` field is empty marks the image for a request.
 
 ## 3. Verification and docs
 

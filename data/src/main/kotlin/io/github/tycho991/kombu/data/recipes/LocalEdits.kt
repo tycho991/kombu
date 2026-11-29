@@ -70,7 +70,11 @@ internal class LocalEdits(private val clock: () -> Long) {
 
     private fun LocalRecipe.pendingNow(): LocalRecipe = copy(uploadError = null, localChangeAt = clock())
 
-    /** Marks the image of the new base for download, or removes it when the base has none. */
+    /**
+     * Marks the image of the new base for a request; the sync's image step stores or removes it by the server's
+     * answer, because Cookbook also serves an image file when the `image` field is empty (design D1 of
+     * recipe-image-files).
+     */
     private fun LocalRecipe.withImageRefresh(): LocalRecipe =
-        copy(imageState = if (base?.image == null) ImageState.NONE else ImageState.MISSING)
+        copy(imageState = if (remoteId == null) ImageState.NONE else ImageState.MISSING)
 }

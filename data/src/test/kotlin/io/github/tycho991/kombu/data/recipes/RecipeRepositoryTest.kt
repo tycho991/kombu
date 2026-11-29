@@ -283,7 +283,8 @@ class RecipeRepositoryTest {
         assertEquals(server, resolved.base)
         assertNull(resolved.local)
         assertNull(resolved.server)
-        assertEquals(ImageState.NONE, resolved.imageState)
+        // The server's `image` field is empty, but only the server's image answer tells whether there is one.
+        assertEquals(ImageState.MISSING, resolved.imageState)
     }
 
     @Test

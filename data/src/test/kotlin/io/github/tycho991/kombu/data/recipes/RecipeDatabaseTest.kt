@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.data.recipes
 
 import androidx.room.testing.MigrationTestHelper
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.recipes.db.MIGRATION_1_2
 import io.github.tycho991.kombu.data.recipes.db.RECIPE_DATABASE_NAME
 import io.github.tycho991.kombu.data.recipes.db.toEntity
 import io.github.tycho991.kombu.data.recipes.db.toModel
@@ -119,12 +120,43 @@ class RecipeDatabaseTest {
     }
 
     @Test
-    fun matchesTheExportedSchema() {
+    fun matchesTheExportedSchemas() {
         val name = "schema-test.db"
         migrations.createDatabase(name, 1).close()
 
-        migrations.runMigrationsAndValidate(name, 1, true).close()
+        migrations.runMigrationsAndValidate(name, 2, true, MIGRATION_1_2).close()
         RuntimeEnvironment.getApplication().deleteDatabase(name)
         assertEquals("recipes.db", RECIPE_DATABASE_NAME)
+    }
+
+    @Test
+    fun migrationTwoAsksOnceMoreForImagesOfSyncedRecipes() {
+        val name = "migration-test.db"
+        migrations.createDatabase(name, 1).use { db ->
+            listOf(
+                "1, '10', 'SYNCED', 'NONE'",
+                "2, '20', 'CONFLICT', 'NONE'",
+                "3, '30', 'CHANGED', 'NONE'",
+                "4, '40', 'SYNCED', 'PRESENT'",
+                "5, NULL, 'CREATED', 'NONE'",
+                "6, '60', 'DELETED', 'NONE'",
+            ).forEach { values ->
+                db.execSQL(
+                    "INSERT INTO recipes (localId, remoteId, state, imageState, name, keywords) " +
+                        "VALUES ($values, 'Recipe', '')",
+                )
+            }
+        }
+
+        val migrated = migrations.runMigrationsAndValidate(name, 2, true, MIGRATION_1_2)
+        val states = migrated.query("SELECT localId, imageState FROM recipes ORDER BY localId").use { rows ->
+            buildMap { while (rows.moveToNext()) put(rows.getLong(0), rows.getString(1)) }
+        }
+        migrated.close()
+        RuntimeEnvironment.getApplication().deleteDatabase(name)
+
+        val expected =
+            mapOf(1L to "MISSING", 2L to "MISSING", 3L to "MISSING", 4L to "PRESENT", 5L to "NONE", 6L to "NONE")
+        assertEquals(expected, states)
     }
 }

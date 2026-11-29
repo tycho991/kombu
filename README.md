@@ -41,6 +41,7 @@ After signing in, Kombu downloads every recipe of your Cookbook, including its i
 - **Offline changes:** recipes created, changed or deleted in Kombu are stored at once and uploaded on the next sync.
 - **Conflicts:** before Kombu uploads a change, it checks whether the recipe changed in your Nextcloud since the last sync. If it did, Kombu uploads nothing and keeps both versions until you decide. Kombu never overwrites a change silently.
 - **Images are download-only.** The Cookbook API cannot receive image files, so an image you want for a recipe must be set in the Cookbook web interface (or as an image URL in the recipe).
+- **Images follow recipe changes.** Kombu asks the server for a recipe's image when the recipe is new or has changed. An image file placed in a recipe folder without any change to the recipe arrives with its next change.
 - **Not synced:** categories and keywords as separate objects (renaming a category), and anything outside the Cookbook app.
 - **Signing out** deletes the recipe copy on the device, after telling you how many changes are not uploaded yet. Your recipes stay in your Nextcloud.
 
