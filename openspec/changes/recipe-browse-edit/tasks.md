@@ -146,6 +146,8 @@
   Record the result in the commit message without server details.
 
   Partial result (2026-11-26, Pixel 8, debug build `b422da1`..`c75e029`, over VPN): the list showed every recipe; scaling worked, but halves appeared as `1 1/2` next to decimals written in the recipes, which led to task 5.4 (quantities by unit); creating a recipe worked. Still open: search and filters in detail, editing and deleting, the conflict made with the web interface in both directions, and a cleared time checked in the web interface.
+
+  Emulator result (2026-11-29, Android 16 emulator, debug build `bac6ea1` plus a local trust anchor for the test certificate, against a local Nextcloud 31 with Cookbook 0.11.12 and test recipes; server edits made through the Cookbook API the web interface uses): category and keyword filters, scaling (`1½ Zwiebel`, `1125 ml`, "not scaled" hint), editing, creating and deleting (both reached the server), a cleared total time (the server then stores `null`, as for a recipe created without times), and a conflict on name and description resolved both ways all worked. The search field lost keystrokes, which led to task 4.4, and the new-recipe button had no label for screen readers, which led to task 4.5; both fixes were confirmed on the emulator. Cookbook serves a recipe image stored as a file even when the `image` field is empty, which Kombu does not request (design D8 of recipe-sync).
 - [x] 8.4 Push and confirm that CI is green. Verify that `openspec validate recipe-browse-edit --strict` passes.
 
 ## Workflow follow-up
