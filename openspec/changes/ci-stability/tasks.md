@@ -2,7 +2,7 @@
 
 ## 1. Robolectric runtime jars from Gradle
 
-- [ ] 1.1 Add `robolectric-android-all-36` and `robolectric-android-all-37` to the version catalog, and extend `configureAndroidUnitTests()` with the `robolectricRuntime` configuration, the `prepareRobolectricRuntime` sync task and the offline system properties of design D1. Verify that `./gradlew check` passes, and that it also passes locally with `~/.m2/repository/org/robolectric` moved aside. Document the update procedure in `CONTRIBUTING.md`.
+- [x] 1.1 Add `robolectric-android-all-36` and `robolectric-android-all-37` to the version catalog, and extend `configureAndroidUnitTests()` with the `robolectricRuntime` configuration, the `prepareRobolectricRuntime` sync task and the offline system properties of design D1. Verify that `./gradlew check` passes, and that it also passes locally with `~/.m2/repository/org/robolectric` moved aside. Document the update procedure in `CONTRIBUTING.md`.
 
 ## 2. View-model tests clean up
 
