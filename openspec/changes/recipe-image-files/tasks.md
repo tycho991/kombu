@@ -20,11 +20,13 @@
 
 ## 3. Verification and docs
 
-- [ ] 3.1 Run `./gradlew check` and `openspec validate recipe-image-files --strict`. Update `README.md` if it says that recipes without an `image` field have no image. Push and confirm that CI is green.
-- [ ] 3.2 Emulator check (design Test strategy):
+- [x] 3.1 Run `./gradlew check` and `openspec validate recipe-image-files --strict`. Update `README.md` if it says that recipes without an `image` field have no image. Push and confirm that CI is green.
+- [x] 3.2 Emulator check (design Test strategy):
   - install the current `main` build;
   - sync with the local test Nextcloud;
   - install this change's build over it.
 
   Confirm that the "Bildtest" recipe (image file, empty field) shows its image after one sync, and that a recipe without any image stays without one. Record the result without server details.
+
+  Result (2026-11-29, Android 16 emulator, local Nextcloud 31 with Cookbook 0.11.12): the update migrated the database from version 1 to 2; the next sync stored "Bildtest" in both sizes, and the three recipes without image cost one `406` request each and kept the placeholder.
 - [ ] 3.3 Phone check by the user: after installing, the recipes that showed no image get theirs where the web interface shows one.
