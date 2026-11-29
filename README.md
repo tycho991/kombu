@@ -12,7 +12,7 @@ Kombu has no server of its own. Everything is stored in your Nextcloud and share
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. The cooking mode and the recipe import come next.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places, and cook them step by step with timers. The recipe import comes next.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 
@@ -58,7 +58,7 @@ Kombu opens on the recipe list. A bar above it shows the last sync, a running sy
 - **Sorting** is by name or by last change; Kombu remembers your choice.
 - **Markers** show recipes with changes that are not uploaded yet, conflicts and refused uploads.
 
-The recipe view shows the image and every field the recipe has, with times in your language. If the recipe states its servings, you can change them and the ingredient quantities follow: `200 g Mehl` for 4 servings becomes `300 g Mehl` for 6. Lines without a quantity at their start, such as `Saft von 3 Orangen`, stay as written and are marked "not scaled" while you scale. Scaling never changes the stored recipe.
+The recipe view shows the image and every field the recipe has, with times in your language. If the recipe states its servings, you can change them and the ingredient quantities follow: `200 g Mehl` for 4 servings becomes `300 g Mehl` for 6. Lines without a quantity at their start, such as `Saft von 3 Orangen`, stay as written and are marked "not scaled" while you scale. Quantities with a measuring unit in the steps scale too and are shown in bold: `200 g Mehl unterrühren` becomes `300 g Mehl unterrühren`. Pieces, slices, temperatures and times in a step stay as written. Scaling never changes the stored recipe.
 
 Everything on these screens works without network; only the link to the original recipe opens a browser.
 
@@ -71,6 +71,16 @@ The editor changes the name, description, category, keywords, servings, preparat
 - **Unsaved changes:** leaving the editor with changes asks first. What you typed survives a screen rotation and the system stopping the app.
 - **Sync while editing:** if a sync changed a field you also edited, Kombu names the field and lets you keep your value or take the one from Nextcloud. Changes to other fields are kept either way. If the recipe was deleted in Nextcloud meanwhile, you can save your entries as a new recipe.
 - **Deleting** asks for confirmation; the next sync deletes the recipe in Nextcloud too.
+
+## Cooking mode
+
+Tap "Cook" in the recipe view to cook step by step. Cooking mode keeps the screen on and starts on an overview with the servings you chose, the ingredients to tick off and the list of steps. Each step then has its own page in large type:
+
+- **Moving around:** swipe sideways or use "Next step" and "Back". The bar at the top has one segment per step; tap a segment to jump there. Swipe down on a step to return to the overview, which offers to continue where you were.
+- **Ticking off:** ingredients you tick stay ticked while you cook, also when you change the servings or rotate the phone. Leaving cooking mode starts the next session fresh.
+- **Timers:** every duration in a step's text gets a timer button, such as `5 Minuten`, `1,5 Std.`, `1 Std. 30 Min.` or `eine halbe Stunde`. A range such as `10–15 Min.` starts with 10 minutes and offers the remaining 5 when it ends. Several timers can run at once; a bar on every page shows them with pause, +1 min and cancel.
+- **Timers outside the app:** a running timer keeps going when you leave Kombu or lock the phone, with its remaining time in a notification that opens the step. When it ends, the phone rings with the alarm tone until you dismiss it. Kombu asks for the notification permission when you start the first timer; without it, timers ring only while cooking mode is open.
+- **Limits:** timers do not survive a restart of the phone. Some vendors' battery savers delay alarms or hide notifications; if a timer rings late, exempt Kombu from battery optimisation.
 
 ## Conflicts
 

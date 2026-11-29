@@ -82,7 +82,7 @@
 
 ## 5. Docs and verification
 
-- [ ] 5.1 Document cooking mode in `README.md`:
+- [x] 5.1 Document cooking mode in `README.md`:
   - start, pages, swipe down, ticks;
   - timers, notifications and the permission;
   - that timers do not survive a reboot;
