@@ -116,6 +116,7 @@
     <!-- Rezeptansicht -->
     <string name="detail_edit">Bearbeiten</string>
     <string name="detail_delete">Löschen</string>
+    <string name="detail_cook">Kochen</string>
     <string name="detail_servings_decrease">Weniger Portionen</string>
     <string name="detail_servings_increase">Mehr Portionen</string>
     <plurals name="detail_servings">

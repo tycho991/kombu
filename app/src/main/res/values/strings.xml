@@ -118,6 +118,7 @@
     <!-- Recipe view -->
     <string name="detail_edit">Edit</string>
     <string name="detail_delete">Delete</string>
+    <string name="detail_cook">Cook</string>
     <string name="detail_servings_decrease">Fewer servings</string>
     <string name="detail_servings_increase">More servings</string>
     <plurals name="detail_servings">

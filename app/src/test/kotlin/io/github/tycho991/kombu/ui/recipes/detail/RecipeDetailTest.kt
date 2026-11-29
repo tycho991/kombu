@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.ui.recipes.detail
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -47,7 +49,7 @@ class RecipeDetailTest {
         {"name":"Pfannkuchen","recipeCategory":"Frühstück","keywords":"süß,schnell","description":"Fluffig.",
          "recipeYield":4,"prepTime":"PT10M","cookTime":"PT1H5M","totalTime":"PT1H15M",
          "recipeIngredient":["Für den Teig:","200 g Mehl","Saft von 3 Orangen","Salz und Pfeffer"],
-         "recipeInstructions":[{"@type":"HowToStep","text":"Verrühren."},{"@type":"HowToStep","text":"Backen."}],
+         "recipeInstructions":[{"@type":"HowToStep","text":"100 g Zucker verrühren."},{"@type":"HowToStep","text":"Backen."}],
          "url":"https://recipes.example.org/pancakes"}
         """,
     )
@@ -68,6 +70,7 @@ class RecipeDetailTest {
                     onClose = { events += "close" },
                     onEdit = { events += "edit" },
                     onResolve = { events += "resolve" },
+                    onCook = { events += "cook $it" },
                 )
             }
         }
@@ -105,7 +108,8 @@ class RecipeDetailTest {
 
         shows("Pfannkuchen", "Frühstück", "süß · schnell", "Fluffig.")
         shows("Preparation: 10 min", "Cooking: 1 hr 5 min", "Total: 1 hr 15 min")
-        shows("4 servings", "Ingredients", "Für den Teig", "200 g Mehl", "Steps", "1.", "Verrühren.", "2.", "Backen.")
+        shows("4 servings", "Ingredients", "Für den Teig", "200 g Mehl")
+        shows("Steps", "1.", "100 g Zucker verrühren.", "2.", "Backen.")
         shows("Open original recipe")
         absent("not scaled", "not uploaded")
     }
@@ -267,6 +271,32 @@ class RecipeDetailTest {
         waitForEvent("close")
     }
 
+    // cooking-mode 2.2: the way into cooking mode
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun cookStartsCookingModeWithTheServingsShown() {
+        show(synced(complete))
+        shows("4 servings")
+        composeRule.onNodeWithContentDescription("More servings").performClick()
+        shows("5 servings")
+
+        composeRule.onNode(hasClickAction() and hasContentDescription("Cook")).performClick()
+
+        waitForEvent("cook 5")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun cookIsOfferedWithoutServingsInGerman() {
+        show(synced(json("""{"name":"Gartensalat","recipeIngredient":["Salat"]}""")), Locale.GERMAN)
+        shows("Gartensalat")
+
+        composeRule.onNode(hasClickAction() and hasContentDescription("Kochen")).performClick()
+
+        waitForEvent("cook null")
+    }
+
     // 5.2 Scaled servings
 
     @Test
@@ -280,6 +310,8 @@ class RecipeDetailTest {
         composeRule.onNodeWithContentDescription("More servings").performClick()
 
         shows("6 servings", "300 g Mehl", "Saft von 3 Orangen", "Salz und Pfeffer", "Für den Teig")
+        // The measured quantity in a step scales too (cooking-mode, design D3).
+        shows("150 g Zucker verrühren.")
         assertEquals(2, composeRule.onAllNodesWithText("not scaled").fetchSemanticsNodes().size)
 
         composeRule.onNodeWithContentDescription("Fewer servings").performClick()

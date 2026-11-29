@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -26,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
@@ -41,6 +44,7 @@ fun RecipeDetailRoute(
     onClose: () -> Unit,
     onEdit: () -> Unit = {},
     onResolve: () -> Unit = {},
+    onCook: (Int?) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -56,11 +60,12 @@ fun RecipeDetailRoute(
             onDelete = viewModel::delete,
             onServings = viewModel::setServings,
             onOpenSource = { openSource(context, it) },
+            onCook = onCook,
         ),
     )
 }
 
-/** The recipe view: the recipe, its sync state, scaled servings, and edit and delete. */
+/** The recipe view: the recipe, its sync state, scaled servings, edit and delete, and the way into cooking mode. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeDetailScreen(
@@ -92,6 +97,18 @@ fun RecipeDetailScreen(
                     }
                 },
             )
+        },
+        floatingActionButton = {
+            if (shown != null) {
+                val label = stringResource(R.string.detail_cook)
+                ExtendedFloatingActionButton(
+                    onClick = { actions.onCook(shown.servings) },
+                    // Material 3 keeps the text out of the merged semantics; screen readers need the label here.
+                    modifier = Modifier.semantics { contentDescription = label },
+                    icon = { Icon(painterResource(R.drawable.ic_restaurant), contentDescription = null) },
+                    text = { Text(label) },
+                )
+            }
         },
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -3,9 +3,11 @@ package io.github.tycho991.kombu.ui.recipes.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,12 +30,15 @@ import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.ConflictKind
 import io.github.tycho991.kombu.data.recipes.UploadError
+import io.github.tycho991.kombu.ingredientparser.ScaledText
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
+import io.github.tycho991.kombu.ui.recipes.highlighted
 import io.github.tycho991.kombu.ui.recipes.recipeTimeText
 
 private val ContentPadding = 16.dp
 private val SectionSpacing = 16.dp
 private val LineSpacing = 4.dp
+private val FabClearance = 88.dp
 private const val IMAGE_ASPECT_RATIO = 16f / 9f
 
 /** The recipe's fields; a field the recipe does not have is left out without a placeholder. */
@@ -61,7 +66,7 @@ internal fun RecipeContent(state: RecipeDetailUiState.Shown, actions: RecipeDeta
             Times(state)
             state.servings?.let { Servings(it, actions.onServings) }
             if (state.ingredients.isNotEmpty()) Ingredients(state.ingredients)
-            if (values.steps.isNotEmpty()) Steps(values.steps)
+            if (state.steps.isNotEmpty()) Steps(state.steps)
             values.sourceUrl?.let { url ->
                 TextButton(onClick = { actions.onOpenSource(url) }) {
                     Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null)
@@ -69,6 +74,8 @@ internal fun RecipeContent(state: RecipeDetailUiState.Shown, actions: RecipeDeta
                 }
             }
         }
+        // Room below the last line, so that the "Cook" button never covers it.
+        Spacer(Modifier.height(FabClearance))
     }
 }
 
@@ -171,7 +178,7 @@ private fun Ingredients(rows: List<IngredientRow>) {
 }
 
 @Composable
-private fun Steps(steps: List<String>) {
+private fun Steps(steps: List<ScaledText>) {
     Column(verticalArrangement = Arrangement.spacedBy(LineSpacing)) {
         Text(stringResource(R.string.detail_steps), style = MaterialTheme.typography.titleMedium)
         steps.forEachIndexed { index, step ->
@@ -181,7 +188,7 @@ private fun Steps(steps: List<String>) {
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(step, style = MaterialTheme.typography.bodyLarge)
+                Text(highlighted(step), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

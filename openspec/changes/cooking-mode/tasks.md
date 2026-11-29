@@ -27,8 +27,8 @@
 
 ## 2. Recipe view (`app`)
 
-- [ ] 2.1 Show the steps of the recipe view with `StepQuantities.display` at the current factor, with the replaced quantities in bold (design D3, spec "Scaled servings"). Verify with view-model and Compose tests: `200 g Mehl unterrühren` reads `300 g Mehl unterrühren` at 6 of 4 servings, and a step without a measure stays as written.
-- [ ] 2.2 Add `Route.Cooking(localId, servings, step)` and the "Cook" action of the recipe view (design D3, spec "Recipe view", "Cooking mode starts from the recipe view"). Add the strings in English and German. Verify with Compose tests in both languages that the button exists for recipes with and without servings, and that tapping it pushes the cooking entry with the servings shown.
+- [x] 2.1 Show the steps of the recipe view with `StepQuantities.display` at the current factor, with the replaced quantities in bold (design D3, spec "Scaled servings"). Verify with view-model and Compose tests: `200 g Mehl unterrühren` reads `300 g Mehl unterrühren` at 6 of 4 servings, and a step without a measure stays as written.
+- [x] 2.2 Add `Route.Cooking(localId, servings, step)` and the "Cook" action of the recipe view (design D3, spec "Recipe view", "Cooking mode starts from the recipe view"). Add the strings in English and German. Verify with Compose tests in both languages that the button exists for recipes with and without servings, and that tapping it pushes the cooking entry with the servings shown.
 
 ## 3. Cooking mode screen (`app`)
 

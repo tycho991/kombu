@@ -96,7 +96,7 @@ The quantity is displayed with `QuantityStyle.of(unit)` as in ingredient lines, 
 
 - `RecipeDetailUiState.Shown` gets `steps: List<ScaledText>`, computed with the same factor as the ingredients.
 - `RecipeDetailContent` shows the replaced ranges in bold through an `AnnotatedString`.
-- A "Cook" button sits under the servings control, and in the top bar when there is no servings control. It pushes `Route.Cooking(localId, servings)` with the servings currently shown.
+- A "Cook" extended floating action button is always visible while the recipe is shown, also while scrolling. It carries its label as content description, because Material 3 keeps the text out of the merged semantics (task 4.5 of recipe-browse-edit). It pushes `Route.Cooking(localId, servings)` with the servings currently shown. The content ends with room below its last line, so that the button never covers it. The navigation wiring follows with the cooking screen (task 3.2), so that the button never leads to a missing entry.
 
 ### D4 Cooking mode screen
 

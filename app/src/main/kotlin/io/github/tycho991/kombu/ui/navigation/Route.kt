@@ -25,6 +25,13 @@ sealed interface Route : NavKey {
     @Serializable
     data class Conflict(val localId: Long) : Route
 
+    /**
+     * Cooking mode for the recipe with [localId], starting with [servings] (the recipe's own when `null`) on the
+     * overview, or on [step] (from 1) when a timer notification opens it (design D4 of cooking-mode).
+     */
+    @Serializable
+    data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null) : Route
+
     /** The full sync status with "sync now" and "sign in again". */
     @Serializable
     data object SyncStatus : Route

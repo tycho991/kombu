@@ -14,6 +14,8 @@ import io.github.tycho991.kombu.data.recipes.UploadError
 import io.github.tycho991.kombu.ingredientparser.IngredientLine
 import io.github.tycho991.kombu.ingredientparser.IngredientParser
 import io.github.tycho991.kombu.ingredientparser.Rational
+import io.github.tycho991.kombu.ingredientparser.ScaledText
+import io.github.tycho991.kombu.ingredientparser.StepQuantities
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,14 +62,19 @@ sealed interface RecipeDetailUiState {
     /** The recipe no longer exists or was deleted here; the view closes. */
     data object Gone : RecipeDetailUiState
 
-    /** The recipe with the chosen [servings] and its [ingredients] scaled to them. */
-    data class Shown(val recipe: RecipeDetail, val servings: Int?, val ingredients: List<IngredientRow>) :
-        RecipeDetailUiState
+    /** The recipe with the chosen [servings]; its [ingredients] and the quantities in its [steps] scale to them. */
+    data class Shown(
+        val recipe: RecipeDetail,
+        val servings: Int?,
+        val ingredients: List<IngredientRow>,
+        val steps: List<ScaledText> = emptyList(),
+    ) : RecipeDetailUiState
 }
 
 /**
  * The recipe view of the recipe with [localId] (spec recipe-browsing, "Recipe view", "Scaled servings").
- * Scaling is a view: the chosen servings live in [saved] and never change the stored recipe.
+ * Scaling is a view: the chosen servings live in [saved] and never change the stored recipe. Ingredient lines and
+ * the measured quantities in the steps scale by the same factor (design D3 of cooking-mode).
  *
  * @param locale the app language, for scaled quantities.
  */
@@ -99,7 +106,12 @@ class RecipeDetailViewModel(
                         stored.toLong(),
                     )
                 }
-                RecipeDetailUiState.Shown(recipe, servings, rows(recipe.values.ingredients, factor))
+                RecipeDetailUiState.Shown(
+                    recipe = recipe,
+                    servings = servings,
+                    ingredients = rows(recipe.values.ingredients, factor),
+                    steps = recipe.values.steps.map { StepQuantities.display(it, locale, factor) },
+                )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeDetailUiState.Loading)
 

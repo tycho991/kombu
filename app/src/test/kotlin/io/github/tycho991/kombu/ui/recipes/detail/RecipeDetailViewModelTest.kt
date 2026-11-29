@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,5 +127,24 @@ class RecipeDetailViewModelTest {
 
         assertEquals(listOf("½ Limette", "1½ TL Senf", "100 ml Öl", "Salz, Pfeffer"), state.ingredients.map { it.text })
         assertFalse(state.ingredients.any { it.unscaled })
+    }
+
+    @Test
+    fun stepsScaleTheirMeasuredQuantitiesWithTheIngredients() = runTest {
+        val localId =
+            synced(
+                """{"name":"Kuchen","recipeYield":4,"recipeIngredient":["200 g Mehl"],
+            "recipeInstructions":["200 g Mehl unterrühren.","In 4 Stücke schneiden und 20 Minuten backen."]}""",
+            )
+        val view = RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(mapOf("servings" to 6)), Locale.GERMAN)
+
+        val state = view.state.first { it is RecipeDetailUiState.Shown } as RecipeDetailUiState.Shown
+
+        assertEquals(
+            listOf("300 g Mehl unterrühren.", "In 4 Stücke schneiden und 20 Minuten backen."),
+            state.steps.map { it.text },
+        )
+        assertEquals(listOf(0..4), state.steps[0].highlights)
+        assertTrue(state.steps[1].highlights.isEmpty())
     }
 }
