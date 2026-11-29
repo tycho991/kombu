@@ -2,7 +2,7 @@
 
 ## 1. Parser (`recipe-import`)
 
-- [ ] 1.1 Set up `recipe-import` with `api(project(":cookbook-client"))` and the `duration-parser` and `ingredient-parser` dependencies. Add `RecipeImport`, `ImportedRecipe` and `ImportNote` with KDoc, and read cards as in design D1-D3. Verify with JUnit 5 tests on invented German and English cards for every card scenario of the spec:
+- [x] 1.1 Set up `recipe-import` with `api(project(":cookbook-client"))` and the `duration-parser` and `ingredient-parser` dependencies. Add `RecipeImport`, `ImportedRecipe` and `ImportNote` with KDoc, and read cards as in design D1-D3. Verify with JUnit 5 tests on invented German and English cards for every card scenario of the spec:
   - the metadata line with all fields, hours, unreadable values, unknown keys and missing fields;
   - bullets and headings in the ingredient list;
   - `1.` and `1)` steps, continued lines, and timer marks at the end and on their own line;
@@ -10,7 +10,7 @@
   - notes left out with `NOTES_LEFT_OUT`.
 
   No private recipe text goes into the tests.
-- [ ] 1.2 Add the fallback of design D4 and the servings phrases. Verify with tests for:
+- [x] 1.2 Add the fallback of design D4 and the servings phrases. Verify with tests for:
   - the plain-answer scenario;
   - each servings phrase in German and English;
   - `SERVINGS_MISSING`;
