@@ -67,7 +67,7 @@ class CookingScreenTest {
     }
 
     private fun show(localId: Long, locale: Locale = Locale.ENGLISH, servings: Int? = null, step: Int? = null) {
-        val cooking = CookingViewModel(localId, servings, step, app.recipes, SavedStateHandle(), locale)
+        val cooking = CookingViewModel(localId, servings, step, app.recipes, app.timers, SavedStateHandle(), locale)
         composeRule.setContent {
             view = LocalView.current
             KombuTheme { CookingRoute(viewModel = cooking, onClose = { events += "close" }) }

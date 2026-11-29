@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":data"))
     // The recipe view scales ingredient lines (spec recipe-browsing, "Scaled servings").
     implementation(project(":ingredient-parser"))
+    // Cooking mode finds timers in step text (spec cooking-mode, "Timers from step text").
+    implementation(project(":duration-parser"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.core.ktx)

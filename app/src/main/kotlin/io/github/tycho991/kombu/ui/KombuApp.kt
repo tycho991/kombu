@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
 import io.github.tycho991.kombu.ui.login.LoginRoute
 import io.github.tycho991.kombu.ui.login.LoginViewModel
+import io.github.tycho991.kombu.ui.navigation.CookingLink
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictRoute
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictViewModel
@@ -38,13 +40,14 @@ import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
 import io.github.tycho991.kombu.ui.start.StartActions
 import io.github.tycho991.kombu.ui.start.StartScreen
 import io.github.tycho991.kombu.ui.start.StartViewModel
+import kotlinx.coroutines.flow.first
 
 /**
  * The top level of the UI: loading, login, or the signed-in screens, following the account state. Signing out
  * leaves the signed-in part, so its back stack starts again at the recipe list after the next login.
  */
 @Composable
-fun KombuApp(dependencies: KombuDependencies) {
+fun KombuApp(dependencies: KombuDependencies, link: CookingLink? = null, onLinkHandled: () -> Unit = {}) {
     val factory =
         viewModelFactory {
             initializer { MainViewModel(dependencies.accounts, dependencies.status) }
@@ -65,14 +68,32 @@ fun KombuApp(dependencies: KombuDependencies) {
                 onDismissNotice = main::dismissOfflineLogoutNotice,
             )
 
-        is MainUiState.SignedIn -> SignedIn(current, main, dependencies)
+        is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
     }
 }
 
 /** The signed-in screens on a Navigation 3 back stack with the recipe list as its root (design D1). */
 @Composable
-private fun SignedIn(current: MainUiState.SignedIn, main: MainViewModel, dependencies: KombuDependencies) {
+private fun SignedIn(
+    current: MainUiState.SignedIn,
+    main: MainViewModel,
+    dependencies: KombuDependencies,
+    link: CookingLink?,
+    onLinkHandled: () -> Unit,
+) {
     val backStack = rememberNavBackStack(Route.RecipeList)
+    // A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode).
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        val top = backStack.lastOrNull()
+        val alreadyOpen = top is Route.Cooking && top.localId == link.localId
+        val exists = dependencies.recipes.recipe(link.localId).first() != null
+        if (exists && !alreadyOpen) {
+            backStack.add(Route.RecipeDetail(link.localId))
+            backStack.add(Route.Cooking(link.localId, step = link.step))
+        }
+        onLinkHandled()
+    }
     val back: () -> Unit = { backStack.removeLastOrNull() }
     NavDisplay(
         backStack = backStack,
@@ -179,6 +200,7 @@ private fun CookingEntry(key: Route.Cooking, dependencies: KombuDependencies, ba
                     key.servings,
                     key.step,
                     dependencies.recipes,
+                    dependencies.timers,
                     createSavedStateHandle(),
                     locale,
                 )

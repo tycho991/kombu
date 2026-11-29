@@ -240,4 +240,20 @@
     <string name="cooking_no_steps">This recipe has no steps.</string>
     <string name="cooking_step_of">Step %1$d of %2$d</string>
     <string name="cooking_segment">Step %1$d</string>
+    <!-- Cooking timers (design D5 of cooking-mode) -->
+    <string name="timer_channel_running">Running timers</string>
+    <string name="timer_channel_alarm">Timer alarms</string>
+    <string name="timer_running_text">Step %1$d · %2$s</string>
+    <string name="timer_paused_text">Step %1$d · %2$s · paused, %3$s left</string>
+    <string name="timer_ended_title">Time\'s up: %1$s</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_cancel">Cancel</string>
+    <string name="timer_dismiss">Dismiss</string>
+    <string name="timer_extend">+%1$d min</string>
+    <string name="cooking_timer_start">Start timer: %1$s</string>
+    <string name="timer_time_up">Time\'s up</string>
+    <string name="timer_other_recipe_text">%1$s · step %2$d · %3$s</string>
+    <string name="timer_hint_no_notifications">Kombu may not show notifications, so timers ring only while cooking mode is open.</string>
+    <string name="timer_hint_inexact">Exact alarms are off, so timers may ring late.</string>
 </resources>

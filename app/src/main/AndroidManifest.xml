@@ -3,6 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Cooking timers ring outside the app (spec cooking-mode, design D5); asked when the first timer starts. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Exact alarm clocks for timers: granted at install from Android 13, by default on Android 12. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
 
     <application
         android:name=".KombuApplication"
@@ -22,6 +29,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Ends cooking timers and handles the actions of their notifications. -->
+        <receiver
+            android:name=".timers.TimerAlarmReceiver"
+            android:exported="false" />
 
         <!-- WorkManager initialises on demand through KombuApplication (Configuration.Provider). -->
         <provider

@@ -60,7 +60,7 @@
 
 ## 4. Timers (`app`)
 
-- [ ] 4.1 Implement `CookingTimers` (design D5):
+- [x] 4.1 Implement `CookingTimers` (design D5):
   - the timer model and its DataStore with kotlinx.serialization;
   - boot-count filtering;
   - start, pause, resume, extend, cancel and dismiss;
@@ -68,13 +68,13 @@
   - the two notification channels and the ongoing countdown notification.
 
   Declare `POST_NOTIFICATIONS`, `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM` (`maxSdkVersion="32"`). Wire it in `AppContainer`. Verify with Robolectric tests using `ShadowAlarmManager` and `ShadowNotificationManager` for every operation, reloading from storage, dropping timers of another boot, and the fallback.
-- [ ] 4.2 Implement `TimerAlarmReceiver` and the notification actions (dismiss, +1 min, +rest of range, pause, cancel) with `goAsync()`. The alarm notification uses the alarm channel, alarm sound, category `ALARM` and `FLAG_INSISTENT`. Add the strings in English and German. Verify with Robolectric tests that the receiver posts the alarm notification and that each action changes the stored timer, alarm and notification.
-- [ ] 4.3 Add the timer buttons on step pages from `StepDurations` and the bar of running timers on every page, with remaining time, pause, resume, extend, cancel and dismiss (spec "Timers from step text", "Running timers"). Verify with Compose tests in both languages:
+- [x] 4.2 Implement `TimerAlarmReceiver` and the notification actions (dismiss, +1 min, +rest of range, pause, cancel) with `goAsync()`. The alarm notification uses the alarm channel, alarm sound, category `ALARM` and `FLAG_INSISTENT`. Add the strings in English and German. Verify with Robolectric tests that the receiver posts the alarm notification and that each action changes the stored timer, alarm and notification.
+- [x] 4.3 Add the timer buttons on step pages from `StepDurations` and the bar of running timers on every page, with remaining time, pause, resume, extend, cancel and dismiss (spec "Timers from step text", "Running timers"). Verify with Compose tests in both languages:
   - buttons for each spec scenario of "Timers from step text";
   - two running timers;
   - an ended timer with "dismiss" and "+5 min" for a range.
-- [ ] 4.4 Ask for `POST_NOTIFICATIONS` at the first timer start on Android 13 and newer. Without it, play the alarm tone in the foreground when a timer ends and show the hint (spec "Notification permission for timers", design D5). Also show the hint when exact alarms fall back. Verify with Compose and Robolectric tests for granted, refused and the fallback.
-- [ ] 4.5 Open cooking mode at the step from a timer notification: `MainActivity` intent extras in `onCreate` and `onNewIntent`, and the back stack built by `KombuApp` (design D6). Verify with Robolectric tests for:
+- [x] 4.4 Ask for `POST_NOTIFICATIONS` at the first timer start on Android 13 and newer. Without it, play the alarm tone in the foreground when a timer ends and show the hint (spec "Notification permission for timers", design D5). Also show the hint when exact alarms fall back. Verify with Compose and Robolectric tests for granted, refused and the fallback.
+- [x] 4.5 Open cooking mode at the step from a timer notification: `MainActivity` intent extras in `onCreate` and `onNewIntent`, and the back stack built by `KombuApp` (design D6). Verify with Robolectric tests for:
   - a cold start;
   - a new intent while running;
   - the entry already on top;

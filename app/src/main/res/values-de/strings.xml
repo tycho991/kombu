@@ -238,4 +238,20 @@
     <string name="cooking_no_steps">Dieses Rezept hat keine Schritte.</string>
     <string name="cooking_step_of">Schritt %1$d von %2$d</string>
     <string name="cooking_segment">Schritt %1$d</string>
+    <!-- Koch-Timer (Design D5 von cooking-mode) -->
+    <string name="timer_channel_running">Laufende Timer</string>
+    <string name="timer_channel_alarm">Timer-Alarm</string>
+    <string name="timer_running_text">Schritt %1$d · %2$s</string>
+    <string name="timer_paused_text">Schritt %1$d · %2$s · pausiert, noch %3$s</string>
+    <string name="timer_ended_title">Zeit ist um: %1$s</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Weiter</string>
+    <string name="timer_cancel">Abbrechen</string>
+    <string name="timer_dismiss">Ausschalten</string>
+    <string name="timer_extend">+%1$d Min.</string>
+    <string name="cooking_timer_start">Timer starten: %1$s</string>
+    <string name="timer_time_up">Zeit ist um</string>
+    <string name="timer_other_recipe_text">%1$s · Schritt %2$d · %3$s</string>
+    <string name="timer_hint_no_notifications">Kombu darf keine Benachrichtigungen zeigen, darum klingeln Timer nur bei offenem Kochmodus.</string>
+    <string name="timer_hint_inexact">Exakte Alarme sind aus, darum können Timer verspätet klingeln.</string>
 </resources>

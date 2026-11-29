@@ -60,7 +60,7 @@ class CookingViewModelTest {
         saved: SavedStateHandle = SavedStateHandle(),
         servings: Int? = null,
         step: Int? = null,
-    ) = CookingViewModel(localId, servings, step, app.recipes, saved, Locale.GERMAN)
+    ) = CookingViewModel(localId, servings, step, app.recipes, app.timers, saved, Locale.GERMAN)
 
     private suspend fun CookingViewModel.shown(predicate: (CookingUiState.Shown) -> Boolean = { true }) =
         state.first { it is CookingUiState.Shown && predicate(it) } as CookingUiState.Shown

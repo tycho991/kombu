@@ -8,7 +8,11 @@ import io.github.tycho991.kombu.cookbookclient.RecipeFields
 import io.github.tycho991.kombu.cookbookclient.RecipeValues
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RecipeState
+import io.github.tycho991.kombu.durationparser.StepDuration
+import io.github.tycho991.kombu.durationparser.StepDurations
 import io.github.tycho991.kombu.ingredientparser.ScaledText
+import io.github.tycho991.kombu.timers.CookingTimer
+import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.recipes.detail.IngredientRow
 import io.github.tycho991.kombu.ui.recipes.scaledIngredients
 import io.github.tycho991.kombu.ui.recipes.scaledSteps
@@ -21,8 +25,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
+import kotlin.time.Duration
 
 /** The state of cooking mode. */
 sealed interface CookingUiState {
@@ -46,6 +52,8 @@ sealed interface CookingUiState {
         val steps: List<ScaledText>,
         val ticked: Set<Int>,
         val lastStep: Int?,
+        /** The durations found in each step's text, for its timer buttons (spec "Timers from step text"). */
+        val durations: List<List<StepDuration>> = steps.map { emptyList() },
     ) : CookingUiState {
         /** The recipe's name, empty when it has none. */
         val name: String get() = values.name.orEmpty()
@@ -66,6 +74,7 @@ class CookingViewModel(
     startServings: Int?,
     startStep: Int?,
     private val recipes: RecipeRepository,
+    private val timers: CookingTimers,
     private val saved: SavedStateHandle,
     private val locale: Locale,
     computation: CoroutineDispatcher = Dispatchers.IO,
@@ -107,10 +116,48 @@ class CookingViewModel(
                     steps = scaledSteps(values.steps, factor, locale),
                     ticked = ticked.toSet(),
                     lastStep = lastStep,
+                    durations = values.steps.map(StepDurations::find),
                 )
             }
         }.flowOn(computation)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CookingUiState.Loading)
+
+    /** All running, paused and ringing timers, of this and other recipes (spec "Running timers"). */
+    val running: StateFlow<List<CookingTimer>> =
+        timers.timers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    /** Whether timers can ring outside the app (spec "Notification permission for timers"). */
+    val canNotify: Boolean get() = timers.canNotify
+
+    /** Whether timers ring on time; without exact alarms they may ring late (design D5). */
+    val exactAlarms: Boolean get() = timers.exactAlarms
+
+    /** The current time of the timers' clock, for remaining times. */
+    fun now(): Long = timers.clock()
+
+    /** Starts a timer for [duration] of the step [step] (from 1); a range runs for its lower bound. */
+    fun startTimer(step: Int, duration: StepDuration) {
+        val name = (state.value as? CookingUiState.Shown)?.name.orEmpty()
+        viewModelScope.launch {
+            timers.start(localId, name, step, duration.text, duration.min, duration.max?.minus(duration.min))
+        }
+    }
+
+    /** Pauses the timer [id]. */
+    fun pauseTimer(id: String) = timerAction { timers.pause(id) }
+
+    /** Lets the paused timer [id] run on. */
+    fun resumeTimer(id: String) = timerAction { timers.resume(id) }
+
+    /** Adds [by] to the timer [id]. */
+    fun extendTimer(id: String, by: Duration) = timerAction { timers.extend(id, by) }
+
+    /** Stops and removes the timer [id], also a ringing one. */
+    fun cancelTimer(id: String) = timerAction { timers.cancel(id) }
+
+    private fun timerAction(action: suspend () -> Unit) {
+        viewModelScope.launch { action() }
+    }
 
     /** Shows the recipe for [servings], at least one. */
     fun setServings(servings: Int) {

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.durationparser.StepDuration
 import io.github.tycho991.kombu.ingredientparser.ScaledText
 import io.github.tycho991.kombu.ui.recipes.highlighted
 
@@ -44,7 +45,14 @@ private val SwipeDownDistance = 72.dp
 
 /** One step in large type, scrolling on its own; a swipe down at its top returns to the overview (design D4). */
 @Composable
-internal fun CookingStepPage(number: Int, count: Int, step: ScaledText, onSwipeDown: () -> Unit) {
+internal fun CookingStepPage(
+    number: Int,
+    count: Int,
+    step: ScaledText,
+    durations: List<StepDuration>,
+    onStartTimer: (StepDuration) -> Unit,
+    onSwipeDown: () -> Unit,
+) {
     val threshold = with(LocalDensity.current) { SwipeDownDistance.toPx() }
     val swipeDown = remember(onSwipeDown, threshold) { SwipeDownConnection(threshold, onSwipeDown) }
     Column(
@@ -61,6 +69,7 @@ internal fun CookingStepPage(number: Int, count: Int, step: ScaledText, onSwipeD
             color = MaterialTheme.colorScheme.primary,
         )
         Text(highlighted(step), style = MaterialTheme.typography.headlineSmall)
+        if (durations.isNotEmpty()) TimerButtons(durations, onStartTimer)
     }
 }
 

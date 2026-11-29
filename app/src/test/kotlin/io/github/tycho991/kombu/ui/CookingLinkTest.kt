@@ -1,0 +1,154 @@
+package io.github.tycho991.kombu.ui
+
+import android.content.Intent
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import io.github.tycho991.kombu.timers.AndroidTimerSystem
+import io.github.tycho991.kombu.ui.navigation.CookingLink
+import io.github.tycho991.kombu.ui.navigation.cookingLink
+import io.github.tycho991.kombu.ui.theme.KombuTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Task 4.5 of cooking-mode: a timer notification opens cooking mode at its step (design D6). */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-w400dp-h2000dp")
+class CookingLinkTest {
+    @get:Rule(order = 0)
+    val apps = TestAppRule()
+
+    @get:Rule(order = 1)
+    val composeRule = createComposeRule()
+
+    private var link: CookingLink? by mutableStateOf(null)
+    private var handled = 0
+    private var back: OnBackPressedDispatcher? = null
+
+    private val cake = """{"name":"Kuchen","recipeIngredient":["Mehl"],
+        "recipeInstructions":["Mehl sieben.","Eier unterrühren.","Backen."]}"""
+
+    private fun show(): TestApp {
+        val testApp = apps.create(FakeAccountService(signedIn = testCredentials))
+        composeRule.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            KombuTheme {
+                KombuApp(testApp.dependencies, link = link, onLinkHandled = {
+                    handled++
+                    link = null
+                })
+            }
+        }
+        return testApp
+    }
+
+    private fun shows(text: String) {
+        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    /** The recipe view, recognised by its labelled "Cook" button. */
+    private fun showsRecipeView() {
+        composeRule.waitUntil(TIMEOUT) {
+            composeRule.onAllNodes(hasContentDescription("Cook")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(" of 3", substring = true).assertDoesNotExist()
+    }
+
+    private fun pressBack() {
+        composeRule.runOnUiThread { checkNotNull(back).onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    private fun waitForHandled(count: Int) {
+        val deadline = System.currentTimeMillis() + TIMEOUT
+        while (handled < count) {
+            check(System.currentTimeMillis() < deadline) { "The link was not handled" }
+            Thread.sleep(POLL_MILLIS)
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun anIntentCarriesTheLinkOfItsNotification() {
+        val intent = Intent()
+            .putExtra(AndroidTimerSystem.EXTRA_LOCAL_ID, 7L)
+            .putExtra(AndroidTimerSystem.EXTRA_STEP, 2)
+
+        assertEquals(CookingLink(7, 2), intent.cookingLink())
+        assertNull(Intent().cookingLink())
+    }
+
+    @Test
+    fun aColdStartOpensTheStepAboveTheRecipeView() {
+        val testApp = apps.create(FakeAccountService(signedIn = testCredentials))
+        val localId = testApp.insert(cake).localId
+        link = CookingLink(localId, 2)
+        composeRule.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            KombuTheme { KombuApp(testApp.dependencies, link = link, onLinkHandled = { handled++ }) }
+        }
+
+        shows("Step 2 of 3")
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Recipes")
+    }
+
+    @Test
+    fun aNewIntentWhileRunningOpensTheStep() {
+        val testApp = show()
+        shows("Recipes")
+        val localId = testApp.insert(cake).localId
+
+        link = CookingLink(localId, 3)
+
+        shows("Step 3 of 3")
+        waitForHandled(1)
+    }
+
+    @Test
+    fun cookingModeAlreadyOnTopIsNotOpenedTwice() {
+        val testApp = show()
+        val localId = testApp.insert(cake).localId
+        link = CookingLink(localId, 1)
+        shows("Step 1 of 3")
+        waitForHandled(1)
+
+        link = CookingLink(localId, 1)
+        waitForHandled(2)
+
+        pressBack()
+        showsRecipeView()
+    }
+
+    @Test
+    fun aDeletedRecipeOpensNothing() {
+        show()
+        shows("Recipes")
+
+        link = CookingLink(99, 1)
+
+        waitForHandled(1)
+        shows("Recipes")
+        composeRule.onNodeWithText("Step 1", substring = true).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val TIMEOUT = 5_000L
+        const val POLL_MILLIS = 50L
+    }
+}

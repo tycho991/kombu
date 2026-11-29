@@ -11,6 +11,7 @@ import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +43,15 @@ class TestApp(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "browse.preferences_pb") }),
     )
     val sync = FakeSyncControl()
-    val dependencies = KombuDependencies(accounts, recipes, browse, sync, status ?: recipes.status())
+    val timerSystem = FakeTimerSystem()
+    var now = 1_000_000L
+    val timers = CookingTimers(
+        PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "timers.preferences_pb") }),
+        timerSystem,
+        bootCount = { 1 },
+        clock = { now },
+    )
+    val dependencies = KombuDependencies(accounts, recipes, browse, sync, timers, status ?: recipes.status())
 
     /** Stores a synced recipe from [json] and returns it with its local id. */
     fun insert(json: String, state: RecipeState = RecipeState.SYNCED, remoteId: String? = "r${json.hashCode()}") =
