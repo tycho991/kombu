@@ -89,7 +89,7 @@
   - the battery-saver note.
 
   Update the status in the README.
-- [ ] 5.2 Emulator test against the local test Nextcloud with invented recipes (design Test strategy):
+- [x] 5.2 Emulator test against the local test Nextcloud with invented recipes (design Test strategy):
   - screen on past a 15-second timeout;
   - a timer ringing on a locked screen;
   - a timer ringing after `am kill` and the notification opening the step;
@@ -99,5 +99,13 @@
   - German and English.
 
   Record the result without server details.
+
+  Result (2026-11-29, Android 16 emulator, debug build of `9e0c23b` plus a local trust anchor for the test certificate, local Nextcloud 31 with Cookbook 0.11.12, an invented recipe with 1-minute timers):
+  - the first timer asked for the notification permission; after "Don't allow" the hint showed, and the ended timer rang in the app with an alarm-usage player until "Dismiss" stopped it;
+  - with a 15-second screen timeout, cooking mode held the screen (`mHoldScreenWindow` was Kombu's window after 25 s) and released it once left;
+  - with the permission granted, a timer counted down in a silent notification, ended on a locked, sleeping screen with an exact `RTC_WAKEUP` alarm clock, and rang through an `INSISTENT` notification on the alarm channel until dismissed from it;
+  - after `am kill` the alarm restarted the process and rang on time, and tapping the notification opened cooking mode at step 2 above the recipe view;
+  - landscape in English and the largest font size (2.0) stayed readable, with timer buttons wrapping.
+
 - [ ] 5.3 Push and confirm that CI is green. Verify that `openspec validate cooking-mode --strict` passes.
 - [ ] 5.4 Phone test by the user: cook one real recipe in cooking mode with a timer and a locked phone.
