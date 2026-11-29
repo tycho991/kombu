@@ -1,0 +1,164 @@
+package io.github.tycho991.kombu.testcaldavserver
+
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.io.IOException
+
+/** Task 2.1 of caldav-client: the fake server answers like Nextcloud's CalDAV where Kombu depends on it. */
+class FakeCalDavServerTest {
+    private val server = FakeCalDavServer()
+    private val web = MockWebServer()
+    private val http = OkHttpClient()
+
+    @BeforeEach
+    fun start() {
+        web.dispatcher = server
+        web.start()
+    }
+
+    @AfterEach
+    fun stop() {
+        web.close()
+    }
+
+    private data class Answer(val code: Int, val body: String, val etag: String?)
+
+    private fun call(method: String, path: String, body: String? = null, vararg headers: Pair<String, String>): Answer {
+        val request = Request.Builder()
+            .url(web.url(path))
+            .method(method, body?.toRequestBody())
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .build()
+        return http.newCall(request).execute().use { Answer(it.code, it.body.string(), it.header("ETag")) }
+    }
+
+    private val task =
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:1\r\nSUMMARY:Milch\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+
+    @Test
+    fun `discovery leads from the root to the principal, the home and its collections`() {
+        val list = server.addCollection("Einkauf")
+        server.addCollection("Termine", components = setOf(FakeCalDavServer.VEVENT), writable = false, color = null)
+
+        assertTrue(call("PROPFIND", FakeCalDavServer.ROOT).body.contains(FakeCalDavServer.PRINCIPAL))
+        assertTrue(call("PROPFIND", FakeCalDavServer.PRINCIPAL).body.contains("calendar-home-set"))
+        val home = call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1")
+
+        assertEquals(207, home.code)
+        assertTrue(home.body.contains(list))
+        assertTrue(home.body.contains("""<cal:comp name="VTODO"/>"""))
+        assertTrue(home.body.contains("Termine"))
+        assertTrue(home.body.contains("<d:write/>"))
+        assertFalse(call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "0").body.contains(list))
+        assertEquals(404, call("PROPFIND", "/elsewhere/").code)
+    }
+
+    @Test
+    fun `objects are listed with etags and fetched with their data`() {
+        val list = server.addCollection("Einkauf")
+        val etag = server.putObject(list, "a.ics", task)
+        server.putObject(list, "b.ics", task.replace("Milch", "Brot & <Butter>"))
+
+        val query = call("REPORT", list, "<cal:calendar-query/>", "Depth" to "1")
+        val multiget = call(
+            "REPORT",
+            list,
+            "<cal:calendar-multiget><d:href>${list}b.ics</d:href><d:href>${list}x.ics</d:href></cal:calendar-multiget>",
+        )
+
+        assertTrue(query.body.contains("${list}a.ics") && query.body.contains(etag))
+        assertFalse(query.body.contains("calendar-data"))
+        assertTrue(multiget.body.contains("Brot &amp; &lt;Butter&gt;"))
+        assertTrue(multiget.body.contains("404 Not Found"))
+        assertEquals(404, call("REPORT", "${FakeCalDavServer.HOME}missing/", "").code)
+        assertEquals(
+            etag,
+            Regex("<d:getetag>([^<]+)</d:getetag>").find(call("PROPFIND", "${list}a.ics").body)?.groupValues?.get(1),
+        )
+        assertEquals(404, call("PROPFIND", "${list}x.ics").code)
+    }
+
+    @Test
+    fun `writes are guarded by their etag like sabre dav`() {
+        val list = server.addCollection("Einkauf")
+
+        val created = call("PUT", "${list}a.ics", task, "If-None-Match" to "*")
+        assertEquals(201, created.code)
+        assertEquals(412, call("PUT", "${list}a.ics", task, "If-None-Match" to "*").code)
+        assertEquals(412, call("PUT", "${list}a.ics", task, "If-Match" to "\"old\"").code)
+        val updated = call("PUT", "${list}a.ics", task, "If-Match" to checkNotNull(created.etag))
+        assertEquals(204, updated.code)
+        assertNotEquals(created.etag, updated.etag)
+        assertEquals(412, call("PUT", "${list}gone.ics", task, "If-Match" to "\"any\"").code)
+
+        assertEquals(412, call("DELETE", "${list}a.ics", null, "If-Match" to checkNotNull(created.etag)).code)
+        assertEquals(204, call("DELETE", "${list}a.ics", null, "If-Match" to checkNotNull(updated.etag)).code)
+        assertEquals(404, call("DELETE", "${list}a.ics").code)
+        assertEquals(2, server.puts.size)
+    }
+
+    @Test
+    fun `read-only collections refuse writes and unknown places fail`() {
+        val shared = server.addCollection("Geteilt", writable = false)
+        server.putObject(shared, "a.ics", task)
+
+        assertEquals(403, call("PUT", "${shared}b.ics", task).code)
+        assertEquals(403, call("DELETE", "${shared}a.ics").code)
+        assertEquals(409, call("PUT", "${FakeCalDavServer.HOME}nowhere/a.ics", task).code)
+        assertEquals(404, call("DELETE", "${FakeCalDavServer.HOME}nowhere/a.ics").code)
+        assertEquals(405, call("POST", shared, "x").code)
+    }
+
+    @Test
+    fun `mkcalendar creates a collection with the given name and components`() {
+        val path = "${FakeCalDavServer.HOME}neu/"
+        val body = """<cal:mkcalendar><d:set><d:prop><d:displayname>Einkauf</d:displayname>""" +
+            """<cal:supported-calendar-component-set><cal:comp name="VTODO"/>""" +
+            """</cal:supported-calendar-component-set>""" +
+            """</d:prop></d:set></cal:mkcalendar>"""
+
+        assertEquals(201, call("MKCALENDAR", path, body).code)
+        assertEquals("Einkauf", server.stored.getValue(path).name)
+        assertEquals(setOf("VTODO"), server.stored.getValue(path).components)
+        assertEquals(405, call("MKCALENDAR", path, body).code)
+        assertEquals(405, call("MKCALENDAR", "/elsewhere/", body).code)
+        assertEquals(201, call("MKCALENDAR", "${FakeCalDavServer.HOME}leer", "").code)
+        assertEquals(setOf("VEVENT", "VTODO"), server.stored.getValue("${FakeCalDavServer.HOME}leer/").components)
+    }
+
+    @Test
+    fun `changes by another client move the etag and the ctag`() {
+        val list = server.addCollection("Einkauf")
+        val first = server.putObject(list, "a.ics", task)
+        val tag = server.stored.getValue(list).tag
+
+        val second = server.putObject(list, "a.ics", task)
+        server.removeObject(list, "a.ics")
+
+        assertNotEquals(first, second)
+        assertEquals(tag + 2, server.stored.getValue(list).tag)
+        assertTrue(server.stored.getValue(list).objects.isEmpty())
+    }
+
+    @Test
+    fun `failures are injected until healed`() {
+        server.fail(401) { it.method == "PROPFIND" }
+        assertEquals(401, call("PROPFIND", FakeCalDavServer.ROOT).code)
+        server.drop()
+        assertThrows(IOException::class.java) { call("REPORT", FakeCalDavServer.HOME, "") }
+        server.heal()
+
+        assertEquals(207, call("PROPFIND", FakeCalDavServer.ROOT).code)
+        assertTrue(server.log.first().startsWith("PROPFIND"))
+    }
+}

@@ -72,10 +72,12 @@ Calls return `NextcloudResult<T>`:
 | `createTaskList(credentials, name): TaskList` | MKCALENDAR in the home, at a path from a random UUID, with `displayname` and a component set of `VTODO` only |
 | `taskEntries(credentials, list): List<TaskEntry>` | `href` and `etag` of every task, by a `calendar-query` REPORT with a VTODO filter that asks for `getetag` only |
 | `fetchTasks(credentials, list, hrefs): List<TaskResource>` | `href`, `etag` and the iCalendar text, by `calendar-multiget` in batches of at most 50 |
-| `putTask(credentials, list, href, ics, expected: Expected): WriteResult` | PUT; `Expected.New` sends `If-None-Match: *`, and `Expected.Version(etag)` sends `If-Match` |
+| `putTask(credentials, href, ics, expected: Expected): WriteResult` | PUT; `Expected.New` sends `If-None-Match: *`, and `Expected.Version(etag)` sends `If-Match` |
 | `deleteTask(credentials, href, etag): WriteResult` | DELETE with `If-Match` |
 
-`TaskList` holds `href`, `name`, `color`, `ctag`, `syncToken` and `writable`. `WriteResult` is `Written(etag)`, `Conflict` (412) or `Gone` (404, or 410 on delete). A PUT answered without an ETag yields `Written(null)`, and the next listing supplies it.
+`TaskList` holds `href`, `name`, `color`, `ctag`, `syncToken` and `writable`, and `taskHref(uid)` gives the address of a new task in the list. `WriteResult` is `Written(etag)`, `Conflict` or `Gone`. A PUT answered without an ETag yields `Written(null)`, and the next listing supplies it.
+
+Nextcloud's sabre/dav checks preconditions before the method, so a PUT or DELETE with `If-Match` on a task that no longer exists also answers `412`, not `404`. After a `412` the client therefore asks for the task's ETag (PROPFIND depth 0): `404` means `Gone`, anything else `Conflict`. A plain `404` or `410` also means `Gone`. A `403`, a write into a read-only list, is a failure with `ServerError(403)`.
 
 dav4jvm and Ktor exceptions map to `NextcloudError`:
 
@@ -84,11 +86,11 @@ dav4jvm and Ktor exceptions map to `NextcloudError`:
 - 503 maps to `Maintenance`;
 - other HTTP failures map to `ServerError(code)`.
 
-`TlsException` and certificate failures map as in `NextcloudHttp`.
+`TlsException` and certificate failures map as in `NextcloudHttp`, whose `IOException.toNextcloudError()` becomes public for this.
 
 ### D3 `VTodo`
 
-`VTodo.parse(ics: String): VTodo?` parses with ical4j's `CalendarBuilder`. It returns `null` for text that is not iCalendar or holds no VTODO. When an object holds several VTODOs, for example recurrence overrides, the first is the master, and the others are kept and written back untouched.
+`VTodo.parse(ics: String): VTodo?` parses with ical4j's `CalendarBuilder`. It returns `null` for text that is not iCalendar or holds no VTODO. When an object holds several VTODOs, for example recurrence overrides, the master is the one without `RECURRENCE-ID` (or the first, if all have one), and the others are kept and written back untouched.
 
 Accessors read and replace single properties:
 
@@ -101,7 +103,7 @@ Accessors read and replace single properties:
 
 `VTodo.new(uid, summary)` creates the calendar with `PRODID:-//Kombu//Kombu//EN`, `VERSION:2.0` and the VTODO with `DTSTAMP` and `CREATED`.
 
-Setting a value replaces only that property. A change also sets `LAST-MODIFIED` and `DTSTAMP` and raises `SEQUENCE` when present, as RFC 5545 asks. `toIcs()` writes through ical4j's `CalendarOutputter` without validation, because servers and other apps produce valid but unusual content, and Kombu must not refuse to write it back.
+Setting a value replaces only that property. A change also sets `LAST-MODIFIED` and `DTSTAMP` and raises `SEQUENCE` when present, as RFC 5545 asks. `toIcs()` writes through ical4j's `CalendarOutputter` without validation, because servers and other apps produce valid but unusual content, and Kombu must not refuse to write it back. ical4j writes some values in their canonical form, which means the same under RFC 5545: the parts of a recurrence rule in a fixed order, and quotes only around parameter values that need them. Everything else is written as read.
 
 A completed task gets `STATUS:COMPLETED`, `COMPLETED` and `PERCENT-COMPLETE:100`, which Nextcloud Tasks and Tasks.org both read. Reopening removes `COMPLETED`, sets `NEEDS-ACTION` and `PERCENT-COMPLETE:0`.
 
@@ -115,7 +117,7 @@ A completed task gets `STATUS:COMPLETED`, `COMPLETED` and `PERCENT-COMPLETE:100`
 
 It answers the requests of D2 with Nextcloud's response shapes:
 
-- `If-Match` and `If-None-Match` checks with 412;
+- `If-Match` and `If-None-Match` checks with 412, also for an `If-Match` on a missing object, as sabre/dav does;
 - 404 for missing objects;
 - 403 for a PUT into a read-only collection.
 

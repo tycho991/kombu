@@ -37,11 +37,14 @@ public suspend fun <T> OkHttpClient.fetch(
 }
 
 /**
+ * The error for a failed connection: [NextcloudError.CertificateRejected] for a TLS failure, otherwise
+ * [NextcloudError.Unreachable]. Other clients of Nextcloud, such as CalDAV, map their I/O failures with it.
+ *
  * A TLS failure counts even when it is only the cause or a suppressed exception: OkHttp tries every address of a
  * host and throws the failure of one route with the others attached, for example a refused IPv6 connection with
  * the certificate error of the IPv4 route.
  */
-internal fun IOException.toNextcloudError(): NextcloudError =
+public fun IOException.toNextcloudError(): NextcloudError =
     if (related().any { it is SSLHandshakeException || it is SSLPeerUnverifiedException }) {
         NextcloudError.CertificateRejected
     } else {
