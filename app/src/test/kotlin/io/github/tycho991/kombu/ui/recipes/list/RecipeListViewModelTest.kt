@@ -6,35 +6,32 @@ import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.data.recipes.SyncStatus
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 
 /** Task 4.2: the sort order is kept for a new list, and search and filters survive in the saved state. */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class RecipeListViewModelTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private lateinit var app: TestApp
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         app = TestApp(status = MutableStateFlow(SyncStatus(lastSuccessAt = 1_000L)))
         listOf(
             "Chana Masala" to "2024-01-01",
@@ -48,16 +45,17 @@ class RecipeListViewModelTest {
     @After
     fun tearDown() {
         app.close()
-        Dispatchers.resetMain()
     }
 
-    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) = RecipeListViewModel(
-        app.recipes,
-        app.browse,
-        app.dependencies.status,
-        MutableStateFlow(false),
-        saved,
-        Locale.ENGLISH,
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) = main.track(
+        RecipeListViewModel(
+            app.recipes,
+            app.browse,
+            app.dependencies.status,
+            MutableStateFlow(false),
+            saved,
+            Locale.ENGLISH,
+        ),
     )
 
     @Test

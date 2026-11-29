@@ -19,13 +19,8 @@ import io.github.tycho991.kombu.ui.recipes.editor.EditorDialog
 import io.github.tycho991.kombu.ui.recipes.editor.EditorForm
 import io.github.tycho991.kombu.ui.recipes.editor.EditorUiState
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
@@ -36,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,10 +42,11 @@ import java.util.Locale
  * repository, sync engine and Cookbook client against a Cookbook in memory, driven by the editor, recipe view and
  * conflict view models. Offline phases are modelled by not syncing; a sync is one explicit [sync] call.
  */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ConflictEndToEndTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private val server = FakeCookbookServer()
     private val web = MockWebServer()
     private lateinit var app: TestApp
@@ -57,7 +54,6 @@ class ConflictEndToEndTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         web.dispatcher = server
         web.start()
         app = TestApp()
@@ -69,7 +65,6 @@ class ConflictEndToEndTest {
     fun tearDown() {
         app.close()
         web.close()
-        Dispatchers.resetMain()
     }
 
     private suspend fun sync() = assertEquals(SyncResult.Success, engine.run())
@@ -82,7 +77,9 @@ class ConflictEndToEndTest {
 
     private fun serverRecipe(id: String): JsonObject = server.stored.getValue(id)
 
-    private fun editor(localId: Long?) = RecipeEditorViewModel(localId, app.recipes, SavedStateHandle(), Locale.ENGLISH)
+    private fun editor(localId: Long?) = main.track(
+        RecipeEditorViewModel(localId, app.recipes, SavedStateHandle(), Locale.ENGLISH),
+    )
 
     /** Opens the editor, applies [change] and waits until the state shows it. */
     private suspend fun RecipeEditorViewModel.open(change: (EditorForm) -> EditorForm): RecipeEditorViewModel {
@@ -124,7 +121,7 @@ class ConflictEndToEndTest {
     }
 
     private suspend fun resolve(localId: Long, resolution: Resolution) {
-        val view = ConflictViewModel(localId, app.recipes)
+        val view = main.track(ConflictViewModel(localId, app.recipes))
         val shown = view.state.first { it is ConflictUiState.Shown } as ConflictUiState.Shown
         assertEquals(listOf("NAME", "DESCRIPTION"), shown.fields.map { it.name })
         view.choose(resolution)
@@ -220,7 +217,7 @@ class ConflictEndToEndTest {
         assertEquals("""["500 g flour"]""", rye.value["recipeIngredient"].toString())
         assertEquals(RecipeState.SYNCED, app.recipes.recipe(refused.localId).first()?.state)
 
-        val detail = RecipeDetailViewModel(refused.localId, app.recipes, SavedStateHandle(), Locale.ENGLISH)
+        val detail = main.track(RecipeDetailViewModel(refused.localId, app.recipes, SavedStateHandle(), Locale.ENGLISH))
         detail.state.first { it is RecipeDetailUiState.Shown }
         detail.delete()
         detail.state.first { it is RecipeDetailUiState.Gone }

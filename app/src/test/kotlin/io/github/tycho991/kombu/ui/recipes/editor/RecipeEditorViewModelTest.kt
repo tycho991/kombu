@@ -7,14 +7,10 @@ import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.UploadError
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,16 +20,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 
 /** Tasks 6.2-6.4: saving only edited fields, validation, unsaved changes, and syncs during editing. */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class RecipeEditorViewModelTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private lateinit var app: TestApp
 
     /** Fields Kombu does not show or write itself: a source URL, nutrition and HowToStep steps. */
@@ -49,14 +47,12 @@ class RecipeEditorViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         app = TestApp()
     }
 
     @After
     fun tearDown() {
         app.close()
-        Dispatchers.resetMain()
     }
 
     private fun json(text: String) = RemoteRecipe(Json.parseToJsonElement(text) as JsonObject)
@@ -67,7 +63,7 @@ class RecipeEditorViewModelTest {
         insert(LocalRecipe(remoteId = remoteId, base = recipe, state = RecipeState.SYNCED))
 
     private fun editor(localId: Long?, saved: SavedStateHandle = SavedStateHandle()) =
-        RecipeEditorViewModel(localId, app.recipes, saved, Locale.ENGLISH)
+        main.track(RecipeEditorViewModel(localId, app.recipes, saved, Locale.ENGLISH))
 
     private suspend fun RecipeEditorViewModel.loaded(): EditorUiState = state.first { !it.loading }
 

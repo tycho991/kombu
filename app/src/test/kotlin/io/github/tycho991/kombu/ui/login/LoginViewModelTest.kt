@@ -6,41 +6,27 @@ import io.github.tycho991.kombu.nextcloudauth.LoginSession
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
 import io.github.tycho991.kombu.ui.FakeAccountService
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.testCredentials
 import io.github.tycho991.kombu.ui.testSession
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private val accounts = FakeAccountService()
     private val savedState = SavedStateHandle()
 
-    @Before
-    fun setMain() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After
-    fun resetMain() {
-        Dispatchers.resetMain()
-    }
-
-    private fun viewModel() = LoginViewModel(accounts, savedState)
+    private fun viewModel() = main.track(LoginViewModel(accounts, savedState))
 
     @Test
     fun showsAnAddressError() {
@@ -159,7 +145,7 @@ class LoginViewModelTest {
         first.onAddressChange("cloud.example.com")
         first.signIn()
 
-        val restored = LoginViewModel(accounts, savedState)
+        val restored = main.track(LoginViewModel(accounts, savedState))
 
         assertEquals(LoginStep.WAITING_FOR_APPROVAL, restored.state.value.step)
         assertEquals("cloud.example.com", restored.state.value.address)
@@ -209,11 +195,13 @@ class LoginViewModelTest {
 
     @Test
     fun signingInAgainStartsWithTheServerAndReplacesTheCredentials() = runTest {
-        val viewModel = LoginViewModel(
-            accounts,
-            savedState,
-            signInAgain = true,
-            initialAddress = "https://cloud.example.com",
+        val viewModel = main.track(
+            LoginViewModel(
+                accounts,
+                savedState,
+                signInAgain = true,
+                initialAddress = "https://cloud.example.com",
+            ),
         )
         assertEquals("https://cloud.example.com", viewModel.state.value.address)
 
@@ -227,7 +215,9 @@ class LoginViewModelTest {
 
     @Test
     fun signingInAgainWithAnotherAccountShowsTheReason() {
-        val viewModel = LoginViewModel(accounts, savedState, signInAgain = true, initialAddress = "cloud.example.com")
+        val viewModel = main.track(
+            LoginViewModel(accounts, savedState, signInAgain = true, initialAddress = "cloud.example.com"),
+        )
 
         viewModel.signIn()
         accounts.completion.complete(NextcloudResult.Failure(NextcloudError.DifferentAccount))
@@ -238,7 +228,9 @@ class LoginViewModelTest {
 
     @Test
     fun cancellingTheNewLoginStoresNothing() {
-        val viewModel = LoginViewModel(accounts, savedState, signInAgain = true, initialAddress = "cloud.example.com")
+        val viewModel = main.track(
+            LoginViewModel(accounts, savedState, signInAgain = true, initialAddress = "cloud.example.com"),
+        )
         viewModel.signIn()
 
         viewModel.cancel()

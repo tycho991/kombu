@@ -4,14 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeState
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
@@ -20,16 +16,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 
 /** Task 5.2: scaling is a view that never changes the stored recipe. */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class RecipeDetailViewModelTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private lateinit var app: TestApp
 
     private val complete = """{"name":"Pfannkuchen","recipeYield":"4 Portionen",
@@ -37,14 +35,12 @@ class RecipeDetailViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         app = TestApp()
     }
 
     @After
     fun tearDown() {
         app.close()
-        Dispatchers.resetMain()
     }
 
     private suspend fun synced(text: String): Long = app.store.insert(
@@ -56,7 +52,7 @@ class RecipeDetailViewModelTest {
     ).localId
 
     private fun viewModel(localId: Long, saved: SavedStateHandle = SavedStateHandle()) =
-        RecipeDetailViewModel(localId, app.recipes, saved, Locale.ENGLISH)
+        main.track(RecipeDetailViewModel(localId, app.recipes, saved, Locale.ENGLISH))
 
     @Test
     fun scalingNeitherChangesTheRecipeNorSurvivesANewView() = runTest {
@@ -107,7 +103,9 @@ class RecipeDetailViewModelTest {
                 """{"name":"Zwiebelsuppe","recipeYield":2,
             "recipeIngredient":["1 Zwiebel","1/2 TL Salz","0,5 l Milch","200 g Mehl"]}""",
             )
-        val view = RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(mapOf("servings" to 3)), Locale.GERMAN)
+        val view = main.track(
+            RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(mapOf("servings" to 3)), Locale.GERMAN),
+        )
 
         val state = view.state.first { it is RecipeDetailUiState.Shown } as RecipeDetailUiState.Shown
 
@@ -121,7 +119,7 @@ class RecipeDetailViewModelTest {
                 """{"name":"Club Sandwich","recipeYield":2,
             "recipeIngredient":["1/2 Limette","1 1/2 TL Senf","100 ml Öl","Salz, Pfeffer"]}""",
             )
-        val view = RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(), Locale.GERMAN)
+        val view = main.track(RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(), Locale.GERMAN))
 
         val state = view.state.first { it is RecipeDetailUiState.Shown } as RecipeDetailUiState.Shown
 
@@ -136,7 +134,9 @@ class RecipeDetailViewModelTest {
                 """{"name":"Kuchen","recipeYield":4,"recipeIngredient":["200 g Mehl"],
             "recipeInstructions":["200 g Mehl unterrühren.","In 4 Stücke schneiden und 20 Minuten backen."]}""",
             )
-        val view = RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(mapOf("servings" to 6)), Locale.GERMAN)
+        val view = main.track(
+            RecipeDetailViewModel(localId, app.recipes, SavedStateHandle(mapOf("servings" to 6)), Locale.GERMAN),
+        )
 
         val state = view.state.first { it is RecipeDetailUiState.Shown } as RecipeDetailUiState.Shown
 

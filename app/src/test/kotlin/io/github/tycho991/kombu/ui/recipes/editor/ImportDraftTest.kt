@@ -6,32 +6,30 @@ import io.github.tycho991.kombu.cookbookclient.RecipeFields
 import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.recipeimport.ImportNote
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.appLink
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 
 /** Tasks 2.1 and 2.2 of recipe-share-import: shared text becomes a link and a draft in the editor. */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ImportDraftTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private lateinit var app: TestApp
 
     /** An invented card shaped like the household's assistant cards. */
@@ -53,18 +51,16 @@ class ImportDraftTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         app = TestApp()
     }
 
     @After
     fun tearDown() {
         app.close()
-        Dispatchers.resetMain()
     }
 
     private fun editor(saved: SavedStateHandle = SavedStateHandle(), text: String? = card) =
-        RecipeEditorViewModel(null, app.recipes, saved, Locale.GERMAN, text)
+        main.track(RecipeEditorViewModel(null, app.recipes, saved, Locale.GERMAN, text))
 
     private suspend fun RecipeEditorViewModel.loaded(): EditorUiState = state.first { !it.loading }
 

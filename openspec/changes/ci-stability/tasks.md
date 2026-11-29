@@ -6,8 +6,8 @@
 
 ## 2. View-model tests clean up
 
-- [ ] 2.1 Add `MainDispatcherRule` to `app/src/test` (design D2) with a test of its own: a tracked view model's scope is cancelled when the test finishes, and `Dispatchers.Main` is reset afterwards.
-- [ ] 2.2 Use the rule in the ten view-model test classes instead of their own `setMain` and `resetMain`, and track every view model they create. Verify that all `app` tests pass.
+- [x] 2.1 Add `MainDispatcherRule` to `app/src/test` (design D2) with a test of its own: a tracked view model's scope is cancelled when the test finishes, and `Dispatchers.Main` is reset afterwards.
+- [x] 2.2 Use the rule in the ten view-model test classes instead of their own `setMain` and `resetMain`, and track every view model they create. Verify that all `app` tests pass.
 
 ## 3. Verification
 

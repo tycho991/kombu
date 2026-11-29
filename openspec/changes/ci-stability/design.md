@@ -47,7 +47,7 @@ The rule is a `TestWatcher` in `app/src/test`:
 - `track(viewModel)` registers a view model and returns it;
 - `finished` cancels the `viewModelScope` of every tracked view model, then resets `Dispatchers.Main`.
 
-The ten classes use the rule with `@get:Rule(order = 0)` instead of their own `setMain` and `resetMain`, and wrap the view models they create in `track`. The rule's `order = 0` makes it finish last, so the view models stop before a class's `@After` closes the test app's database. JUnit runs `@After` inside the rules.
+The ten classes use the rule with `@get:Rule(order = 0)` instead of their own `setMain` and `resetMain`, and wrap the view models they create in `track`. JUnit runs `@Before` and `@After` inside the rules, so the rule finishes after a class's `@After`. The view models therefore stop after the test app is closed, but before `Dispatchers.Main` is reset, so no work of one test reaches the next one's `setMain`. A view model's flow that touches the closed database in between fails on its own background thread, as before this change, and is then cancelled.
 
 ## Risks / Trade-offs
 

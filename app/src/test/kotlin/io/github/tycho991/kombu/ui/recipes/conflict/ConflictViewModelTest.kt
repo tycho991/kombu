@@ -6,14 +6,10 @@ import io.github.tycho991.kombu.data.recipes.ConflictKind
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.Resolution
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
@@ -21,15 +17,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /** Task 7.2: every choice of every conflict kind, mapped as design D6 says, and a conflict changed meanwhile. */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ConflictViewModelTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private lateinit var app: TestApp
 
     private val base = json("""{"name":"Soup","description":"Old","nutrition":{"calories":"1"}}""")
@@ -38,14 +36,12 @@ class ConflictViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         app = TestApp()
     }
 
     @After
     fun tearDown() {
         app.close()
-        Dispatchers.resetMain()
     }
 
     private fun json(text: String) = RemoteRecipe(Json.parseToJsonElement(text) as JsonObject)
@@ -66,7 +62,7 @@ class ConflictViewModelTest {
     /** Chooses and confirms [resolution], then returns the stored row, or `null` when it was removed. */
     private suspend fun resolve(kind: ConflictKind, resolution: Resolution): LocalRecipe? {
         val row = conflict(kind)
-        val view = ConflictViewModel(row.localId, app.recipes)
+        val view = main.track(ConflictViewModel(row.localId, app.recipes))
         view.shown()
         view.choose(resolution)
         val asked = view.state.first { (it as? ConflictUiState.Shown)?.pending != null } as ConflictUiState.Shown
@@ -81,7 +77,7 @@ class ConflictViewModelTest {
     fun showsTheDifferingFieldsOfBothVersions() = runTest {
         val row = conflict(ConflictKind.BOTH_CHANGED)
 
-        val shown = ConflictViewModel(row.localId, app.recipes).shown()
+        val shown = main.track(ConflictViewModel(row.localId, app.recipes)).shown()
 
         assertEquals(listOf(RecipeField.NAME, RecipeField.DESCRIPTION), shown.fields)
         assertEquals(1, shown.otherFields)
@@ -140,7 +136,7 @@ class ConflictViewModelTest {
     @Test
     fun cancellingAChoiceAppliesNothing() = runTest {
         val row = conflict(ConflictKind.BOTH_CHANGED)
-        val view = ConflictViewModel(row.localId, app.recipes)
+        val view = main.track(ConflictViewModel(row.localId, app.recipes))
         view.shown()
 
         view.choose(Resolution.TAKE_SERVER)
@@ -155,7 +151,7 @@ class ConflictViewModelTest {
     @Test
     fun aConflictChangedMeanwhileIsShownAgainInsteadOfApplied() = runTest {
         val row = conflict(ConflictKind.BOTH_CHANGED)
-        val view = ConflictViewModel(row.localId, app.recipes)
+        val view = main.track(ConflictViewModel(row.localId, app.recipes))
         view.shown()
         view.choose(Resolution.KEEP_MINE)
 
@@ -178,7 +174,7 @@ class ConflictViewModelTest {
 
         assertEquals(
             ConflictUiState.Resolved,
-            ConflictViewModel(row.localId, app.recipes).state.first { it !is ConflictUiState.Loading },
+            main.track(ConflictViewModel(row.localId, app.recipes)).state.first { it !is ConflictUiState.Loading },
         )
     }
 }

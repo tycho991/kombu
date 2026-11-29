@@ -4,14 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeState
+import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
@@ -19,16 +15,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 
 /** Task 3.1 of cooking-mode: spec "Cooking mode starts from the recipe view", "Ticking off ingredients". */
-// Dispatchers.setMain and UnconfinedTestDispatcher are the standard way to test viewModelScope.
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class CookingViewModelTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
     private lateinit var app: TestApp
 
     private val cake = """{"name":"Kuchen","recipeYield":4,
@@ -37,14 +35,12 @@ class CookingViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         app = TestApp()
     }
 
     @After
     fun tearDown() {
         app.close()
-        Dispatchers.resetMain()
     }
 
     private suspend fun synced(text: String): Long = app.store.insert(
@@ -60,7 +56,7 @@ class CookingViewModelTest {
         saved: SavedStateHandle = SavedStateHandle(),
         servings: Int? = null,
         step: Int? = null,
-    ) = CookingViewModel(localId, servings, step, app.recipes, app.timers, saved, Locale.GERMAN)
+    ) = main.track(CookingViewModel(localId, servings, step, app.recipes, app.timers, saved, Locale.GERMAN))
 
     private suspend fun CookingViewModel.shown(predicate: (CookingUiState.Shown) -> Boolean = { true }) =
         state.first { it is CookingUiState.Shown && predicate(it) } as CookingUiState.Shown
