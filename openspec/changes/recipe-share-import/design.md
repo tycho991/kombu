@@ -103,6 +103,7 @@ The fallback is deliberately small, because the household shares only cards (pro
 
 - **Manifest:** `MainActivity` gets an intent filter for `android.intent.action.SEND` with `text/plain`. It stays the single activity and is already exported.
 - **App link:** `CookingLink` becomes a sealed `AppLink` with `Cooking(localId, step)` and `Import(text)`. `MainActivity` reads `Intent.EXTRA_TEXT` for a send intent, in `onCreate` on a first start and in `onNewIntent`. A blank text is ignored. The text is cut at 20,000 characters to keep the back stack's saved state small; a recipe card is about 3,000.
+- **Single instance:** `MainActivity` uses `launchMode="singleTask"`. With the standard mode, a task started by a share has that share as its root intent. Android compares intents without their extras, so it treats the next share as equal and only brings the task to the front, without calling `onNewIntent`, and the second recipe would be lost. The emulator test found this. With a single instance every share and timer link arrives through `onNewIntent`, and Kombu opens in its own task instead of the sharing app's.
 - **Handling:** `KombuApp` handles links only while signed in, so a share received while signed out waits in `MainActivity` until the login completes (spec "Share target"). An import link pushes `Route.RecipeEditor(localId = null, sharedText = text)` on top of the current stack.
 
 ### D6 Editor with a draft

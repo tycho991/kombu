@@ -34,7 +34,7 @@
 
 ## 3. Docs and verification
 
-- [ ] 3.1 Document the import in `README.md`:
+- [x] 3.1 Document the import in `README.md`:
   - sharing to Kombu;
   - the card format with a neutral English example and the metadata keys;
   - what the fallback reads;
@@ -42,7 +42,7 @@
   - that nothing is saved before review.
 
   Update the status. Run `./gradlew check` and `openspec validate recipe-share-import --strict`, push, and confirm that CI is green.
-- [ ] 3.2 Emulator test against the local test Nextcloud:
+- [x] 3.2 Emulator test against the local test Nextcloud:
   - share an invented card with `am start -a android.intent.action.SEND`;
   - check every field and the notes in the editor;
   - save, sync, and check the recipe on the server with the timer brackets in its steps;
@@ -50,4 +50,14 @@
   - share a plain sentence.
 
   Record the result without server details.
+
+  Result (2026-11-29, Android 16 emulator, debug build plus a local trust anchor for the test certificate, local Nextcloud 31 with Cookbook 0.11.12, an invented card):
+  - a shared card filled every field: name, description without the metadata line, 2 servings, category, three keywords, the three times, four ingredient lines without bullets, and four steps with `(5 Min.)` and `(25 Min.)` from the timer marks;
+  - the editor said to check the draft and that the notes were left out;
+  - after saving and a sync, the server had every field as shown, with the timer brackets in the steps and no notes;
+  - a plain sentence opened the editor with "no servings" and "little recognised";
+  - a card shared while signed out opened in the editor right after the login.
+
+  The test found that a second share to a running Kombu was lost: a task started by a share has that share as its root intent, and Android only brought the task to the front for the next, intent-equal share. `MainActivity` is now `singleTask` (design D5). The second share then opened its draft, and a timer notification still opened its step.
+
 - [ ] 3.3 Phone test by the user: share one recipe card from the assistant app to Kombu, check and save it.
