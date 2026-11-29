@@ -12,7 +12,7 @@ Kombu has no server of its own. Everything is stored in your Nextcloud and share
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places, and cook them step by step with timers. The recipe import comes next.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 
@@ -71,6 +71,36 @@ The editor changes the name, description, category, keywords, servings, preparat
 - **Unsaved changes:** leaving the editor with changes asks first. What you typed survives a screen rotation and the system stopping the app.
 - **Sync while editing:** if a sync changed a field you also edited, Kombu names the field and lets you keep your value or take the one from Nextcloud. Changes to other fields are kept either way. If the recipe was deleted in Nextcloud meanwhile, you can save your entries as a new recipe.
 - **Deleting** asks for confirmation; the next sync deletes the recipe in Nextcloud too.
+
+## Importing recipes
+
+Share a recipe as text from another app, for example an AI assistant, and pick Kombu. The editor opens for a new recipe with the fields filled in from the text, and a note above them asks you to check it. Nothing is stored until you tap "Save"; leaving asks first, as for any new recipe. A recipe shared while you are signed out opens after you sign in.
+
+Kombu reads a **recipe card** in this form, with German or English keys and headings:
+
+```
+Lemon Barley Salad
+
+[Servings: 4 · Category: Salad · Keywords: vegetarian, barley · Prep: 15 Min. · Cook: 25 Min. · Total: 40 Min.] A bright salad with chewy barley.
+
+INGREDIENTS
+• 200 g pearl barley
+• 1000 g water, for cooking
+
+STEPS
+1. Cook 200 g pearl barley in 1000 g water, for cooking until tender. ⏱ 25 Min.
+2. Drain and let cool.
+
+NOTES
+Keeps for two days.
+```
+
+- **Metadata line:** the bracket at the start of the description fills servings, category, keywords and the three times. The German keys are `Portionen`, `Kategorie`, `Stichwörter`, `Vorbereitung`, `Zubereitung` and `Gesamt`. Times are written like timers (`45 Sek.`, `30 Min.`, `1h, 30 Min.`) and stored in whole minutes.
+- **Ingredients** lose their bullet and are kept as written otherwise.
+- **Steps** lose their number. A timer mark such as `⏱ 25 Min.` becomes `(25 Min.)`, so the step reads naturally in the Cookbook web interface and cooking mode offers its timer.
+- **Notes** (`NOTES`, `NOTIZEN`) are left out; the editor says so.
+
+To get such cards, tell your assistant to answer with this layout, for example in a project instruction. Kombu does not depend on it, though: from **other text** it takes the first line as the name, bulleted lines or lines starting with a quantity as ingredients, numbered lines as steps, and the servings from phrases such as `für 4 Personen` or `serves 4`. The editor tells you when it found no servings or little at all.
 
 ## Cooking mode
 
