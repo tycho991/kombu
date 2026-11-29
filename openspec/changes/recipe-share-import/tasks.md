@@ -60,4 +60,6 @@
 
   The test found that a second share to a running Kombu was lost: a task started by a share has that share as its root intent, and Android only brought the task to the front for the next, intent-equal share. `MainActivity` is now `singleTask` (design D5). The second share then opened its draft, and a timer notification still opened its step.
 
-- [ ] 3.3 Phone test by the user: share one recipe card from the assistant app to Kombu, check and save it.
+- [x] 3.3 Phone test by the user: share one recipe card from the assistant app to Kombu, check and save it.
+
+  Result (2026-11-29, Pixel 8, debug build `247b4d1`): the user shared a card from the assistant app and reported that the import works.

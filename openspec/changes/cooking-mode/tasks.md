@@ -108,4 +108,6 @@
   - landscape in English and the largest font size (2.0) stayed readable, with timer buttons wrapping.
 
 - [x] 5.3 Push and confirm that CI is green. Verify that `openspec validate cooking-mode --strict` passes.
-- [ ] 5.4 Phone test by the user: cook one real recipe in cooking mode with a timer and a locked phone.
+- [x] 5.4 Phone test by the user: cook one real recipe in cooking mode with a timer and a locked phone.
+
+  Result (2026-11-29, Pixel 8, debug build `247b4d1`): the user reported that cooking mode works.
