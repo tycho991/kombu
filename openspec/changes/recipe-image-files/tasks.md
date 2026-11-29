@@ -30,3 +30,5 @@
 
   Result (2026-11-29, Android 16 emulator, local Nextcloud 31 with Cookbook 0.11.12): the update migrated the database from version 1 to 2; the next sync stored "Bildtest" in both sizes, and the three recipes without image cost one `406` request each and kept the placeholder.
 - [ ] 3.3 Phone check by the user: after installing, the recipes that showed no image get theirs where the web interface shows one.
+
+  Partial result (2026-11-29, Pixel 8, debug build `45092d7`): the update migrated the database to version 2, and the next sync succeeded with no recipe left marked missing; the 26 recipes without image stayed without one, so the server answered "no image" for each. Still open: checking in the web interface whether any of them shows an image there (deferred by the user).
