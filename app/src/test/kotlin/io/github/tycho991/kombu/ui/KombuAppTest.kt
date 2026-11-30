@@ -5,7 +5,9 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,14 +60,22 @@ class KombuAppTest {
 
     private fun shows(text: String) {
         waitFor(text)
-        composeRule.onNodeWithText(text).assertIsDisplayed()
+        // "Recipes" is both the list's title and the navigation bar's label (design D1 of shopping-list).
+        composeRule.onAllNodesWithText(text).onFirst().assertIsDisplayed()
     }
 
     private fun waitFor(text: String, substring: Boolean = false) = composeRule.waitUntil {
         composeRule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun openAccount() = composeRule.onNodeWithContentDescription("Account").performClick()
+    private fun openAccount() {
+        composeRule.waitUntil {
+            composeRule.onAllNodesWithContentDescription(
+                "Account",
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Account").performClick()
+    }
 
     /** The bar shows the stored status once the list has loaded from the database. */
     private fun openSyncStatus() {

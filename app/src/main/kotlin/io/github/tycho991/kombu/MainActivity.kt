@@ -30,6 +30,9 @@ class MainActivity : ComponentActivity() {
             container.browse,
             container.sync,
             container.timers,
+            container.tasks,
+            container.taskLists,
+            container.shopping,
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

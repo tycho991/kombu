@@ -21,6 +21,8 @@ import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.tasks.CalDavTaskListsApi
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
+import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
+import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.nextcloudauth.KOMBU_USER_AGENT
@@ -66,6 +68,14 @@ class AppContainer(context: Context) {
 
     /** The local recipe copy; its images live in the no-backup directory (design D8). */
     val recipes: RecipeRepository = RecipeRepository(database, images)
+
+    /** The area and the shopping list used last (design D1 of shopping-list). */
+    val shopping: ShoppingPreferences =
+        ShoppingPreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(SHOPPING_DATASTORE_NAME) },
+            ),
+        )
 
     /** The recipe list's sort order (design D7 of recipe-browse-edit). */
     val browse: BrowsePreferences =

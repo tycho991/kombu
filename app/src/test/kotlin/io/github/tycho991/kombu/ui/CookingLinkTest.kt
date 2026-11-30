@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.ui.navigation.AppLink
@@ -59,7 +60,8 @@ class CookingLinkTest {
 
     private fun shows(text: String) {
         composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText(text).assertIsDisplayed()
+        // "Recipes" is both the list's title and the navigation bar's label (design D1 of shopping-list).
+        composeRule.onAllNodesWithText(text).onFirst().assertIsDisplayed()
     }
 
     /** The recipe view, recognised by its labelled "Cook" button. */

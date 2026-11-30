@@ -7,7 +7,7 @@
 
 ## 2. Navigation (`app`)
 
-- [ ] 2.1 Add `Route.ShoppingList`, the navigation bar for the two area roots, and the start area from `ShoppingPreferences` read in `MainViewModel` (design D1). Extend `KombuDependencies` (design D8). Add the string resources in English and German. Verify "Back to the shopping list", "Cooking without the bar" and "Shopping used last" (recipe-browsing), and that app links still open their routes.
+- [x] 2.1 Add `Route.ShoppingList`, the navigation bar for the two area roots, and the start area from `ShoppingPreferences` read in `MainViewModel` (design D1). Extend `KombuDependencies` (design D8). Add the string resources in English and German. Verify "Back to the shopping list", "Cooking without the bar" and "Shopping used last" (recipe-browsing), and that app links still open their routes.
 
 ## 3. Shopping list screens (`app`)
 

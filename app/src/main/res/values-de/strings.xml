@@ -259,4 +259,10 @@
     <string name="editor_import_no_servings">Keine Portionen gefunden.</string>
     <string name="editor_import_notes_left_out">Die Notizen wurden nicht übernommen.</string>
     <string name="editor_import_little_found">Im geteilten Text wurde wenig erkannt.</string>
+
+    <!-- Navigation and shopping list (shopping-list) -->
+    <string name="area_recipes">Rezepte</string>
+    <string name="area_shopping">Einkauf</string>
+    <string name="shopping_title">Einkaufsliste</string>
+    <string name="shopping_no_list">Noch keine Liste gewählt. Wähle, welche Aufgabenlisten deiner Nextcloud Kombu nutzt.</string>
 </resources>

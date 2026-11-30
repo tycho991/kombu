@@ -11,6 +11,10 @@ import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.tasks.RoomTaskStore
+import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
+import io.github.tycho991.kombu.data.tasks.TaskListRepository
+import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +27,10 @@ import kotlinx.serialization.json.JsonObject
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.nio.file.Files
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * The app's data layer for UI tests: an in-memory recipe database, a temporary image directory and DataStore,
@@ -51,7 +59,34 @@ class TestApp(
         bootCount = { 1 },
         clock = { now },
     )
-    val dependencies = KombuDependencies(accounts, recipes, browse, sync, timers, status ?: recipes.status())
+    val lists = FakeTaskListsApi()
+
+    /** The time of task edits follows [now], so tests can move it. */
+    private val taskClock = object : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId): Clock = this
+
+        override fun instant(): Instant = Instant.ofEpochMilli(now)
+    }
+    val tasks = TaskRepository(database, taskClock)
+    val taskLists = TaskListRepository(database, lists)
+    val taskStore = RoomTaskStore(database)
+    val shopping = ShoppingPreferences(
+        PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "shopping.preferences_pb") }),
+    )
+    val dependencies = KombuDependencies(
+        accounts = accounts,
+        recipes = recipes,
+        browse = browse,
+        sync = sync,
+        timers = timers,
+        tasks = tasks,
+        taskLists = taskLists,
+        shopping = shopping,
+        status = status ?: recipes.status(),
+        clock = { now },
+    )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */
     fun insert(json: String, state: RecipeState = RecipeState.SYNCED, remoteId: String? = "r${json.hashCode()}") =

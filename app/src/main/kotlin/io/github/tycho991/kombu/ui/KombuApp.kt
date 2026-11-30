@@ -1,12 +1,17 @@
 package io.github.tycho991.kombu.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -22,6 +27,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.account.AccountScreen
 import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
@@ -37,10 +43,12 @@ import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorRoute
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
+import io.github.tycho991.kombu.ui.shopping.ShoppingListScreen
 import io.github.tycho991.kombu.ui.start.StartActions
 import io.github.tycho991.kombu.ui.start.StartScreen
 import io.github.tycho991.kombu.ui.start.StartViewModel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * The top level of the UI: loading, login, or the signed-in screens, following the account state. Signing out
@@ -50,7 +58,14 @@ import kotlinx.coroutines.flow.first
 fun KombuApp(dependencies: KombuDependencies, link: AppLink? = null, onLinkHandled: () -> Unit = {}) {
     val factory =
         viewModelFactory {
-            initializer { MainViewModel(dependencies.accounts, dependencies.status) }
+            initializer {
+                MainViewModel(
+                    dependencies.accounts,
+                    dependencies.status,
+                    dependencies.taskStatus,
+                    dependencies.shopping.lastArea,
+                )
+            }
             initializer { LoginViewModel(dependencies.accounts, createSavedStateHandle()) }
         }
     val main: MainViewModel = viewModel(factory = factory)
@@ -72,7 +87,10 @@ fun KombuApp(dependencies: KombuDependencies, link: AppLink? = null, onLinkHandl
     }
 }
 
-/** The signed-in screens on a Navigation 3 back stack with the recipe list as its root (design D1). */
+/**
+ * The signed-in screens on a Navigation 3 back stack whose root is the area used last (design D1 of shopping-list).
+ * The navigation bar is shown only on the area roots; switching areas replaces the back stack with the other root.
+ */
 @Composable
 private fun SignedIn(
     current: MainUiState.SignedIn,
@@ -81,7 +99,53 @@ private fun SignedIn(
     link: AppLink?,
     onLinkHandled: () -> Unit,
 ) {
-    val backStack = rememberNavBackStack(Route.RecipeList)
+    val backStack = rememberNavBackStack(current.startArea.root)
+    val scope = rememberCoroutineScope()
+    val area = when (backStack.lastOrNull()) {
+        Route.RecipeList -> Area.RECIPES
+        Route.ShoppingList -> Area.SHOPPING
+        else -> null
+    }
+    val open: (Area) -> Unit = { target ->
+        if (target != area) {
+            scope.launch { dependencies.shopping.setLastArea(target) }
+            backStack.add(target.root)
+            while (backStack.size > 1) backStack.removeAt(0)
+        }
+    }
+    Scaffold(
+        bottomBar = { if (area != null) AreaBar(selected = area, onSelect = open) },
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        SignedInScreens(
+            current,
+            main,
+            dependencies,
+            backStack,
+            link,
+            onLinkHandled,
+            Modifier.padding(padding).consumeWindowInsets(padding),
+        )
+    }
+}
+
+private val Area.root: Route
+    get() = when (this) {
+        Area.RECIPES -> Route.RecipeList
+        Area.SHOPPING -> Route.ShoppingList
+    }
+
+@Composable
+@Suppress("LongParameterList") // The signed-in part passes its state and the shared back stack on as they are.
+private fun SignedInScreens(
+    current: MainUiState.SignedIn,
+    main: MainViewModel,
+    dependencies: KombuDependencies,
+    backStack: NavBackStack<NavKey>,
+    link: AppLink?,
+    onLinkHandled: () -> Unit,
+    modifier: Modifier,
+) {
     LaunchedEffect(link) {
         when (link) {
             null -> return@LaunchedEffect
@@ -96,6 +160,7 @@ private fun SignedIn(
     val back: () -> Unit = { backStack.removeLastOrNull() }
     NavDisplay(
         backStack = backStack,
+        modifier = modifier,
         onBack = back,
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
@@ -103,6 +168,7 @@ private fun SignedIn(
         ),
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
+            entry<Route.ShoppingList> { ShoppingListScreen() }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }

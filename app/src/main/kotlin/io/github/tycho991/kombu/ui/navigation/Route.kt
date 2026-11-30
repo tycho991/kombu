@@ -9,9 +9,13 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 sealed interface Route : NavKey {
-    /** The recipe list, the root of the back stack. */
+    /** The recipe list, the root of the back stack in the recipes area. */
     @Serializable
     data object RecipeList : Route
+
+    /** The shopping list, the root of the back stack in the shopping area (design D1 of shopping-list). */
+    @Serializable
+    data object ShoppingList : Route
 
     /** The recipe view of the recipe with [localId]. */
     @Serializable
