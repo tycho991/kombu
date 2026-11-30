@@ -50,11 +50,15 @@ abstract class ShoppingTestBase {
         list: LocalTaskList,
         summary: String,
         category: String? = null,
+        quantity: String? = null,
         change: LocalTask.() -> LocalTask = { this },
     ): LocalTask = runBlocking {
         val uid = summary.lowercase().replace(' ', '-')
         val ics = VTodo.new(uid, summary, Clock.fixed(Instant.ofEpochMilli(app.now), ZoneOffset.UTC))
-            .apply { if (category != null) categories = listOf(category) }
+            .apply {
+                if (category != null) categories = listOf(category)
+                if (quantity != null) this.quantity = quantity
+            }
             .toIcs()
         val task = LocalTask(
             listId = list.localId,
@@ -66,9 +70,12 @@ abstract class ShoppingTestBase {
         checkNotNull(app.taskStore.insert(task.change()))
     }
 
-    protected fun ics(uid: String, summary: String, done: Boolean = false): String =
+    protected fun ics(uid: String, summary: String, done: Boolean = false, quantity: String? = null): String =
         VTodo.new(uid, summary, Clock.fixed(Instant.ofEpochMilli(app.now), ZoneOffset.UTC))
-            .apply { if (done) complete() }
+            .apply {
+                if (done) complete()
+                if (quantity != null) this.quantity = quantity
+            }
             .toIcs()
 
     protected fun remoteList(path: String, name: String, writable: Boolean = true): TaskList = app.lists.add(
@@ -106,6 +113,13 @@ abstract class ShoppingTestBase {
     /** The top of the node with exactly [text], to compare positions on the screen. */
     protected fun top(text: String): Float =
         composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().first().positionInRoot.y
+
+    /** A quantity as the list shows it: the unit is joined to the number by a no-break space. */
+    protected fun shown(text: String): String = text.replace(' ', '\u00A0')
+
+    /** The left edge of the node with exactly [text], to compare positions in a row. */
+    protected fun left(text: String): Float =
+        composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
 
     protected fun items(list: LocalTaskList) = runBlocking { app.tasks.items(list.localId).first() }
 }

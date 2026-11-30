@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** One side of an item conflict: the fields the shopping list shows. */
-data class ItemVersion(val name: String, val category: String?, val done: Boolean)
+data class ItemVersion(val name: String, val category: String?, val done: Boolean, val quantity: String? = null)
 
 /** What the item conflict view shows (design D6 of shopping-list). */
 sealed interface TaskConflictUiState {
@@ -111,7 +111,7 @@ class TaskConflictViewModel(
     }
 
     private fun version(ics: String?): ItemVersion? = ics?.let { VTodo.parse(it) }?.let {
-        ItemVersion(it.summary.orEmpty(), it.categories.firstOrNull(), it.status == TaskStatus.COMPLETED)
+        ItemVersion(it.summary.orEmpty(), it.categories.firstOrNull(), it.status == TaskStatus.COMPLETED, it.quantity)
     }
 }
 
@@ -186,6 +186,7 @@ private fun VersionCard(title: String, version: ItemVersion?, modifier: Modifier
                 Text(stringResource(R.string.item_conflict_deleted))
             } else {
                 Text(version.name, style = MaterialTheme.typography.bodyLarge)
+                Text(version.quantity?.let { quantityText(it) } ?: stringResource(R.string.item_conflict_no_quantity))
                 Text(version.category ?: stringResource(R.string.shopping_no_category))
                 Text(stringResource(if (version.done) R.string.item_conflict_done else R.string.item_conflict_open))
             }

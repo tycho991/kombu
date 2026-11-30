@@ -124,7 +124,8 @@ private fun GroupHeader(category: String?) {
 }
 
 /**
- * One item with its checkbox and its markers for conflicts and refused changes. The row is a compact 48 dp, the
+ * One item with its checkbox, its quantity in front of its name (design D5 of shopping-quantities), and its markers
+ * for conflicts and refused changes. The row is a compact 48 dp, the
  * height of the checkbox's touch target, instead of the 56 dp of a list item, so more of the list fits the screen.
  */
 @Composable
@@ -150,11 +151,21 @@ private fun ItemRow(
     ) {
         Checkbox(checked = item.completed, onCheckedChange = { onToggle(item) }, enabled = editable)
         Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(
-                item.summary,
-                style = MaterialTheme.typography.bodyLarge,
-                textDecoration = if (item.completed) TextDecoration.LineThrough else null,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                item.quantity?.let { stored ->
+                    Text(
+                        quantityText(stored),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+                Text(
+                    item.summary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    textDecoration = if (item.completed) TextDecoration.LineThrough else null,
+                )
+            }
             if (markers.isNotEmpty()) {
                 Text(
                     markers.joinToString(" · "),

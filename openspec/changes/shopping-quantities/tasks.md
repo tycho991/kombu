@@ -20,14 +20,14 @@
 
 ## 3. Shopping list (`app`)
 
-- [ ] 3.1 Show the quantity in the item row (design D5), with the unit strings and plurals in English and German. Verify "Shown in the app language", "Same quantity in every language" and "Unknown quantity".
-- [ ] 3.2 Add the quantity chips to the item details and save them with the other details (design D4), with the string resources in English and German. Verify "Two packages", "A value without chip" and "Clearing", and that an unknown stored value stays.
-- [ ] 3.3 Read a quantity typed with the name, and offer to add to an existing item (design D6), with the action text in English and German. Verify:
+- [x] 3.1 Show the quantity in the item row (design D5), with the unit strings and plurals in English and German. Verify "Shown in the app language", "Same quantity in every language" and "Unknown quantity".
+- [x] 3.2 Add the quantity chips to the item details and save them with the other details (design D4), with the string resources in English and German. Verify "Two packages", "A value without chip" and "Clearing", and that an unknown stored value stays.
+- [x] 3.3 Read a quantity typed with the name, and offer to add to an existing item (design D6), with the action text in English and German. Verify:
   - "Several items in a row", "Quantity typed with the name" and "Text that is not a quantity";
   - "Already on the list", "Adding to the quantity", "One more" and "Quantities that do not add up".
 
   Every edit calls `afterLocalChange()`.
-- [ ] 3.4 Show the quantity in the conflict view (design D7). Verify "Quantity changed on both sides", and that "Renamed on both sides" and "Taking the server's" still pass. Check every changed screen in German, and that lint finds no hard-coded text or unused resource. Update the README's feature list.
+- [x] 3.4 Show the quantity in the conflict view (design D7). Verify "Quantity changed on both sides", and that "Renamed on both sides" and "Taking the server's" still pass. Check every changed screen in German, and that lint finds no hard-coded text or unused resource. Update the README's feature list.
 
 ## 4. Verification
 

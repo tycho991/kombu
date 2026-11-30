@@ -31,8 +31,9 @@ import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
 
 /**
- * The details of one item (design D3 of shopping-list): its name, its category from the ones in use or a new one,
- * and "Delete". The changes are stored when the sheet closes.
+ * The details of one item (design D3 of shopping-list): its name, its quantity as chips (design D4 of
+ * shopping-quantities), its category from the ones in use or a new one, and "Delete". The changes are stored when
+ * the sheet closes; [onSave] gets the name, the category and the quantity in its stored form.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,14 +41,15 @@ fun ItemDetailsSheet(
     item: ShoppingItem,
     categories: List<String>,
     editable: Boolean,
-    onSave: (String, String?) -> Unit,
+    onSave: (String, String?, String?) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable(item.localId) { mutableStateOf(item.summary) }
     var category by rememberSaveable(item.localId) { mutableStateOf(item.category.orEmpty()) }
+    var quantity by rememberSaveable(item.localId) { mutableStateOf(item.quantity) }
     val close = {
-        if (editable) onSave(name, category)
+        if (editable) onSave(name, category, quantity)
         onDismiss()
     }
     ModalBottomSheet(
@@ -65,6 +67,7 @@ fun ItemDetailsSheet(
                 enabled = editable,
                 modifier = Modifier.fillMaxWidth(),
             )
+            QuantityChips(quantity, editable, onChange = { quantity = it })
             CategoryField(category, categories, editable, onChange = { category = it })
             if (item.uploadError == TaskUploadError.READ_ONLY) {
                 Text(

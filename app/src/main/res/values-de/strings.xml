@@ -328,4 +328,32 @@
         <item quantity="other">%1$d Konflikte</item>
     </plurals>
     <string name="shopping_item_done">Fertig</string>
+    <string name="shopping_unit_g">%1$s\u00A0g</string>
+    <string name="shopping_unit_kg">%1$s\u00A0kg</string>
+    <string name="shopping_unit_ml">%1$s\u00A0ml</string>
+    <string name="shopping_unit_l">%1$s\u00A0l</string>
+    <plurals name="shopping_unit_package">
+        <item quantity="one">%1$s\u00A0Packung</item>
+        <item quantity="other">%1$s\u00A0Packungen</item>
+    </plurals>
+    <plurals name="shopping_unit_can">
+        <item quantity="one">%1$s\u00A0Dose</item>
+        <item quantity="other">%1$s\u00A0Dosen</item>
+    </plurals>
+    <plurals name="shopping_unit_bunch">
+        <item quantity="one">%1$s\u00A0Bund</item>
+        <item quantity="other">%1$s\u00A0Bund</item>
+    </plurals>
+    <string name="shopping_unit_piece_name">Stück</string>
+    <string name="shopping_unit_g_name">g</string>
+    <string name="shopping_unit_kg_name">kg</string>
+    <string name="shopping_unit_ml_name">ml</string>
+    <string name="shopping_unit_l_name">l</string>
+    <string name="shopping_unit_package_name">Packung</string>
+    <string name="shopping_unit_can_name">Dose</string>
+    <string name="shopping_unit_bunch_name">Bund</string>
+    <string name="shopping_item_quantity">Menge</string>
+    <string name="shopping_quantity_none">Keine</string>
+    <string name="shopping_add_quantity">%1$s hinzufügen</string>
+    <string name="item_conflict_no_quantity">Keine Menge</string>
 </resources>

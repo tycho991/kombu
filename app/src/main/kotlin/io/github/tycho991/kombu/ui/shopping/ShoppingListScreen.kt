@@ -65,7 +65,7 @@ fun ShoppingListRoute(
             onSave = viewModel::save,
             onDelete = viewModel::delete,
             onEndDeletion = viewModel::endDeletion,
-            onDuplicateShown = viewModel::clearDuplicate,
+            onEndDuplicate = viewModel::endDuplicate,
             onSyncNow = viewModel::syncNow,
             onStopUsing = viewModel::stopUsing,
             onAnswerStop = viewModel::answerStop,
@@ -81,11 +81,12 @@ data class ShoppingActions(
     val onSelect: (Long) -> Unit = {},
     val onAdd: (String) -> Boolean = { true },
     val onToggle: (ShoppingItem) -> Unit = {},
-    val onSave: (ShoppingItem, String, String?) -> Unit = { _, _, _ -> },
+    val onSave: (ShoppingItem, String, String?, String?) -> Unit = { _, _, _, _ -> },
     val onDelete: (ShoppingItem) -> Unit = {},
     /** Ends a deletion: `true` brings the item back, `false` deletes it for good. */
     val onEndDeletion: (Boolean) -> Unit = {},
-    val onDuplicateShown: () -> Unit = {},
+    /** Ends pointing out an item already on the list: `true` adds the offered quantity to it. */
+    val onEndDuplicate: (Boolean) -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onStopUsing: () -> Unit = {},
     /** Answers the confirmation to stop using a gone list. */
@@ -130,7 +131,7 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
             item = open,
             categories = state.categories,
             editable = state.editable,
-            onSave = { name, category -> actions.onSave(open, name, category) },
+            onSave = { name, category, quantity -> actions.onSave(open, name, category, quantity) },
             onDelete = {
                 details = null
                 actions.onDelete(open)
@@ -234,13 +235,14 @@ private fun DeletionSnackbar(state: ShoppingUiState, actions: ShoppingActions, s
     }
 }
 
-/** Points out an item that is already on the list. */
+/** Points out an item that is already on the list, offering to add the typed quantity where it adds up. */
 @Composable
 private fun DuplicateSnackbar(state: ShoppingUiState, actions: ShoppingActions, snackbars: SnackbarHostState) {
     val duplicate = state.duplicate ?: return
     val message = stringResource(R.string.shopping_already_listed, duplicate.summary)
-    LaunchedEffect(duplicate.localId) {
-        snackbars.showSnackbar(message, duration = SnackbarDuration.Short)
-        actions.onDuplicateShown()
+    val add = state.addition?.let { stringResource(R.string.shopping_add_quantity, quantityText(it.typed)) }
+    LaunchedEffect(duplicate.localId, add) {
+        val result = snackbars.showSnackbar(message, actionLabel = add, duration = SnackbarDuration.Short)
+        actions.onEndDuplicate(result == SnackbarResult.ActionPerformed)
     }
 }

@@ -13,6 +13,7 @@ import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
+import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
 import io.github.tycho991.kombu.sync.SyncControl
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
+
+/** The quantity [typed] for an item already on the list, and the [sum] it would have with it (design D6). */
+data class Addition(val typed: ShoppingQuantity, val sum: ShoppingQuantity)
 
 /** The open items of one category; [category] is `null` for the items without one. */
 data class ItemGroup(val category: String?, val items: List<ShoppingItem>)
@@ -49,6 +53,8 @@ data class ShoppingUiState(
     val running: Boolean = false,
     /** An open item the user tried to add again, to point out. */
     val duplicate: ShoppingItem? = null,
+    /** What adding to [duplicate] would do, or `null` when the quantities do not add up. */
+    val addition: Addition? = null,
     /** An item deleted on the screen whose deletion can still be undone. */
     val deleting: ShoppingItem? = null,
     /** A gone list with pending changes the user asked to stop using, waiting for confirmation. */
@@ -110,6 +116,7 @@ class ShoppingListViewModel(
                 problem = synced.problem,
                 running = running,
                 duplicate = current.duplicate,
+                addition = current.addition,
                 deleting = current.deleting,
                 confirmStop = current.confirmStop,
             )
@@ -121,18 +128,19 @@ class ShoppingListViewModel(
     }
 
     /**
-     * Adds an item named [text] to the open list; returns `false` when nothing was added, because the name is
-     * empty or already open in the list, which the screen then points out.
+     * Adds an item from [text] to the open list, with a quantity typed in front of the name (design D6 of
+     * shopping-quantities); returns `false` when nothing was added, because the name is empty or already open in
+     * the list, which the screen then points out, offering to add the quantity where it adds up.
      */
     fun add(text: String): Boolean {
-        val name = text.trim()
+        val (typed, name) = ShoppingQuantity.fromInput(text)
         val current = state.value
         val list = current.list
         val existing = current.groups.flatMap { it.items }.firstOrNull { collator.equals(it.summary, name) }
-        screen.value = screen.value.copy(duplicate = existing)
+        screen.value = screen.value.copy(duplicate = existing, addition = existing?.let { addition(it, typed) })
         val possible = name.isNotEmpty() && current.editable && existing == null
         if (!possible || list == null) return false
-        edit { tasks.create(list.localId, name) }
+        edit { tasks.create(list.localId, name, quantity = typed?.toStored()) }
         return true
     }
 
@@ -141,16 +149,18 @@ class ShoppingListViewModel(
         edit { tasks.change(item.localId, if (item.completed) TaskEdit.Reopen else TaskEdit.Complete) }
     }
 
-    /** Stores the details of [item]: its new [name] and its only [category], or none. */
-    fun save(item: ShoppingItem, name: String, category: String?) {
+    /** Stores the details of [item]: its new [name], its only [category] or none, and its stored [quantity] or none. */
+    fun save(item: ShoppingItem, name: String, category: String?, quantity: String? = item.quantity) {
         val newName = name.trim()
         val newCategory = category?.trim()?.takeIf { it.isNotEmpty() }
         val renamed = newName.isNotEmpty() && newName != item.summary
         val recategorised = newCategory != item.category || (item.categories.size > 1 && newCategory != null)
-        if (!renamed && !recategorised) return
+        val requantified = quantity != item.quantity
+        if (!renamed && !recategorised && !requantified) return
         edit {
             if (renamed) tasks.change(item.localId, TaskEdit.Rename(newName))
             if (recategorised) tasks.change(item.localId, TaskEdit.SetCategories(listOfNotNull(newCategory)))
+            if (requantified) tasks.change(item.localId, TaskEdit.SetQuantity(quantity))
         }
     }
 
@@ -167,9 +177,14 @@ class ShoppingListViewModel(
         if (!undone) edit { tasks.delete(item.localId) }
     }
 
-    /** Forgets the item pointed out as already on the list. */
-    fun clearDuplicate() {
-        screen.value = screen.value.copy(duplicate = null)
+    /** Ends pointing out the item already on the list; [added] gives it the sum of the offered addition. */
+    fun endDuplicate(added: Boolean) {
+        val item = screen.value.duplicate
+        val addition = screen.value.addition
+        screen.value = screen.value.copy(duplicate = null, addition = null)
+        if (added && item != null && addition != null) {
+            edit { tasks.change(item.localId, TaskEdit.SetQuantity(addition.sum.toStored())) }
+        }
     }
 
     /** Syncs at once. */
@@ -202,6 +217,7 @@ class ShoppingListViewModel(
 
     private data class Screen(
         val duplicate: ShoppingItem? = null,
+        val addition: Addition? = null,
         val deleting: ShoppingItem? = null,
         val confirmStop: Int? = null,
     )
@@ -212,4 +228,15 @@ class ShoppingListViewModel(
         /** How long ticked-off items stay in "Done" (spec "Ticking off"). */
         const val DONE_WINDOW_MILLIS = 24 * 60 * 60 * 1_000L
     }
+}
+
+/**
+ * Adding [typed], or one piece without it, to [existing], which counts as one piece without a quantity (spec
+ * "Adding to an item already on the list"); an existing value Kombu cannot read adds up to nothing.
+ */
+private fun addition(existing: ShoppingItem, typed: ShoppingQuantity?): Addition? {
+    val have = existing.quantity?.let(ShoppingQuantity::parse)
+        ?: ShoppingQuantity.ONE.takeIf { existing.quantity == null }
+    val adding = typed ?: ShoppingQuantity.ONE
+    return have?.plus(adding)?.let { Addition(adding, it) }
 }
