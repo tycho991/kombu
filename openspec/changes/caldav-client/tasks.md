@@ -13,7 +13,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `./gradlew check` and `openspec validate caldav-client --strict`, push, and confirm that CI is green.
+- [x] 3.1 Run `./gradlew check` and `openspec validate caldav-client --strict`, push, and confirm that CI is green.
 - [x] 3.2 Manual check against a local Nextcloud 31 in Docker with throwaway accounts (design Test strategy). Record the result without server details, and remove the container afterwards.
   - Result (Nextcloud 31.0.14, SQLite, two throwaway accounts, a temporary JVM check that was not committed):
     - the own task list, a list created by Kombu and a list shared read-only by the second account were found, the shared one as not writable;
