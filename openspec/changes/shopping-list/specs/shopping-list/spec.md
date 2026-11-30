@@ -73,14 +73,14 @@ The shopping list SHALL offer an input field to add an item by name. After addin
 - **THEN** no second item is added and Kombu points out `Milch`
 
 ### Requirement: Ticking off
-Tapping an item's checkbox SHALL tick it off at once, also without network, and move it into a collapsible section "Done" below the open items. The section SHALL show the items ticked off in the last 24 hours, the latest first, and SHALL start collapsed. Tapping a done item's checkbox SHALL open it again. Older done items SHALL NOT be shown; they stay on the server as history.
+Tapping an item's checkbox SHALL tick it off at once, also without network, and move it into a collapsible section "Done" below the open items. The section SHALL show the items ticked off in the last 24 hours, the latest first, and SHALL start expanded; the user can collapse it. Tapping a done item's checkbox SHALL open it again. Older done items SHALL NOT be shown; they stay on the server as history.
 
 #### Scenario: In the supermarket
 - **WHEN** the device has no network and the user ticks off `Milch`
 - **THEN** `Milch` leaves the open items at once and is in "Done"
 
 #### Scenario: Ticked off by mistake
-- **WHEN** the user opens "Done" and taps the checkbox of `Milch`
+- **WHEN** the user taps the checkbox of `Milch` in "Done"
 - **THEN** `Milch` is open again in its group
 
 #### Scenario: Last week's shopping

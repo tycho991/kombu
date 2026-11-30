@@ -141,15 +141,33 @@ class ShoppingListTest : ShoppingTestBase() {
 
         tick("Milch")
         waitFor("Done (1)")
-        assertEquals(0, count(hasText("Milch")))
+        // "Done" starts expanded, so the item shows below its header.
+        assertTrue(top("Milch") > top("Done (1)"))
+        assertTrue(top("Brot") < top("Done (1)"))
         assertTrue(items(list).single { it.summary == "Milch" }.completed)
 
-        composeRule.onNodeWithText("Show").performClick()
-        waitFor("Milch")
         tick("Milch")
 
         waitUntilGone("Done (1)")
+        assertTrue(top("Brot") < top("Milch"))
         assertTrue(items(list).none { it.completed })
+    }
+
+    @Test
+    fun theDoneSectionCanBeCollapsed() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            item(list, "Milch") { copy(base = ics("milch", "Milch", done = true)) }
+            item(list, "Brot")
+        }
+        waitFor("Done (1)")
+        waitFor("Milch")
+
+        composeRule.onNodeWithText("Hide").performClick()
+
+        waitUntilGone("Milch")
+        composeRule.onNodeWithText("Show").performClick()
+        waitFor("Milch")
     }
 
     @Test
@@ -177,8 +195,8 @@ class ShoppingListTest : ShoppingTestBase() {
         waitFor("Eier")
         listOf("Milch", "Brot", "Eier").forEach { name ->
             tick(name)
-            waitUntilGone(name)
         }
+        waitFor("Done (3)")
         runBlocking { app.taskStore.recordProblem(SyncProblem.Offline) }
 
         waitFor("Offline · 3 changes waiting")

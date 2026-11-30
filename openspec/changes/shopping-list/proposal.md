@@ -8,7 +8,7 @@ Decided with the user for this change:
 
 - **Bottom navigation** with "Recipes" and "Shopping", which later takes the meal plan and the chores. Kombu opens the area used last.
 - **Grouped by category.** Open items are grouped by their category (`CATEGORIES`, for example a shelf like "Cold shelf"), alphabetically within a group, with items without category in one group at the end. The user can give an item a category; the catalog of the next change fills categories in by itself.
-- **Completed items** appear in a collapsible "Done" section below the open ones, limited to the last 24 hours; tapping one opens it again. Older ones stay on the server as the history for suggestions (O13).
+- **Completed items** appear in a "Done" section below the open ones, expanded at first and collapsible, limited to the last 24 hours; tapping one opens it again. Older ones stay on the server as the history for suggestions (O13).
 - **Switching lists** through a menu in the title bar, with all chosen lists and "Manage lists". Kombu remembers the list opened last.
 
 ## What Changes

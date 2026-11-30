@@ -1,9 +1,12 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -11,7 +14,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,7 +37,7 @@ import io.github.tycho991.kombu.data.tasks.TaskUploadError
 /** The open items by group and the "Done" section, or the empty list's text. */
 @Composable
 internal fun Items(state: ShoppingUiState, actions: ShoppingActions, onOpen: (ShoppingItem) -> Unit) {
-    var doneOpen by rememberSaveable { mutableStateOf(false) }
+    var doneOpen by rememberSaveable { mutableStateOf(true) }
     val listState = rememberLazyListState()
     val duplicate = state.duplicate
     LaunchedEffect(duplicate) {
@@ -67,7 +71,7 @@ internal fun Items(state: ShoppingUiState, actions: ShoppingActions, onOpen: (Sh
     }
 }
 
-/** The collapsible "Done" section with the items ticked off in the last 24 hours. */
+/** The "Done" section, expanded at first and collapsible, with the items ticked off in the last 24 hours. */
 private fun LazyListScope.doneSection(
     state: ShoppingUiState,
     expanded: Boolean,
@@ -119,7 +123,10 @@ private fun GroupHeader(category: String?) {
     )
 }
 
-/** One item with its checkbox and its markers for conflicts and refused changes. */
+/**
+ * One item with its checkbox and its markers for conflicts and refused changes. The row is a compact 48 dp, the
+ * height of the checkbox's touch target, instead of the 56 dp of a list item, so more of the list fits the screen.
+ */
 @Composable
 private fun ItemRow(
     item: ShoppingItem,
@@ -132,27 +139,30 @@ private fun ItemRow(
         stringResource(R.string.shopping_conflict).takeIf { item.conflict != null },
         stringResource(R.string.shopping_not_uploaded).takeIf { item.uploadError == TaskUploadError.READ_ONLY },
     )
-    ListItem(
-        headlineContent = {
+    val background = if (highlighted) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(background)
+            .clickable { onOpen(item) }
+            .padding(start = 4.dp, end = 16.dp),
+    ) {
+        Checkbox(checked = item.completed, onCheckedChange = { onToggle(item) }, enabled = editable)
+        Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
             Text(
                 item.summary,
+                style = MaterialTheme.typography.bodyLarge,
                 textDecoration = if (item.completed) TextDecoration.LineThrough else null,
             )
-        },
-        supportingContent = if (markers.isEmpty()) null else ({ Text(markers.joinToString(" · ")) }),
-        leadingContent = {
-            Checkbox(checked = item.completed, onCheckedChange = { onToggle(item) }, enabled = editable)
-        },
-        trailingContent = if (item.conflict != null) {
-            { Icon(painterResource(R.drawable.ic_warning), contentDescription = null) }
-        } else {
-            null
-        },
-        colors = if (highlighted) {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-        } else {
-            ListItemDefaults.colors()
-        },
-        modifier = Modifier.clickable { onOpen(item) },
-    )
+            if (markers.isNotEmpty()) {
+                Text(
+                    markers.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (item.conflict != null) Icon(painterResource(R.drawable.ic_warning), contentDescription = null)
+    }
 }

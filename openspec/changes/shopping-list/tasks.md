@@ -35,4 +35,6 @@
   - Findings, both fixed in the test setup and not in Kombu: the proxy needed a default server name for clients that connect by IP address without SNI, and the emulator only started with its AVD in RAM, because the disk was too full.
   - Incident: while the emulator failed to start, `adb install -r` of the debug APK went to the user's phone, which was still connected over wireless debugging. The install was stopped; whether it completed could not be checked. From then on every command named the emulator explicitly.
   - The temporary network rule, the certificate, the containers, the image and the emulator were removed afterwards.
+- [x] 4.4 First feedback from the phone: make the item rows compact (48 dp, the checkbox's touch target, instead of the 56 dp list item) and start the "Done" section expanded, with the spec changed to match. Verify "Ticked off by mistake" without opening "Done" first, and that "Done" can be collapsed and expanded again.
+  - Follow-up to the incident in 4.2: the install had completed. The phone got a clean debug build of `main` on top, without the temporary network rule; its data stayed.
 - [ ] 4.3 (deferred, by the user) A week of real shopping with the household on the phones before the old shopping-list app is retired.
