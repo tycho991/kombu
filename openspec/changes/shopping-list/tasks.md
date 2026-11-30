@@ -22,6 +22,17 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `./gradlew check` and `openspec validate shopping-list --strict`, push, and confirm that CI is green.
-- [ ] 4.2 Emulator check against a throwaway Nextcloud 31 behind HTTPS (design Test strategy). Use a temporary, untracked network rule for the debug build, record the result without server details, and remove the rule, the certificate, the container and the emulator afterwards.
+- [x] 4.1 Run `./gradlew check` and `openspec validate shopping-list --strict`, push, and confirm that CI is green.
+- [x] 4.2 Emulator check against a throwaway Nextcloud 31 behind HTTPS (design Test strategy). Use a temporary, untracked network rule for the debug build, record the result without server details, and remove the rule, the certificate, the container and the emulator afterwards.
+  - Result (emulator with Android 16; Nextcloud 31 with Cookbook and Tasks behind a local HTTPS proxy with its own CA; two throwaway accounts):
+    - the login went through Login Flow v2, with the browser step completed on the host, and Kombu opened on the recipes with the navigation bar;
+    - "Manage lists" showed the second account's list as shared, and left out the events-only calendar;
+    - choosing it showed the three items grouped by category, with the status line;
+    - in flight mode, ticking off and adding worked at once ("2 changes waiting"), and "Sync now" reported "Offline";
+    - after the network returned, a sync ran without any action and the server had the completed item and the new one;
+    - the other account renamed an item and added one while it was renamed here: the new item arrived, the rename became a conflict, and "Keep mine" uploaded the local name;
+    - the Nextcloud Tasks web app of the other account showed the items written by Kombu with their categories.
+  - Findings, both fixed in the test setup and not in Kombu: the proxy needed a default server name for clients that connect by IP address without SNI, and the emulator only started with its AVD in RAM, because the disk was too full.
+  - Incident: while the emulator failed to start, `adb install -r` of the debug APK went to the user's phone, which was still connected over wireless debugging. The install was stopped; whether it completed could not be checked. From then on every command named the emulator explicitly.
+  - The temporary network rule, the certificate, the containers, the image and the emulator were removed afterwards.
 - [ ] 4.3 (deferred, by the user) A week of real shopping with the household on the phones before the old shopping-list app is retired.
