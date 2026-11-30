@@ -17,6 +17,7 @@ android {
 dependencies {
     api(project(":nextcloud-auth"))
     api(project(":cookbook-client"))
+    api(project(":caldav-client"))
     api(libs.androidx.datastore.preferences)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

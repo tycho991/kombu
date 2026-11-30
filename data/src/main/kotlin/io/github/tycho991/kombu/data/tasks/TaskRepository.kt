@@ -1,0 +1,212 @@
+package io.github.tycho991.kombu.data.tasks
+
+import androidx.room.withTransaction
+import io.github.tycho991.kombu.caldavclient.TaskList
+import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.taskHref
+import io.github.tycho991.kombu.data.recipes.Resolution
+import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.tasks.db.bumpLocalChangeSeq
+import io.github.tycho991.kombu.data.tasks.db.toEntity
+import io.github.tycho991.kombu.data.tasks.db.toModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.time.Clock
+import java.util.UUID
+
+/** A change to one task the user makes in Kombu (design D4 of task-sync). */
+sealed interface TaskEdit {
+    /** A new summary. */
+    data class Rename(val summary: String) : TaskEdit
+
+    /** New categories, replacing the old ones. */
+    data class SetCategories(val categories: List<String>) : TaskEdit
+
+    /** Ticks the task off now. */
+    data object Complete : TaskEdit
+
+    /** Opens a completed task again. */
+    data object Reopen : TaskEdit
+}
+
+/** The outcome of an edit. */
+sealed interface EditResult {
+    /** The edit is stored as a pending change of the task [localId]. */
+    data class Done(val localId: Long) : EditResult
+
+    /** The account may only read the list; nothing changed. */
+    data object ReadOnly : EditResult
+
+    /** The list is gone from the account; nothing changed. */
+    data object ListGone : EditResult
+
+    /** The task is in conflict and waits for the user's decision; nothing changed. */
+    data object InConflict : EditResult
+
+    /** There is no such task, or it is deleted or unreadable; nothing changed. */
+    data object NotFound : EditResult
+}
+
+/**
+ * The tasks of the chosen lists on the device: offline edits with at most one pending change per task, and
+ * conflict resolution (design D4 and D8 of task-sync). Every edit is one transaction and raises the change
+ * counter, so a running sync uploads it in the same run.
+ */
+class TaskRepository(
+    private val database: KombuDatabase,
+    private val clock: Clock = Clock.systemUTC(),
+    private val newUid: () -> String = { UUID.randomUUID().toString() },
+) {
+    private val lists = database.taskListDao()
+    private val tasks = database.taskDao()
+    private val views = database.taskViewDao()
+    private val status = database.taskSyncStatusDao()
+
+    /** The tasks the app shows for the list [listId]: open ones first, deleted and unreadable ones left out. */
+    fun tasks(listId: Long): Flow<List<LocalTask>> = views.visible(listId).map { rows -> rows.map { it.toModel() } }
+
+    /** Creates a task with [summary] and [categories] in the list [listId], to be uploaded on the next sync. */
+    suspend fun create(listId: Long, summary: String, categories: List<String> = emptyList()): EditResult =
+        database.withTransaction {
+            val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
+            refusal(list)?.let { return@withTransaction it }
+            val uid = newUid()
+            val todo = VTodo.new(
+                uid,
+                summary,
+                clock,
+            ).apply { if (categories.isNotEmpty()) this.categories = categories }
+            val task = LocalTask(
+                listId = listId,
+                href = list.taskHref(uid),
+                local = todo.toIcs(),
+                state = TaskState.CREATED,
+                localChangeAt = clock.millis(),
+            )
+            val localId = tasks.insert(task.toEntity())
+            status.bumpLocalChangeSeq()
+            EditResult.Done(localId)
+        }
+
+    /** Applies [edit] to the task [localId]. */
+    suspend fun change(localId: Long, edit: TaskEdit): EditResult = database.withTransaction {
+        val task = tasks.byLocalId(localId)?.toModel()
+        check(task)?.let { return@withTransaction it }
+        val todo = task?.shown?.let { VTodo.parse(it, clock) } ?: return@withTransaction EditResult.NotFound
+        when (edit) {
+            is TaskEdit.Rename -> todo.summary = edit.summary
+            is TaskEdit.SetCategories -> todo.categories = edit.categories
+            TaskEdit.Complete -> todo.complete()
+            TaskEdit.Reopen -> todo.reopen()
+        }
+        val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
+        save(task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis()))
+        EditResult.Done(localId)
+    }
+
+    /** Deletes the task [localId]: a task never uploaded is gone at once, others are deleted on the next sync. */
+    suspend fun delete(localId: Long): EditResult = database.withTransaction {
+        val task = tasks.byLocalId(localId)?.toModel()
+        val refused = check(task)
+        when {
+            task == null -> EditResult.NotFound
+
+            refused != null -> refused
+
+            task.state == TaskState.CREATED -> {
+                tasks.delete(localId)
+                status.bumpLocalChangeSeq()
+                EditResult.Done(localId)
+            }
+
+            else -> {
+                save(
+                    task.copy(
+                        local = null,
+                        state = TaskState.DELETED,
+                        uploadError = null,
+                        localChangeAt = clock.millis(),
+                    ),
+                )
+                EditResult.Done(localId)
+            }
+        }
+    }
+
+    /**
+     * Resolves the conflict of [seen], the task as the user saw it, with [choice] (design D8). Returns `false` and
+     * changes nothing when the stored task no longer equals [seen], for example after a sync brought a newer
+     * server version; the app then shows the conflict again.
+     */
+    suspend fun resolve(seen: LocalTask, choice: Resolution): Boolean = database.withTransaction {
+        val matches = seen.state == TaskState.CONFLICT && tasks.byLocalId(seen.localId)?.toModel() == seen
+        if (matches) {
+            val resolved = resolved(seen, choice)
+            if (resolved == null) tasks.delete(seen.localId) else tasks.update(resolved.toEntity())
+            status.bumpLocalChangeSeq()
+        }
+        matches
+    }
+
+    /** Pending changes and conflicts a logout would lose. */
+    suspend fun unsyncedCount(): Int = views.countUnsynced()
+
+    /** Deletes every chosen list, its tasks and the task sync state, for logout. */
+    suspend fun clearAll() {
+        database.withTransaction {
+            tasks.deleteAll()
+            lists.deleteAll()
+            status.deleteAll()
+        }
+    }
+
+    /** Why the task may not be edited now, or `null` if it may. */
+    private suspend fun check(task: LocalTask?): EditResult? = when {
+        task == null || task.state == TaskState.DELETED -> EditResult.NotFound
+        task.state == TaskState.CONFLICT -> EditResult.InConflict
+        else -> lists.byLocalId(task.listId)?.toModel()?.let(::refusal)
+    }
+
+    private suspend fun save(task: LocalTask) {
+        tasks.update(task.toEntity())
+        status.bumpLocalChangeSeq()
+    }
+
+    private companion object {
+        fun refusal(list: LocalTaskList): EditResult? = when {
+            list.state == TaskListState.GONE -> EditResult.ListGone
+            !list.writable -> EditResult.ReadOnly
+            else -> null
+        }
+
+        fun LocalTaskList.taskHref(uid: String): String =
+            TaskList(href.toHttpUrl(), name, color, ctag, null, writable).taskHref(uid).toString()
+
+        /** The task after [choice], or `null` when it is to be removed (design D8). */
+        fun resolved(seen: LocalTask, choice: Resolution): LocalTask? {
+            val serverGone = seen.server == null
+            val bothChanged = seen.conflict == TaskConflict.BOTH_CHANGED
+            val kind = if (serverGone && bothChanged) TaskConflict.DELETED_ON_SERVER else seen.conflict
+            val cleared = seen.copy(conflict = null, server = null, serverEtag = null, uploadError = null)
+            val onServer = cleared.copy(base = seen.server, baseEtag = seen.serverEtag)
+            return when (kind) {
+                TaskConflict.DELETED_ON_SERVER -> when (choice) {
+                    Resolution.KEEP_MINE -> cleared.copy(base = null, baseEtag = null, state = TaskState.CREATED)
+                    Resolution.TAKE_SERVER -> null
+                }
+
+                TaskConflict.CHANGED_ON_SERVER_DELETED_HERE -> when {
+                    serverGone -> null
+                    choice == Resolution.KEEP_MINE -> onServer.copy(local = null, state = TaskState.DELETED)
+                    else -> onServer.copy(local = null, state = TaskState.SYNCED)
+                }
+
+                else -> when (choice) {
+                    Resolution.KEEP_MINE -> onServer.copy(state = TaskState.CHANGED)
+                    Resolution.TAKE_SERVER -> onServer.copy(local = null, state = TaskState.SYNCED)
+                }
+            }
+        }
+    }
+}

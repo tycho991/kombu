@@ -1,0 +1,307 @@
+package io.github.tycho991.kombu.data.tasks
+
+import io.github.tycho991.kombu.caldavclient.TaskList
+import io.github.tycho991.kombu.caldavclient.TaskStatus
+import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.data.recipes.Resolution
+import io.github.tycho991.kombu.data.recipes.SyncProblem
+import io.github.tycho991.kombu.data.recipes.inMemoryDatabase
+import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Task 2.3 of task-sync: choosing lists, offline edits, conflict resolution and status. */
+@RunWith(RobolectricTestRunner::class)
+class TaskRepositoryTest {
+    private val database = inMemoryDatabase()
+    private val store = RoomTaskStore(database)
+    private var uids = 0
+    private val repository = TaskRepository(database, taskClock) { "kombu-${++uids}" }
+
+    private val einkauf = remote("einkauf", "Einkauf")
+    private val todo = remote("todo", "To-do")
+    private var online = true
+    private val api = object : TaskListsApi {
+        override suspend fun taskLists(): NextcloudResult<List<TaskList>> =
+            if (online) NextcloudResult.Success(listOf(einkauf, todo)) else offline()
+
+        override suspend fun createTaskList(name: String): NextcloudResult<TaskList> =
+            if (online) NextcloudResult.Success(remote(name.lowercase(), name)) else offline()
+
+        private fun offline() = NextcloudResult.Failure(NextcloudError.Unreachable)
+    }
+    private val lists = TaskListRepository(database, api)
+
+    @After
+    fun close() {
+        database.close()
+    }
+
+    private fun remote(path: String, name: String, writable: Boolean = true) = TaskList(
+        "https://cloud.example.org/remote.php/dav/calendars/alex/$path/".toHttpUrl(),
+        name,
+        null,
+        "ctag",
+        null,
+        writable,
+    )
+
+    private suspend fun task(localId: Long): LocalTask = store.pending().plus(
+        store.lists().flatMap { store.tasks(it.localId) },
+    )
+        .first { it.localId == localId }
+
+    private fun summaryOf(task: LocalTask): String? = task.shown?.let { VTodo.parse(it)?.summary }
+
+    // Choosing lists
+
+    @Test
+    fun choosingASharedListUsesOnlyThatList() = runTest {
+        lists.choose(einkauf)
+        lists.choose(einkauf)
+
+        val available = (lists.availableLists() as NextcloudResult.Success).value
+
+        assertEquals(listOf("Einkauf" to true, "To-do" to false), available.map { it.list.name to it.chosen })
+        assertEquals(listOf(einkauf.href.toString()), lists.lists().first().map { it.href })
+        assertNull(lists.lists().first().single().ctag)
+    }
+
+    @Test
+    fun creatingAListUsesItAndOfflineCreatesNothing() = runTest {
+        val created = lists.createList("Drogerie")
+        online = false
+        val offline = lists.createList("Baumarkt")
+
+        assertEquals("Drogerie", (created as NextcloudResult.Success).value.name)
+        assertEquals(NextcloudResult.Failure(NextcloudError.Unreachable), offline)
+        assertEquals(NextcloudResult.Failure(NextcloudError.Unreachable), lists.availableLists())
+        assertEquals(listOf("Drogerie"), lists.lists().first().map { it.name })
+    }
+
+    @Test
+    fun stoppingToUseAListWithPendingChangesNeedsConfirmation() = runTest {
+        val list = lists.choose(einkauf)
+        val kept = lists.choose(todo)
+        repository.create(list.localId, "Milch")
+        repository.create(list.localId, "Brot")
+        repository.create(kept.localId, "Steuer")
+
+        assertEquals(StopResult.NeedsConfirmation(2), lists.stopUsing(list.localId))
+        assertEquals(2, store.tasks(list.localId).size)
+        assertEquals(StopResult.Stopped, lists.stopUsing(list.localId, confirmed = true))
+        assertTrue(store.tasks(list.localId).isEmpty())
+        assertEquals(listOf("To-do"), lists.lists().first().map { it.name })
+        assertEquals(1, store.tasks(kept.localId).size)
+    }
+
+    @Test
+    fun aListWithoutPendingChangesStopsAtOnce() = runTest {
+        val list = lists.choose(einkauf)
+        store.insert(synced(list.localId, "a", "Milch"))
+
+        assertEquals(StopResult.Stopped, lists.stopUsing(list.localId))
+        assertTrue(lists.lists().first().isEmpty())
+    }
+
+    // Offline edits
+
+    @Test
+    fun tickingOffIsStoredAtOnceAsAPendingChange() = runTest {
+        val list = lists.choose(einkauf)
+        val synced = checkNotNull(store.insert(synced(list.localId, "a", "Milch")))
+
+        val result = repository.change(synced.localId, TaskEdit.Complete)
+
+        val stored = task(synced.localId)
+        assertEquals(EditResult.Done(synced.localId), result)
+        assertEquals(TaskState.CHANGED, stored.state)
+        assertEquals(TaskStatus.COMPLETED, VTodo.parse(checkNotNull(stored.local))?.status)
+        assertEquals(synced.base, stored.base)
+        assertEquals(taskClock.millis(), stored.localChangeAt)
+        assertEquals(1L, store.localChangeSeq())
+        assertTrue(repository.tasks(list.localId).first().single().let { it.local != null })
+    }
+
+    @Test
+    fun aTaskCreatedAndDeletedOfflineLeavesNothing() = runTest {
+        val list = lists.choose(einkauf)
+
+        val created = repository.create(list.localId, "Brot", listOf("Bäcker")) as EditResult.Done
+        val stored = task(created.localId)
+        repository.delete(created.localId)
+
+        assertEquals("${einkauf.href}kombu-1.ics", stored.href)
+        assertEquals(listOf("Bäcker"), VTodo.parse(checkNotNull(stored.local))?.categories)
+        assertTrue(store.tasks(list.localId).isEmpty())
+        assertTrue(store.pending().isEmpty())
+    }
+
+    @Test
+    fun editsOfACreatedTaskKeepItCreated() = runTest {
+        val list = lists.choose(einkauf)
+        val created = repository.create(list.localId, "Brot") as EditResult.Done
+
+        repository.change(created.localId, TaskEdit.Rename("Vollkornbrot"))
+        repository.change(created.localId, TaskEdit.SetCategories(listOf("Bäcker")))
+
+        val stored = task(created.localId)
+        assertEquals(TaskState.CREATED, stored.state)
+        assertEquals("Vollkornbrot", summaryOf(stored))
+        assertEquals(listOf("Bäcker"), VTodo.parse(checkNotNull(stored.local))?.categories)
+    }
+
+    @Test
+    fun deletingASyncedTaskWaitsForTheSync() = runTest {
+        val list = lists.choose(einkauf)
+        val synced = checkNotNull(store.insert(synced(list.localId, "a", "Milch")))
+        repository.change(synced.localId, TaskEdit.Complete)
+        repository.change(synced.localId, TaskEdit.Reopen)
+
+        repository.delete(synced.localId)
+
+        val stored = task(synced.localId)
+        assertEquals(TaskState.DELETED, stored.state)
+        assertNull(stored.local)
+        assertTrue(repository.tasks(list.localId).first().isEmpty())
+        assertEquals(EditResult.NotFound, repository.change(synced.localId, TaskEdit.Complete))
+        assertEquals(EditResult.NotFound, repository.delete(synced.localId))
+    }
+
+    @Test
+    fun editsAreRefusedInReadOnlyAndGoneListsAndDuringConflicts() = runTest {
+        val readOnly = lists.choose(remote("geteilt", "Geteilt", writable = false))
+        val gone = lists.choose(todo).let { list ->
+            list.copy(state = TaskListState.GONE).also { store.replaceList(list, it) }
+        }
+        val list = lists.choose(einkauf)
+        val shared = checkNotNull(store.insert(synced(readOnly.localId, "s", "Spülmittel")))
+        val conflict = checkNotNull(store.insert(conflict(list.localId, TaskConflict.BOTH_CHANGED)))
+        val unreadable = checkNotNull(store.insert(synced(list.localId, "u", "x").copy(base = "kaputt")))
+
+        assertEquals(EditResult.ReadOnly, repository.create(readOnly.localId, "Seife"))
+        assertEquals(EditResult.ReadOnly, repository.change(shared.localId, TaskEdit.Complete))
+        assertEquals(EditResult.ReadOnly, repository.delete(shared.localId))
+        assertEquals(EditResult.ListGone, repository.create(gone.localId, "Steuer"))
+        assertEquals(EditResult.InConflict, repository.change(conflict.localId, TaskEdit.Complete))
+        assertEquals(EditResult.NotFound, repository.change(unreadable.localId, TaskEdit.Complete))
+        assertEquals(EditResult.NotFound, repository.create(999, "Nichts"))
+        assertEquals(EditResult.NotFound, repository.change(999, TaskEdit.Complete))
+        assertEquals(EditResult.NotFound, repository.delete(999))
+        assertEquals(0L, store.localChangeSeq())
+    }
+
+    // Conflicts
+
+    private fun conflict(listId: Long, kind: TaskConflict, serverGone: Boolean = false): LocalTask {
+        val base = synced(listId, "k", "Milch")
+        return base.copy(
+            local = if (kind == TaskConflict.CHANGED_ON_SERVER_DELETED_HERE) null else ics("k", "Vollmilch"),
+            state = TaskState.CONFLICT,
+            conflict = kind,
+            server = if (serverGone || kind == TaskConflict.DELETED_ON_SERVER) null else ics("k", "Hafermilch"),
+            serverEtag = if (serverGone || kind == TaskConflict.DELETED_ON_SERVER) null else "\"k-2\"",
+        )
+    }
+
+    private suspend fun resolve(kind: TaskConflict, choice: Resolution, serverGone: Boolean = false): LocalTask? {
+        val list = store.lists().firstOrNull() ?: lists.choose(einkauf)
+        val seen = checkNotNull(store.insert(conflict(list.localId, kind, serverGone)))
+        assertTrue(repository.resolve(seen, choice))
+        return store.tasks(list.localId).singleOrNull()?.also { store.remove(it) }
+    }
+
+    @Test
+    fun keepingMineBasesTheChangeOnTheServerVersionSeen() = runTest {
+        val kept = checkNotNull(resolve(TaskConflict.BOTH_CHANGED, Resolution.KEEP_MINE))
+
+        assertEquals(TaskState.CHANGED, kept.state)
+        assertEquals("Vollmilch", summaryOf(kept))
+        assertEquals("\"k-2\"", kept.baseEtag)
+        assertEquals("Hafermilch", kept.base?.let { VTodo.parse(it)?.summary })
+        assertNull(kept.conflict)
+        assertNull(kept.server)
+    }
+
+    @Test
+    fun everyRowOfTheResolutionTable() = runTest {
+        val takeBoth = checkNotNull(resolve(TaskConflict.BOTH_CHANGED, Resolution.TAKE_SERVER))
+        assertEquals(TaskState.SYNCED to "Hafermilch", takeBoth.state to summaryOf(takeBoth))
+
+        val keepDeleted = checkNotNull(resolve(TaskConflict.DELETED_ON_SERVER, Resolution.KEEP_MINE))
+        assertEquals(TaskState.CREATED, keepDeleted.state)
+        assertNull(keepDeleted.base)
+        assertNull(keepDeleted.baseEtag)
+        assertEquals("Vollmilch", summaryOf(keepDeleted))
+        assertNull(resolve(TaskConflict.DELETED_ON_SERVER, Resolution.TAKE_SERVER))
+
+        val keepDeletion = checkNotNull(resolve(TaskConflict.CHANGED_ON_SERVER_DELETED_HERE, Resolution.KEEP_MINE))
+        assertEquals(TaskState.DELETED to "\"k-2\"", keepDeletion.state to keepDeletion.baseEtag)
+        val takeChanged = checkNotNull(resolve(TaskConflict.CHANGED_ON_SERVER_DELETED_HERE, Resolution.TAKE_SERVER))
+        assertEquals(TaskState.SYNCED to "Hafermilch", takeChanged.state to summaryOf(takeChanged))
+
+        val serverGoneKeep = checkNotNull(resolve(TaskConflict.BOTH_CHANGED, Resolution.KEEP_MINE, serverGone = true))
+        assertEquals(TaskState.CREATED, serverGoneKeep.state)
+        assertNull(resolve(TaskConflict.BOTH_CHANGED, Resolution.TAKE_SERVER, serverGone = true))
+        assertNull(resolve(TaskConflict.CHANGED_ON_SERVER_DELETED_HERE, Resolution.KEEP_MINE, serverGone = true))
+    }
+
+    @Test
+    fun deletedHereChangedThereBringsBackTheServerVersion() = runTest {
+        val restored = checkNotNull(resolve(TaskConflict.CHANGED_ON_SERVER_DELETED_HERE, Resolution.TAKE_SERVER))
+
+        assertEquals("Hafermilch", summaryOf(restored))
+        assertEquals(TaskState.SYNCED, restored.state)
+    }
+
+    @Test
+    fun aConflictSeenBeforeANewerServerVersionIsNotResolved() = runTest {
+        val list = lists.choose(einkauf)
+        val seen = checkNotNull(store.insert(conflict(list.localId, TaskConflict.BOTH_CHANGED)))
+        store.replace(seen, seen.copy(server = ics("k", "Sojamilch"), serverEtag = "\"k-3\""))
+
+        assertFalse(repository.resolve(seen, Resolution.KEEP_MINE))
+        assertFalse(repository.resolve(synced(list.localId, "x", "x"), Resolution.KEEP_MINE))
+        assertEquals(TaskState.CONFLICT, store.tasks(list.localId).single().state)
+    }
+
+    // Status and logout
+
+    @Test
+    fun statusCountsPerListAndShowsTheProblem() = runTest {
+        val list = lists.choose(einkauf)
+        everyState(list.localId).forEach { store.insert(it) }
+        store.recordProblem(SyncProblem.Offline)
+
+        val status = lists.status().first()
+
+        assertEquals(SyncProblem.Offline, status.problem)
+        assertNull(status.lastSuccessAt)
+        val counts = status.lists.single()
+        assertEquals(listOf(4, 4, 1), listOf(counts.open, counts.pending, counts.conflicts))
+        assertEquals(5, repository.unsyncedCount())
+    }
+
+    @Test
+    fun clearAllRemovesListsTasksAndStatus() = runTest {
+        val list = lists.choose(einkauf)
+        repository.create(list.localId, "Milch")
+        store.recordSuccess(5)
+
+        repository.clearAll()
+
+        assertTrue(lists.lists().first().isEmpty())
+        assertEquals(0, repository.unsyncedCount())
+        assertEquals(TaskSyncStatus(null, null, emptyList()), lists.status().first())
+    }
+}

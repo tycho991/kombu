@@ -13,9 +13,9 @@
 
 ## 2. Local data (`data`)
 
-- [ ] 2.1 Add the entities, DAOs and `MIGRATION_2_3` for `task_lists`, `tasks` and `task_sync_status` (design D2), export `3.json`, and add `caldav-client` as a dependency. Verify the migration with `MigrationTestHelper`, with recipe rows and pending recipe changes surviving.
-- [ ] 2.2 Implement `LocalTaskStore` and `RoomTaskStore`, with compare-and-set `replace`/`remove` and inserts that check the list in the same transaction (design D5). Add `CredentialsState`, implemented by `RecipeRepository` (design D9). Verify with Robolectric tests.
-- [ ] 2.3 Implement `TaskRepository` (design D3, D4, D8, D10):
+- [x] 2.1 Add the entities, DAOs and `MIGRATION_2_3` for `task_lists`, `tasks` and `task_sync_status` (design D2), export `3.json`, and add `caldav-client` as a dependency. Verify the migration with `MigrationTestHelper`, with recipe rows and pending recipe changes surviving.
+- [x] 2.2 Implement `LocalTaskStore` and `RoomTaskStore`, with compare-and-set `replace`/`remove` and inserts that check the list in the same transaction (design D5). Add `CredentialsState`, implemented by `RecipeRepository` (design D9). Verify with Robolectric tests.
+- [x] 2.3 Implement `TaskRepository` (design D3, D4, D8, D10):
   - choosing lists, creating a list (online only), and stopping to use a list with confirmation;
   - local edits, refused in read-only and gone lists and during a conflict;
   - conflict resolution, the status flow and `clearAll`.

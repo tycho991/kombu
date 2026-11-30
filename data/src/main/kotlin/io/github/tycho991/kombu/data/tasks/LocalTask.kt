@@ -1,0 +1,86 @@
+package io.github.tycho991.kombu.data.tasks
+
+/** Whether a chosen list is still among the account's task lists (design D2 of task-sync). */
+enum class TaskListState {
+    /** The list is on the server and syncs. */
+    ACTIVE,
+
+    /** The list is no longer among the account's task lists; pending work waits for the user. */
+    GONE,
+}
+
+/** The sync state of one task. */
+enum class TaskState {
+    /** Equal to the last synced server version. */
+    SYNCED,
+
+    /** Created here, not uploaded yet. */
+    CREATED,
+
+    /** Changed here, not uploaded yet. */
+    CHANGED,
+
+    /** Deleted here, not deleted on the server yet. */
+    DELETED,
+
+    /** Changed on both sides in a way that needs the user's decision. */
+    CONFLICT,
+}
+
+/** Why a task is in conflict. */
+enum class TaskConflict {
+    /** The same property was changed differently here and on the server. */
+    BOTH_CHANGED,
+
+    /** Changed here, deleted on the server. */
+    DELETED_ON_SERVER,
+
+    /** Changed on the server, deleted here. */
+    CHANGED_ON_SERVER_DELETED_HERE,
+}
+
+/** Why the server refused to take a pending change. */
+enum class TaskUploadError {
+    /** The account may only read the list. */
+    READ_ONLY,
+}
+
+/** A task list the user chose, as stored on the device. */
+data class LocalTaskList(
+    val localId: Long = 0,
+    /** The list's address on the server. */
+    val href: String,
+    val name: String?,
+    /** The color as ARGB, or `null`. */
+    val color: Int?,
+    val writable: Boolean,
+    /** The change tag of the last complete pull, or `null` before the first one. */
+    val ctag: String? = null,
+    val state: TaskListState = TaskListState.ACTIVE,
+)
+
+/**
+ * One task of a chosen list, as stored on the device: the last synced version [base] with its [baseEtag], the
+ * pending local version [local] and, in a conflict, the [server] version. Versions are iCalendar text.
+ */
+data class LocalTask(
+    val localId: Long = 0,
+    val listId: Long,
+    /** The task's address on the server, known from the start (`<uid>.ics` in its list). */
+    val href: String,
+    val base: String? = null,
+    val baseEtag: String? = null,
+    val local: String? = null,
+    val state: TaskState,
+    val conflict: TaskConflict? = null,
+    val server: String? = null,
+    val serverEtag: String? = null,
+    val uploadError: TaskUploadError? = null,
+    val localChangeAt: Long? = null,
+) {
+    /** The version the app shows: the local one if there is one, else the synced one. */
+    val shown: String? get() = local ?: base
+
+    /** Whether the task has work for the user or the next upload. */
+    val unsynced: Boolean get() = state != TaskState.SYNCED
+}

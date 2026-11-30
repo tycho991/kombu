@@ -36,7 +36,7 @@ See proposal.md for why. The state this design builds on:
 | Module | Gets |
 |---|---|
 | `caldav-client` (pure) | `VTodo.merge(base, local, server)` and `VTodo.sameContent(other)` |
-| `data` | Room entities and DAOs for task lists, tasks and the task sync status; migration 2 → 3; `LocalTaskStore` (interface) and `RoomTaskStore`; `TaskRepository` for choosing lists, local edits, conflicts, status and logout cleanup |
+| `data` | Room entities and DAOs for task lists, tasks and the task sync status; migration 2 → 3; `LocalTaskStore` (interface) and `RoomTaskStore`; `TaskListRepository` for choosing lists and the status; `TaskRepository` for local edits, conflicts and logout cleanup |
 | `sync` | `TaskSyncEngine` with `TaskPullStep` and `TaskPushStep`; `SyncRunner`, which owns the lock and runs both engines |
 | `app` | `CalDavClient` and `TaskRepository` in `AppContainer`; the logout wrapper covers both repositories |
 
@@ -79,7 +79,7 @@ Alternative considered: one table per list, or the tasks inside `recipes.db` as 
 
 ### D3 Choosing lists
 
-`TaskRepository` offers four calls:
+`TaskListRepository` offers four calls, beside the flows of the chosen lists and the status (D10):
 
 - `availableLists(): NextcloudResult<List<AvailableList>>`: online, through `CalDavClient.taskLists`, each list marked whether it is chosen.
 - `choose(list)`: inserts an `ACTIVE` row with `ctag = null`, so the next run pulls it, and triggers a sync.
@@ -91,7 +91,7 @@ The choice is the set of rows in `task_lists`, stored on the device only.
 ### D4 Local edits
 
 - **Create:** `create(listId, summary, categories)` creates a task with `VTodo.new(uuid, summary)` and stores it as `CREATED` with `href = list.taskHref(uuid)`.
-- **Change:** `rename`, `setCategories`, `complete` and `reopen` parse the shown version, apply the change through `VTodo`, and store the result as `localIcs`. A `SYNCED` task becomes `CHANGED`; a `CREATED` task stays `CREATED`.
+- **Change:** `change(localId, edit)` with a `TaskEdit` (`Rename`, `SetCategories`, `Complete` or `Reopen`) parses the shown version, apply the change through `VTodo`, and store the result as `localIcs`. A `SYNCED` task becomes `CHANGED`; a `CREATED` task stays `CREATED`.
 - **Delete:** `delete` removes a `CREATED` row (nothing to upload) and marks `SYNCED` or `CHANGED` as `DELETED`.
 
 Every edit:
@@ -201,7 +201,7 @@ Task problems are recorded in `task_sync_status` with the existing `SyncProblem`
 
 ### D10 Status
 
-`TaskRepository.status(): Flow<TaskSyncStatus>` combines:
+`TaskListRepository.status(): Flow<TaskSyncStatus>` combines:
 
 - `lastSuccessAt` and `problem`;
 - per list, the counts of open tasks, pending changes and conflicts, and the list's `writable` and `state`.

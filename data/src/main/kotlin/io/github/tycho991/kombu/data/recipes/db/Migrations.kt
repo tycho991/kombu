@@ -18,3 +18,31 @@ internal val MIGRATION_1_2: Migration =
             )
         }
     }
+
+/** Adds the task tables of design D2 of task-sync; recipe data stays as it is. Filled from the exported schema. */
+internal val MIGRATION_2_3: Migration =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            TASK_TABLES.forEach(db::execSQL)
+        }
+    }
+
+private val TASK_TABLES = listOf(
+    "CREATE TABLE IF NOT EXISTS `task_lists` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `href` TEXT NOT NULL, `name` TEXT, `color` INTEGER, `writable` INTEGER NOT NULL," +
+        " `ctag` TEXT, `state` TEXT NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_task_lists_href` ON `task_lists` (`href`)",
+    "CREATE TABLE IF NOT EXISTS `tasks` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `listId` INTEGER NOT NULL, `href` TEXT NOT NULL, `baseIcs` TEXT, `baseEtag` TEXT," +
+        " `localIcs` TEXT, `state` TEXT NOT NULL, `conflict` TEXT, `serverIcs` TEXT," +
+        " `serverEtag` TEXT, `uploadError` TEXT, `localChangeAt` INTEGER, `uid` TEXT," +
+        " `summary` TEXT NOT NULL, `categories` TEXT NOT NULL, `completed` INTEGER NOT NULL," +
+        " `completedAt` INTEGER, `readable` INTEGER NOT NULL," +
+        " FOREIGN KEY(`listId`) REFERENCES `task_lists`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_tasks_href` ON `tasks` (`href`)",
+    "CREATE INDEX IF NOT EXISTS `index_tasks_listId` ON `tasks` (`listId`)",
+    "CREATE INDEX IF NOT EXISTS `index_tasks_state` ON `tasks` (`state`)",
+    "CREATE TABLE IF NOT EXISTS `task_sync_status` (`id` INTEGER NOT NULL," +
+        " `lastSuccessAt` INTEGER, `problem` TEXT, `problemDetail` TEXT," +
+        " `localChangeSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+)

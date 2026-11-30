@@ -13,6 +13,8 @@ import io.github.tycho991.kombu.data.recipes.db.bumpLocalChangeSeq
 import io.github.tycho991.kombu.data.recipes.db.problemOrNull
 import io.github.tycho991.kombu.data.recipes.db.toEntity
 import io.github.tycho991.kombu.data.recipes.db.toModel
+import io.github.tycho991.kombu.data.recipes.db.withProblem
+import io.github.tycho991.kombu.data.tasks.CredentialsState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,7 +70,8 @@ class RecipeRepository(
     private val database: KombuDatabase,
     private val images: ImageStore,
     private val clock: () -> Long = System::currentTimeMillis,
-) : AccountLocalData {
+) : AccountLocalData,
+    CredentialsState {
     private val recipes = database.recipeDao()
     private val status = database.syncStatusDao()
     private val edits = LocalEdits(clock)
@@ -245,6 +248,15 @@ class RecipeRepository(
             status.deleteAll()
         }
         images.deleteAll()
+    }
+
+    override suspend fun credentialsRejected(): Boolean = status.get()?.credentialsRejected == true
+
+    /** Records rejected credentials as the recipe sync does, so the app offers to sign in again (design D9). */
+    override suspend fun rejectCredentials() {
+        database.withTransaction {
+            status.put((status.get() ?: SyncStatusEntity()).withProblem(SyncProblem.CredentialsRejected))
+        }
     }
 
     /** Allows syncing again after the user signed in again with new credentials. */

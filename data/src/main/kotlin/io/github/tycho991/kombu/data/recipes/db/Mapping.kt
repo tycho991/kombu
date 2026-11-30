@@ -47,27 +47,31 @@ private fun parseStored(text: String): RemoteRecipe = checkNotNull(
     RemoteRecipe.parse(text),
 ) { "Stored recipe is not a JSON object" }
 
-internal fun SyncStatusEntity.problemOrNull(): SyncProblem? = when (problem) {
-    null -> null
-    ProblemKind.OFFLINE -> SyncProblem.Offline
-    ProblemKind.SERVER_ERROR -> SyncProblem.ServerError(problemDetail?.toIntOrNull() ?: 0)
-    ProblemKind.CREDENTIALS_REJECTED -> SyncProblem.CredentialsRejected
-    ProblemKind.COOKBOOK_MISSING -> SyncProblem.CookbookMissing
-    ProblemKind.COOKBOOK_TOO_OLD -> SyncProblem.CookbookTooOld(problemDetail.orEmpty())
+internal fun SyncStatusEntity.problemOrNull(): SyncProblem? = problem?.let { storedProblem(it, problemDetail) }
+
+internal fun SyncStatusEntity.withProblem(problem: SyncProblem): SyncStatusEntity {
+    val (kind, detail) = problem.toStored()
+    return copy(
+        problem = kind,
+        problemDetail = detail,
+        credentialsRejected = credentialsRejected || problem == SyncProblem.CredentialsRejected,
+    )
 }
 
-internal fun SyncStatusEntity.withProblem(problem: SyncProblem): SyncStatusEntity = when (problem) {
-    SyncProblem.Offline -> copy(problem = ProblemKind.OFFLINE, problemDetail = null)
+/** The problem stored as [kind] with [detail]; recipes and tasks store problems the same way. */
+internal fun storedProblem(kind: ProblemKind, detail: String?): SyncProblem = when (kind) {
+    ProblemKind.OFFLINE -> SyncProblem.Offline
+    ProblemKind.SERVER_ERROR -> SyncProblem.ServerError(detail?.toIntOrNull() ?: 0)
+    ProblemKind.CREDENTIALS_REJECTED -> SyncProblem.CredentialsRejected
+    ProblemKind.COOKBOOK_MISSING -> SyncProblem.CookbookMissing
+    ProblemKind.COOKBOOK_TOO_OLD -> SyncProblem.CookbookTooOld(detail.orEmpty())
+}
 
-    is SyncProblem.ServerError -> copy(
-        problem = ProblemKind.SERVER_ERROR,
-        problemDetail = problem.statusCode.toString(),
-    )
-
-    SyncProblem.CredentialsRejected ->
-        copy(problem = ProblemKind.CREDENTIALS_REJECTED, problemDetail = null, credentialsRejected = true)
-
-    SyncProblem.CookbookMissing -> copy(problem = ProblemKind.COOKBOOK_MISSING, problemDetail = null)
-
-    is SyncProblem.CookbookTooOld -> copy(problem = ProblemKind.COOKBOOK_TOO_OLD, problemDetail = problem.version)
+/** The stored kind and detail of [this] problem. */
+internal fun SyncProblem.toStored(): Pair<ProblemKind, String?> = when (this) {
+    SyncProblem.Offline -> ProblemKind.OFFLINE to null
+    is SyncProblem.ServerError -> ProblemKind.SERVER_ERROR to statusCode.toString()
+    SyncProblem.CredentialsRejected -> ProblemKind.CREDENTIALS_REJECTED to null
+    SyncProblem.CookbookMissing -> ProblemKind.COOKBOOK_MISSING to null
+    is SyncProblem.CookbookTooOld -> ProblemKind.COOKBOOK_TOO_OLD to version
 }

@@ -1,0 +1,118 @@
+package io.github.tycho991.kombu.data.tasks.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Queries on the `task_lists` table. */
+@Dao
+internal interface TaskListDao {
+    @Insert
+    suspend fun insert(list: TaskListEntity): Long
+
+    @Update
+    suspend fun update(list: TaskListEntity)
+
+    @Query("DELETE FROM task_lists WHERE localId = :localId")
+    suspend fun delete(localId: Long)
+
+    @Query("DELETE FROM task_lists")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM task_lists WHERE localId = :localId")
+    suspend fun byLocalId(localId: Long): TaskListEntity?
+
+    @Query("SELECT * FROM task_lists WHERE href = :href")
+    suspend fun byHref(href: String): TaskListEntity?
+
+    @Query("SELECT * FROM task_lists ORDER BY name COLLATE NOCASE, localId")
+    suspend fun all(): List<TaskListEntity>
+
+    @Query("SELECT * FROM task_lists ORDER BY name COLLATE NOCASE, localId")
+    fun observeAll(): Flow<List<TaskListEntity>>
+}
+
+/** Queries on the `tasks` table. */
+@Dao
+internal interface TaskDao {
+    @Insert
+    suspend fun insert(task: TaskEntity): Long
+
+    @Update
+    suspend fun update(task: TaskEntity)
+
+    @Query("DELETE FROM tasks WHERE localId = :localId")
+    suspend fun delete(localId: Long)
+
+    @Query("DELETE FROM tasks WHERE listId = :listId")
+    suspend fun deleteForList(listId: Long)
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM tasks WHERE localId = :localId")
+    suspend fun byLocalId(localId: Long): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE href = :href")
+    suspend fun byHref(href: String): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE listId = :listId ORDER BY localId")
+    suspend fun forList(listId: Long): List<TaskEntity>
+
+    /** Changes waiting for upload, oldest first (design D5). */
+    @Query("SELECT * FROM tasks WHERE state IN ('CREATED', 'CHANGED', 'DELETED') ORDER BY localChangeAt, localId")
+    suspend fun pending(): List<TaskEntity>
+}
+
+/** Read-only queries on the `tasks` table for the app's screens and counts. */
+@Dao
+internal interface TaskViewDao {
+    /** The tasks the app shows for a list: readable ones that are not deleted here, open ones first. */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 " +
+            "ORDER BY completed, summary COLLATE NOCASE, localId",
+    )
+    fun visible(listId: Long): Flow<List<TaskEntity>>
+
+    @Query(
+        "SELECT listId, " +
+            "SUM(CASE WHEN state != 'DELETED' AND readable = 1 AND completed = 0 THEN 1 ELSE 0 END) AS open, " +
+            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') THEN 1 ELSE 0 END) AS pending, " +
+            "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts " +
+            "FROM tasks GROUP BY listId",
+    )
+    fun counts(): Flow<List<ListCounts>>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE state != 'SYNCED'")
+    suspend fun countUnsynced(): Int
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE listId = :listId AND state != 'SYNCED'")
+    suspend fun countUnsynced(listId: Long): Int
+}
+
+/** Advances the task change counter, creating the status row if needed; call it inside the change's transaction. */
+internal suspend fun TaskSyncStatusDao.bumpLocalChangeSeq() {
+    if (incrementLocalChangeSeq() == 0) put(TaskSyncStatusEntity(localChangeSeq = 1))
+}
+
+/** Queries on the single-row `task_sync_status` table. */
+@Dao
+internal interface TaskSyncStatusDao {
+    @Query("SELECT * FROM task_sync_status WHERE id = 0")
+    suspend fun get(): TaskSyncStatusEntity?
+
+    @Query("SELECT * FROM task_sync_status WHERE id = 0")
+    fun observe(): Flow<TaskSyncStatusEntity?>
+
+    @Upsert
+    suspend fun put(status: TaskSyncStatusEntity)
+
+    @Query("UPDATE task_sync_status SET localChangeSeq = localChangeSeq + 1 WHERE id = 0")
+    suspend fun incrementLocalChangeSeq(): Int
+
+    @Query("DELETE FROM task_sync_status")
+    suspend fun deleteAll()
+}
