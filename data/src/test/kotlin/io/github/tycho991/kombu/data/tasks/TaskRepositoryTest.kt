@@ -275,6 +275,36 @@ class TaskRepositoryTest {
         assertEquals(TaskState.CONFLICT, store.tasks(list.localId).single().state)
     }
 
+    // Items for the shopping list (task 1.1 of shopping-list)
+
+    @Test
+    fun itemsCarryTheExtractedFieldsAndMarkersWithoutDeletedOrUnreadableRows() = runTest {
+        val list = lists.choose(einkauf)
+        everyState(list.localId).forEach { store.insert(it) }
+        store.insert(synced(list.localId, "u", "x").copy(base = "kaputt"))
+        val plain = checkNotNull(store.insert(synced(list.localId, "p", "Pfeffer")))
+        repository.change(plain.localId, TaskEdit.SetCategories(emptyList()))
+
+        val items = repository.items(list.localId).first().associateBy { it.summary }
+
+        assertEquals(setOf("Brot", "Eier", "Milch", "Bergkäse", "Basmati", "Pfeffer"), items.keys)
+        val milch = checkNotNull(items["Milch"])
+        assertTrue(milch.completed)
+        assertEquals(taskClock.millis(), milch.completedAt)
+        assertTrue(milch.pending)
+        assertEquals(listOf("Kühlregal"), milch.categories)
+        assertEquals("Kühlregal", milch.category)
+        assertEquals(TaskConflict.BOTH_CHANGED, items["Bergkäse"]?.conflict)
+        assertEquals(TaskUploadError.READ_ONLY, items["Basmati"]?.uploadError)
+        assertFalse(checkNotNull(items["Brot"]).pending || checkNotNull(items["Brot"]).completed)
+        assertNull(items["Brot"]?.completedAt)
+        assertEquals(emptyList<String>(), items["Pfeffer"]?.categories)
+        assertNull(items["Pfeffer"]?.category)
+        assertEquals(TaskState.CREATED, items["Eier"]?.state)
+        assertEquals(plain.href, repository.task(plain.localId)?.href)
+        assertNull(repository.task(999))
+    }
+
     // Status and logout
 
     @Test

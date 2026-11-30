@@ -84,3 +84,28 @@ data class LocalTask(
     /** Whether the task has work for the user or the next upload. */
     val unsynced: Boolean get() = state != TaskState.SYNCED
 }
+
+/**
+ * One task as the shopping list shows it (design D2 of shopping-list): the fields extracted from the shown version,
+ * so that screens never parse iCalendar text, and the sync markers.
+ */
+data class ShoppingItem(
+    val localId: Long,
+    val listId: Long,
+    /** The item's name; empty when the task has no summary. */
+    val summary: String,
+    /** The item's categories in their written order. */
+    val categories: List<String>,
+    val completed: Boolean,
+    /** When the item was ticked off (epoch milliseconds), or `null` when not completed or not recorded. */
+    val completedAt: Long?,
+    val state: TaskState,
+    val conflict: TaskConflict? = null,
+    val uploadError: TaskUploadError? = null,
+) {
+    /** The category the shopping list groups the item by: its first one. */
+    val category: String? get() = categories.firstOrNull()
+
+    /** Whether a change of the item waits for upload. */
+    val pending: Boolean get() = state == TaskState.CREATED || state == TaskState.CHANGED
+}

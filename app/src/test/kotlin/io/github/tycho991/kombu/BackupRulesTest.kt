@@ -2,6 +2,7 @@ package io.github.tycho991.kombu
 
 import io.github.tycho991.kombu.data.account.ACCOUNT_DATASTORE_NAME
 import io.github.tycho991.kombu.data.recipes.db.RECIPE_DATABASE_NAME
+import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.w3c.dom.Element
@@ -29,7 +30,10 @@ class BackupRulesTest {
     }
 
     private val expected: Set<Pair<String, String>> =
-        setOf("file" to "datastore/$ACCOUNT_DATASTORE_NAME.preferences_pb") + databaseFiles.map { "database" to it }
+        setOf(
+            "file" to "datastore/$ACCOUNT_DATASTORE_NAME.preferences_pb",
+            "file" to "datastore/$SHOPPING_DATASTORE_NAME.preferences_pb",
+        ) + databaseFiles.map { "database" to it }
 
     @Test
     fun fullBackupExcludesTheCredentialsAndTheRecipeDatabase() {

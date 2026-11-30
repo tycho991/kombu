@@ -2,8 +2,8 @@
 
 ## 1. Data (`data`)
 
-- [ ] 1.1 Add `ShoppingItem` and `TaskRepository.items(listId)`, mapped from the extracted columns without parsing (design D2). Verify with Robolectric that every state, the categories, `completed`, `completedAt` and the conflict and upload markers come through, and that deleted and unreadable rows stay out.
-- [ ] 1.2 Add `ShoppingPreferences` (DataStore file `shopping`) with `lastArea` and `lastListId` (design D1). Exclude the file from backups and device transfers, and extend `BackupRulesTest`. Verify the defaults, storing both values, and the fallback for an unreadable file.
+- [x] 1.1 Add `ShoppingItem` and `TaskRepository.items(listId)`, mapped from the extracted columns without parsing (design D2). Verify with Robolectric that every state, the categories, `completed`, `completedAt` and the conflict and upload markers come through, and that deleted and unreadable rows stay out.
+- [x] 1.2 Add `ShoppingPreferences` (DataStore file `shopping`) with `lastArea` and `lastListId` (design D1). Exclude the file from backups and device transfers, and extend `BackupRulesTest`. Verify the defaults, storing both values, and the fallback for an unreadable file.
 
 ## 2. Navigation (`app`)
 

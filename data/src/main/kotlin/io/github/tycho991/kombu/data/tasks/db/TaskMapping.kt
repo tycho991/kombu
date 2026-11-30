@@ -7,6 +7,7 @@ import io.github.tycho991.kombu.data.recipes.db.storedProblem
 import io.github.tycho991.kombu.data.recipes.db.toStored
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.data.tasks.ShoppingItem
 
 internal fun TaskListEntity.toModel(): LocalTaskList = LocalTaskList(localId, href, name, color, writable, ctag, state)
 
@@ -52,6 +53,19 @@ internal fun LocalTask.toEntity(): TaskEntity {
         readable = shown != null,
     )
 }
+
+/** The row as the shopping list shows it, from the extracted columns (design D2 of shopping-list). */
+internal fun TaskEntity.toItem(): ShoppingItem = ShoppingItem(
+    localId = localId,
+    listId = listId,
+    summary = summary,
+    categories = categories.split('\n').filter { it.isNotEmpty() },
+    completed = completed,
+    completedAt = completedAt,
+    state = state,
+    conflict = conflict,
+    uploadError = uploadError,
+)
 
 internal fun TaskSyncStatusEntity.problemOrNull(): SyncProblem? = problem?.let { storedProblem(it, problemDetail) }
 

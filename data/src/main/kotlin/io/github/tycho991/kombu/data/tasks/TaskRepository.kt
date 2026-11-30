@@ -8,6 +8,7 @@ import io.github.tycho991.kombu.data.recipes.Resolution
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.tasks.db.bumpLocalChangeSeq
 import io.github.tycho991.kombu.data.tasks.db.toEntity
+import io.github.tycho991.kombu.data.tasks.db.toItem
 import io.github.tycho991.kombu.data.tasks.db.toModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -65,6 +66,12 @@ class TaskRepository(
 
     /** The tasks the app shows for the list [listId]: open ones first, deleted and unreadable ones left out. */
     fun tasks(listId: Long): Flow<List<LocalTask>> = views.visible(listId).map { rows -> rows.map { it.toModel() } }
+
+    /** The items of the list [listId] as the shopping list shows them, without parsing (design D2 of shopping-list). */
+    fun items(listId: Long): Flow<List<ShoppingItem>> = views.visible(listId).map { rows -> rows.map { it.toItem() } }
+
+    /** The task [localId] as stored, for a conflict view; `null` when there is none. */
+    suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()
 
     /** Creates a task with [summary] and [categories] in the list [listId], to be uploaded on the next sync. */
     suspend fun create(listId: Long, summary: String, categories: List<String> = emptyList()): EditResult =
