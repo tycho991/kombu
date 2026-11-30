@@ -75,9 +75,9 @@ Calls return `NextcloudResult<T>`:
 | `putTask(credentials, href, ics, expected: Expected): WriteResult` | PUT; `Expected.New` sends `If-None-Match: *`, and `Expected.Version(etag)` sends `If-Match` |
 | `deleteTask(credentials, href, etag): WriteResult` | DELETE with `If-Match` |
 
-`TaskList` holds `href`, `name`, `color`, `ctag`, `syncToken` and `writable`, and `taskHref(uid)` gives the address of a new task in the list. `WriteResult` is `Written(etag)`, `Conflict` or `Gone`. A PUT answered without an ETag yields `Written(null)`, and the next listing supplies it.
+`TaskList` holds `href`, `name`, `color`, `ctag`, `syncToken` and `writable`, and `taskHref(uid)` gives the address of a new task in the list. `WriteResult` is `Written(etag)`, `Conflict`, `Gone` or `ReadOnly`. A PUT answered without an ETag yields `Written(null)`, and the next listing supplies it.
 
-Nextcloud's sabre/dav checks preconditions before the method, so a PUT or DELETE with `If-Match` on a task that no longer exists also answers `412`, not `404`. After a `412` the client therefore asks for the task's ETag (PROPFIND depth 0): `404` means `Gone`, anything else `Conflict`. A plain `404` or `410` also means `Gone`. A `403`, a write into a read-only list, is a failure with `ServerError(403)`.
+Nextcloud's sabre/dav checks preconditions before the method, so a PUT or DELETE with `If-Match` on a task that no longer exists also answers `412`, not `404`. After a `412` the client therefore asks for the task's ETag (PROPFIND depth 0): `404` means `Gone`, anything else `Conflict`. Nextcloud 31 also answers `404` to every write into a list shared read-only, even for a task the account can read (found by the manual check, task 3.2). After a `404` or `410` the client therefore asks for the account's privileges on the list (`current-user-privilege-set`, PROPFIND depth 0): readable without `write-content` means `ReadOnly`, anything else `Gone`. A `403`, which other servers send for a read-only list, also means `ReadOnly`. A sync built on the client thus never takes a refused write for a deletion (R2).
 
 dav4jvm and Ktor exceptions map to `NextcloudError`:
 
@@ -119,7 +119,8 @@ It answers the requests of D2 with Nextcloud's response shapes:
 
 - `If-Match` and `If-None-Match` checks with 412, also for an `If-Match` on a missing object, as sabre/dav does;
 - 404 for missing objects;
-- 403 for a PUT into a read-only collection.
+- 404 for every PUT and DELETE in a read-only collection, as Nextcloud 31 answers;
+- for a PUT into a missing collection, the preconditions first, then 404.
 
 Tests can change objects directly, as another client would, and inject failures (401, 500, dropped connection).
 

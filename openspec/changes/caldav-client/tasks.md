@@ -14,4 +14,13 @@
 ## 3. Verification
 
 - [ ] 3.1 Run `./gradlew check` and `openspec validate caldav-client --strict`, push, and confirm that CI is green.
-- [ ] 3.2 Manual check against a local Nextcloud 31 in Docker with throwaway accounts (design Test strategy). Record the result without server details, and remove the container afterwards.
+- [x] 3.2 Manual check against a local Nextcloud 31 in Docker with throwaway accounts (design Test strategy). Record the result without server details, and remove the container afterwards.
+  - Result (Nextcloud 31.0.14, SQLite, two throwaway accounts, a temporary JVM check that was not committed):
+    - the own task list, a list created by Kombu and a list shared read-only by the second account were found, the shared one as not writable;
+    - an events-only calendar and the default calendar were left out;
+    - a task was created, listed and fetched with the same ETag, then completed;
+    - a stale ETag and a taken address gave `Conflict`, and a deleted task `Gone`;
+    - wrong credentials gave `Unauthorized`.
+  - Finding: Nextcloud answers `404`, not `403`, to every write into a read-only share, even for a task the account can read. The user chose a new `WriteResult.ReadOnly`, found through the list's privileges (design D2, spec scenario "Read-only list"). The fake server now answers like Nextcloud. Rerun against the server: create, change and delete in the shared list gave `ReadOnly` and left it unchanged.
+  - The Nextcloud Tasks web app showed the task written by Kombu with its summary, its category, completed and at 100 %.
+  - The container and its image were removed.

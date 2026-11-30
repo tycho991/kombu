@@ -5,6 +5,7 @@ import at.bitfire.dav4jvm.ktor.DavCalendar
 import at.bitfire.dav4jvm.ktor.DavResource
 import at.bitfire.dav4jvm.ktor.Response
 import at.bitfire.dav4jvm.ktor.exception.DavException
+import at.bitfire.dav4jvm.ktor.exception.ForbiddenException
 import at.bitfire.dav4jvm.ktor.exception.GoneException
 import at.bitfire.dav4jvm.ktor.exception.HttpException
 import at.bitfire.dav4jvm.ktor.exception.NotFoundException
@@ -145,17 +146,22 @@ public class CalDavClient(httpClient: OkHttpClient) {
     }
 
     /**
-     * Runs a conditional [write] and maps its refusals. Nextcloud answers `412` also when the task is missing,
-     * so the client then asks for the task's ETag: `404` means [WriteResult.Gone], anything else a conflict.
+     * Runs a conditional [write] and maps its refusals. Nextcloud answers `412` also when the task is missing, so
+     * the client then asks for the task's ETag: `404` means [WriteResult.Gone], anything else a conflict.
+     * Nextcloud also answers `404` to every write into a list shared read-only, so after a `404` or `410` the
+     * client asks for the account's privileges on the list: readable but not writable means
+     * [WriteResult.ReadOnly], as does a `403` from other servers.
      */
     private suspend fun HttpClient.guarded(href: HttpUrl, write: suspend () -> WriteResult): WriteResult = try {
         write()
     } catch (_: PreconditionFailedException) {
         if (exists(href)) WriteResult.Conflict else WriteResult.Gone
+    } catch (_: ForbiddenException) {
+        WriteResult.ReadOnly
     } catch (_: NotFoundException) {
-        WriteResult.Gone
+        missing(href)
     } catch (_: GoneException) {
-        WriteResult.Gone
+        missing(href)
     }
 
     /** The calendar homes of the account, found through its principal. */
@@ -255,6 +261,17 @@ public class CalDavClient(httpClient: OkHttpClient) {
 
 /** The address for a new task with [uid] in this list. */
 public fun TaskList.taskHref(uid: String): HttpUrl = href.newBuilder().addPathSegment("$uid.ics").build()
+
+/** Why a write to [href] found nothing: the list is read-only for the account, or the task or list is gone. */
+private suspend fun HttpClient.missing(href: HttpUrl): WriteResult {
+    val list = checkNotNull(href.resolve("./"))
+    val privileges = try {
+        property(list, WebDAV.CurrentUserPrivilegeSet, CurrentUserPrivilegeSet::class.java)
+    } catch (_: NotFoundException) {
+        null
+    }
+    return if (privileges?.mayRead == true && !privileges.mayWriteContent) WriteResult.ReadOnly else WriteResult.Gone
+}
 
 /** Whether a resource exists at [href], asked by its ETag. */
 private suspend fun HttpClient.exists(href: HttpUrl): Boolean = try {

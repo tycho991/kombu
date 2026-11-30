@@ -10,7 +10,9 @@ import java.util.UUID
  * A CalDAV server in memory, shaped like Nextcloud's (design D4 of caldav-client). It serves one account with a
  * principal at [PRINCIPAL], a calendar home at [HOME], task lists and event calendars, and objects whose ETags change
  * on every write. Writes are guarded like sabre/dav: `If-None-Match: *` and `If-Match` fail with `412`, also for an
- * `If-Match` on a missing object, and a write into a read-only collection fails with `403`.
+ * `If-Match` on a missing object. As in Nextcloud 31, a write into a read-only collection fails with `404`, even
+ * for a task the account can read, and a write into a missing collection passes the preconditions, then fails with
+ * `404`.
  *
  * Tests add and change collections and objects directly, as another client would, and inject failures.
  */
@@ -173,8 +175,8 @@ public class FakeCalDavServer : Dispatcher() {
         val (collection, file) = locate(path)
         val existing = file?.let { collection?.objects?.get(it) }
         return when {
-            collection == null || file == null -> status(CONFLICT)
-            !collection.writable -> status(FORBIDDEN)
+            collection == null || file == null -> precondition(request, null) ?: status(NOT_FOUND)
+            !collection.writable -> status(NOT_FOUND)
             else -> precondition(request, existing) ?: store(collection, file, request.body?.utf8().orEmpty(), existing)
         }
     }
@@ -195,7 +197,7 @@ public class FakeCalDavServer : Dispatcher() {
         return when {
             collection == null || file == null -> status(NOT_FOUND)
 
-            !collection.writable -> status(FORBIDDEN)
+            !collection.writable -> status(NOT_FOUND)
 
             else -> precondition(request, existing) ?: existing?.let {
                 collection.objects.remove(file)
@@ -273,10 +275,8 @@ public class FakeCalDavServer : Dispatcher() {
 
         private const val CREATED = 201
         private const val NO_CONTENT = 204
-        private const val FORBIDDEN = 403
         private const val NOT_FOUND = 404
         private const val METHOD_NOT_ALLOWED = 405
-        private const val CONFLICT = 409
         private const val PRECONDITION_FAILED = 412
         private const val MULTI_STATUS = 207
         private val HREF = Regex("""<(?:[a-zA-Z]+:)?href>([^<]+)</(?:[a-zA-Z]+:)?href>""")

@@ -61,4 +61,7 @@ public sealed interface WriteResult {
 
     /** The task no longer exists on the server. */
     public data object Gone : WriteResult
+
+    /** The account may read the list but not write to it, for example a list shared read-only; nothing changed. */
+    public data object ReadOnly : WriteResult
 }

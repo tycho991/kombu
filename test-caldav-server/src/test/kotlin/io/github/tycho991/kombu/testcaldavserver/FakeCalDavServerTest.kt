@@ -108,13 +108,16 @@ class FakeCalDavServerTest {
     }
 
     @Test
-    fun `read-only collections refuse writes and unknown places fail`() {
+    fun `read-only collections refuse writes with 404 like Nextcloud and unknown places fail`() {
         val shared = server.addCollection("Geteilt", writable = false)
-        server.putObject(shared, "a.ics", task)
+        val etag = server.putObject(shared, "a.ics", task)
 
-        assertEquals(403, call("PUT", "${shared}b.ics", task).code)
-        assertEquals(403, call("DELETE", "${shared}a.ics").code)
-        assertEquals(409, call("PUT", "${FakeCalDavServer.HOME}nowhere/a.ics", task).code)
+        assertEquals(404, call("PUT", "${shared}b.ics", task).code)
+        assertEquals(404, call("PUT", "${shared}a.ics", task, "If-Match" to etag).code)
+        assertEquals(404, call("DELETE", "${shared}a.ics", null, "If-Match" to etag).code)
+        assertEquals(207, call("PROPFIND", "${shared}a.ics").code)
+        assertEquals(404, call("PUT", "${FakeCalDavServer.HOME}nowhere/a.ics", task, "If-None-Match" to "*").code)
+        assertEquals(412, call("PUT", "${FakeCalDavServer.HOME}nowhere/a.ics", task, "If-Match" to "\"x\"").code)
         assertEquals(404, call("DELETE", "${FakeCalDavServer.HOME}nowhere/a.ics").code)
         assertEquals(405, call("POST", shared, "x").code)
     }

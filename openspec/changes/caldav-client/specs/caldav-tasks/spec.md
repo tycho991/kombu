@@ -32,7 +32,7 @@ Kombu SHALL list the tasks of a task list with the address and ETag of each, and
 - **THEN** Kombu lists three addresses with their ETags, and fetching them returns their content with the same ETags
 
 ### Requirement: Write tasks without overwriting
-Kombu SHALL create a task only if no task exists at its address, and SHALL change or delete a task only if the server still holds the version with the ETag Kombu read. When the server holds another version, Kombu SHALL report a conflict and change nothing.
+Kombu SHALL create a task only if no task exists at its address, and SHALL change or delete a task only if the server still holds the version with the ETag Kombu read. When the server holds another version, Kombu SHALL report a conflict and change nothing. When the account may read the list but not write to it, Kombu SHALL report that the list is read-only, not that the task is gone, and change nothing.
 
 #### Scenario: Changed meanwhile
 - **WHEN** Kombu read a task with ETag `"1"`, the task was changed on the server to ETag `"2"`, and Kombu writes its version with `If-Match: "1"`
@@ -45,6 +45,10 @@ Kombu SHALL create a task only if no task exists at its address, and SHALL chang
 #### Scenario: Deleted meanwhile
 - **WHEN** Kombu changes or deletes a task that no longer exists on the server
 - **THEN** Kombu reports that the task is gone
+
+#### Scenario: Read-only list
+- **WHEN** Kombu creates, changes or deletes a task in a list that another account shared read-only, and the server answers `404`
+- **THEN** the list stays unchanged and Kombu reports that the list is read-only
 
 ### Requirement: Tasks keep what Kombu does not use
 Kombu SHALL read and write the summary, categories, status, completion time, location, geo position, unique id and the creation and modification time of a task. Writing a task SHALL keep every other property, parameter and component exactly as read, including those of other apps, and SHALL produce content that other CalDAV clients read.

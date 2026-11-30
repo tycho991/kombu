@@ -255,15 +255,37 @@ class CalDavClientTest {
     }
 
     @Test
-    fun `writing into a read-only list fails with 403`() = runTest {
-        val shared = list("Geteilt").let { server.stored.getValue(it.href.encodedPath) }
-        server.addCollection("Nur lesen", writable = false)
-        val readOnly = client.taskLists(credentials).value().single { !it.writable }
+    fun `writes into a list shared read-only report it as read-only and change nothing`() = runTest {
+        val path = server.addCollection("Geteilt", writable = false)
+        val etag = server.putObject(path, "a.ics", task("a"))
+        val shared = client.taskLists(credentials).value().single()
 
-        val result = client.putTask(credentials, readOnly.taskHref("a"), task("a"), Expected.New)
+        val created = client.putTask(credentials, shared.taskHref("b"), task("b"), Expected.New)
+        val changed = client.putTask(credentials, shared.taskHref("a"), task("a", "Kombu"), Expected.Version(etag))
+        val deleted = client.deleteTask(credentials, shared.taskHref("a"), etag)
 
-        assertEquals(NextcloudResult.Failure(NextcloudError.ServerError(403)), result)
-        assertTrue(shared.objects.isEmpty())
+        assertEquals(listOf(WriteResult.ReadOnly), listOf(created, changed, deleted).map { it.value() }.distinct())
+        assertEquals(setOf("a.ics"), server.stored.getValue(path).objects.keys)
+        assertEquals("Milch", VTodo.parse(server.stored.getValue(path).objects.getValue("a.ics").ics)?.summary)
+    }
+
+    @Test
+    fun `a 403 from other servers is read-only too`() = runTest {
+        val list = list()
+        server.fail(403) { it.method == "PUT" }
+
+        val result = client.putTask(credentials, list.taskHref("a"), task("a"), Expected.New)
+
+        assertEquals(NextcloudResult.Success(WriteResult.ReadOnly), result)
+    }
+
+    @Test
+    fun `a write into a list that is gone reports gone`() = runTest {
+        val list = TaskList(url("${FakeCalDavServer.HOME}gone/"), "Gone", null, null, null, true)
+
+        val result = client.putTask(credentials, list.taskHref("a"), task("a"), Expected.New)
+
+        assertEquals(NextcloudResult.Success(WriteResult.Gone), result)
     }
 
     @Test
