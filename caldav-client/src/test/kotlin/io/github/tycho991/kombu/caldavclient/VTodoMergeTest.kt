@@ -92,6 +92,27 @@ class VTodoMergeTest {
     }
 
     @Test
+    fun `a quantity set here merges with ticking off there`() {
+        val base = read("nextcloud-tasks.ics")
+        val local = copy(base).apply { quantity = "2" }
+        val server = copy(base, later).apply { complete(Instant.parse("2026-11-30T09:05:00Z")) }
+
+        val result = merged(VTodo.merge(base, local, server))
+
+        assertEquals("2", result.quantity)
+        assertEquals(TaskStatus.COMPLETED, result.status)
+    }
+
+    @Test
+    fun `different quantities on both sides collide`() {
+        val base = read("nextcloud-tasks.ics")
+        val local = copy(base).apply { quantity = "2" }
+        val server = copy(base).apply { quantity = "3" }
+
+        assertEquals(MergeResult.Collision(setOf("X-KOMBU-QUANTITY")), VTodo.merge(base, local, server))
+    }
+
+    @Test
     fun `completion is one unit against a percentage set elsewhere`() {
         val base = read("nextcloud-tasks.ics")
         val local = copy(base).apply { complete() }

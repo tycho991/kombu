@@ -2,14 +2,14 @@
 
 ## 1. Quantities in the pure modules (`ingredient-parser`, `caldav-client`)
 
-- [ ] 1.1 Add `ShoppingQuantity` and `ShoppingUnit` to `ingredient-parser` with `parse`, `toStored`, `fromInput`, `plus` and `chips` (design D1, D2), with KDoc for every public declaration. Verify with `ShoppingQuantityTest`:
+- [x] 1.1 Add `ShoppingQuantity` and `ShoppingUnit` to `ingredient-parser` with `parse`, `toStored`, `fromInput`, `plus` and `chips` (design D1, D2), with KDoc for every public declaration. Verify with `ShoppingQuantityTest`:
   - round trips for every unit and for decimals;
   - the German and English inputs and the texts that stay the name from the test strategy;
   - every pair kind of `plus`, including 500 g plus 1 kg and package plus g;
   - the chips table.
 
   Keep the module at 90 % lines and 80 % branches.
-- [ ] 1.2 Add `VTodo.quantity` for `X-KOMBU-QUANTITY` (design D1), with KDoc. Verify in `caldav-client` tests:
+- [x] 1.2 Add `VTodo.quantity` for `X-KOMBU-QUANTITY` (design D1), with KDoc. Verify in `caldav-client` tests:
   - setting, reading and clearing it, with unknown properties kept ("Quantity in its own property", "Clearing the quantity", "Unknown properties survive");
   - in `VTodoMergeTest`, that a quantity change merges with ticking off and that two quantity changes collide.
 

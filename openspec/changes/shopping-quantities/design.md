@@ -65,7 +65,7 @@ It offers these operations:
   - `GRAM`, `KILOGRAM`, `MILLILITER`, `LITER`, `PACKAGE` (also from `PACKET`), `CAN` and `BUNCH` as amounts, with a value above 0 and at most three decimals.
 
   The name is the original text after the quantity and the unit, trimmed, so notes such as `(Type 405)` stay. Anything else, or an empty name, gives no quantity and the whole text as name.
-- **`plus(other): ShoppingQuantity?`:** adds two counts, or two amounts in the same unit. It also adds g and kg, or ml and l: the sum is taken in g or ml and shown in kg or l from 1000 on. Any other pair gives `null`. For adding, an item without quantity counts as a count of 1.
+- **`plus(other): ShoppingQuantity?`:** adds two counts, or two amounts in the same unit. It also adds g and kg, or ml and l, as one kind: the sum is in kg or l when one of them is, or when it reaches 1000 g or ml, and in g or ml otherwise. Any other pair gives `null`. For adding, an item without quantity counts as a count of 1.
 - **`chips(unit)`:** the typical values of D4 for each unit, so the app and the tests share them.
 
 It lives in `ingredient-parser`, because it builds on the parser's `Rational` and `IngredientParser`, and the planned change "recipe ingredients to the shopping list" turns parsed ingredient lines into shopping quantities there. A new module for one type was considered and rejected.

@@ -168,6 +168,45 @@ class VTodoTest {
     }
 
     @Test
+    fun `the quantity is its own property next to the summary`() {
+        val task = checkNotNull(VTodo.parse(VTodo.new("mehl", "Mehl", clock).toIcs()))
+        assertNull(task.quantity)
+
+        task.quantity = "500 g"
+        val written = lines(task.toIcs())
+        val again = checkNotNull(VTodo.parse(task.toIcs()))
+
+        assertTrue(written.contains("X-KOMBU-QUANTITY:500 g"))
+        assertTrue(written.contains("SUMMARY:Mehl"))
+        assertEquals("500 g", again.quantity)
+        assertEquals("Mehl", again.summary)
+    }
+
+    @Test
+    fun `clearing the quantity removes only its property`() {
+        val task = read("tasks-org.ics").apply { quantity = "2" }
+        val before = linesWithout(task.toIcs(), "X-KOMBU-QUANTITY", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE")
+
+        task.quantity = null
+        val written = task.toIcs()
+
+        assertTrue(lines(written).none { name(it) == "X-KOMBU-QUANTITY" })
+        assertEquals(before, linesWithout(written, "DTSTAMP", "LAST-MODIFIED", "SEQUENCE"))
+        assertTrue(lines(written).contains("X-TASKS-ORG-ORDER:5"))
+        assertNull(task.quantity)
+    }
+
+    @Test
+    fun `a quantity written by another Kombu survives a change`() {
+        val task = read("tasks-org.ics").apply { quantity = "1.5 l" }
+        val again = checkNotNull(VTodo.parse(task.toIcs(), clock))
+
+        again.complete()
+
+        assertEquals("1.5 l", checkNotNull(VTodo.parse(again.toIcs())).quantity)
+    }
+
+    @Test
     fun `statuses of other apps and missing statuses are told apart`() {
         val base = fixture("nextcloud-tasks.ics")
 

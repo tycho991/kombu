@@ -22,6 +22,7 @@ import net.fortuna.ical4j.model.property.Sequence
 import net.fortuna.ical4j.model.property.Status
 import net.fortuna.ical4j.model.property.Summary
 import net.fortuna.ical4j.model.property.Uid
+import net.fortuna.ical4j.model.property.XProperty
 import net.fortuna.ical4j.model.property.immutable.ImmutableVersion
 import java.io.IOException
 import java.io.StringReader
@@ -79,6 +80,14 @@ public class VTodo private constructor(internal val calendar: Calendar, internal
         set(value) = change {
             set(Property.GEO, value?.let { Geo(BigDecimal.valueOf(it.latitude), BigDecimal.valueOf(it.longitude)) })
         }
+
+    /**
+     * How much of the item to buy, the text of `X-KOMBU-QUANTITY`, such as `500 g` (design D1 of
+     * shopping-quantities); `null` removes the property. Other apps keep it as an unknown property.
+     */
+    public var quantity: String?
+        get() = text(QUANTITY)
+        set(value) = change { set(QUANTITY, value?.let { XProperty(QUANTITY, it) }) }
 
     /** When the task was created, `CREATED`. */
     public val created: Instant? get() = instant(Property.CREATED)
@@ -145,6 +154,7 @@ public class VTodo private constructor(internal val calendar: Calendar, internal
     /** Creates and reads tasks. */
     public companion object {
         private const val PERCENT_DONE = 100
+        private const val QUANTITY = "X-KOMBU-QUANTITY"
         private const val PRODUCT = "-//Kombu//Kombu//EN"
 
         /**
