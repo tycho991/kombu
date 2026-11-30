@@ -43,7 +43,7 @@
 
 ## 4. App wiring (`app`)
 
-- [ ] 4.1 Create `CalDavClient`, `TaskRepository`, `TaskSyncEngine` and `SyncRunner` in `AppContainer`. Combine the logout wrapper for recipes and tasks (design D11). Verify with the existing logout tests, extended by "Pending changes of recipes and tasks" and the online and offline logout scenarios clearing task data. Check that the backup rules still exclude the database that holds the task tables ("Backup"). Update `CONTRIBUTING.md` and the modules' `Module.md` files.
+- [x] 4.1 Create `CalDavClient`, `TaskRepository`, `TaskSyncEngine` and `SyncRunner` in `AppContainer`. Combine the logout wrapper for recipes and tasks (design D11). Verify with the existing logout tests, extended by "Pending changes of recipes and tasks" and the online and offline logout scenarios clearing task data. Check that the backup rules still exclude the database that holds the task tables ("Backup"). Update `CONTRIBUTING.md` and the modules' `Module.md` files.
 
 ## 5. Verification
 
