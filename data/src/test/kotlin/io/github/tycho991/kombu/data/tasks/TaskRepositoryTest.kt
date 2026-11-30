@@ -162,6 +162,26 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun aQuantityIsCreatedSetAndClearedAndReachesTheItems() = runTest {
+        val list = lists.choose(einkauf)
+        val mehl = repository.create(list.localId, "Mehl", quantity = "500 g") as EditResult.Done
+        val milch = checkNotNull(store.insert(synced(list.localId, "m", "Milch")))
+
+        assertEquals("500 g", VTodo.parse(checkNotNull(task(mehl.localId).local))?.quantity)
+        repository.change(milch.localId, TaskEdit.SetQuantity("2"))
+        val items = repository.items(list.localId).first().associateBy { it.summary }
+        assertEquals("500 g", items.getValue("Mehl").quantity)
+        assertEquals("2", items.getValue("Milch").quantity)
+        assertEquals(TaskState.CHANGED, task(milch.localId).state)
+
+        repository.change(mehl.localId, TaskEdit.SetQuantity(null))
+
+        assertNull(VTodo.parse(checkNotNull(task(mehl.localId).local))?.quantity)
+        assertNull(repository.items(list.localId).first().single { it.summary == "Mehl" }.quantity)
+        assertEquals("Mehl", summaryOf(task(mehl.localId)))
+    }
+
+    @Test
     fun deletingASyncedTaskWaitsForTheSync() = runTest {
         val list = lists.choose(einkauf)
         val synced = checkNotNull(store.insert(synced(list.localId, "a", "Milch")))

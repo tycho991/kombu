@@ -58,6 +58,8 @@ internal data class TaskEntity(
     val completedAt: Long?,
     /** Whether the shown version is a readable task; unreadable objects are kept but never shown or written. */
     val readable: Boolean,
+    /** The shown quantity, the raw text of `X-KOMBU-QUANTITY` (design D3 of shopping-quantities). */
+    val quantity: String? = null,
 )
 
 /** The single row of the `task_sync_status` table. */

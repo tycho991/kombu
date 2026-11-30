@@ -24,6 +24,9 @@ sealed interface TaskEdit {
     /** New categories, replacing the old ones. */
     data class SetCategories(val categories: List<String>) : TaskEdit
 
+    /** A new quantity in its stored form, such as `500 g`, or `null` to clear it (design D3 of shopping-quantities). */
+    data class SetQuantity(val quantity: String?) : TaskEdit
+
     /** Ticks the task off now. */
     data object Complete : TaskEdit
 
@@ -73,28 +76,38 @@ class TaskRepository(
     /** The task [localId] as stored, for a conflict view; `null` when there is none. */
     suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()
 
-    /** Creates a task with [summary] and [categories] in the list [listId], to be uploaded on the next sync. */
-    suspend fun create(listId: Long, summary: String, categories: List<String> = emptyList()): EditResult =
-        database.withTransaction {
-            val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
-            refusal(list)?.let { return@withTransaction it }
-            val uid = newUid()
-            val todo = VTodo.new(
-                uid,
-                summary,
-                clock,
-            ).apply { if (categories.isNotEmpty()) this.categories = categories }
-            val task = LocalTask(
-                listId = listId,
-                href = list.taskHref(uid),
-                local = todo.toIcs(),
-                state = TaskState.CREATED,
-                localChangeAt = clock.millis(),
-            )
-            val localId = tasks.insert(task.toEntity())
-            status.bumpLocalChangeSeq()
-            EditResult.Done(localId)
+    /**
+     * Creates a task with [summary], [categories] and the stored [quantity] in the list [listId], to be uploaded on
+     * the next sync.
+     */
+    suspend fun create(
+        listId: Long,
+        summary: String,
+        categories: List<String> = emptyList(),
+        quantity: String? = null,
+    ): EditResult = database.withTransaction {
+        val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
+        refusal(list)?.let { return@withTransaction it }
+        val uid = newUid()
+        val todo = VTodo.new(
+            uid,
+            summary,
+            clock,
+        ).apply {
+            if (categories.isNotEmpty()) this.categories = categories
+            if (quantity != null) this.quantity = quantity
         }
+        val task = LocalTask(
+            listId = listId,
+            href = list.taskHref(uid),
+            local = todo.toIcs(),
+            state = TaskState.CREATED,
+            localChangeAt = clock.millis(),
+        )
+        val localId = tasks.insert(task.toEntity())
+        status.bumpLocalChangeSeq()
+        EditResult.Done(localId)
+    }
 
     /** Applies [edit] to the task [localId]. */
     suspend fun change(localId: Long, edit: TaskEdit): EditResult = database.withTransaction {
@@ -104,6 +117,7 @@ class TaskRepository(
         when (edit) {
             is TaskEdit.Rename -> todo.summary = edit.summary
             is TaskEdit.SetCategories -> todo.categories = edit.categories
+            is TaskEdit.SetQuantity -> todo.quantity = edit.quantity
             TaskEdit.Complete -> todo.complete()
             TaskEdit.Reopen -> todo.reopen()
         }

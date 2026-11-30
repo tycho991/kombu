@@ -102,6 +102,8 @@ data class ShoppingItem(
     val state: TaskState,
     val conflict: TaskConflict? = null,
     val uploadError: TaskUploadError? = null,
+    /** The item's quantity as stored, such as `500 g`, or `null` without one (design D3 of shopping-quantities). */
+    val quantity: String? = null,
 ) {
     /** The category the shopping list groups the item by: its first one. */
     val category: String? get() = categories.firstOrNull()

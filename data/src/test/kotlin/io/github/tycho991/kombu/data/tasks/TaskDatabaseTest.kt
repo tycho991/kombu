@@ -1,9 +1,12 @@
 package io.github.tycho991.kombu.data.tasks
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
+import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.recipes.db.MIGRATION_1_2
 import io.github.tycho991.kombu.data.recipes.db.MIGRATION_2_3
+import io.github.tycho991.kombu.data.recipes.db.MIGRATION_3_4
 import io.github.tycho991.kombu.data.recipes.inMemoryDatabase
 import io.github.tycho991.kombu.data.tasks.db.toEntity
 import io.github.tycho991.kombu.data.tasks.db.toModel
@@ -103,11 +106,59 @@ class TaskDatabaseTest {
     }
 
     @Test
+    fun migrationFourFillsTheQuantityFromTheShownVersion() {
+        val name = "migration-4-test.db"
+        val withQuantity = VTodo.new("m", "Mehl", taskClock).apply { quantity = "500 g" }.toIcs()
+        val changedQuantity = VTodo.new("b", "Butter", taskClock).apply { quantity = "1 package" }.toIcs()
+        val without = ics("e", "Eier")
+        migrations.createDatabase(name, 3).use { db ->
+            db.execSQL("INSERT INTO task_lists (localId, href, writable, state) VALUES (1, '$LIST_HREF', 1, 'ACTIVE')")
+            insertTask(db, 1, withQuantity, null, "SYNCED")
+            insertTask(db, 2, without, changedQuantity, "CHANGED")
+            insertTask(db, 3, without, null, "SYNCED")
+            insertTask(db, 4, "kein iCalendar", null, "SYNCED")
+        }
+
+        val migrated = migrations.runMigrationsAndValidate(name, 4, true, MIGRATION_3_4)
+        val quantities = migrated.query("SELECT localId, quantity, localIcs FROM tasks ORDER BY localId").use { rows ->
+            buildList {
+                while (rows.moveToNext()) add(Triple(rows.getLong(0), rows.getString(1), rows.isNull(2)))
+            }
+        }
+        migrated.close()
+        RuntimeEnvironment.getApplication().deleteDatabase(name)
+
+        assertEquals(
+            listOf(
+                Triple(1L, "500 g", true),
+                Triple(2L, "1 package", false),
+                Triple(3L, null, true),
+                Triple(4L, null, true),
+            ),
+            quantities,
+        )
+    }
+
+    private fun insertTask(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        id: Long,
+        base: String,
+        local: String?,
+        state: String,
+    ) {
+        db.execSQL(
+            "INSERT INTO tasks (localId, listId, href, baseIcs, localIcs, state, summary, categories, completed, " +
+                "readable) VALUES (?, 1, ?, ?, ?, ?, '', '', 0, 1)",
+            arrayOf<Any?>(id, "$LIST_HREF$id.ics", base, local, state),
+        )
+    }
+
+    @Test
     fun everyVersionMigratesToTheExportedSchema() {
-        val name = "schema-3-test.db"
+        val name = "schema-4-test.db"
         migrations.createDatabase(name, 1).close()
 
-        migrations.runMigrationsAndValidate(name, 3, true, MIGRATION_1_2, MIGRATION_2_3).close()
+        migrations.runMigrationsAndValidate(name, 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).close()
         RuntimeEnvironment.getApplication().deleteDatabase(name)
     }
 }

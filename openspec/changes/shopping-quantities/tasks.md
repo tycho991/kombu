@@ -15,8 +15,8 @@
 
 ## 2. Data (`data`)
 
-- [ ] 2.1 Add the `quantity` column, `MIGRATION_3_4` with the backfill from the stored iCalendar text, and the exported schema `4.json` (design D3). Update the database section of `CONTRIBUTING.md` if the steps differ. Verify with a Robolectric migration test with rows with and without a quantity.
-- [ ] 2.2 Add `ShoppingItem.quantity`, `TaskEdit.SetQuantity`, and the optional quantity on `TaskRepository.create` (design D3). Verify setting, clearing, creating with a quantity, and the mapping in `items`.
+- [x] 2.1 Add the `quantity` column, `MIGRATION_3_4` with the backfill from the stored iCalendar text, and the exported schema `4.json` (design D3). Update the database section of `CONTRIBUTING.md` if the steps differ. Verify with a Robolectric migration test with rows with and without a quantity.
+- [x] 2.2 Add `ShoppingItem.quantity`, `TaskEdit.SetQuantity`, and the optional quantity on `TaskRepository.create` (design D3). Verify setting, clearing, creating with a quantity, and the mapping in `items`.
 
 ## 3. Shopping list (`app`)
 

@@ -51,6 +51,7 @@ internal fun LocalTask.toEntity(): TaskEntity {
         completed = shown?.status == TaskStatus.COMPLETED,
         completedAt = shown?.completed?.toEpochMilli(),
         readable = shown != null,
+        quantity = shown?.quantity,
     )
 }
 
@@ -65,6 +66,7 @@ internal fun TaskEntity.toItem(): ShoppingItem = ShoppingItem(
     state = state,
     conflict = conflict,
     uploadError = uploadError,
+    quantity = quantity,
 )
 
 internal fun TaskSyncStatusEntity.problemOrNull(): SyncProblem? = problem?.let { storedProblem(it, problemDetail) }

@@ -16,10 +16,10 @@ import io.github.tycho991.kombu.data.tasks.db.TaskViewDao
 const val RECIPE_DATABASE_NAME = "recipes.db"
 
 /**
- * The local recipe copy (design D4 of recipe-sync) and the chosen task lists (design D2 of task-sync). Version 3;
+ * The local recipe copy (design D4 of recipe-sync) and the chosen task lists (design D2 of task-sync). Version 4;
  * the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once more for the images of recipes stored
- * without one, and [MIGRATION_2_3] adds the task tables. There is no destructive migration fallback, because
- * the database holds changes that are not on the server yet.
+ * without one, [MIGRATION_2_3] adds the task tables, and [MIGRATION_3_4] the task quantity. There is no destructive
+ * migration fallback, because the database holds changes that are not on the server yet.
  */
 @Database(
     entities = [
@@ -29,7 +29,7 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
         TaskEntity::class,
         TaskSyncStatusEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class KombuDatabase : RoomDatabase() {
@@ -50,7 +50,7 @@ abstract class KombuDatabase : RoomDatabase() {
         /** Opens the recipe database in the app's database directory. */
         fun open(context: Context): KombuDatabase = Room
             .databaseBuilder(context.applicationContext, KombuDatabase::class.java, RECIPE_DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 }
