@@ -190,11 +190,17 @@ class TaskRepository(
         fun LocalTaskList.taskHref(uid: String): String =
             TaskList(href.toHttpUrl(), name, color, ctag, null, writable).taskHref(uid).toString()
 
+        /** The conflict as the server's side has it now: gone means deleted there, present means changed there. */
+        fun kindOf(seen: LocalTask): TaskConflict? = when {
+            seen.server == null && seen.conflict == TaskConflict.BOTH_CHANGED -> TaskConflict.DELETED_ON_SERVER
+            seen.server != null && seen.conflict == TaskConflict.DELETED_ON_SERVER -> TaskConflict.BOTH_CHANGED
+            else -> seen.conflict
+        }
+
         /** The task after [choice], or `null` when it is to be removed (design D8). */
         fun resolved(seen: LocalTask, choice: Resolution): LocalTask? {
             val serverGone = seen.server == null
-            val bothChanged = seen.conflict == TaskConflict.BOTH_CHANGED
-            val kind = if (serverGone && bothChanged) TaskConflict.DELETED_ON_SERVER else seen.conflict
+            val kind = kindOf(seen)
             val cleared = seen.copy(conflict = null, server = null, serverEtag = null, uploadError = null)
             val onServer = cleared.copy(base = seen.server, baseEtag = seen.serverEtag)
             return when (kind) {

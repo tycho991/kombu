@@ -43,7 +43,6 @@ import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorRoute
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
-import io.github.tycho991.kombu.ui.shopping.ShoppingListScreen
 import io.github.tycho991.kombu.ui.start.StartActions
 import io.github.tycho991.kombu.ui.start.StartScreen
 import io.github.tycho991.kombu.ui.start.StartViewModel
@@ -168,7 +167,9 @@ private fun SignedInScreens(
         ),
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
-            entry<Route.ShoppingList> { ShoppingListScreen() }
+            entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
+            entry<Route.ManageLists> { ManageListsEntry(dependencies, back) }
+            entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }

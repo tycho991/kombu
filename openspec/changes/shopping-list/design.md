@@ -58,7 +58,7 @@ Unreadable and locally deleted rows are left out by the query as before.
 
 Grouping and filtering happen in `ShoppingListViewModel`, from the flow:
 
-- **Open items** are grouped by their first category. Groups and items are sorted with a `java.text.Collator` for the app locale, at primary strength, so case and accents do not split items. The group without category comes last.
+- **Open items** are grouped by their first category. Groups and items are sorted with a `java.text.Collator` for the app locale, at primary strength, so case and accents do not split items. The group without category comes last. When items write a category differently, such as `Kühlregal` and `kühlregal`, the group shows the most frequent spelling, and on a tie the spelling of the item created first.
 - **Done items** are those with `completed` and `completedAt` within the last 24 hours of an injected clock, latest first. Items completed by another app without a `COMPLETED` time have no `completedAt` and count as older.
 - **Categories in use** for the details are the distinct first and further categories of all items of the list, in the same order.
 
@@ -69,6 +69,8 @@ Grouping and filtering happen in `ShoppingListViewModel`, from the flow:
 - **Details:** a modal bottom sheet with the name field, a category field with a drop-down of the categories in use (typing a new one is allowed), and "Delete". The changes are saved when the sheet closes:
   - a changed name → `TaskEdit.Rename`;
   - a changed category → `TaskEdit.SetCategories`, with the category as the only one, or none.
+
+  A "Done" button saves and closes the sheet; closing it by swiping saves as well.
 
   Setting a category replaces the item's categories. That is the user's explicit edit, so other apps' extra categories on that item may go.
 - **Delete with undo:** the view model hides the item at once and shows a snackbar with "Undo". Only when the snackbar ends without "Undo" does it call `TaskRepository.delete`. If the app dies in those seconds, the item stays; nothing is lost, only the deletion.
@@ -101,7 +103,7 @@ From `TaskListRepository.status()`, per list:
 
 An item with `state == CONFLICT` shows a conflict marker and opens `Route.TaskConflict(localId)` instead of the details. `TaskConflictViewModel` reads the `LocalTask` and parses `local`, `base` and `server` with `VTodo` once, off the main thread, to show three fields for each side: name, category and done. For deletion conflicts it shows the remaining version and says which side deleted it.
 
-"Keep mine" and "Take the server's" call `TaskRepository.resolve(seen, …)`. A `false` result (the server version moved meanwhile) reloads the view with the new version and says so, as the recipe conflict screen does.
+"Keep mine" and "Take the server's" call `TaskRepository.resolve(seen, …)`. A conflict "deleted on the server" whose item came back on the server meanwhile is shown and resolved as both-changed, so "Keep mine" becomes a change on top of the server version (found while testing; `TaskRepository.resolve` follows the same rule). A `false` result (the server version moved meanwhile) reloads the view with the new version and says so, as the recipe conflict screen does.
 
 ### D7 Sync status in the shopping list
 

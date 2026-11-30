@@ -4,7 +4,7 @@ Kombu is an Android household app built around [Nextcloud Cookbook](https://gith
 
 - **Recipes and cooking mode** – browse and edit your Cookbook recipes, fully offline, with a step-by-step cooking mode, timers, ingredient check-off and serving scaling.
 - **Recipe import** – share a recipe as text from another app (for example an AI assistant) and review it in the editor before saving.
-- **Shopping lists** *(planned)* – shared lists with categories, history and suggestions, stored as CalDAV tasks.
+- **Shopping lists** – the Nextcloud task lists you choose, shared with your household, grouped by category and usable offline; suggestions and a catalog of items are planned.
 - **Meal plan** *(planned)* – plan what to cook when, stored in a shared CalDAV calendar.
 - **Chores** *(planned)* – a needs-based chore planner per room, stored as CalDAV tasks.
 
@@ -12,17 +12,17 @@ Kombu has no server of its own. Everything is stored in your Nextcloud and share
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, see what was bought today, and decide when two people changed the same item.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 
-The first milestone (v1) covers recipes and the cooking mode. Shopping lists, meal plan and chores follow afterwards.
+The first milestone (v1) covers recipes and the cooking mode. The shopping list is in progress; meal plan and chores follow afterwards.
 
 ## Requirements
 
 - Android 10 (API level 29) or later. Google Play Services are not needed.
 - A Nextcloud reachable over HTTPS with a certificate your device trusts. Plain HTTP and self-signed certificates are not supported.
-- The Cookbook app installed and enabled in that Nextcloud (and Calendar/Tasks for the later features).
+- The Cookbook app installed and enabled in that Nextcloud. Shopping lists are the Nextcloud's task lists (CalDAV), which the Tasks app shows as well.
 - A web browser on the device for the login.
 
 ## Signing in

@@ -1,0 +1,111 @@
+package io.github.tycho991.kombu.ui.shopping
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performClick
+import io.github.tycho991.kombu.caldavclient.TaskList
+import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.data.tasks.Area
+import io.github.tycho991.kombu.data.tasks.LocalTask
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.data.tasks.TaskState
+import io.github.tycho991.kombu.ui.KombuApp
+import io.github.tycho991.kombu.ui.TestApp
+import io.github.tycho991.kombu.ui.TestAppRule
+import io.github.tycho991.kombu.ui.theme.KombuTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** The app opened on the shopping area with an in-memory database and a pretend list server. */
+abstract class ShoppingTestBase {
+    @get:Rule(order = 0)
+    val apps = TestAppRule()
+
+    @get:Rule(order = 1)
+    val composeRule = createComposeRule()
+
+    protected lateinit var app: TestApp
+
+    protected fun start(prepare: TestApp.() -> Unit = {}) {
+        app = apps.create()
+        runBlocking { app.shopping.setLastArea(Area.SHOPPING) }
+        app.prepare()
+        composeRule.setContent { KombuTheme { KombuApp(app.dependencies) } }
+        composeRule.waitForIdle()
+    }
+
+    /** A list on the server, already chosen on the device. */
+    protected fun chosen(path: String, name: String, writable: Boolean = true): LocalTaskList = runBlocking {
+        app.taskLists.choose(app.lists.add(path, name, writable))
+    }
+
+    /** A synced item [summary] in [list], as a sync downloads it. */
+    protected fun item(
+        list: LocalTaskList,
+        summary: String,
+        category: String? = null,
+        change: LocalTask.() -> LocalTask = { this },
+    ): LocalTask = runBlocking {
+        val uid = summary.lowercase().replace(' ', '-')
+        val ics = VTodo.new(uid, summary, Clock.fixed(Instant.ofEpochMilli(app.now), ZoneOffset.UTC))
+            .apply { if (category != null) categories = listOf(category) }
+            .toIcs()
+        val task = LocalTask(
+            listId = list.localId,
+            href = "${list.href}$uid.ics",
+            base = ics,
+            baseEtag = "\"1\"",
+            state = TaskState.SYNCED,
+        )
+        checkNotNull(app.taskStore.insert(task.change()))
+    }
+
+    protected fun ics(uid: String, summary: String, done: Boolean = false): String =
+        VTodo.new(uid, summary, Clock.fixed(Instant.ofEpochMilli(app.now), ZoneOffset.UTC))
+            .apply { if (done) complete() }
+            .toIcs()
+
+    protected fun remoteList(path: String, name: String, writable: Boolean = true): TaskList = app.lists.add(
+        path,
+        name,
+        writable,
+    )
+
+    protected fun waitFor(text: String, substring: Boolean = false) = composeRule.waitUntil(5_000) {
+        composeRule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    protected fun waitUntilGone(text: String) = composeRule.waitUntil(5_000) {
+        composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
+    }
+
+    /** Opens "Manage lists" from the empty state or from the title menu. */
+    protected fun openManageLists() {
+        composeRule.waitUntil(5_000) {
+            count(hasText("Manage lists")) > 0 || count(hasContentDescription("Switch list")) > 0
+        }
+        if (count(hasText("Manage lists")) == 0) composeRule.onNode(hasContentDescription("Switch list")).performClick()
+        waitFor("Manage lists")
+        composeRule.onAllNodes(hasText("Manage lists"))[0].performClick()
+        composeRule.waitForIdle()
+    }
+
+    protected fun goBack() {
+        composeRule.onNode(hasContentDescription("Back")).performClick()
+        composeRule.waitForIdle()
+    }
+
+    protected fun count(matcher: SemanticsMatcher): Int = composeRule.onAllNodes(matcher).fetchSemanticsNodes().size
+
+    /** The top of the node with exactly [text], to compare positions on the screen. */
+    protected fun top(text: String): Float =
+        composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().first().positionInRoot.y
+
+    protected fun items(list: LocalTaskList) = runBlocking { app.tasks.items(list.localId).first() }
+}

@@ -1,0 +1,63 @@
+package io.github.tycho991.kombu.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.shopping.ManageListsRoute
+import io.github.tycho991.kombu.ui.shopping.ManageListsViewModel
+import io.github.tycho991.kombu.ui.shopping.ShoppingListRoute
+import io.github.tycho991.kombu.ui.shopping.ShoppingListViewModel
+import io.github.tycho991.kombu.ui.shopping.TaskConflictRoute
+import io.github.tycho991.kombu.ui.shopping.TaskConflictViewModel
+
+/* The entries of the shopping area on the signed-in back stack (design D1 of shopping-list). */
+
+@Composable
+internal fun ManageListsEntry(dependencies: KombuDependencies, back: () -> Unit) {
+    val lists = viewModel<ManageListsViewModel>(
+        factory = viewModelFactory { initializer { ManageListsViewModel(dependencies.taskLists, dependencies.sync) } },
+    )
+    ManageListsRoute(lists, onBack = back)
+}
+
+@Composable
+internal fun TaskConflictEntry(key: Route.TaskConflict, dependencies: KombuDependencies, back: () -> Unit) {
+    val conflict = viewModel<TaskConflictViewModel>(
+        factory = viewModelFactory {
+            initializer { TaskConflictViewModel(key.localId, dependencies.tasks, dependencies.sync) }
+        },
+    )
+    TaskConflictRoute(conflict, onClose = back)
+}
+
+@Composable
+internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
+    val locale = LocalConfiguration.current.locales[0]
+    val shopping = viewModel<ShoppingListViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                ShoppingListViewModel(
+                    tasks = dependencies.tasks,
+                    taskLists = dependencies.taskLists,
+                    preferences = dependencies.shopping,
+                    sync = dependencies.sync,
+                    status = dependencies.taskStatus,
+                    locale = locale,
+                    clock = dependencies.clock,
+                )
+            }
+        },
+    )
+    ShoppingListRoute(
+        viewModel = shopping,
+        onManageLists = { backStack.add(Route.ManageLists) },
+        onOpenConflict = { backStack.add(Route.TaskConflict(it)) },
+        onSignInAgain = { backStack.add(Route.SignInAgain) },
+    )
+}

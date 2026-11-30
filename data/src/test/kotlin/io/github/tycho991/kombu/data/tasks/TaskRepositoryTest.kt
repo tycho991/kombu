@@ -257,6 +257,20 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun aTaskDeletedOnTheServerThatCameBackResolvesAsBothChanged() = runTest {
+        val list = lists.choose(einkauf)
+        val back = conflict(list.localId, TaskConflict.DELETED_ON_SERVER)
+            .copy(server = ics("k", "Hafermilch"), serverEtag = "\"k-3\"")
+        val seen = checkNotNull(store.insert(back))
+
+        assertTrue(repository.resolve(seen, Resolution.KEEP_MINE))
+
+        val kept = store.tasks(list.localId).single()
+        assertEquals(TaskState.CHANGED to "\"k-3\"", kept.state to kept.baseEtag)
+        assertEquals("Vollmilch", summaryOf(kept))
+    }
+
+    @Test
     fun deletedHereChangedThereBringsBackTheServerVersion() = runTest {
         val restored = checkNotNull(resolve(TaskConflict.CHANGED_ON_SERVER_DELETED_HERE, Resolution.TAKE_SERVER))
 

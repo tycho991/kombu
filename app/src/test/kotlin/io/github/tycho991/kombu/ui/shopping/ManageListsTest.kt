@@ -1,0 +1,104 @@
+package io.github.tycho991.kombu.ui.shopping
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import io.github.tycho991.kombu.data.tasks.TaskListState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Task 3.1 of shopping-list: choosing, creating and stopping lists (spec "Managing lists", "Stopping …"). */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en")
+class ManageListsTest : ShoppingTestBase() {
+    @Test
+    fun choosingASharedListShowsItInTheShoppingList() {
+        start {
+            lists.add("einkauf_shared_by_bob", "Einkauf (bob)")
+            lists.add("privat", "Privat")
+        }
+
+        openManageLists()
+        waitFor("Einkauf (bob)")
+        composeRule.onNodeWithText("Shared by another account").assertIsDisplayed()
+        composeRule.onAllNodes(isToggleable())[0].performClick()
+        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
+        goBack()
+
+        waitFor("Nothing on the list", substring = true)
+        composeRule.onNodeWithText("Einkauf (bob)").assertIsDisplayed()
+        assertTrue("choosing triggers a sync", "afterLocalChange" in app.sync.calls)
+    }
+
+    @Test
+    fun creatingAListUsesIt() {
+        start()
+
+        openManageLists()
+        waitFor("Your Nextcloud has no task lists yet", substring = true)
+        composeRule.onNodeWithText("New list", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("Name").performTextInput("Drogerie")
+        composeRule.onNodeWithText("Create").performClick()
+
+        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
+        assertEquals(listOf("Drogerie"), app.lists.created)
+        assertEquals(listOf("Drogerie"), runBlocking { app.taskLists.lists().first() }.map { it.name })
+    }
+
+    @Test
+    fun creatingWithoutNetworkSaysSo() {
+        start { chosen("einkauf", "Einkauf") }
+        app.lists.online = false
+
+        openManageLists()
+        waitFor("cannot be loaded", substring = true)
+
+        composeRule.onNodeWithText("Einkauf").assertIsDisplayed()
+        assertEquals(0, count(hasText("New list")))
+    }
+
+    @Test
+    fun aListGoneFromTheAccountIsMarked() {
+        start {
+            val list = chosen("alt", "Alt")
+            lists.remote.clear()
+            runBlocking { taskStore.replaceList(list, list.copy(state = TaskListState.GONE)) }
+        }
+
+        openManageLists()
+
+        waitFor("No longer in your Nextcloud")
+    }
+
+    @Test
+    fun stoppingAListWithPendingChangesAsksFirst() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            runBlocking {
+                tasks.create(list.localId, "Milch")
+                tasks.create(list.localId, "Brot")
+            }
+        }
+
+        openManageLists()
+        waitFor("Einkauf")
+        composeRule.onAllNodes(isToggleable())[0].performClick()
+        waitFor("2 changes that are not uploaded yet", substring = true)
+        composeRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(1, runBlocking { app.taskLists.lists().first() }.size)
+        composeRule.onAllNodes(isToggleable())[0].performClick()
+        waitFor("Stop using")
+        composeRule.onNodeWithText("Stop using").performClick()
+        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isEmpty() }
+    }
+}

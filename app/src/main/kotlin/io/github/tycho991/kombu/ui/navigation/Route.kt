@@ -17,6 +17,14 @@ sealed interface Route : NavKey {
     @Serializable
     data object ShoppingList : Route
 
+    /** Choosing, creating and stopping task lists (design D4 of shopping-list). */
+    @Serializable
+    data object ManageLists : Route
+
+    /** The conflict view of the shopping item with [localId] (design D6 of shopping-list). */
+    @Serializable
+    data class TaskConflict(val localId: Long) : Route
+
     /** The recipe view of the recipe with [localId]. */
     @Serializable
     data class RecipeDetail(val localId: Long) : Route
