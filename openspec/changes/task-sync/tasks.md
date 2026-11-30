@@ -50,5 +50,13 @@
 - [x] 5.1 Add the instrumented smoke test in `sync`: `androidx.test:runner` and `androidx.test.ext:junit` at versions at least two weeks old (design D12). It runs `TaskSyncEngine` with an in-memory Room database against `FakeCalDavServer` on the device. Run it on the emulator, record the result, and stop the emulator afterwards.
   - Result: on an emulator with Android 16 (API 36), the first run failed. ical4j 4.1.1 throws `NoSuchMethodError` for `java.time.zone.ZoneRulesProvider.<init>` on every parse, because Android's runtime has no such constructor. With ical4j 4.4.0 (user decision, design D12) the test passes: it chooses a list, syncs, merges a completion with a rename from the server, keeps a time zone, a reminder and an unknown property, creates and deletes a task. All JVM tests pass with 4.4.0 too.
   - API 29 was not tested: its system image is not installed, and the disk is nearly full. The emulator and its AVD were removed afterwards.
-- [ ] 5.2 Run `./gradlew check` and `openspec validate task-sync --strict`, push, and confirm that CI is green.
-- [ ] 5.3 Manual check against a local Nextcloud 31 in Docker with two throwaway accounts and a shared list (design Test strategy): concurrent edits merged and colliding, a read-only share, and a list unshared with pending changes. Record the result without server details, and remove the container afterwards.
+- [x] 5.2 Run `./gradlew check` and `openspec validate task-sync --strict`, push, and confirm that CI is green.
+- [x] 5.3 Manual check against a local Nextcloud 31 in Docker with two throwaway accounts and a shared list (design Test strategy): concurrent edits merged and colliding, a read-only share, and a list unshared with pending changes. Record the result without server details, and remove the container afterwards.
+  - Result (Nextcloud 31, SQLite, two throwaway accounts; a temporary JVM check with the task sync engine, not committed; the second account wrote through CalDAV):
+    - discovery found the own list and the two lists shared by the second account, the read-write one writable and the read-only one not; the own list that was not chosen was never downloaded, and an unchanged list was skipped;
+    - completed here and renamed there merged into the renamed, completed task on the server; completed on both sides was no conflict; renamed differently on both sides became a conflict, and the server kept the other version;
+    - a change in the read-only share stayed pending, marked read-only, and the server was unchanged; a share switched to read-only after a local change did the same;
+    - a task created here appeared for the second account; a task deleted there while changed here became a conflict;
+    - after the list was unshared, it was marked gone, its synced tasks were removed, and the pending change and both conflicts were kept.
+  - Note for test setups: Nextcloud grants write access to a share only when the share request contains `<o:read-write/>`; a share without it is read-only, which Kombu reported correctly.
+  - The container and its image were removed.
