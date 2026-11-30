@@ -1,5 +1,12 @@
 plugins { id("kombu.android.library") }
 
+// The instrumented smoke test runs the task sync on a device (design D12 of task-sync).
+android {
+    defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+}
+
 dependencies {
     implementation(project(":data"))
     implementation(project(":cookbook-client"))
@@ -15,4 +22,9 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.room.runtime)
+    androidTestImplementation(project(":test-caldav-server"))
 }

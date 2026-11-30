@@ -24,6 +24,7 @@ The [README](README.md#building) describes the setup.
 | `./gradlew build` | Compiles everything, runs all tests and **all quality gates**. This is the check command; CI runs the same. |
 | `./gradlew detektFormat` | Fixes formatting findings that can be corrected automatically (run per module, e.g. `./gradlew :app:detektFormat`, or `./gradlew detektFormat` for all). |
 | `./gradlew :dokkaGenerate` | Generates the HTML API documentation of the pure Kotlin modules into `build/dokka/html/`. |
+| `./gradlew :sync:connectedDebugAndroidTest` | Runs the task sync smoke test on a running emulator or device (ical4j, dav4jvm and Room on Android's runtime). CI does not run it; run it when the CalDAV or iCalendar libraries change. |
 | `./gradlew :app:assembleRelease` | Builds the release APK, signed if `keystore.properties` exists (see the README). |
 
 Reports are written to each module's `build/reports/` directory (`tests/`, `kover/`, `detekt/`, `lint-results-*.html`).

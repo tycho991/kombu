@@ -47,6 +47,8 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Add the instrumented smoke test in `sync`: `androidx.test:runner` and `androidx.test.ext:junit` at versions at least two weeks old (design D12). It runs `TaskSyncEngine` with an in-memory Room database against `FakeCalDavServer` on the device. Run it on the emulator, record the result, and stop the emulator afterwards.
+- [x] 5.1 Add the instrumented smoke test in `sync`: `androidx.test:runner` and `androidx.test.ext:junit` at versions at least two weeks old (design D12). It runs `TaskSyncEngine` with an in-memory Room database against `FakeCalDavServer` on the device. Run it on the emulator, record the result, and stop the emulator afterwards.
+  - Result: on an emulator with Android 16 (API 36), the first run failed. ical4j 4.1.1 throws `NoSuchMethodError` for `java.time.zone.ZoneRulesProvider.<init>` on every parse, because Android's runtime has no such constructor. With ical4j 4.4.0 (user decision, design D12) the test passes: it chooses a list, syncs, merges a completion with a rename from the server, keeps a time zone, a reminder and an unknown property, creates and deletes a task. All JVM tests pass with 4.4.0 too.
+  - API 29 was not tested: its system image is not installed, and the disk is nearly full. The emulator and its AVD were removed afterwards.
 - [ ] 5.2 Run `./gradlew check` and `openspec validate task-sync --strict`, push, and confirm that CI is green.
 - [ ] 5.3 Manual check against a local Nextcloud 31 in Docker with two throwaway accounts and a shared list (design Test strategy): concurrent edits merged and colliding, a read-only share, and a list unshared with pending changes. Record the result without server details, and remove the container afterwards.

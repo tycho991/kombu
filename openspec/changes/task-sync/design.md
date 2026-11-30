@@ -222,6 +222,7 @@ The logout wrapper in `AppContainer` becomes a combined `AccountLocalData`:
 ### D12 Dependencies
 
 - **Runtime:** nothing new. `data` and `sync` gain `implementation(project(":caldav-client"))`, and the APK now contains dav4jvm, Ktor and ical4j, with xpp3 already excluded from `app`.
+- **ical4j 4.4.0 instead of 4.1.1** (found by the emulator test, task 5.1, and chosen by the user): ical4j 4.1.1 registers its own `java.time.zone.ZoneRulesProvider` at the end of every parse, and Android's runtime has no constructor for it, so every task read failed on the device with `NoSuchMethodError`. 4.4.0 (released 2026-10-02) no longer does this. Its runtime dependencies keep their licenses, and Groovy, Caffeine and jparsec are no longer pulled in at runtime.
 - **Test-only, for the instrumented smoke test in `sync`:** `androidx.test:runner` and `androidx.test.ext:junit`, at versions at least two weeks old. Both are Apache-2.0 and free of Play Services. `test-caldav-server` and Room's in-memory database are reused there.
 
 ## Offline behaviour and failure modes
