@@ -24,19 +24,19 @@
 
 ## 3. Task sync (`sync`)
 
-- [ ] 3.1 Implement `TaskSyncEngine` with its pull (design D5) against `CalDavClient`. Verify against `FakeCalDavServer` with an in-memory store:
+- [x] 3.1 Implement `TaskSyncEngine` with its pull (design D5) against `CalDavClient`. Verify against `FakeCalDavServer` with an in-memory store:
   - every row of the pull table, and the `ctag` skip;
   - lists gone and back, and an interrupted pull that keeps the old `ctag`;
   - unreadable objects kept as they are.
 
   Cover the spec scenarios "Another household member adds an item", "Unchanged list", "Deleted elsewhere, unchanged here", "Deleted elsewhere, changed here", "List unshared with pending changes" and "Reading offline".
-- [ ] 3.2 Implement the push (design D6, D7):
+- [x] 3.2 Implement the push (design D6, D7):
   - creates, changes and deletes guarded by ETags;
   - the merge, with one guarded retry;
   - `Written(null)` followed by a fetch, the lost-answer adoption, `ReadOnly`, and `Gone`.
 
   Implement the re-run after a local change during the run. Verify the spec scenarios "Upload after going online", "Ticked off here, renamed there", "Ticked off on both sides", "Renamed differently on both sides", "Server changes again during a conflict", "Sharing changed to read-only", "Reminder survives ticking off" and "Network lost during a sync".
-- [ ] 3.3 Implement `SyncRunner` (design D9): move the lock and `withoutSync` out of `SyncEngine`, run both engines, and map their results. Give `SyncEngineProvider` the runner. Verify:
+- [x] 3.3 Implement `SyncRunner` (design D9): move the lock and `withoutSync` out of `SyncEngine`, run both engines, and map their results. Give `SyncEngineProvider` the runner. Verify:
   - the lock and `withoutSync`;
   - the result table;
   - "Cookbook missing", "Rejected credentials" and "Status after an offline sync attempt".

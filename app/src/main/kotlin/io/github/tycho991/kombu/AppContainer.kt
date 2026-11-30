@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
+import io.github.tycho991.kombu.caldavclient.CalDavClient
 import io.github.tycho991.kombu.cookbookclient.CookbookClient
 import io.github.tycho991.kombu.data.account.ACCOUNT_DATASTORE_NAME
 import io.github.tycho991.kombu.data.account.AccountLocalData
@@ -19,11 +20,14 @@ import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.nextcloudauth.KOMBU_USER_AGENT
 import io.github.tycho991.kombu.nextcloudauth.NextcloudAuthClient
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.sync.SyncEngine
+import io.github.tycho991.kombu.sync.SyncRunner
 import io.github.tycho991.kombu.sync.SyncScheduler
+import io.github.tycho991.kombu.sync.tasks.TaskSyncEngine
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
@@ -85,16 +89,19 @@ class AppContainer(context: Context) {
     /** Starts and stops syncs through WorkManager. */
     val sync: SyncControl = SyncScheduler(WorkManager.getInstance(context))
 
-    /** The one sync engine of the process; the sync worker gets it through the application. */
-    val syncEngine: SyncEngine =
-        SyncEngine(CookbookClient(httpClient), RoomRecipeStore(database, images), { accounts.account.first() })
+    /** The one sync runner of the process, for recipes and tasks; the sync worker gets it through the application. */
+    val syncRunner: SyncRunner =
+        SyncRunner(
+            SyncEngine(CookbookClient(httpClient), RoomRecipeStore(database, images), { accounts.account.first() }),
+            TaskSyncEngine(CalDavClient(httpClient), RoomTaskStore(database), recipes, { accounts.account.first() }),
+        )
 
     /** On logout, no sync may run or start while the local copy is deleted (design D13). */
     private val accountData =
         object : AccountLocalData by recipes {
             override suspend fun clearAll() {
                 sync.cancelAll()
-                syncEngine.withoutSync { recipes.clearAll() }
+                syncRunner.withoutSync { recipes.clearAll() }
             }
         }
 

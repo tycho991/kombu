@@ -125,7 +125,7 @@ Edits are refused with `EditResult.ReadOnly` when the list is not writable, with
      | no entry | `CONFLICT` | `serverIcs`, `serverEtag` := `null` |
      | no entry | `CREATED` | nothing, push creates it |
 
-     Fetches go through `fetchTasks` in batches. A fetched object that `VTodo.parse` cannot read is stored as it is, hidden from lists, and never written. The new `ctag` is stored only after all fetches of the list succeeded, so an interrupted pull is redone.
+     Fetches go through `fetchTasks` in batches. A fetched object that `VTodo.parse` cannot read is stored as it is, hidden from lists, and never written. Calendar data arrives through XML, which turns its CRLF line endings into LF; ical4j reads both, and Kombu never sends server text back without parsing it. The new `ctag` is stored only after all fetches of the list succeeded, so an interrupted pull is redone.
 3. **Push.** Every row in `CREATED`, `CHANGED` or `DELETED` of an `ACTIVE`, writable list is handled in `localChangeAt` order (D6).
 
 After the push, if `localChangeSeq` grew while the run lasted, push runs once more.
@@ -140,10 +140,11 @@ Every outcome is a compare-and-set write: `replace(expected, updated)` or `remov
 | `CHANGED` | `putTask(href, localIcs, Version(baseEtag))` | `Written` → `SYNCED`; `Conflict` → fetch and merge (D7); `Gone` → conflict `DELETED_ON_SERVER` |
 | `DELETED` | `deleteTask(href, baseEtag)` | `Written` or `Gone` → delete the row; `Conflict` → fetch: if its content equals the base, the deletion is retried with the new ETag, otherwise conflict `CHANGED_ON_SERVER_DELETED_HERE` |
 | any | — | `ReadOnly` → keep it pending, `uploadError = READ_ONLY`, `writable = false` for the list |
+| any, in a list the pull found read-only | none | keep it pending, `uploadError = READ_ONLY` |
 
 `Written(null)` (no ETag in the answer) is followed by a fetch of that one task, which stores the server's content and ETag as the base. A server that normalises the text is therefore never mistaken for a change later.
 
-A merged result (D7) is written with `Version(serverEtag)`. A second `Conflict` leaves the task `CHANGED` with the server version as its new base, so the next run merges again. Only a collision produces a conflict.
+A merged result (D7) is written with `Version(serverEtag)`. A second `Conflict` leaves the task `CHANGED`, with the server version it merged with as its new base and the merged text as its local version, so the next run merges again without undoing the server's changes. Only a collision produces a conflict.
 
 The window from recipe-sync remains: a write succeeds on the server, but the app dies before the transaction. The next run gets `Conflict`. The fetch shows that the server content equals the local version (`VTodo.sameContent`), and the engine adopts it as `SYNCED`. The same check removes false conflicts when the same edit was made on both sides.
 
@@ -153,7 +154,7 @@ The window from recipe-sync remains: a write succeeds on the server, but the app
 
 - **Units of comparison:**
   - a property name with all its occurrences, as their written text in order, so `CATEGORIES` or `ATTENDEE` lines count as one value;
-  - completion as one unit: `STATUS`, `COMPLETED` and `PERCENT-COMPLETE` together, so a merge never mixes a completed status with another side's percentage;
+  - completion as one unit: `STATUS`, `COMPLETED` and `PERCENT-COMPLETE` together, so a merge never mixes a completed status with another side's percentage. Two completed versions count as equal whatever their completion times, because two people ticking off the same item made the same change; the merged task keeps the server's completion time;
   - the rest of the object as one unit: the master's sub-components, such as `VALARM`, the other VTODOs, `VTIMEZONE` and the calendar-level properties.
 - **Ignored:** `DTSTAMP`, `LAST-MODIFIED` and `SEQUENCE`, which change on every write.
 - **Rule per unit:**
@@ -182,7 +183,7 @@ Alternative considered: a line-based text merge of the iCalendar files. Folding,
 
 ### D9 Runner, triggers and problems
 
-The lock moves from `SyncEngine` into `SyncRunner`, together with `withoutSync`, so logout, the recipe run and the task run share it. The `SyncEngineProvider` interface now gives the worker the runner. `SyncScheduler` is unchanged: its triggers start the runner, which covers both.
+Both engines implement a small `SyncJob` interface. The lock moves from `SyncEngine` into `SyncRunner`, together with `withoutSync`, so logout, the recipe run and the task run share it. The `SyncEngineProvider` interface now gives the worker the runner. `SyncScheduler` is unchanged: its triggers start the runner, which covers both.
 
 | Recipe result | Task result | Worker result |
 |---|---|---|

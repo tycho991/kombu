@@ -4,15 +4,15 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 
-/** Gives the [SyncWorker] the process-wide engine; the app's `Application` implements it. */
+/** Gives the [SyncWorker] the process-wide runner; the app's `Application` implements it. */
 interface SyncEngineProvider {
-    /** The one engine of the process, so that runs never overlap. */
-    val syncEngine: SyncEngine
+    /** The one runner of the process, so that runs never overlap. */
+    val syncRunner: SyncRunner
 }
 
 /** Runs one sync for WorkManager and maps its outcome to a work result (design D10). */
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = resultOf((applicationContext as SyncEngineProvider).syncEngine.run())
+    override suspend fun doWork(): Result = resultOf((applicationContext as SyncEngineProvider).syncRunner.run())
 
     /** The mapping from a sync result to a work result. */
     companion object {
@@ -20,6 +20,16 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         fun resultOf(result: SyncResult): Result = when (result) {
             SyncResult.Success, SyncResult.NotSignedIn -> Result.success()
             is SyncResult.Failed -> if (result.retry) Result.retry() else Result.failure()
+        }
+
+        /** Retry if either sync may succeed later, success if both did, failure otherwise (design D9 of task-sync). */
+        fun resultOf(run: RunResult): Result {
+            val results = listOf(resultOf(run.recipes), resultOf(run.tasks))
+            return when {
+                Result.retry() in results -> Result.retry()
+                results.all { it == Result.success() } -> Result.success()
+                else -> Result.failure()
+            }
         }
     }
 }

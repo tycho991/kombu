@@ -6,15 +6,13 @@ import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Syncs the local recipe copy with the Cookbook server (spec recipe-sync, design D5).
  *
  * A run checks the server, pulls server changes, pushes local changes and downloads missing images. If a local
- * change was made while it ran, it pushes once more. Runs never overlap: the app keeps one engine per process,
- * and [run] waits for a running sync to end (design D10).
+ * change was made while it ran, it pushes once more. Callers serialise runs: the [SyncRunner] holds the lock for
+ * recipes and tasks (design D9 of task-sync).
  *
  * @param credentials the signed-in account, or `null` when nobody is signed in.
  * @param clock the current time in epoch milliseconds.
@@ -24,14 +22,12 @@ class SyncEngine(
     private val store: LocalRecipeStore,
     private val credentials: suspend () -> NextcloudCredentials?,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
-    private val lock = Mutex()
-
+) : SyncJob {
     /** Runs one sync and records its outcome in the store. */
-    suspend fun run(): SyncResult = lock.withLock {
-        val account = credentials() ?: return@withLock SyncResult.NotSignedIn
+    override suspend fun run(): SyncResult = run {
+        val account = credentials() ?: return@run SyncResult.NotSignedIn
         val state = store.syncState()
-        if (state.credentialsRejected) return@withLock SyncResult.Failed(SyncProblem.CredentialsRejected)
+        if (state.credentialsRejected) return@run SyncResult.Failed(SyncProblem.CredentialsRejected)
         val result =
             try {
                 sync(SyncSession(client, store, account, clock), state.localChangeSeq)
@@ -45,12 +41,6 @@ class SyncEngine(
         }
         result
     }
-
-    /**
-     * Runs [block] while no sync runs; a sync that starts meanwhile waits. Logout uses it to delete the local copy
-     * without a running sync writing recipes of the old account back.
-     */
-    suspend fun <T> withoutSync(block: suspend () -> T): T = lock.withLock { block() }
 
     private suspend fun sync(session: SyncSession, localChangeSeq: Long) {
         val version = client.checkAvailable(session.credentials).orAbort()

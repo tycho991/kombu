@@ -26,7 +26,9 @@ class RunLockTest : SyncTestBase() {
                 .build(),
         ) { it.url.encodedPath.endsWith("/api/version") }
 
-        val results = List(2) { async(Dispatchers.IO) { engine.run() } }.awaitAll()
+        val runner = SyncRunner(engine) { SyncResult.NotSignedIn }
+
+        val results = List(2) { async(Dispatchers.IO) { runner.run().recipes } }.awaitAll()
 
         assertEquals(listOf(SyncResult.Success, SyncResult.Success), results)
         val log = server.log

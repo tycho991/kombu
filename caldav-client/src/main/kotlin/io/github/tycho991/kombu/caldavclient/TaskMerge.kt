@@ -37,12 +37,18 @@ internal object TaskMerge {
     private fun unitOf(name: String): String =
         if (name.uppercase() in COMPLETION_PROPERTIES) MergeResult.COMPLETION else name.uppercase()
 
-    /** The units of [todo], each as its lines in a fixed order, so that writers' property order does not count. */
+    /**
+     * The units of [todo], each as its lines in a fixed order, so that writers' property order does not count.
+     * A completed task's completion unit is just its status: two people ticking off the same item at different
+     * times made the same change.
+     */
     fun units(todo: VTodo): Map<String, String> {
         val units = todo.task.propertyList.all
             .filterNot { it.name.uppercase() in IGNORED }
             .groupBy { unitOf(it.name) }
             .mapValues { (_, properties) -> properties.map { it.toString() }.sorted().joinToString("") }
+            .toMutableMap()
+        if (todo.status == TaskStatus.COMPLETED) units[MergeResult.COMPLETION] = TaskStatus.COMPLETED.name
         return units + (MergeResult.REST to rest(todo))
     }
 
@@ -64,9 +70,11 @@ internal object TaskMerge {
 
         // Start from the side whose rest of the object wins, and apply the other side's changed property units.
         val restFromLocal = MergeResult.REST in localChanged && MergeResult.REST !in serverChanged
-        val (start, other, otherChanged) =
-            if (restFromLocal) Triple(local, server, serverChanged) else Triple(server, local, localChanged)
+        val start = if (restFromLocal) local else server
+        val other = if (restFromLocal) server else local
+        val otherChanged = if (restFromLocal) serverChanged - localChanged else localChanged - serverChanged
         val merged = checkNotNull(VTodo.parse(start.toIcs(), local.clock))
+        // Units both sides changed alike keep the start's value, such as the server's completion time.
         (otherChanged - MergeResult.REST).forEach { unit -> take(merged.task, other.task, unit) }
         merged.touch(listOfNotNull(local.sequence, server.sequence).maxOrNull())
         return MergeResult.Merged(merged)

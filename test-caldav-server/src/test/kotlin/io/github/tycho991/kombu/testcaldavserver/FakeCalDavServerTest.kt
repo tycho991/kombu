@@ -151,6 +151,8 @@ class FakeCalDavServerTest {
         assertNotEquals(first, second)
         assertEquals(tag + 2, server.stored.getValue(list).tag)
         assertTrue(server.stored.getValue(list).objects.isEmpty())
+        server.removeCollection(list)
+        assertFalse(call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1").body.contains(list))
     }
 
     @Test

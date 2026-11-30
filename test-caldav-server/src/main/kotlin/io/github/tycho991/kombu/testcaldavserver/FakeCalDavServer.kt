@@ -89,6 +89,11 @@ public class FakeCalDavServer : Dispatcher() {
         target.tag++
     }
 
+    /** Removes the collection at [collection] with its objects, as when its owner deletes or unshares it. */
+    public fun removeCollection(collection: String) {
+        collections.remove(collection)
+    }
+
     /** Answers requests matching [matches] with [status] until [heal]. */
     public fun fail(status: Int, matches: (RecordedRequest) -> Boolean = { true }) {
         failures += matches to MockResponse.Builder().code(status).body("").build()

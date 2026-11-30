@@ -23,11 +23,12 @@ class TestSyncApplication :
     SyncEngineProvider {
     val store = InMemoryRecipeStore()
     var signedIn = false
-    override val syncEngine: SyncEngine =
+    private val recipes =
         SyncEngine(CookbookClient(OkHttpClient()), store, {
             NextcloudCredentials(ServerAddress.of("https://cloud.example.com".toHttpUrl()), "alex", "secret")
                 .takeIf { signedIn }
         })
+    override val syncRunner: SyncRunner = SyncRunner(recipes) { SyncResult.NotSignedIn }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +49,25 @@ class SyncWorkerTest {
                 SyncResult.Failed(SyncProblem.CookbookTooOld("0.10.2")) to ListenableWorker.Result.failure(),
             )
         cases.forEach { (result, expected) -> assertEquals(result.toString(), expected, SyncWorker.resultOf(result)) }
+    }
+
+    @Test
+    fun combinesTheRecipeAndTheTaskResult() {
+        val success = SyncResult.Success
+        val offline = SyncResult.Failed(SyncProblem.Offline)
+        val missing = SyncResult.Failed(SyncProblem.CookbookMissing)
+        val rejected = SyncResult.Failed(SyncProblem.CredentialsRejected)
+        val cases =
+            mapOf(
+                RunResult(success, success) to ListenableWorker.Result.success(),
+                RunResult(SyncResult.NotSignedIn, success) to ListenableWorker.Result.success(),
+                RunResult(offline, success) to ListenableWorker.Result.retry(),
+                RunResult(success, SyncResult.Failed(SyncProblem.ServerError(502))) to ListenableWorker.Result.retry(),
+                RunResult(missing, offline) to ListenableWorker.Result.retry(),
+                RunResult(missing, success) to ListenableWorker.Result.failure(),
+                RunResult(success, rejected) to ListenableWorker.Result.failure(),
+            )
+        cases.forEach { (run, expected) -> assertEquals(run.toString(), expected, SyncWorker.resultOf(run)) }
     }
 
     @Test

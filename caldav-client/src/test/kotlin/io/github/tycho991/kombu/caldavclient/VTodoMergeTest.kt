@@ -59,6 +59,22 @@ class VTodoMergeTest {
     }
 
     @Test
+    fun `ticking off at different times on both sides is the same change`() {
+        val base = read("nextcloud-tasks.ics")
+        val local = copy(base).apply { complete(Instant.parse("2026-11-30T08:00:00Z")) }
+        val server = copy(base).apply {
+            complete(Instant.parse("2026-11-30T08:30:00Z"))
+            summary = "Sojamilch"
+        }
+
+        val result = merged(VTodo.merge(base, local, server))
+
+        assertEquals(Instant.parse("2026-11-30T08:30:00Z"), result.completed)
+        assertEquals("Sojamilch", result.summary)
+        assertTrue(local.sameContent(copy(base).apply { complete(Instant.parse("2026-11-30T09:00:00Z")) }))
+    }
+
+    @Test
     fun `different summaries and categories collide`() {
         val base = read("nextcloud-tasks.ics")
         val local = copy(base).apply {

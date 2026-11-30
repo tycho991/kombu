@@ -11,6 +11,7 @@ configurations.configureEach { exclude(group = "org.ogce", module = "xpp3") }
 dependencies {
     implementation(project(":sync"))
     implementation(project(":data"))
+    implementation(project(":caldav-client"))
     // The recipe view scales ingredient lines (spec recipe-browsing, "Scaled servings").
     implementation(project(":ingredient-parser"))
     // Cooking mode finds timers in step text (spec cooking-mode, "Timers from step text").
