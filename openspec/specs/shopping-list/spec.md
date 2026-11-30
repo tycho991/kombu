@@ -1,0 +1,132 @@
+# shopping-list Specification
+
+## Purpose
+
+Lets the household use its shared CalDAV task lists as shopping lists in Kombu, also without network: choosing lists, adding, ticking off and editing items grouped by category, seeing what was bought recently, and deciding conflicts when two people changed the same item.
+
+## Requirements
+
+### Requirement: Areas of the app
+When the user is signed in, Kombu SHALL show a navigation bar with the areas "Recipes" and "Shopping". Kombu SHALL open the area the user used last, and the recipes on the first start. Screens inside an area, such as a recipe, the editor or the cooking mode, SHALL hide the bar.
+
+#### Scenario: Back to the shopping list
+- **WHEN** the user last used the shopping list and starts Kombu again
+- **THEN** Kombu opens on the shopping list
+
+#### Scenario: Cooking without the bar
+- **WHEN** the user opens a recipe and starts the cooking mode
+- **THEN** the navigation bar is not shown until the user returns to the recipe list
+
+### Requirement: Managing lists
+Kombu SHALL offer a screen to manage the lists it uses. It SHALL show the account's task lists from the server with their name and color, whether they are shared by another account, and whether the account may only read them. The user SHALL be able to choose a list, to create a new one by name, and to stop using a chosen list. Without network, the screen SHALL say that the lists cannot be loaded, and SHALL still show the chosen lists and let the user stop using them.
+
+#### Scenario: Choosing a shared list
+- **WHEN** the user opens "Manage lists" and chooses the list `Einkauf` shared by another account
+- **THEN** `Einkauf` appears in the title menu of the shopping list and its items are downloaded
+
+#### Scenario: Creating a list
+- **WHEN** the user creates the list `Drogerie`
+- **THEN** the list exists in Nextcloud, Kombu uses it, and the shopping list shows it
+
+#### Scenario: Managing offline
+- **WHEN** the user opens "Manage lists" without network
+- **THEN** Kombu says that the account's lists cannot be loaded and still shows the chosen lists
+
+### Requirement: Stopping to use a list asks first
+When the user stops using a list that has pending changes or conflicts, Kombu SHALL say how many and remove the list only after the user confirms. Otherwise it SHALL remove the list from the device at once. The list in Nextcloud SHALL stay unchanged.
+
+#### Scenario: List with pending changes
+- **WHEN** the user stops using a list with two changes not yet uploaded
+- **THEN** Kombu asks for confirmation and says that two changes will be lost; cancelling keeps the list
+
+### Requirement: Switching lists
+The title of the shopping list SHALL name the open list and open a menu with every chosen list and "Manage lists". Kombu SHALL remember the list opened last. Without a chosen list, the shopping list SHALL say so and offer to choose or create one.
+
+#### Scenario: Two lists
+- **WHEN** the user has chosen `Einkauf` and `Drogerie`, opens `Drogerie` and starts Kombu again
+- **THEN** the shopping list shows `Drogerie`, and the title menu offers `Einkauf`
+
+#### Scenario: No list yet
+- **WHEN** the user opens the shopping list before choosing any list
+- **THEN** Kombu explains that no list is chosen and offers "Manage lists"
+
+### Requirement: Items grouped by category
+The shopping list SHALL show the open items of the list, grouped by their first category in alphabetical order, and alphabetically within a group, ignoring case. Items without a category SHALL form one group at the end. The list SHALL update as soon as the local copy changes, also through a sync.
+
+#### Scenario: Groups
+- **WHEN** the list holds `Milch` and `Joghurt` with the category `Kühlregal`, `Brot` with `Bäcker`, and `Batterien` without category
+- **THEN** the list shows the group `Bäcker` with `Brot`, then `Kühlregal` with `Joghurt` and `Milch`, then a group without category with `Batterien`
+
+#### Scenario: Item added elsewhere
+- **WHEN** a sync downloads an item that another member added while the list is open
+- **THEN** the item appears in its group without any action by the user
+
+### Requirement: Adding items
+The shopping list SHALL offer an input field to add an item by name. After adding, the field SHALL be empty and ready for the next item. Leading and trailing spaces SHALL be removed, and an empty name SHALL add nothing. A name that equals an open item of the list, ignoring case, SHALL NOT be added again; Kombu SHALL point out the existing item instead. Adding SHALL work without network.
+
+#### Scenario: Several items in a row
+- **WHEN** the user types `Milch`, confirms, types `Brot` and confirms
+- **THEN** both items are in the list and the field is ready for the next item
+
+#### Scenario: Already on the list
+- **WHEN** `Milch` is open in the list and the user adds `milch`
+- **THEN** no second item is added and Kombu points out `Milch`
+
+### Requirement: Ticking off
+Tapping an item's checkbox SHALL tick it off at once, also without network, and move it into a collapsible section "Done" below the open items. The section SHALL show the items ticked off in the last 24 hours, the latest first, and SHALL start expanded; the user can collapse it. Tapping a done item's checkbox SHALL open it again. Older done items SHALL NOT be shown; they stay on the server as history.
+
+#### Scenario: In the supermarket
+- **WHEN** the device has no network and the user ticks off `Milch`
+- **THEN** `Milch` leaves the open items at once and is in "Done"
+
+#### Scenario: Ticked off by mistake
+- **WHEN** the user taps the checkbox of `Milch` in "Done"
+- **THEN** `Milch` is open again in its group
+
+#### Scenario: Last week's shopping
+- **WHEN** an item was ticked off two days ago
+- **THEN** it is not shown in "Done"
+
+### Requirement: Editing and deleting items
+Tapping an item SHALL open its details, where the user can rename it, set or clear its category, and delete it. For the category, Kombu SHALL offer the categories used in the list and accept a new one. Deleting SHALL ask for no confirmation but offer to undo for a few seconds.
+
+#### Scenario: Giving a category
+- **WHEN** the user opens `Batterien` and chooses the new category `Drogerie`
+- **THEN** `Batterien` moves into the group `Drogerie`
+
+#### Scenario: Deleting with undo
+- **WHEN** the user deletes `Brot` and taps "Undo" right away
+- **THEN** `Brot` is in the list again and nothing is deleted on the server
+
+### Requirement: Read-only and gone lists
+For a list the account may only read, the shopping list SHALL say so and SHALL NOT offer to add, tick off, edit or delete items. For a list that is no longer among the account's lists, it SHALL say so and offer to stop using it. Items whose change the server refused because the list is read-only SHALL be marked as not uploaded.
+
+#### Scenario: Shared read-only
+- **WHEN** the user opens a list shared read-only
+- **THEN** the items are shown, the input field and the checkboxes are not available, and a notice says that the list can only be read
+
+#### Scenario: List no longer shared
+- **WHEN** the owner stops sharing the open list
+- **THEN** after the next sync the shopping list says that the list is gone and offers to stop using it
+
+### Requirement: Conflicts on items
+An item in conflict SHALL be marked in the list. Tapping it SHALL open a conflict view that shows the user's version and the server version of the item's name, category and whether it is done, and offers "Keep mine" and "Take the server's". For an item deleted on one side and changed on the other, the view SHALL say which side deleted it and offer the same two choices.
+
+#### Scenario: Renamed on both sides
+- **WHEN** `Milch` was renamed to `Vollmilch` here and to `Hafermilch` by another member
+- **THEN** the item is marked, and its conflict view shows `Vollmilch` and `Hafermilch` with both choices
+
+#### Scenario: Taking the server's
+- **WHEN** the user takes the server's version in that conflict
+- **THEN** the item is `Hafermilch` and no longer marked
+
+### Requirement: Sync status of the shopping list
+The shopping list SHALL show when its lists were last synced, the current problem in the app language if there is one, and the number of pending changes and conflicts. It SHALL offer to sync now. Every change the user makes SHALL lead to a sync shortly after when a network is available.
+
+#### Scenario: Offline in the supermarket
+- **WHEN** the user ticked off three items without network
+- **THEN** the status says that the server cannot be reached and that three changes are pending
+
+#### Scenario: Back online
+- **WHEN** the network returns after those changes
+- **THEN** a sync runs without action by the user and the pending count goes back to zero
