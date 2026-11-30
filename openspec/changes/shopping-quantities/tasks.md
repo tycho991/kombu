@@ -32,7 +32,9 @@
 ## 4. Verification
 
 - [ ] 4.1 Run `./gradlew build` and `openspec validate shopping-quantities --strict`, push, and confirm that CI is green.
-- [ ] 4.2 Check against a throwaway Nextcloud 31 with the Tasks app in Docker (design Test strategy). Write a task with `X-KOMBU-QUANTITY` with curl, rename it and tick it off in the Tasks web app, and check that the property is still there. Record the result without server details, and remove the container and its data.
+- [x] 4.2 Check against a throwaway Nextcloud 31 with the Tasks app in Docker (design Test strategy). Write a task with `X-KOMBU-QUANTITY` with curl, rename it and tick it off in the Tasks web app, and check that the property is still there. Record the result without server details, and remove the container and its data.
+  - Result (Nextcloud 31 with Tasks 0.18.1 in Docker, reached on localhost only; one throwaway account): a task written as Kombu writes it, with `SUMMARY:Butter`, a category and `X-KOMBU-QUANTITY:2 package`, was renamed in the Tasks web app's sidebar and ticked off in its list. Read back over CalDAV, it had the new summary, `STATUS:COMPLETED` with a completion time, the category, and `X-KOMBU-QUANTITY:2 package` unchanged.
+  - The container, its volume, the image, the password file and the browser scripts were removed afterwards.
 - [ ] 4.3 Install the debug build on the user's phone (only on their request) for the week of real shopping (shopping-list 4.3).
 
 ## Workflow follow-up

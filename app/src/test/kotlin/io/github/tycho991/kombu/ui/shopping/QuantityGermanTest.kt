@@ -55,6 +55,8 @@ class QuantityGermanTest : ShoppingTestBase() {
             }
         }
 
+        waitFor("Mehl")
+        waitFor("Eintrag hinzufügen")
         composeRule.onNode(hasSetTextAction()).performTextInput("0,5 kg Mehl")
         composeRule.onNode(hasSetTextAction()).performImeAction()
         waitFor("Mehl steht schon auf der Liste")
