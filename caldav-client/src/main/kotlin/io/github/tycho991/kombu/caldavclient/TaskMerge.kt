@@ -1,0 +1,80 @@
+package io.github.tycho991.kombu.caldavclient
+
+import net.fortuna.ical4j.model.Property
+import net.fortuna.ical4j.model.component.VToDo
+
+/** The outcome of [VTodo.merge]. */
+public sealed interface MergeResult {
+    /** Both sides' changes fit together; [task] holds them, based on the server version. */
+    public data class Merged(
+        /** The merged task, marked as changed. */
+        val task: VTodo,
+    ) : MergeResult
+
+    /** The same units were changed differently on both sides; nothing was merged. */
+    public data class Collision(
+        /** The colliding units: property names, [COMPLETION] or [REST]. */
+        val units: Set<String>,
+    ) : MergeResult
+
+    /** Names of the units that are not a single property. */
+    public companion object {
+        /** `STATUS`, `COMPLETED` and `PERCENT-COMPLETE` together. */
+        public const val COMPLETION: String = "COMPLETION"
+
+        /** Every component and calendar property beside the task's own properties, such as reminders. */
+        public const val REST: String = "REST"
+    }
+}
+
+/** The per-property merge of design D7 of task-sync. */
+internal object TaskMerge {
+    /** Properties every write changes; they are never compared. */
+    private val IGNORED = setOf(Property.DTSTAMP, Property.LAST_MODIFIED, Property.SEQUENCE)
+
+    private val COMPLETION_PROPERTIES = setOf(Property.STATUS, Property.COMPLETED, Property.PERCENT_COMPLETE)
+
+    private fun unitOf(name: String): String =
+        if (name.uppercase() in COMPLETION_PROPERTIES) MergeResult.COMPLETION else name.uppercase()
+
+    /** The units of [todo], each as its lines in a fixed order, so that writers' property order does not count. */
+    fun units(todo: VTodo): Map<String, String> {
+        val units = todo.task.propertyList.all
+            .filterNot { it.name.uppercase() in IGNORED }
+            .groupBy { unitOf(it.name) }
+            .mapValues { (_, properties) -> properties.map { it.toString() }.sorted().joinToString("") }
+        return units + (MergeResult.REST to rest(todo))
+    }
+
+    private fun rest(todo: VTodo): String = buildString {
+        todo.calendar.propertyList.all.forEach { append(it) }
+        todo.calendar.componentList.all.filterNot { it === todo.task }.forEach { append(it) }
+        todo.task.componentList.all.forEach { append(it) }
+    }
+
+    fun merge(base: VTodo?, local: VTodo, server: VTodo): MergeResult {
+        val baseUnits = base?.let(::units).orEmpty()
+        val localUnits = units(local)
+        val serverUnits = units(server)
+        val names = localUnits.keys + serverUnits.keys
+        val localChanged = names.filter { localUnits[it] != baseUnits[it] }.toSet()
+        val serverChanged = names.filter { serverUnits[it] != baseUnits[it] }.toSet()
+        val collisions = (localChanged intersect serverChanged).filter { localUnits[it] != serverUnits[it] }.toSet()
+        if (collisions.isNotEmpty()) return MergeResult.Collision(collisions)
+
+        // Start from the side whose rest of the object wins, and apply the other side's changed property units.
+        val restFromLocal = MergeResult.REST in localChanged && MergeResult.REST !in serverChanged
+        val (start, other, otherChanged) =
+            if (restFromLocal) Triple(local, server, serverChanged) else Triple(server, local, localChanged)
+        val merged = checkNotNull(VTodo.parse(start.toIcs(), local.clock))
+        (otherChanged - MergeResult.REST).forEach { unit -> take(merged.task, other.task, unit) }
+        merged.touch(listOfNotNull(local.sequence, server.sequence).maxOrNull())
+        return MergeResult.Merged(merged)
+    }
+
+    /** Replaces the properties of [unit] in [target] by copies of those in [source]. */
+    private fun take(target: VToDo, source: VToDo, unit: String) {
+        target.removeIf<VToDo> { unitOf(it.name) == unit }
+        source.propertyList.all.filter { unitOf(it.name) == unit }.forEach { target.add<VToDo>(it.copy()) }
+    }
+}

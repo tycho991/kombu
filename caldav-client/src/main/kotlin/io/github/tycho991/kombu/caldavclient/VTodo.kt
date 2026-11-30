@@ -38,9 +38,9 @@ import java.time.temporal.ChronoUnit
  * such as reminders and the fields of other apps, is written back by [toIcs] as it was read (R1, R2). A change
  * through an accessor also sets `LAST-MODIFIED` and `DTSTAMP` and raises `SEQUENCE` when the task has one.
  */
-public class VTodo private constructor(private val calendar: Calendar, private val clock: Clock) {
+public class VTodo private constructor(internal val calendar: Calendar, internal val clock: Clock) {
     /** The task Kombu edits: the VTODO without `RECURRENCE-ID`, or the first one. Other VTODOs stay untouched. */
-    private val task: VToDo = calendar.getComponents<VToDo>(Component.VTODO).let { tasks ->
+    internal val task: VToDo = calendar.getComponents<VToDo>(Component.VTODO).let { tasks ->
         tasks.firstOrNull { it.getProperty<Property>(Property.RECURRENCE_ID).isEmpty } ?: tasks.first()
     }
 
@@ -104,6 +104,12 @@ public class VTodo private constructor(private val calendar: Calendar, private v
         }
     }
 
+    /**
+     * Whether this task has the same content as [other]: the same properties and components, with `DTSTAMP`,
+     * `LAST-MODIFIED` and `SEQUENCE` left out, because they change on every write (design D7 of task-sync).
+     */
+    public fun sameContent(other: VTodo): Boolean = TaskMerge.units(this) == TaskMerge.units(other)
+
     /** The whole iCalendar object as text, written without validation so that unusual content survives. */
     public fun toIcs(): String = StringWriter().also { CalendarOutputter(false).output(calendar, it) }.toString()
 
@@ -122,11 +128,19 @@ public class VTodo private constructor(private val calendar: Calendar, private v
     /** Applies [edit] and marks the task as changed, as RFC 5545 asks. */
     private inline fun change(edit: () -> Unit) {
         edit()
+        touch(sequence)
+    }
+
+    /** Sets `LAST-MODIFIED` and `DTSTAMP` to now and `SEQUENCE` past [sequence], when there is one. */
+    internal fun touch(sequence: Int?) {
         val now = now()
         task.replace<VToDo>(LastModified(now))
         task.replace<VToDo>(DtStamp(now))
-        task.getProperty<Sequence>(Property.SEQUENCE).ifPresent { task.replace<VToDo>(Sequence(it.sequenceNo + 1)) }
+        if (sequence != null) task.replace<VToDo>(Sequence(sequence + 1))
     }
+
+    /** The task's `SEQUENCE`, or `null` without one. */
+    internal val sequence: Int? get() = task.getProperty<Sequence>(Property.SEQUENCE).map { it.sequenceNo }.orElse(null)
 
     /** Creates and reads tasks. */
     public companion object {
@@ -147,6 +161,16 @@ public class VTodo private constructor(private val calendar: Calendar, private v
             }
             return calendar?.takeIf { it.getComponents<VToDo>(Component.VTODO).isNotEmpty() }?.let { VTodo(it, clock) }
         }
+
+        /**
+         * Merges the [local] and the [server] version of a task, both derived from [base], property by property
+         * (design D7 of task-sync). A property changed on one side only takes that side's value; one changed
+         * identically on both sides takes that value. `STATUS`, `COMPLETED` and `PERCENT-COMPLETE` count as one
+         * unit, and so do all components and calendar properties beside the task's own properties. When a unit
+         * was changed differently on both sides, the result is a [MergeResult.Collision]. A [base] of `null`, for a
+         * task created on both sides, makes every difference a collision.
+         */
+        public fun merge(base: VTodo?, local: VTodo, server: VTodo): MergeResult = TaskMerge.merge(base, local, server)
 
         /** Creates a new task with [uid] and [summary], created and stamped now by [clock]. */
         public fun new(uid: String, summary: String, clock: Clock = Clock.systemUTC()): VTodo {

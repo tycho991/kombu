@@ -2,7 +2,7 @@
 
 ## 1. Merge (`caldav-client`)
 
-- [ ] 1.1 Implement `VTodo.merge(base, local, server)` and `VTodo.sameContent(other)` (design D7). Verify with JUnit 5:
+- [x] 1.1 Implement `VTodo.merge(base, local, server)` and `VTodo.sameContent(other)` (design D7). Verify with JUnit 5:
   - changes on one side, identical changes on both sides, colliding summaries and colliding categories;
   - completion against a percentage change;
   - a reminder added on the server while Kombu completed the task;
