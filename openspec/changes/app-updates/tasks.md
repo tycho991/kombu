@@ -138,7 +138,7 @@
 
 ## 7. First distribution (with the user)
 
-- [ ] 7.1 The maintainer creates the release keystore and its backup, and sets the four secrets in both environments. The fingerprint is committed to `config/release-certificate.sha256` on `dev`. The commands are prepared for the maintainer; the key and its passwords never leave the maintainer's machine except as encrypted secrets. Verify that the fingerprint file is committed and both environments list four secrets.
+- [x] 7.1 The maintainer creates the release keystore and its backup, and sets the four secrets in both environments. The fingerprint is committed to `config/release-certificate.sha256` on `dev`. The commands are prepared for the maintainer; the key and its passwords never leave the maintainer's machine except as encrypted secrets. Verify that the fingerprint file is committed and both environments list four secrets.
 - [ ] 7.2 After a passed high-level review, publish `v0.1.0-dev.1` from `dev`. Then open and merge the pull request `dev` → `main` at that commit, and push the tag `v0.1.0` on `main`. The maintainer approves the stable run. Verify:
   - the dev run published a pre-release without an approval;
   - the run waited for the approval;
