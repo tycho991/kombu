@@ -38,7 +38,7 @@ class AppUseTest {
             installedCode = 1,
             preferences = preferences,
             control = control,
-            installer = UpdateInstaller(context, preferences, notifications, control) { use.screenShown },
+            installer = UpdateInstaller(context, preferences, notifications, control, 1) { use.screenShown },
             check = UpdateCheck(FakeReleases(), preferences, directory, 1),
             results = InstallResults(preferences, notifications),
         )

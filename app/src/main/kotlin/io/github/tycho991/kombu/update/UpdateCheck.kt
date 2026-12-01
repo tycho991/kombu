@@ -8,6 +8,8 @@ import io.github.tycho991.kombu.releaseclient.ReleaseClient
 import io.github.tycho991.kombu.releaseclient.ReleaseFailure
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** Where releases come from; [ReleaseClient] in the app, a fake in tests. */
@@ -56,7 +58,8 @@ sealed interface CheckOutcome {
 /**
  * One look for an update (design D4 of app-updates, steps 1–3): asks [releases] for the latest release of the
  * chosen channel, and downloads it into [directory] when its code is higher than [installedCode]. A version Android
- * refused is skipped on automatic checks. Files of other versions in [directory] are deleted.
+ * refused is skipped on automatic checks. Files of other versions in [directory] are deleted. Checks run one at a
+ * time, because the periodic, the start and the manual check may overlap and share [directory].
  */
 class UpdateCheck(
     private val releases: Releases,
@@ -64,8 +67,12 @@ class UpdateCheck(
     private val directory: File,
     private val installedCode: Long,
 ) {
+    private val running = Mutex()
+
     /** Looks once; [manual] for the user's "Check for updates", which also retries a rejected version. */
-    suspend fun run(manual: Boolean): CheckOutcome {
+    suspend fun run(manual: Boolean): CheckOutcome = running.withLock { look(manual) }
+
+    private suspend fun look(manual: Boolean): CheckOutcome {
         val latest = releases.latest(preferences.channel.first())
         if (latest is LatestRelease.Failed) return CheckOutcome.Failed(latest.reason.toCheckFailure())
         val release = (latest as? LatestRelease.Available)?.takeIf {

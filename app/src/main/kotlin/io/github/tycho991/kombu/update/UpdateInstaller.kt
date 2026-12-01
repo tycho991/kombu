@@ -36,6 +36,8 @@ class UpdateInstaller(
     private val preferences: UpdatePreferences,
     private val notifications: UpdateNotifications,
     private val control: UpdateControl,
+    /** The installed version code; a ready update that is not newer is dropped instead of installed. */
+    private val installedCode: Long,
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
     override suspend fun installWhenIdle() {
@@ -47,7 +49,9 @@ class UpdateInstaller(
     suspend fun install(): InstallStart {
         val ready = preferences.ready.first() ?: return InstallStart.NOTHING_READY
         return when {
-            !ready.file.isFile -> {
+            !ready.file.isFile || ready.version.code <= installedCode -> {
+                // Gone, or already installed: an update whose success went unreported must not install again.
+                ready.file.delete()
                 preferences.clearReady()
                 InstallStart.NOTHING_READY
             }
@@ -71,8 +75,9 @@ class UpdateInstaller(
     private fun commit(ready: ReadyUpdate): InstallStart {
         val installer = context.packageManager.packageInstaller
         val size = ready.file.length()
+        var id: Int? = null
         return try {
-            val id = installer.createSession(sessionParams(context.packageName, size))
+            id = installer.createSession(sessionParams(context.packageName, size))
             installer.openSession(id).use { session ->
                 session.openWrite(APK_NAME, 0, size).use { output ->
                     ready.file.inputStream().use { it.copyTo(output) }
@@ -82,9 +87,28 @@ class UpdateInstaller(
             }
             InstallStart.STARTED
         } catch (ignored: IOException) {
-            // The session could not be written; the ready update stays and the next check tries again.
-            InstallStart.FAILED
+            // The session could not be written, for example on a full storage; the next attempt tries again.
+            abandon(installer, id)
+        } catch (ignored: SecurityException) {
+            // A policy forbids installing; the ready update stays.
+            abandon(installer, id)
+        } catch (ignored: IllegalStateException) {
+            abandon(installer, id)
+        } catch (ignored: IllegalArgumentException) {
+            abandon(installer, id)
         }
+    }
+
+    /** Drops the session [id], if one was created, so that a failed attempt leaves nothing behind. */
+    private fun abandon(installer: PackageInstaller, id: Int?): InstallStart {
+        id?.let { session ->
+            try {
+                installer.abandonSession(session)
+            } catch (ignored: SecurityException) {
+                // The session is already gone.
+            }
+        }
+        return InstallStart.FAILED
     }
 
     private fun resultSender() = PendingIntent.getBroadcast(

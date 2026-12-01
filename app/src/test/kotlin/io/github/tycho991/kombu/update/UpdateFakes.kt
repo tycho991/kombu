@@ -84,7 +84,7 @@ fun appUpdates(
         installedCode = code,
         preferences = preferences,
         control = control,
-        installer = UpdateInstaller(context, preferences, notifications, control) { false },
+        installer = UpdateInstaller(context, preferences, notifications, control, code) { false },
         check = UpdateCheck(releases, preferences, directory, code),
         results = InstallResults(preferences, notifications),
     )

@@ -40,8 +40,8 @@ class AppUpdatesViewModelTest {
     private val preferences = updatePreferences(directory, scope)
     private val control = FakeUpdateControl()
 
-    private fun viewModel(versionName: String = "0.2.0") =
-        main.track(AppUpdatesViewModel(appUpdates(context, preferences, control, versionName)))
+    private fun viewModel(versionName: String = "0.2.0", enabled: Boolean = true) =
+        main.track(AppUpdatesViewModel(appUpdates(context, preferences, control, versionName, enabled)))
 
     @After
     fun close() {
@@ -77,6 +77,27 @@ class AppUpdatesViewModelTest {
         model.choose(ReleaseChannel.DEV)
 
         eventually { !model.state.value.waitingForStable }
+    }
+
+    @Test
+    fun `a dev version on Stable does not wait when a stable update is ready`() = runBlocking {
+        val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk") }
+        preferences.setReady(ReadyUpdate(ReleaseVersion(0, 3, 0), apk))
+        val model = viewModel("0.3.0-dev.2")
+
+        eventually { model.state.value.ready == ReleaseVersion(0, 3, 0) }
+        assertFalse(model.state.value.waitingForStable)
+    }
+
+    @Test
+    fun `a build without the updater does not ask Android about installing`() {
+        // Android throws when an app without the install permission asks; such a build must not ask at all.
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
+        val model = viewModel(enabled = false)
+
+        model.refresh()
+
+        assertTrue(model.state.value.canInstall)
     }
 
     @Test

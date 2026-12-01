@@ -122,6 +122,21 @@ class ReleaseClientTest {
         }
 
         @Test
+        fun `a newer release without a usable APK does not hide an older one`() = runTest {
+            val list = listOf(
+                release("v0.3.0-dev.2", prerelease = true, digest = null),
+                release("v0.3.0-dev.3", prerelease = true, asset = "other.apk"),
+                release("v0.3.0-dev.1", prerelease = true),
+            )
+            server.enqueue(json(list.joinToString(",", "[", "]")))
+
+            assertEquals(
+                ReleaseVersion(0, 3, 0, 1),
+                (client.latest(ReleaseChannel.DEV) as LatestRelease.Available).version,
+            )
+        }
+
+        @Test
         fun `no releases`() = runTest {
             server.enqueue(json("[]"))
 

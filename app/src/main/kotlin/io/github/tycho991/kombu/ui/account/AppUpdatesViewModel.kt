@@ -22,7 +22,7 @@ data class AppUpdatesUiState(
     val enabled: Boolean = false,
     val channel: ReleaseChannel = ReleaseChannel.STABLE,
     val automatic: Boolean = true,
-    /** Whether Stable is chosen while a dev version runs, so that Kombu waits for the next stable release. */
+    /** Whether Stable is chosen while a dev version runs and no update is ready, so Kombu waits for a newer one. */
     val waitingForStable: Boolean = false,
     /** Whether Android lets Kombu install apps (spec "Permission to install"). */
     val canInstall: Boolean = true,
@@ -36,7 +36,7 @@ data class AppUpdatesUiState(
 /** The section "App" of the account screen: the version, the channel, the switch and the update actions. */
 class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     private val installedIsDev = ReleaseVersion.parse(updates.versionName)?.isStable == false
-    private val canInstall = MutableStateFlow(updates.installer.canInstall())
+    private val canInstall = MutableStateFlow(allowed())
     private val installFailed = MutableStateFlow(false)
 
     /** The state of the section. */
@@ -52,7 +52,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
             enabled = updates.enabled,
             channel = channel,
             automatic = automatic,
-            waitingForStable = channel == ReleaseChannel.STABLE && installedIsDev,
+            waitingForStable = channel == ReleaseChannel.STABLE && installedIsDev && ready == null,
             canInstall = allowed,
             ready = ready?.version,
             manual = manual,
@@ -87,6 +87,9 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
 
     /** Reads again whether Kombu may install apps, for example after the user came back from the setting. */
     fun refresh() {
-        canInstall.value = updates.installer.canInstall()
+        canInstall.value = allowed()
     }
+
+    // Builds without the updater do not declare the install permission, and Android throws when they ask.
+    private fun allowed(): Boolean = !updates.enabled || updates.installer.canInstall()
 }

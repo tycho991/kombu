@@ -15,7 +15,9 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** The state of the user's "Check for updates" (spec "Version and update controls"). */
@@ -77,13 +79,18 @@ fun interface IdleInstaller {
 
 /** [UpdateControl] on WorkManager (design D4 of app-updates). */
 class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
-    override val manual: Flow<ManualCheck> = workManager.getWorkInfosForUniqueWorkFlow(MANUAL).map { infos ->
-        val info = infos.lastOrNull() ?: return@map ManualCheck.Idle
-        when (info.state) {
-            WorkInfo.State.SUCCEEDED -> ManualCheck.Done(info.outputData.toOutcome())
-            WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> ManualCheck.Running
-            WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> ManualCheck.Idle
+    /** The manual check requested since the app started; WorkManager also keeps older results for a while. */
+    private val requested = MutableStateFlow<UUID?>(null)
+
+    override val manual: Flow<ManualCheck> =
+        combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested) { infos, id ->
+            infos.firstOrNull { it.id == id }?.toManualCheck() ?: ManualCheck.Idle
         }
+
+    private fun WorkInfo.toManualCheck(): ManualCheck = when (state) {
+        WorkInfo.State.SUCCEEDED -> ManualCheck.Done(outputData.toOutcome())
+        WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> ManualCheck.Running
+        WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> ManualCheck.Idle
     }
 
     override fun startAutomatic() {
@@ -101,10 +108,12 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     }
 
     override fun checkNow() {
+        // No network constraint: without a network the check fails at once and says so (spec "Manual check without
+        // network"), instead of waiting with the button disabled.
         val request = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
-            .setConstraints(MANUAL_CONSTRAINTS)
             .setInputData(workDataOf(KEY_MANUAL to true))
             .build()
+        requested.value = request.id
         workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, request)
     }
 
@@ -146,10 +155,6 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
             .setRequiredNetworkType(NetworkType.UNMETERED)
             .setRequiresBatteryNotLow(true)
             .build()
-
-        /** The manual check may use mobile data. */
-        val MANUAL_CONSTRAINTS: Constraints =
-            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
         internal fun CheckOutcome.toData(): Data = when (this) {
             CheckOutcome.UpToDate -> workDataOf(KEY_OUTCOME to UP_TO_DATE)

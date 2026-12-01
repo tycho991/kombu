@@ -52,7 +52,7 @@ Kombu SHALL download an update's APK only over an unmetered network, except on a
 - **THEN** Kombu treats it as no update
 
 ### Requirement: Installing in the background
-Kombu SHALL install a verified update without user action where Android allows it. Where Android asks for confirmation, Kombu SHALL show a notification that opens the confirmation, and SHALL keep the downloaded update until it is installed or a newer release replaces it. Android's check that the update carries the same signing certificate SHALL never be bypassed.
+Kombu SHALL install a verified update without user action where Android allows it. Where Android asks for confirmation, Kombu SHALL open the confirmation at once while one of its screens is shown, and otherwise SHALL show a notification that opens it. It SHALL keep the downloaded update until it is installed or a newer release replaces it. Android's check that the update carries the same signing certificate SHALL never be bypassed.
 
 #### Scenario: Android 12 or later after a first self-update
 - **WHEN** Kombu has installed an update of itself before and a new verified update is ready on Android 12 or later
@@ -61,6 +61,10 @@ Kombu SHALL install a verified update without user action where Android allows i
 #### Scenario: Confirmation needed
 - **WHEN** a verified update is ready on Android 10, or Kombu has not installed itself before
 - **THEN** a notification says that an update is ready, and tapping it opens Android's confirmation
+
+#### Scenario: Confirmation while Kombu is open
+- **WHEN** Android asks for a confirmation while one of Kombu's screens is shown, for example after "Install now"
+- **THEN** Android's confirmation opens at once, also without the notification permission
 
 #### Scenario: Confirmation dismissed
 - **WHEN** the user dismisses Android's confirmation

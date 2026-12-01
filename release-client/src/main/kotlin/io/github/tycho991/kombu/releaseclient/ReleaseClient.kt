@@ -92,12 +92,15 @@ public class ReleaseClient(
         else -> try {
             val body = response.body.string()
             when (channel) {
-                ReleaseChannel.STABLE -> json.decodeFromString<GitHubRelease>(body).takeIf { it.isStable() }
+                ReleaseChannel.STABLE ->
+                    json.decodeFromString<GitHubRelease>(body).takeIf { it.isStable() }?.toLatest()
 
+                // Only releases with a usable APK compete, so that one without its asset does not hide older ones.
                 ReleaseChannel.DEV -> json.decodeFromString<List<GitHubRelease>>(body)
-                    .filter { !it.draft && it.version != null }
-                    .maxByOrNull { it.version!! }
-            }?.toLatest() ?: LatestRelease.NoRelease
+                    .filter { !it.draft }
+                    .mapNotNull { it.toLatest() }
+                    .maxByOrNull { it.version }
+            } ?: LatestRelease.NoRelease
         } catch (_: SerializationException) {
             failed(ReleaseFailure.SERVER)
         } catch (_: IllegalArgumentException) {
@@ -156,7 +159,7 @@ internal data class GitHubRelease(
 
     fun isStable(): Boolean = !draft && !prerelease && version?.isStable == true
 
-    fun toLatest(): LatestRelease? = version?.let { version ->
+    fun toLatest(): LatestRelease.Available? = version?.let { version ->
         val name = "kombu-$version.apk"
         assets.firstOrNull { it.name == name }?.let { asset ->
             asset.sha256()?.let { LatestRelease.Available(version, ReleaseApk(name, asset.url, asset.size, it)) }

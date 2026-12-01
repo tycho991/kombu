@@ -33,17 +33,23 @@ class InstallResultReceiver : BroadcastReceiver() {
 }
 
 /**
- * What the installer's result means for the ready update (design D5): a confirmation is offered through a
- * notification, a success clears the update, a refusal rejects its version, and anything else keeps it for the next
- * attempt.
+ * What the installer's result means for the ready update (design D5): a confirmation opens at once while Kombu is on
+ * screen ([openNow] returns whether it did) and is offered through a notification otherwise, a success clears the
+ * update, a refusal rejects its version, and anything else keeps it for the next attempt.
  */
-class InstallResults(private val preferences: UpdatePreferences, private val notifications: UpdateNotifications) {
+class InstallResults(
+    private val preferences: UpdatePreferences,
+    private val notifications: UpdateNotifications,
+    private val openNow: (Intent) -> Boolean = { false },
+) {
     /** Handles [status], with Android's [confirmation] when it needs one. */
     suspend fun handle(status: Int, confirmation: Intent?) {
         val ready = preferences.ready.first()
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                if (ready != null && confirmation != null) notifications.confirm(ready.version, confirmation)
+                if (ready != null && confirmation != null && !openNow(confirmation)) {
+                    notifications.confirm(ready.version, confirmation)
+                }
 
             PackageInstaller.STATUS_SUCCESS -> {
                 notifications.cancel()

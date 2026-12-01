@@ -129,7 +129,7 @@ The repository comes from the app: `BuildConfig.UPDATE_REPOSITORY`, from the Gra
 
 **Package `update/` in `app`**
 
-It is active only when `BuildConfig.UPDATER` is true: release yes, debug no. With the flag off, nothing is scheduled and the account screen shows only the version.
+It is active only when `BuildConfig.UPDATER` is true: release yes, debug no. With the flag off, nothing is scheduled and the account screen shows only the version and never asks Android whether Kombu may install apps: without the permission in the manifest, Android throws.
 
 **`UpdatePreferences` (a new DataStore `updates`)**
 
@@ -143,7 +143,8 @@ It holds:
 **`UpdateScheduler`**
 - **Unique periodic work `app-update`:** every 12 hours, with the constraints unmetered network and battery not low. It is enqueued with `KEEP` at app start when `automatic` is on, and cancelled when it is turned off.
 - **One-time work `app-update-start`:** at app start, with the same constraints, `KEEP`.
-- **One-time work `app-update-manual`:** for "Check for updates", only with a connected network, so mobile data is allowed. The UI follows its `WorkInfo` and reads the outcome from the output data: up to date, ready <version>, or failed <reason>.
+- **One-time work `app-update-manual`:** for "Check for updates", without a network constraint, so mobile data is allowed and a missing network fails at once with "No network" instead of waiting. The UI follows the `WorkInfo` of the request made since the app started, so a result kept by WorkManager from an earlier run is not shown again, and reads the outcome from the output data: up to date, ready <version>, or failed <reason>.
+- **One check at a time:** the periodic, the start and the manual check may overlap, for example on the first start. `UpdateCheck` runs them one after another behind a mutex, so they never write the same download or delete each other's files.
 
 **`UpdateWorker`**
 1. Ask `ReleaseClient.latest(channel)`. When the release's code is not higher than `BuildConfig.VERSION_CODE` (so switching from Dev back to Stable simply waits), or it is the rejected version (except on a manual check), delete any stale ready file and stop.
@@ -162,17 +163,18 @@ Automatic runs never post a notification for a network or server failure (spec "
 
 **`installWhenIdle()`**
 - When the app is in use, it enqueues one-time work `app-update-install` with a delay of 15 minutes (`REPLACE`).
-- When the last activity stops, `AppUse` enqueues the same work with a delay of 1 minute, so that a short switch to another app does not install. When an activity starts again, the pending install work is cancelled.
+- When the last activity stops, `AppUse` enqueues the same work with a delay of 1 minute, unless a screen is shown again by the time the ready update is read, so that a short switch to another app does not install. When an activity starts again, the pending install work is cancelled.
 - The install work checks again whether the app is in use, and then calls `install()`.
 
 **`install()`**
+0. A ready update that is gone, or whose code is not higher than the installed one, is deleted and nothing is installed. This covers an update whose success was never reported.
 1. When `packageManager.canRequestPackageInstalls()` is false, post the update notification with the text "not allowed". Its action opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for Kombu. The account screen shows the same. Stop.
 2. Open a `PackageInstaller` session (`MODE_FULL_INSTALL`, `setAppPackageName`). On API 31+ it uses `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`. Update ownership (API 34+) is not requested: it would need the extra permission `ENFORCE_UPDATE_OWNERSHIP`, and being the installer of record already lets Kombu update itself without a confirmation.
-3. Write the APK and commit with a `PendingIntent` to `InstallResultReceiver`.
+3. Write the APK and commit with a `PendingIntent` to `InstallResultReceiver`. When writing or committing fails (an `IOException`, or a `SecurityException` or state error from the framework), the session is abandoned and the attempt counts as failed; the ready update stays.
 4. The manifest of the `release` source set adds `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. Debug builds do not request them.
 
 **`InstallResultReceiver`**
-- `STATUS_PENDING_USER_ACTION`: Android needs a confirmation (Android 10/11, or Kombu is not yet the installer of record). Post the update notification "ready, tap to install". Its content intent is the `EXTRA_INTENT` that Android supplied. The ready update stays.
+- `STATUS_PENDING_USER_ACTION`: Android needs a confirmation (Android 10/11, or Kombu is not yet the installer of record). While a screen of Kombu is shown, for example after "Install now", start the `EXTRA_INTENT` that Android supplied at once: this works without the notification permission. Otherwise post the update notification "ready, tap to install" with that intent. The ready update stays.
 - `STATUS_SUCCESS`: the process is usually killed before this arrives. When it does arrive, it clears `ready` and deletes the file.
 - `STATUS_FAILURE_INCOMPATIBLE`, `_CONFLICT` and `_INVALID`: delete the file, clear `ready`, and store the version as `rejected`, so automatic runs do not download it again every 12 hours. A newer release or a manual check tries again.
 - Other failures (`_ABORTED`, `_STORAGE`, `_BLOCKED`): keep `ready`. The next periodic run or start tries again. When the user dismisses the confirmation, the result is `_ABORTED`, and the update is offered again (spec "Confirmation dismissed").
@@ -193,7 +195,7 @@ The account screen's "Install now" calls `install()` directly, without the in-us
 - `MainViewModel` compares `BuildConfig.VERSION_NAME` with `lastRunVersion`.
 - When the stored value exists and differs, it shows a snackbar "Kombu was updated to <version>".
 - Then it stores the current version. On a first install, the value is only stored, without a message.
-- It also cleans up a ready file whose version is not newer than the running one.
+- It also cleans up a ready file whose version is not newer than the running one. The updater does the same when the app starts, also while nobody is signed in.
 
 **Account screen section "App"**
 - The version name.

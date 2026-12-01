@@ -2,12 +2,15 @@ package io.github.tycho991.kombu.update
 
 import io.github.tycho991.kombu.releaseclient.DownloadResult
 import io.github.tycho991.kombu.releaseclient.LatestRelease
+import io.github.tycho991.kombu.releaseclient.ReleaseApk
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseFailure
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,6 +38,31 @@ class UpdateCheckTest {
     fun close() {
         scope.cancel()
         directory.deleteRecursively()
+    }
+
+    @Test
+    fun `overlapping checks run one after the other and download once`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var downloads = 0
+        val slow = object : Releases by releases {
+            override suspend fun download(apk: ReleaseApk, target: File): DownloadResult {
+                downloads++
+                gate.await()
+                return releases.download(apk, target)
+            }
+        }
+        releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
+        val check = UpdateCheck(slow, preferences, this@UpdateCheckTest.downloads, ReleaseVersion(0, 2, 0).code)
+
+        val first = async(Dispatchers.IO) { check.run(manual = false) }
+        val second = async(Dispatchers.IO) { check.run(manual = true) }
+        Thread.sleep(100)
+        gate.complete(Unit)
+
+        val ready = CheckOutcome.Ready(ReleaseVersion(0, 3, 0))
+        assertEquals(listOf(ready, ready), listOf(first.await(), second.await()))
+        assertEquals(1, downloads)
+        assertEquals("apk", preferences.ready.first()!!.file.readText())
     }
 
     @Test

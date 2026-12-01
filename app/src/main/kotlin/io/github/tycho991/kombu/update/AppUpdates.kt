@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.update
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
@@ -39,6 +41,7 @@ class AppUpdates(
      */
     fun start(scope: CoroutineScope, use: AppUse) {
         if (!enabled) return
+        scope.launch { discardInstalled() }
         scope.launch {
             preferences.automatic.distinctUntilChanged().collect { on ->
                 if (on) control.startAutomatic() else control.stopAutomatic()
@@ -47,7 +50,10 @@ class AppUpdates(
         use.listener = object : AppUse.Listener {
             override fun onLeft() {
                 scope.launch {
-                    if (preferences.ready.first() != null) control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
+                    // The user may be back before the ready update is read; then onReturned has already run.
+                    if (preferences.ready.first() != null && !use.screenShown) {
+                        control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
+                    }
                 }
             }
 
@@ -62,15 +68,28 @@ class AppUpdates(
      * update"). Also deletes a ready update that is not newer than the running version.
      */
     suspend fun takeUpdatedVersion(): String? {
+        discardInstalled()
+        return preferences.takeVersionChange(versionName)
+    }
+
+    /** Deletes a ready update that is not newer than the running version, for example after it was installed. */
+    private suspend fun discardInstalled() {
         preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let {
             it.file.delete()
             preferences.clearReady()
         }
-        return preferences.takeVersionChange(versionName)
     }
 
     /** Creates the app's updater. */
     companion object {
+        /** Opens Android's [confirmation] of an install at once; false if no activity takes it. */
+        private fun openConfirmation(context: Context, confirmation: Intent): Boolean = try {
+            context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (ignored: ActivityNotFoundException) {
+            false
+        }
+
         private const val DATASTORE_NAME = "updates"
         private const val DOWNLOAD_DIRECTORY = "updates"
 
@@ -80,23 +99,26 @@ class AppUpdates(
                 PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile(DATASTORE_NAME) }),
             )
             val control = UpdateScheduler(WorkManager.getInstance(context))
+            val installedCode = BuildConfig.VERSION_CODE.toLong()
             val notifications = UpdateNotifications(context)
             return AppUpdates(
                 enabled = BuildConfig.UPDATER,
                 versionName = BuildConfig.VERSION_NAME,
-                installedCode = BuildConfig.VERSION_CODE.toLong(),
+                installedCode = installedCode,
                 preferences = preferences,
                 control = control,
-                installer = UpdateInstaller(context, preferences, notifications, control) {
+                installer = UpdateInstaller(context, preferences, notifications, control, installedCode) {
                     use.screenShown || timers.timers.first().isNotEmpty()
                 },
                 check = UpdateCheck(
                     releases = GitHubReleases(ReleaseClient(http, BuildConfig.UPDATE_REPOSITORY)),
                     preferences = preferences,
                     directory = File(context.noBackupFilesDir, DOWNLOAD_DIRECTORY),
-                    installedCode = BuildConfig.VERSION_CODE.toLong(),
+                    installedCode = installedCode,
                 ),
-                results = InstallResults(preferences, notifications),
+                results = InstallResults(preferences, notifications) { confirmation ->
+                    use.screenShown && openConfirmation(context, confirmation)
+                },
             )
         }
     }

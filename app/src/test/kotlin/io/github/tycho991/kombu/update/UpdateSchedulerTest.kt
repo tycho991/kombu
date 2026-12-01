@@ -74,11 +74,18 @@ class UpdateSchedulerTest {
     }
 
     @Test
-    fun `the manual check may use mobile data`() = runBlocking {
+    fun `the manual check needs no particular network, so that offline it fails at once`() = runBlocking {
         scheduler.checkNow()
 
-        assertEquals(NetworkType.CONNECTED, infos(UpdateScheduler.MANUAL).single().constraints.requiredNetworkType)
+        assertEquals(NetworkType.NOT_REQUIRED, infos(UpdateScheduler.MANUAL).single().constraints.requiredNetworkType)
         assertEquals(ManualCheck.Running, scheduler.manual.first())
+    }
+
+    @Test
+    fun `a manual check from before the app started is not shown`() = runBlocking {
+        scheduler.checkNow()
+
+        assertEquals(ManualCheck.Idle, UpdateScheduler(workManager).manual.first())
     }
 
     @Test

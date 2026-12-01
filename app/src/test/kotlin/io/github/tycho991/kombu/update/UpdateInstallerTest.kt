@@ -40,8 +40,13 @@ class UpdateInstallerTest {
     private val control = FakeUpdateControl()
     private val notifications = UpdateNotifications(context)
     private var inUse = false
-    private val installer = UpdateInstaller(context, preferences, notifications, control) { inUse }
-    private val results = InstallResults(preferences, notifications)
+    private val installer =
+        UpdateInstaller(context, preferences, notifications, control, ReleaseVersion(0, 2, 0).code) { inUse }
+    private val opened = mutableListOf<Intent>()
+    private var onScreen = false
+    private val results = InstallResults(preferences, notifications) { confirmation ->
+        onScreen.also { if (it) opened += confirmation }
+    }
     private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
     private val version = ReleaseVersion(0, 3, 0)
     private val shown get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
@@ -118,6 +123,19 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `an update that is already installed is dropped, not installed again`() = runBlocking {
+        ready()
+        val installed = UpdateInstaller(context, preferences, notifications, control, version.code) { false }
+
+        installed.installWhenIdle()
+
+        assertEquals(InstallStart.NOTHING_READY, installed.install())
+        assertTrue(sessions.isEmpty())
+        assertNull(preferences.ready.first())
+        assertFalse(apk.exists())
+    }
+
+    @Test
     fun `not allowed to install apps`() = runBlocking {
         ready()
         shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
@@ -146,6 +164,19 @@ class UpdateInstallerTest {
             "android.content.pm.action.CONFIRM_INSTALL",
             shadowOf(notification.contentIntent).savedIntent.action,
         )
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+    }
+
+    @Test
+    fun `while Kombu is on screen, the confirmation opens at once`() = runBlocking {
+        ready()
+        onScreen = true
+        val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
+
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation)
+
+        assertEquals(listOf(confirmation), opened)
+        assertTrue(shown.isEmpty())
         assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
     }
 
