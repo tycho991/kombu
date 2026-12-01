@@ -37,7 +37,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `./gradlew build` and `openspec validate shopping-suggestions --strict`, push, and confirm that CI is green.
+- [x] 4.1 Run `./gradlew build` and `openspec validate shopping-suggestions --strict`, push, and confirm that CI is green.
 - [x] 4.2 Check against a throwaway Nextcloud 31 with the Tasks app in Docker (design Test strategy):
   - write a done task with a category as Kombu writes it, then reopen it the way `TaskEdit.Reuse` does and upload it with Kombu's CalDAV client;
   - check in the Tasks web app that it shows as open with its category, and over CalDAV that its other properties are unchanged.
