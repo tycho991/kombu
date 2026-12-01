@@ -298,23 +298,55 @@ class UpdateInstallerTest {
         }
 
     @Test
-    fun `a session under way without a confirmation is left in the background, install now starts over`() =
-        runBlocking {
-            ready()
-            installer.installWhenIdle()
-            markCommitted()
-            val first = sessions.single().sessionId
+    fun `a session under way without a confirmation is left alone, also by install now`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
 
-            installer.installWhenIdle()
-            assertEquals(listOf(first), sessions.map { it.sessionId })
+        installer.installWhenIdle()
+        assertEquals(InstallStart.STARTED, installer.install(byUser = true))
 
-            installer.install(byUser = true)
-            val latest = sessions.single().sessionId
-            assertTrue(latest != first)
-            assertEquals(latest, preferences.session.first())
-            results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
-            assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
-        }
+        // No second install of the same APK while the first one runs.
+        assertEquals(listOf(first), sessions.map { it.sessionId })
+    }
+
+    @Test
+    fun `install now starts over once a session without a confirmation is stale`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        val longAgo = System.currentTimeMillis() - (UpdateInstaller.UNDER_WAY_MINUTES + 1) * 60_000
+        preferences.setSession(first, made = longAgo)
+
+        installer.install(byUser = true)
+
+        val latest = sessions.single().sessionId
+        assertTrue(latest != first)
+        assertEquals(latest, preferences.session.first())
+        results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+    }
+
+    @Test
+    fun `moments after leaving, an attempt waits a minute as after leaving`() = runBlocking {
+        ready()
+        val left = UpdateInstaller(
+            context,
+            preferences,
+            notifications,
+            control,
+            ReleaseVersion(0, 2, 0).code,
+            lock,
+            justLeft = { true },
+        ) { false }
+
+        left.installWhenIdle()
+
+        assertEquals(listOf("installLater(1)"), control.calls)
+        assertTrue(sessions.isEmpty())
+    }
 
     @Test
     fun `a committed session whose confirmation got lost is replaced after a while`() = runBlocking {

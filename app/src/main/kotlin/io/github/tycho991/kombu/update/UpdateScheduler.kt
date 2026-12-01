@@ -17,6 +17,7 @@ import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -206,7 +207,11 @@ class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : Corout
         val outcome = components.check.run(manual)
         // Also after a manual check, so that a confirmation Android needs is offered by notification; the installer
         // does nothing on its own while automatic updates are off.
-        if (outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
+        try {
+            if (outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
+        } catch (ignored: IOException) {
+            // The check's outcome still counts; the next attempt installs.
+        }
         // Failures are not retried: the next periodic check tries again (design D4).
         return with(UpdateScheduler) { Result.success(outcome.toData()) }
     }

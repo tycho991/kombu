@@ -137,7 +137,15 @@ class AppUpdates(
             val installedCode = BuildConfig.VERSION_CODE.toLong()
             val lock = Mutex()
             val notifications = UpdateNotifications(context)
-            val installer = UpdateInstaller(context, preferences, notifications, control, installedCode, lock) {
+            val installer = UpdateInstaller(
+                context,
+                preferences,
+                notifications,
+                control,
+                installedCode,
+                lock,
+                justLeft = { use.leftWithin(UpdateInstaller.AFTER_LEAVING_MINUTES) },
+            ) {
                 use.screenShown || timers.timers.first().isNotEmpty()
             }
             return AppUpdates(

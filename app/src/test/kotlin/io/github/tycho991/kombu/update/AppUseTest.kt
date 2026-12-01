@@ -63,6 +63,17 @@ class AppUseTest {
     }
 
     @Test
+    fun `leaving is remembered for a short while`() {
+        assertFalse(use.leftWithin(1))
+        use.onActivityStarted(activity)
+        use.onActivityStopped(activity)
+
+        assertTrue(use.leftWithin(1))
+        use.onActivityStarted(activity)
+        assertFalse(use.leftWithin(1))
+    }
+
+    @Test
     fun `screens are counted`() {
         assertFalse(use.screenShown)
         use.onActivityStarted(activity)
@@ -105,7 +116,8 @@ class AppUseTest {
 
         use.onActivityStarted(activity)
         use.onActivityStopped(activity)
-        Thread.sleep(100)
+        // Long enough for the leave handling, which reads the stored state, to finish.
+        Thread.sleep(500)
 
         assertFalse(control.calls.any { it.startsWith("installLater") })
     }

@@ -50,6 +50,8 @@ class UpdateInstaller(
     private val installedCode: Long,
     /** The lock of the ready update, shared with [UpdateCheck]. */
     private val lock: Mutex,
+    /** Whether the user left the app moments ago; then an attempt waits a little, as after leaving. */
+    private val justLeft: () -> Boolean = { false },
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
     private val sessions = OwnSessions(context.packageManager.packageInstaller, preferences)
@@ -57,7 +59,11 @@ class UpdateInstaller(
     override suspend fun installWhenIdle() {
         // With automatic updates off, Kombu installs only when the user taps "Install now".
         if (preferences.ready.first() == null || !preferences.automatic.first()) return
-        if (inUse()) control.retryInstall(IN_USE_RETRY_MINUTES) else install(byUser = false)
+        when {
+            inUse() -> control.retryInstall(IN_USE_RETRY_MINUTES)
+            justLeft() -> control.installLater(AFTER_LEAVING_MINUTES)
+            else -> install(byUser = false)
+        }
     }
 
     /**
@@ -88,10 +94,10 @@ class UpdateInstaller(
                 InstallStart.STARTED
             }
 
-            // Committed and under way without a confirmation, for example installing; "Install now" starts over. A
-            // session that was never committed, for example because the process died, is replaced, and so is one
-            // whose confirmation got lost after a while.
-            !byUser && sessions.underWay(latest) -> InstallStart.STARTED
+            // Committed and under way without a confirmation, for example installing: no second install. A session
+            // that was never committed, for example because the process died, is replaced, and so is one whose
+            // confirmation got lost after a while.
+            sessions.underWay(latest) -> InstallStart.STARTED
 
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
             // lock is held while the APK is copied into the session, a local write.
@@ -224,16 +230,24 @@ private class OwnSessions(private val installer: PackageInstaller, private val p
     /** The confirmation of [version] Android asked for, while Kombu's [latest] session still waits for it. */
     suspend fun waitingConfirmation(latest: Int?, version: ReleaseVersion): Intent? {
         val kept = preferences.confirmation.first() ?: return null
-        val waiting = kept.session == latest && kept.version == version && committed(kept.session)
+        // After a day a fresh session is made, in case the kept one is stuck after the user approved it.
+        val waiting = kept.session == latest && kept.version == version && committed(kept.session) &&
+            madeWithin(TimeUnit.DAYS.toMillis(1))
         return if (waiting) confirmationIntent(kept.uri) else null
     }
 
-    /** Whether [latest] is committed and was made less than [UpdateInstaller.UNDER_WAY_MINUTES] ago. */
+    /** Whether [latest] is committed without a confirmation and was made less than the under-way time ago. */
     suspend fun underWay(latest: Int?): Boolean {
+        // A session with a kept confirmation waits for the user, possibly for another version; it is not installing.
+        val confirming = preferences.confirmation.first()?.session == latest
+        return !confirming && madeWithin(TimeUnit.MINUTES.toMillis(UpdateInstaller.UNDER_WAY_MINUTES)) &&
+            committed(latest)
+    }
+
+    /** Whether the latest session was made less than [millis] ago; a clock set back counts as stale. */
+    private suspend fun madeWithin(millis: Long): Boolean {
         val made = preferences.sessionMade.first() ?: return false
-        // A clock set back makes the age negative; that counts as stale, too.
-        val age = System.currentTimeMillis() - made
-        return age in 0 until TimeUnit.MINUTES.toMillis(UpdateInstaller.UNDER_WAY_MINUTES) && committed(latest)
+        return System.currentTimeMillis() - made in 0 until millis
     }
 
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */

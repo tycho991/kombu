@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.update
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -17,8 +18,15 @@ class AppUse : Application.ActivityLifecycleCallbacks {
     @Volatile
     var listener: Listener? = null
 
+    @Volatile
+    private var leftAt = 0L
+
     /** Whether one of Kombu's screens is shown. */
     val screenShown: Boolean get() = started.get() > 0
+
+    /** Whether the user left Kombu less than [minutes] ago; a short switch to another app should not install. */
+    fun leftWithin(minutes: Long): Boolean =
+        !screenShown && System.currentTimeMillis() - leftAt < TimeUnit.MINUTES.toMillis(minutes)
 
     /** What happens when the user leaves Kombu or comes back. */
     interface Listener {
@@ -34,7 +42,10 @@ class AppUse : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if (started.decrementAndGet() == 0) listener?.onLeft()
+        if (started.decrementAndGet() == 0) {
+            leftAt = System.currentTimeMillis()
+            listener?.onLeft()
+        }
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
