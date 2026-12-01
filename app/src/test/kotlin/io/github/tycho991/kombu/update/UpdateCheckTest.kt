@@ -145,6 +145,16 @@ class UpdateCheckTest {
     }
 
     @Test
+    fun `a rejected version retried by hand stays ready on the next automatic check`() = runBlocking {
+        preferences.reject(ReleaseVersion(0, 3, 0))
+        releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
+        check().run(manual = true)
+
+        assertEquals(CheckOutcome.Ready(ReleaseVersion(0, 3, 0)), check().run(manual = false))
+        assertNull(preferences.rejected.first())
+    }
+
+    @Test
     fun `a release without its APK yet keeps the ready update`() = runBlocking {
         releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
         check().run(manual = false)

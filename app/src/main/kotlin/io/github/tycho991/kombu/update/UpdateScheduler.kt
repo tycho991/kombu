@@ -129,8 +129,9 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
         val request = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
             .setInputData(workDataOf(KEY_MANUAL to true))
             .build()
-        workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, request)
+        // First, so that the new request shows as running until WorkManager lists it.
         requested.value = request.id
+        workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, request)
     }
 
     override fun installLater(minutes: Long) {

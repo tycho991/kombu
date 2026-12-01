@@ -217,8 +217,9 @@ private class OwnSessions(private val installer: PackageInstaller, private val p
     /** Whether [latest] is committed and was made less than [UpdateInstaller.UNDER_WAY_MINUTES] ago. */
     suspend fun underWay(latest: Int?): Boolean {
         val made = preferences.sessionMade.first() ?: return false
-        val recent = System.currentTimeMillis() - made < TimeUnit.MINUTES.toMillis(UpdateInstaller.UNDER_WAY_MINUTES)
-        return recent && committed(latest)
+        // A clock set back makes the age negative; that counts as stale, too.
+        val age = System.currentTimeMillis() - made
+        return age in 0 until TimeUnit.MINUTES.toMillis(UpdateInstaller.UNDER_WAY_MINUTES) && committed(latest)
     }
 
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */

@@ -47,9 +47,10 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         store.edit { it[CHANNEL] = channel.name }
     }
 
-    /** Remembers [update] as ready to install. */
+    /** Remembers [update] as ready to install; a manual retry of the rejected version lifts the rejection. */
     suspend fun setReady(update: ReadyUpdate) {
         store.edit {
+            if (it[REJECTED] == update.version.toString()) it.remove(REJECTED)
             it[READY_VERSION] = update.version.toString()
             it[READY_FILE] = update.file.path
         }

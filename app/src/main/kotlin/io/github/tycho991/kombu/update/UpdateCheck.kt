@@ -101,20 +101,35 @@ class UpdateCheck(
         val release = latest.takeIf {
             it.version.code > installedCode && (manual || preferences.rejected.first() != it.version)
         }
-        // A dev release is not kept nor downloaded once the user chose Stable meanwhile: look again on Stable.
-        var optedOut = false
-        val kept = lock.withLock {
-            val ready = preferences.ready.first()
-            optedOut = release?.version?.isStable == false && preferences.channel.first() == ReleaseChannel.STABLE
-            (release != null && !optedOut && ready?.version == release.version && ready.file.isFile).also { same ->
-                if (!same) discardReady()
-            }
+        if (release == null) {
+            lock.withLock { discardReady() }
+            return CheckOutcome.UpToDate
         }
-        return when {
-            release == null -> CheckOutcome.UpToDate
-            optedOut -> look(manual)
-            kept -> CheckOutcome.Ready(release.version)
-            else -> download(release, manual)
+        return when (decide(release)) {
+            Decision.LOOK_AGAIN -> look(manual)
+            Decision.KEEP -> CheckOutcome.Ready(release.version)
+            Decision.DOWNLOAD -> download(release, manual)
+        }
+    }
+
+    /** What to do with [release], given the ready update and the channel; drops what is no longer wanted. */
+    private suspend fun decide(release: LatestRelease.Available): Decision = lock.withLock {
+        val ready = preferences.ready.first()
+        // A dev release is neither kept nor downloaded once the user chose Stable meanwhile: look again on Stable,
+        // where a ready stable update is still valid.
+        val optedOut = !release.version.isStable && preferences.channel.first() == ReleaseChannel.STABLE
+        when {
+            optedOut -> {
+                if (ready?.version?.isStable != true) discardReady()
+                Decision.LOOK_AGAIN
+            }
+
+            ready?.version == release.version && ready.file.isFile -> Decision.KEEP
+
+            else -> {
+                discardReady()
+                Decision.DOWNLOAD
+            }
         }
     }
 
@@ -151,6 +166,9 @@ class UpdateCheck(
         directory.listFiles()?.forEach(File::delete)
     }
 }
+
+/** What a check does with the latest release. */
+private enum class Decision { KEEP, DOWNLOAD, LOOK_AGAIN }
 
 private fun ReleaseFailure.toCheckFailure(): CheckFailure = when (this) {
     ReleaseFailure.NETWORK -> CheckFailure.NETWORK

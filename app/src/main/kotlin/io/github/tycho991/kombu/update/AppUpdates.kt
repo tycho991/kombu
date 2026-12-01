@@ -56,7 +56,8 @@ class AppUpdates(
                 scope.launch {
                     // Only when Android installs without asking; otherwise the checks offer the update, and leaving
                     // the app does not bring a notification each time.
-                    if (preferences.ready.first() != null && !use.screenShown && installer.silent()) {
+                    val silent = installer.silent() && installer.canInstall()
+                    if (preferences.ready.first() != null && !use.screenShown && silent) {
                         control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
                         // The user may have come back meanwhile, and onReturned found nothing to cancel yet.
                         if (use.screenShown) control.cancelPendingInstall()
