@@ -103,6 +103,7 @@ class UpdateCheckTest {
 
         assertEquals(CheckOutcome.UpToDate, outcome)
         assertNull(preferences.ready.first())
+        assertEquals(emptyList<String>(), downloads.list().orEmpty().toList())
     }
 
     @Test

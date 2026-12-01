@@ -259,19 +259,7 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `in the background, a session that waits for its confirmation is left to it`() = runBlocking {
-        ready()
-        installer.installWhenIdle()
-        val first = sessions.single().sessionId
-
-        installer.installWhenIdle()
-
-        assertEquals(listOf(first), sessions.map { it.sessionId })
-        assertEquals(first, preferences.session.first())
-    }
-
-    @Test
-    fun `install now replaces the waiting session, and only the latest session's results count`() = runBlocking {
+    fun `a new attempt replaces the waiting session, and only the latest session's results count`() = runBlocking {
         ready()
         installer.installWhenIdle()
         val first = sessions.single().sessionId

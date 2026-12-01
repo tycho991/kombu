@@ -50,18 +50,16 @@ class UpdateInstaller(
 
     override suspend fun installWhenIdle() {
         if (preferences.ready.first() == null) return
-        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install(byUser = false)
+        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install()
     }
 
     /**
-     * Starts installing the ready update now, without asking whether the app is in use. [byUser] for "Install now":
-     * the user is on Kombu's screen, so no confirmation of an earlier session is open, and that session is replaced.
-     * Otherwise an earlier session that still waits for its confirmation is left to it.
+     * Starts installing the ready update now, without asking whether the app is in use. Each attempt takes back the
+     * earlier ones, so that exactly one session waits and its notification is current.
      */
-    suspend fun install(byUser: Boolean = true): InstallStart =
-        withContext(Dispatchers.IO) { lock.withLock { installLocked(byUser) } }
+    suspend fun install(): InstallStart = withContext(Dispatchers.IO) { lock.withLock { installLocked() } }
 
-    private suspend fun installLocked(byUser: Boolean): InstallStart {
+    private suspend fun installLocked(): InstallStart {
         val ready = installable()
         return when {
             ready == null -> InstallStart.NOTHING_READY
@@ -71,20 +69,14 @@ class UpdateInstaller(
                 InstallStart.NOT_ALLOWED
             }
 
-            // Its confirmation may be open right now; one waiting session is enough.
-            !byUser && waiting() -> InstallStart.STARTED
-
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session; it
             // only writes a local file.
             else -> {
-                sessions.abandonAll()
+                withdraw()
                 commit(ready)
             }
         }
     }
-
-    /** Whether Kombu's latest session still waits, for example for the user's confirmation. */
-    private suspend fun waiting(): Boolean = sessions.active(preferences.session.first())
 
     /**
      * Under the lock: the ready update, unless it is gone, already installed, or a dev version while Stable is
@@ -127,6 +119,8 @@ class UpdateInstaller(
         var id: Int? = null
         return try {
             id = installer.createSession(sessionParams(context.packageName, size))
+            // Earlier sessions are abandoned, so only this session's results count (InstallResults).
+            preferences.setSession(id)
             installer.openSession(id).use { session ->
                 session.openWrite(APK_NAME, 0, size).use { output ->
                     ready.file.inputStream().use { it.copyTo(output) }
@@ -134,9 +128,6 @@ class UpdateInstaller(
                 }
                 session.commit(resultSender(ready.version))
             }
-            // Only now: results of other sessions are ignored (InstallResults), and the result of this one is handled
-            // under the lock this install holds, so it cannot arrive first.
-            preferences.setSession(id)
             InstallStart.STARTED
         } catch (ignored: IOException) {
             // The session could not be written, for example on a full storage; the next attempt tries again.
@@ -195,9 +186,6 @@ class UpdateInstaller(
 
 /** Kombu's own sessions in Android's package installer. */
 private class OwnSessions(private val installer: PackageInstaller) {
-    /** Whether the session [id] still exists, for example because it waits for the user's confirmation. */
-    fun active(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id }
-
     /** Abandons all of Kombu's sessions. */
     fun abandonAll() {
         installer.mySessions.forEach { abandon(it.sessionId) }
