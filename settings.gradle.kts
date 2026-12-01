@@ -30,6 +30,7 @@ include(":cookbook-client")
 include(":nextcloud-auth")
 include(":caldav-client")
 include(":shopping-catalog")
+include(":release-client")
 
 // Test support (pure Kotlin/JVM, used only by tests)
 include(":test-cookbook-server")

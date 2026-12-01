@@ -20,7 +20,7 @@
 
   Verify on the command line:
   - `./gradlew :app:assembleRelease -Pkombu.version=1.2.3` gives version name 1.2.3 and code 1020399, and `0.2.0-dev.3` gives code 20003 (`aapt2 dump badging`);
-  - `-Pkombu.version=1.2`, `1.100.0`, `1.2.3-dev.0` and `1.2.3-beta.1` fail;
+  - `-Pkombu.version=1.2`, `1.100.0`, `1.2.3-dev.0`, `1.2.3-dev.99` and `1.2.3-beta.1` fail;
   - `./gradlew build` is green.
 - [x] 1.2 Document releases in the README, in the section "Signed release APK", and in CONTRIBUTING.md:
   - the two branches and the merge from `dev` to `main`;
@@ -56,13 +56,13 @@
 
 ## 3. Release client (`release-client`, pure Kotlin)
 
-- [ ] 3.1 Create the module `release-client`, with the JVM library and serialization plugins, OkHttp and kotlinx.serialization. Register it in `settings.gradle.kts` and in the build-system check of pure modules.
+- [x] 3.1 Create the module `release-client`, with the JVM library and serialization plugins, OkHttp and kotlinx.serialization. Register it in `settings.gradle.kts` and in the build-system check of pure modules.
   - Add `ReleaseVersion` with `parse`, comparison, `isStable` and `code`, all with KDoc.
   - Verify with `ReleaseVersionTest`:
     - valid and invalid stable and dev tags;
     - the ordering `0.1.0 < 0.2.0-dev.1 < 0.2.0-dev.2 < 0.2.0`;
     - codes for `0.1.0`, `0.2.0-dev.3`, `1.2.3` and `1.3.0`, the same examples as task 1.1. Also verify that the module boundary check accepts it.
-- [ ] 3.2 Add `ReleaseClient.latest(channel)` and `LatestRelease` (design D3), with KDoc. Verify with MockWebServer:
+- [x] 3.2 Add `ReleaseClient.latest(channel)` and `LatestRelease` (design D3), with KDoc. Verify with MockWebServer:
   - Stable: an available release with the APK asset and its digest, and a pre-release tag on `/releases/latest` rejected;
   - Dev: the release list with drafts and unparsable tags dropped, pre-releases included, and the highest version chosen, also when it is stable;
   - a 404;
@@ -72,7 +72,7 @@
   - a 500;
   - a dropped connection;
   - the request headers: `Accept`, the API version and `User-Agent`, and no `Authorization`.
-- [ ] 3.3 Add `ReleaseClient.download()` with streaming SHA-256 and size checks, writing `.part` and then the target file, with KDoc. Verify with MockWebServer:
+- [x] 3.3 Add `ReleaseClient.download()` with streaming SHA-256 and size checks, writing `.part` and then the target file, with KDoc. Verify with MockWebServer:
   - a matching body, including after a redirect;
   - a wrong digest;
   - a wrong size;

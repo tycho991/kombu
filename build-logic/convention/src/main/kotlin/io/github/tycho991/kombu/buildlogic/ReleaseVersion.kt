@@ -16,7 +16,7 @@ private const val STABLE_SUFFIX = 99
 private const val PART_LIMIT = 100
 private const val MAJOR_FACTOR = 10_000
 private const val MINOR_FACTOR = 100
-private val VERSION = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)(?:-dev\.([1-9]\d?))?""")
+private val VERSION = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)(?:-dev\.([1-9]|[1-8]\d|9[0-8]))?""")
 
 /**
  * The version code of [version] (spec build-system, "Version from the release tag"):
@@ -26,7 +26,7 @@ private val VERSION = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)(?:-dev\.
 internal fun releaseVersionCode(version: String): Int {
     val match = VERSION.matchEntire(version) ?: invalid(
         "$VERSION_PROPERTY=$version is not a release version. Expected <major>.<minor>.<patch> or " +
-            "<major>.<minor>.<patch>-dev.<n>, with minor, patch and n below $PART_LIMIT and n at least 1.",
+            "<major>.<minor>.<patch>-dev.<n>, with minor and patch below $PART_LIMIT and n from 1 to 98.",
     )
     val parts = match.groupValues.drop(1).map(String::toLongOrNull)
     val number = parts[0]!! * MAJOR_FACTOR + parts[1]!! * MINOR_FACTOR + parts[2]!!

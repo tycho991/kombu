@@ -41,7 +41,7 @@ jobs:
         run: |
           if [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
             kind=stable branch=main
-          elif [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-dev\.[1-9][0-9]?$ ]]; then
+          elif [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-dev\.([1-9]|[1-8][0-9]|9[0-8])$ ]]; then
             kind=dev branch=dev
           else
             echo "::error::$TAG is neither a stable nor a dev release tag."

@@ -38,7 +38,7 @@ See proposal.md for the motivation. What exists today:
   - `<major>.<minor>.<patch>` (stable), or
   - `<major>.<minor>.<patch>-dev.<n>` (dev).
 
-  Digits only, minor, patch and n 0–99, n at least 1, and at least `0.1.0`. Anything else fails the build with the expected forms.
+  Digits only, minor and patch 0–99, n 1–98 (99 is taken by the stable version), and at least `0.1.0`. Anything else fails the build with the expected forms.
 - The version name is the value.
 - The version code is `(10000·major + 100·minor + patch)·100 + s`, where s is n for a dev version and 99 for a stable one. So `0.1.0` is 10099, `0.2.0-dev.3` is 20003, and `0.2.0` is 20099. Every dev version of a number sits below its stable version and above the previous stable version. The largest code stays far below Android's limit of 2,100,000,000 for any realistic major version.
 - Without the property, the build uses the version name `0.0.0-dev` and the version code 1. That is older than every release, so a local release build gets replaced by the first real release.

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Version from the release tag
-A release build SHALL take its version from the tag `v<major>.<minor>.<patch>` for a stable release or `v<major>.<minor>.<patch>-dev.<n>` for a dev release, with minor, patch and n below 100 and n at least 1. Every dev version SHALL be older than the stable version of the same number, and the version code SHALL follow this order. A build without a release version SHALL be older than every release. A malformed version SHALL fail the build.
+A release build SHALL take its version from the tag `v<major>.<minor>.<patch>` for a stable release or `v<major>.<minor>.<patch>-dev.<n>` for a dev release, with minor and patch below 100 and n from 1 to 98. Every dev version SHALL be older than the stable version of the same number, and the version code SHALL follow this order. A build without a release version SHALL be older than every release. A malformed version SHALL fail the build.
 
 #### Scenario: Stable version
 - **WHEN** the release APK is built for the tag `v1.2.3`
@@ -18,5 +18,5 @@ A release build SHALL take its version from the tag `v<major>.<minor>.<patch>` f
 - **THEN** the APK has the development version, and every release counts as newer
 
 #### Scenario: Malformed version
-- **WHEN** the release version given is `1.2`, `1.100.0`, `1.2.3-dev.0` or `1.2.3-beta.1`
+- **WHEN** the release version given is `1.2`, `1.100.0`, `1.2.3-dev.0`, `1.2.3-dev.99` or `1.2.3-beta.1`
 - **THEN** the build fails and names the expected forms

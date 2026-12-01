@@ -48,7 +48,7 @@ A release is a tag. The workflow [`release.yml`](.github/workflows/release.yml) 
 | Stable | `v<major>.<minor>.<patch>`, e.g. `v0.2.0` | `main` | release | the maintainer, in the environment `release` |
 | Dev | `v<major>.<minor>.<patch>-dev.<n>`, e.g. `v0.2.0-dev.3` | `dev` | pre-release | none |
 
-- **Version numbers.** Dev versions are pre-releases of the *next* stable version: `0.2.0-dev.1 < 0.2.0-dev.2 < 0.2.0`. Minor, patch and n stay below 100. The version code is `(10000·major + 100·minor + patch)·100 + s`, with s the dev number or 99 for stable.
+- **Version numbers.** Dev versions are pre-releases of the *next* stable version: `0.2.0-dev.1 < 0.2.0-dev.2 < 0.2.0`. Minor and patch stay below 100, and n runs from 1 to 98. The version code is `(10000·major + 100·minor + patch)·100 + s`, with s the dev number or 99 for stable.
 - **Before a dev tag:**
   - CI is green on the commit.
   - A code review at level high covers everything since the previous dev tag.
