@@ -17,6 +17,9 @@ import java.io.File
 /** A downloaded and verified update, waiting to be installed. */
 data class ReadyUpdate(val version: ReleaseVersion, val file: File)
 
+/** The confirmation Android asked for in [session], an install of [version], kept as an intent [uri]. */
+data class KeptConfirmation(val session: Int, val version: ReleaseVersion, val uri: String)
+
 /** The updater's settings and state (design D4 of app-updates), in the DataStore `updates`. */
 class UpdatePreferences(private val store: DataStore<Preferences>) {
     /** Whether Kombu looks for updates by itself; on by default (spec "Version and update controls"). */
@@ -68,17 +71,19 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
     val session: Flow<Int?> = store.data.map { it[SESSION] }
 
     /** The confirmation Android asked for, as an intent URI, with the session it belongs to. */
-    val confirmation: Flow<Pair<Int, String>?> = store.data.map { preferences ->
+    val confirmation: Flow<KeptConfirmation?> = store.data.map { preferences ->
         val session = preferences[CONFIRMATION_SESSION]
+        val version = preferences[CONFIRMATION_VERSION]?.let(ReleaseVersion::parse)
         val uri = preferences[CONFIRMATION]
-        if (session != null && uri != null) session to uri else null
+        if (session != null && version != null && uri != null) KeptConfirmation(session, version, uri) else null
     }
 
-    /** Remembers [uri], the confirmation Android asked for in [session]. */
-    suspend fun setConfirmation(session: Int, uri: String) {
+    /** Remembers [confirmation]. */
+    suspend fun setConfirmation(confirmation: KeptConfirmation) {
         store.edit {
-            it[CONFIRMATION_SESSION] = session
-            it[CONFIRMATION] = uri
+            it[CONFIRMATION_SESSION] = confirmation.session
+            it[CONFIRMATION_VERSION] = confirmation.version.toString()
+            it[CONFIRMATION] = confirmation.uri
         }
     }
 
@@ -98,6 +103,7 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         store.edit {
             if (it[CONFIRMATION_SESSION] == session) {
                 it.remove(CONFIRMATION_SESSION)
+                it.remove(CONFIRMATION_VERSION)
                 it.remove(CONFIRMATION)
             }
         }
@@ -133,5 +139,6 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         val SESSION_MADE = longPreferencesKey("session_made")
         val CONFIRMATION_SESSION = intPreferencesKey("confirmation_session")
         val CONFIRMATION = stringPreferencesKey("confirmation")
+        val CONFIRMATION_VERSION = stringPreferencesKey("confirmation_version")
     }
 }

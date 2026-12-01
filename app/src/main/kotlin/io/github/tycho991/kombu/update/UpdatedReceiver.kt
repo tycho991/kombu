@@ -3,13 +3,35 @@ package io.github.tycho991.kombu.update
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.tycho991.kombu.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.io.IOException
 
 /**
- * Removes the update notification once Kombu was replaced by an update (design D5): the install kills the process
- * before its success arrives, and Android keeps an app's notifications across an update.
+ * Removes the update notification once Kombu was replaced by its ready update (design D5): the install kills the
+ * process before its success arrives, and Android keeps an app's notifications across an update. A replacement by an
+ * older version, for example installed by hand, leaves it.
  */
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) UpdateNotifications.cancel(context)
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val provider = context.applicationContext as? UpdateComponentsProvider ?: return
+        val pending = goAsync()
+        scope.launch {
+            try {
+                provider.updateComponents.results.replaced(BuildConfig.VERSION_CODE.toLong())
+            } catch (ignored: IOException) {
+                // The state could not be read; the next start cleans up.
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private companion object {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }

@@ -29,7 +29,8 @@ class UpdateNotifications(private val context: Context) {
             Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PENDING_FLAGS,
         )
-        post(version, context.getString(R.string.update_notification_confirm), open)
+        // Not cancelled on a tap: it stays as a way back to the confirmation until the install ends.
+        post(version, context.getString(R.string.update_notification_confirm), open, autoCancel = false)
     }
 
     /** [version] is ready, but Kombu may not install apps; tapping opens the setting (spec "Permission to install"). */
@@ -48,7 +49,7 @@ class UpdateNotifications(private val context: Context) {
         cancel(context)
     }
 
-    private fun post(version: ReleaseVersion, text: String, open: PendingIntent) {
+    private fun post(version: ReleaseVersion, text: String, open: PendingIntent, autoCancel: Boolean = true) {
         if (!canNotify()) return
         notifications.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -61,7 +62,7 @@ class UpdateNotifications(private val context: Context) {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
-            .setAutoCancel(true)
+            .setAutoCancel(autoCancel)
             .setOnlyAlertOnce(true)
             .build()
         try {

@@ -7,9 +7,11 @@ import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseClient
 import io.github.tycho991.kombu.releaseclient.ReleaseFailure
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Where releases come from; [ReleaseClient] in the app, a fake in tests. */
@@ -158,10 +160,11 @@ class UpdateCheck(
     }
 
     /** Under [lock]: forgets the ready update, takes back what is under way for it, and deletes the downloads. */
-    private suspend fun discardReady() {
+    private suspend fun discardReady() = withContext(NonCancellable) {
+        // Withdrawn first and not cancellable, so that a stopped check cannot leave a dropped update confirmable.
         if (preferences.ready.first() != null) {
-            preferences.clearReady()
             withdraw()
+            preferences.clearReady()
         }
         directory.listFiles()?.forEach(File::delete)
     }

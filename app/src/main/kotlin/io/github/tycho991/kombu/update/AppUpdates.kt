@@ -54,10 +54,7 @@ class AppUpdates(
         use.listener = object : AppUse.Listener {
             override fun onLeft() {
                 scope.launch {
-                    // Only when Android installs without asking; otherwise the checks offer the update, and leaving
-                    // the app does not bring a notification each time.
-                    val silent = installer.silent() && installer.canInstall()
-                    if (preferences.ready.first() != null && !use.screenShown && silent) {
+                    if (!use.screenShown && installAfterLeaving()) {
                         control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
                         // The user may have come back meanwhile, and onReturned found nothing to cancel yet.
                         if (use.screenShown) control.cancelPendingInstall()
@@ -72,6 +69,18 @@ class AppUpdates(
     }
 
     /**
+     * Whether leaving the app should start an install: an update is ready and Android installs it without asking.
+     * Otherwise the checks offer it, so that leaving does not bring a notification each time; a confirmation that
+     * already waits is offered by its notification.
+     */
+    private suspend fun installAfterLeaving(): Boolean {
+        val kept = preferences.confirmation.first()
+        val confirming = kept != null && kept.session == preferences.session.first()
+        val silent = installer.silent() && installer.canInstall()
+        return preferences.ready.first() != null && silent && !confirming
+    }
+
+    /**
      * The version Kombu now runs, if it was updated since it ran last, so that the app says so once (spec "After an
      * update"). Also deletes a ready update that is not newer than the running version.
      */
@@ -81,7 +90,7 @@ class AppUpdates(
     }
 
     /** Deletes a ready update that is not newer than the running version, for example after it was installed. */
-    private suspend fun discardInstalled(): Unit = withContext(Dispatchers.IO) {
+    private suspend fun discardInstalled(): Unit = withContext(Dispatchers.IO + NonCancellable) {
         check.lock.withLock {
             preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let { drop(it) }
         }
@@ -108,9 +117,9 @@ class AppUpdates(
 
     /** Forgets [ready] before deleting its file, so that an interruption leaves no entry without a file. */
     private suspend fun drop(ready: ReadyUpdate) {
+        installer.withdraw()
         preferences.clearReady()
         ready.file.delete()
-        installer.withdraw()
     }
 
     /** Creates the app's updater. */

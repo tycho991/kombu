@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 
 /** Receives the package installer's result for an update and hands it to [InstallResults] (design D5). */
 class InstallResultReceiver : BroadcastReceiver() {
@@ -27,6 +28,8 @@ class InstallResultReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 provider.updateComponents.results.handle(status, confirmation, version, session, byUser)
+            } catch (ignored: IOException) {
+                // The update's state could not be stored; the next attempt offers the update again.
             } finally {
                 pending.finish()
             }
@@ -78,7 +81,10 @@ class InstallResults(
                     // Kept for this session: "Install now" opens it again and a check brings the notification
                     // back. It opens at once only when the user asked; the notification is posted all the same,
                     // because Android may drop that start without a sign.
-                    session?.let { preferences.setConfirmation(it, confirmation.toUri(Intent.URI_INTENT_SCHEME)) }
+                    session?.let {
+                        val uri = confirmation.toUri(Intent.URI_INTENT_SCHEME)
+                        preferences.setConfirmation(KeptConfirmation(it, ready.version, uri))
+                    }
                     if (byUser) openNow(confirmation)
                     notifications.confirm(ready.version, confirmation)
                 }
@@ -101,6 +107,15 @@ class InstallResults(
             // check. The confirmation's notification would only open the ended session.
             else -> notifications.cancel()
         }
+    }
+
+    /**
+     * Kombu was replaced and now runs [installedCode]: the update notification goes, unless the ready update is still
+     * newer, for example after an older version was installed by hand.
+     */
+    suspend fun replaced(installedCode: Long): Unit = lock.withLock {
+        val ready = preferences.ready.first()
+        if (ready == null || ready.version.code <= installedCode) notifications.cancel()
     }
 
     /** Whether a result is late, of an older session: it must not touch a newer ready update. */

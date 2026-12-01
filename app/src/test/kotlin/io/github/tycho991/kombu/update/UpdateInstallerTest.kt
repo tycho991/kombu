@@ -331,6 +331,19 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a kept confirmation of another version is not reused`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        preferences.setConfirmation(KeptConfirmation(first, ReleaseVersion(0, 2, 5), "intent:#Intent;end"))
+
+        installer.install(byUser = true)
+
+        assertTrue(sessions.single().sessionId != first)
+    }
+
+    @Test
     fun `a session that was never committed is replaced in the background`() = runBlocking {
         ready()
         val params = UpdateInstaller.sessionParams(context.packageName, 3)
@@ -357,12 +370,14 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `the notification goes once Kombu was replaced by the update`() = runBlocking {
+    fun `the notification goes once Kombu was replaced by the update, not by an older version`() = runBlocking {
         ready()
         results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
 
-        UpdatedReceiver().onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        results.replaced(installedCode = ReleaseVersion(0, 2, 1).code)
+        assertEquals(1, shown.size)
 
+        results.replaced(installedCode = version.code)
         assertTrue(shown.isEmpty())
     }
 

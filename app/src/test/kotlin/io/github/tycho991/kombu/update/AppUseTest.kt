@@ -77,9 +77,9 @@ class AppUseTest {
     /** Kombu installed itself before, so Android 12+ installs its updates without asking. */
     private fun installedByItself() {
         val context = activity.applicationContext
-        shadowOf(
-            context.packageManager,
-        ).setInstallSourceInfo(context.packageName, context.packageName, context.packageName)
+        val packages = shadowOf(context.packageManager)
+        packages.setInstallSourceInfo(context.packageName, context.packageName, context.packageName)
+        packages.setCanRequestPackageInstalls(true)
     }
 
     @Test

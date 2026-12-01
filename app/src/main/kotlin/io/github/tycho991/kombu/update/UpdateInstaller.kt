@@ -73,7 +73,7 @@ class UpdateInstaller(
     private suspend fun installLocked(byUser: Boolean): InstallStart {
         val ready = installable()
         val latest = preferences.session.first()
-        val confirmation = sessions.waitingConfirmation(latest)
+        val confirmation = ready?.let { sessions.waitingConfirmation(latest, it.version) }
         return when {
             ready == null -> InstallStart.NOTHING_READY
 
@@ -114,9 +114,9 @@ class UpdateInstaller(
             !it.file.isFile || it.version.code <= installedCode || (stable && !it.version.isStable)
         }
         stale?.let {
+            withdraw()
             preferences.clearReady()
             it.file.delete()
-            withdraw()
         }
         return ready.takeIf { stale == null }
     }
@@ -215,10 +215,11 @@ class UpdateInstaller(
 
 /** Kombu's own sessions in Android's package installer. */
 private class OwnSessions(private val installer: PackageInstaller, private val preferences: UpdatePreferences) {
-    /** The confirmation Android asked for, while Kombu's [latest] session still waits for it. */
-    suspend fun waitingConfirmation(latest: Int?): Intent? {
-        val (session, uri) = preferences.confirmation.first() ?: return null
-        return if (session == latest && committed(session)) confirmationIntent(uri) else null
+    /** The confirmation of [version] Android asked for, while Kombu's [latest] session still waits for it. */
+    suspend fun waitingConfirmation(latest: Int?, version: ReleaseVersion): Intent? {
+        val kept = preferences.confirmation.first() ?: return null
+        val waiting = kept.session == latest && kept.version == version && committed(kept.session)
+        return if (waiting) confirmationIntent(kept.uri) else null
     }
 
     /** Whether [latest] is committed and was made less than [UpdateInstaller.UNDER_WAY_MINUTES] ago. */
