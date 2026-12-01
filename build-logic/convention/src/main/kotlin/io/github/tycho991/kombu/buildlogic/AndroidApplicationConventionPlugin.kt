@@ -17,8 +17,6 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 applicationId = BASE_PACKAGE
                 minSdk = libs.versionInt("minSdk")
                 targetSdk = libs.versionInt("targetSdk")
-                versionCode = 1
-                versionName = "0.1.0"
             }
             buildTypes {
                 getByName("debug") {
@@ -40,6 +38,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 includeInBundle = false
             }
             configureReleaseSigning(this)
+            configureReleaseVersion(this)
         }
         configureKotlinCompilation()
         enforceModuleLayers()

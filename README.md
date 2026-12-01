@@ -139,9 +139,9 @@ You need a JDK 21 and the Android SDK. No IDE is required.
 
 ### Signed release APK
 
-The release build is signed only if a `keystore.properties` file exists in the repository root. Without it, `./gradlew :app:assembleRelease` produces an unsigned APK and says so.
+Published releases are built and signed by GitHub Actions (see [Releases](CONTRIBUTING.md#releases) in CONTRIBUTING.md). For a signed build on your own machine, the release build is signed only if a `keystore.properties` file exists in the repository root. Without it, `./gradlew :app:assembleRelease` produces an unsigned APK and says so.
 
-Create a keystore once and keep it **outside** the repository, together with a backup. An app can only be updated with the key it was first signed with.
+Create a keystore once and keep it **outside** the repository, together with a backup somewhere other than this machine. An app can only be updated with the key it was first signed with: if the key is lost, no installed copy can be updated any more.
 
 ```sh
 keytool -genkeypair -keystore ~/keys/kombu-release.jks -storetype PKCS12 \
@@ -158,6 +158,8 @@ keyPassword=...
 ```
 
 `keystore.properties`, `*.jks` and `*.keystore` are git-ignored. Never commit them. The signed APK is written to `app/build/outputs/apk/release/app-release.apk`.
+
+The version comes from the Gradle property `kombu.version`, for example `./gradlew :app:assembleRelease -Pkombu.version=1.2.3` or `-Pkombu.version=1.3.0-dev.2`. Without it, the build is the development version `0.0.0-dev`, which every release replaces.
 
 ## Language
 

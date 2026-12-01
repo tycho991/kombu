@@ -2,7 +2,7 @@
 
 ## 0. Branches and the rule for agents
 
-- [ ] 0.1 Create the branch `dev` from `main`, push it, and commit this plan there. Add the rule for agents to AGENTS.md (design D8):
+- [x] 0.1 Create the branch `dev` from `main`, push it, and commit this plan there. Add the rule for agents to AGENTS.md (design D8):
   - work only on `dev`;
   - dev tags only after green CI and a passed high-level code review, with the review summary in the annotated tag;
   - merge `dev` → `main` by pull request only at a dev-tagged commit with green CI;
@@ -12,7 +12,7 @@
 
 ## 1. Version and release key (build)
 
-- [ ] 1.1 Read the version from the Gradle property `kombu.version` in the application convention plugin (design D1).
+- [x] 1.1 Read the version from the Gradle property `kombu.version` in the application convention plugin (design D1).
   - Name and code come from `<major>.<minor>.<patch>` or `<major>.<minor>.<patch>-dev.<n>`, with code `(10000·major + 100·minor + patch)·100 + s` (s = n, or 99 for stable).
   - Without the property, the build uses `0.0.0-dev` and code 1.
   - A malformed value, or one below `0.1.0`, fails the build with the expected form.
@@ -22,7 +22,7 @@
   - `./gradlew :app:assembleRelease -Pkombu.version=1.2.3` gives version name 1.2.3 and code 1020399, and `0.2.0-dev.3` gives code 20003 (`aapt2 dump badging`);
   - `-Pkombu.version=1.2`, `1.100.0`, `1.2.3-dev.0` and `1.2.3-beta.1` fail;
   - `./gradlew build` is green.
-- [ ] 1.2 Document releases in the README, in the section "Signed release APK", and in CONTRIBUTING.md:
+- [x] 1.2 Document releases in the README, in the section "Signed release APK", and in CONTRIBUTING.md:
   - the two branches and the merge from `dev` to `main`;
   - stable and dev tags, who may push and merge what, and that only stable runs need the maintainer's approval;
   - the review before a dev tag;
