@@ -103,17 +103,6 @@ public data class ShoppingQuantity(
         private val STORED = Regex("(\\d{1,9}(?:\\.\\d{1,3})?)(?: ([a-z]+))?")
         private val ARTICLE = Regex("^(?:of|a|an)\\s+", RegexOption.IGNORE_CASE)
 
-        private val UNITS = mapOf(
-            IngredientUnit.GRAM to ShoppingUnit.GRAM,
-            IngredientUnit.KILOGRAM to ShoppingUnit.KILOGRAM,
-            IngredientUnit.MILLILITER to ShoppingUnit.MILLILITER,
-            IngredientUnit.LITER to ShoppingUnit.LITER,
-            IngredientUnit.PACKAGE to ShoppingUnit.PACKAGE,
-            IngredientUnit.PACKET to ShoppingUnit.PACKAGE,
-            IngredientUnit.CAN to ShoppingUnit.CAN,
-            IngredientUnit.BUNCH to ShoppingUnit.BUNCH,
-        )
-
         private val COUNTED = listOf(1, 2, 3, 4, 5, 6, 10, 12)
         private val CHIPS: Map<ShoppingUnit?, List<String>> = mapOf(
             null to COUNTED.map(Int::toString),
@@ -156,7 +145,7 @@ public data class ShoppingQuantity(
             val line = (IngredientParser.parse(text) as? IngredientLine.Measured)
                 ?.takeIf { !it.approximate && !it.amount.isRange }
             val counted = line?.unit == null || line.unit == IngredientUnit.PIECE
-            val unit = line?.unit?.let(UNITS::get)
+            val unit = line?.unit?.let(SHOPPING_UNITS::get)
             val name = line?.let { nameAfter(text, it) }
             val value = line?.amount?.min
             val fits = when {
@@ -191,3 +180,18 @@ public data class ShoppingQuantity(
         private fun fitsDecimals(value: Rational): Boolean = DECIMAL_SCALE % value.denominator == 0L
     }
 }
+
+/**
+ * The parser units that are also shopping units, with the shopping unit each one becomes; shared by typed input and
+ * the shopping form of ingredient lines (design D1 of recipe-shopping).
+ */
+internal val SHOPPING_UNITS: Map<IngredientUnit, ShoppingUnit> = mapOf(
+    IngredientUnit.GRAM to ShoppingUnit.GRAM,
+    IngredientUnit.KILOGRAM to ShoppingUnit.KILOGRAM,
+    IngredientUnit.MILLILITER to ShoppingUnit.MILLILITER,
+    IngredientUnit.LITER to ShoppingUnit.LITER,
+    IngredientUnit.PACKAGE to ShoppingUnit.PACKAGE,
+    IngredientUnit.PACKET to ShoppingUnit.PACKAGE,
+    IngredientUnit.CAN to ShoppingUnit.CAN,
+    IngredientUnit.BUNCH to ShoppingUnit.BUNCH,
+)

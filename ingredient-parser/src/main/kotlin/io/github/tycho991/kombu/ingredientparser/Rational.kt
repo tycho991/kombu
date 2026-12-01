@@ -48,6 +48,16 @@ public class Rational private constructor(
         return this * of(other.denominator, other.numerator)
     }
 
+    /**
+     * Returns the smallest multiple of `1/[step]` that is not below this value, for example `1` for `1/3` with
+     * [step] `1`, or `0.334` for `1/3` with [step] `1000` (design D1 of recipe-shopping).
+     */
+    internal fun ceilTo(step: Long): Rational {
+        require(step > 0) { "The step must be positive" }
+        val scaled = Math.multiplyExact(numerator, step)
+        return of(-Math.floorDiv(-scaled, denominator), step)
+    }
+
     /** Returns this value as a [Double], for display decisions that do not need exactness. */
     public fun toDouble(): Double = numerator.toDouble() / denominator
 
