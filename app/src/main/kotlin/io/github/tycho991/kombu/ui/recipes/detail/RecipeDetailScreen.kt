@@ -13,6 +13,8 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,10 +35,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.recipes.scalingFactor
+import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingHost
+import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 
 /**
  * The recipe view with its [viewModel] (spec recipe-browsing, "Recipe view"). [onClose] is called when the recipe
- * disappears, for example after it was deleted.
+ * disappears, for example after it was deleted. With [shopping], the view offers to put the ingredients on a shopping
+ * list (spec recipe-shopping), and [onOpenList] opens the shopping list after adding.
  */
 @Composable
 fun RecipeDetailRoute(
@@ -45,9 +52,13 @@ fun RecipeDetailRoute(
     onEdit: () -> Unit = {},
     onResolve: () -> Unit = {},
     onCook: (Int?) -> Unit = {},
+    shopping: RecipeShoppingViewModel? = null,
+    onOpenList: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbars = remember { SnackbarHostState() }
+    val shown = state as? RecipeDetailUiState.Shown
     LaunchedEffect(state is RecipeDetailUiState.Gone) {
         if (state is RecipeDetailUiState.Gone) onClose()
     }
@@ -61,8 +72,18 @@ fun RecipeDetailRoute(
             onServings = viewModel::setServings,
             onOpenSource = { openSource(context, it) },
             onCook = onCook,
+            onShop = shopping?.let { sheet ->
+                {
+                    shown?.let {
+                        val values = it.recipe.values
+                        sheet.open(values.ingredients, scalingFactor(values.servings, it.servings), it.servings)
+                    }
+                }
+            },
         ),
+        snackbars = snackbars,
     )
+    if (shopping != null) RecipeShoppingHost(shopping, snackbars, onOpenList)
 }
 
 /** The recipe view: the recipe, its sync state, scaled servings, edit and delete, and the way into cooking mode. */
@@ -72,6 +93,7 @@ fun RecipeDetailScreen(
     state: RecipeDetailUiState,
     modifier: Modifier = Modifier,
     actions: RecipeDetailActions = RecipeDetailActions(),
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val shown = state as? RecipeDetailUiState.Shown
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
@@ -86,18 +108,11 @@ fun RecipeDetailScreen(
                     }
                 },
                 actions = {
-                    if (shown != null) {
-                        val inConflict = shown.recipe.inConflict
-                        IconButton(onClick = if (inConflict) actions.onResolve else actions.onEdit) {
-                            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.detail_edit))
-                        }
-                        IconButton(onClick = { if (inConflict) actions.onResolve() else confirmingDelete = true }) {
-                            Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.detail_delete))
-                        }
-                    }
+                    if (shown != null) TopBarActions(shown, actions, onDelete = { confirmingDelete = true })
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = {
             if (shown != null) {
                 val label = stringResource(R.string.detail_cook)
@@ -124,6 +139,24 @@ fun RecipeDetailScreen(
             },
             onDismiss = { confirmingDelete = false },
         )
+    }
+}
+
+/** Shopping, edit and delete in the top bar; in a conflict, edit and delete lead to resolving it first. */
+@Composable
+private fun TopBarActions(shown: RecipeDetailUiState.Shown, actions: RecipeDetailActions, onDelete: () -> Unit) {
+    val onShop = actions.onShop
+    if (onShop != null && shown.recipe.values.ingredients.isNotEmpty()) {
+        IconButton(onClick = onShop) {
+            Icon(painterResource(R.drawable.ic_shopping_cart), stringResource(R.string.recipe_shopping_action))
+        }
+    }
+    val inConflict = shown.recipe.inConflict
+    IconButton(onClick = if (inConflict) actions.onResolve else actions.onEdit) {
+        Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.detail_edit))
+    }
+    IconButton(onClick = if (inConflict) actions.onResolve else onDelete) {
+        Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.detail_delete))
     }
 }
 

@@ -42,17 +42,17 @@
 
 ## 4. Sheet in the recipe view (`app`)
 
-- [ ] 4.1 Add `recipeRows` (design D4) and `ShoppingCatalogs.marks()`. Verify with a plain JUnit test:
+- [x] 4.1 Add `recipeRows` (design D4) and `ShoppingCatalogs.marks()`. Verify with a plain JUnit test:
   - "Rows for a dough", and "Same name, quantities that do not add up";
   - water left out, and staples marked;
   - merging ignores case and keeps the first spelling;
   - headings are dropped.
-- [ ] 4.2 Add `RecipeShoppingViewModel` and the sheet (design D5), and the top bar action in the recipe view (design D6). Put every new text in string resources in English and German: the action's content description, the servings line, the hints "already on the list" and "pantry staple", the notice without a writable list, and the add button. Verify with Robolectric Compose tests:
+- [x] 4.2 Add `RecipeShoppingViewModel` and the sheet (design D5), and the top bar action in the recipe view (design D6). Put every new text in string resources in English and German: the action's content description, the servings line, the hints "already on the list" and "pantry staple", the notice without a writable list, and the add button. Verify with Robolectric Compose tests:
   - "Opening the sheet", "Recipe without ingredients";
   - "Another list", "Only a read-only list";
   - "Flour adds up", "Nothing to add up", "Bought before", "Deselected";
   - that the add button is disabled with nothing selected.
-- [ ] 4.3 Show the message after adding, with a plurals resource in English and German, and the action that opens the list (design D6). Verify with Robolectric Compose tests:
+- [x] 4.3 Show the message after adding, with a plurals resource in English and German, and the action that opens the list (design D6). Verify with Robolectric Compose tests:
   - "Message";
   - that the shopping list opens the chosen list;
   - "Offline": the items are stored at once and `afterLocalChange()` is called once per add.

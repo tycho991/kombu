@@ -357,4 +357,24 @@
     <string name="shopping_quantity_none">Keine</string>
     <string name="shopping_add_quantity">%1$s hinzufügen</string>
     <string name="item_conflict_no_quantity">Keine Menge</string>
+    <!-- Rezeptzutaten auf der Einkaufsliste (recipe-shopping) -->
+    <string name="recipe_shopping_action">Auf die Einkaufsliste</string>
+    <plurals name="recipe_shopping_servings">
+        <item quantity="one">Für %d Portion</item>
+        <item quantity="other">Für %d Portionen</item>
+    </plurals>
+    <string name="recipe_shopping_lists">Einkaufsliste</string>
+    <string name="recipe_shopping_no_list">Es gibt keine Einkaufsliste, auf die du etwas setzen kannst. Wähle im Bereich Einkauf eine Liste, die du bearbeiten darfst.</string>
+    <string name="recipe_shopping_on_list">Schon auf der Liste</string>
+    <string name="recipe_shopping_on_list_quantity">Schon auf der Liste: %1$s</string>
+    <string name="recipe_shopping_staple">Grundvorrat</string>
+    <plurals name="recipe_shopping_add">
+        <item quantity="one">%d Zutat hinzufügen</item>
+        <item quantity="other">%d Zutaten hinzufügen</item>
+    </plurals>
+    <plurals name="recipe_shopping_added">
+        <item quantity="one">%1$d Zutat auf „%2$s“ gesetzt</item>
+        <item quantity="other">%1$d Zutaten auf „%2$s“ gesetzt</item>
+    </plurals>
+    <string name="recipe_shopping_open">Öffnen</string>
 </resources>

@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ui.shopping
 
 import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
+import io.github.tycho991.kombu.shoppingcatalog.ItemMarks
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,9 @@ class ShoppingCatalogs(private val dispatcher: CoroutineDispatcher = Dispatchers
     @Volatile
     private var order: GroupOrder? = null
 
+    @Volatile
+    private var marks: ItemMarks? = null
+
     /** The catalog of [language]. */
     suspend fun catalog(language: CatalogLanguage): ShoppingCatalog = catalogs[language] ?: withContext(dispatcher) {
         catalogs.getOrPut(language) { ShoppingCatalog.load(language) }
@@ -26,4 +30,7 @@ class ShoppingCatalogs(private val dispatcher: CoroutineDispatcher = Dispatchers
     /** The group order over the catalogs of every language. */
     suspend fun order(): GroupOrder =
         order ?: GroupOrder(CatalogLanguage.entries.map { catalog(it) }).also { order = it }
+
+    /** The pantry staples and the items recipes leave out, over every language's catalog (D2 of recipe-shopping). */
+    suspend fun marks(): ItemMarks = marks ?: ItemMarks(CatalogLanguage.entries.map { catalog(it) }).also { marks = it }
 }

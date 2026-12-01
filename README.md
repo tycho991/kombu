@@ -4,7 +4,7 @@ Kombu is an Android household app built around [Nextcloud Cookbook](https://gith
 
 - **Recipes and cooking mode** – browse and edit your Cookbook recipes, fully offline, with a step-by-step cooking mode, timers, ingredient check-off and serving scaling.
 - **Recipe import** – share a recipe as text from another app (for example an AI assistant) and review it in the editor before saving.
-- **Shopping lists** – the Nextcloud task lists you choose, shared with your household, grouped by category in the order of a typical walk through a supermarket, with a quantity per item set by a tap or typed with the name, suggestions from what the household bought before and from a built-in catalog of common items in German and English, and usable offline.
+- **Shopping lists** – the Nextcloud task lists you choose, shared with your household, grouped by category in the order of a typical walk through a supermarket, with a quantity per item set by a tap or typed with the name, suggestions from what the household bought before and from a built-in catalog of common items in German and English, a recipe's ingredients added in one go for the servings you cook, and usable offline.
 - **Meal plan** *(planned)* – plan what to cook when, stored in a shared CalDAV calendar.
 - **Chores** *(planned)* – a needs-based chore planner per room, stored as CalDAV tasks.
 
@@ -12,7 +12,7 @@ Kombu has no server of its own. Everything is stored in your Nextcloud and share
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 

@@ -10,4 +10,6 @@ data class RecipeDetailActions(
     val onOpenSource: (String) -> Unit = {},
     /** Starts cooking mode with the servings the view shows, `null` when the recipe states none. */
     val onCook: (Int?) -> Unit = {},
+    /** Opens the sheet that puts the ingredients on a shopping list; `null` when the view does not offer it. */
+    val onShop: (() -> Unit)? = null,
 )

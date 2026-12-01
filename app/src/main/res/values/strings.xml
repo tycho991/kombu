@@ -359,4 +359,24 @@
     <string name="shopping_quantity_none">None</string>
     <string name="shopping_add_quantity">Add %1$s</string>
     <string name="item_conflict_no_quantity">No quantity</string>
+    <!-- Recipe ingredients on the shopping list (recipe-shopping) -->
+    <string name="recipe_shopping_action">Add to shopping list</string>
+    <plurals name="recipe_shopping_servings">
+        <item quantity="one">For %d serving</item>
+        <item quantity="other">For %d servings</item>
+    </plurals>
+    <string name="recipe_shopping_lists">Shopping list</string>
+    <string name="recipe_shopping_no_list">There is no shopping list you can add to. Choose a list you may edit in the shopping area.</string>
+    <string name="recipe_shopping_on_list">Already on the list</string>
+    <string name="recipe_shopping_on_list_quantity">Already on the list: %1$s</string>
+    <string name="recipe_shopping_staple">Pantry staple</string>
+    <plurals name="recipe_shopping_add">
+        <item quantity="one">Add %d ingredient</item>
+        <item quantity="other">Add %d ingredients</item>
+    </plurals>
+    <plurals name="recipe_shopping_added">
+        <item quantity="one">%1$d ingredient put on “%2$s”</item>
+        <item quantity="other">%1$d ingredients put on “%2$s”</item>
+    </plurals>
+    <string name="recipe_shopping_open">Open</string>
 </resources>

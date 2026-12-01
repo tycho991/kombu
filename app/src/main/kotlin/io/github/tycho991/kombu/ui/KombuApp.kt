@@ -43,9 +43,11 @@ import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorRoute
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
+import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import io.github.tycho991.kombu.ui.start.StartActions
 import io.github.tycho991.kombu.ui.start.StartScreen
 import io.github.tycho991.kombu.ui.start.StartViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -106,11 +108,7 @@ private fun SignedIn(
         else -> null
     }
     val open: (Area) -> Unit = { target ->
-        if (target != area) {
-            scope.launch { dependencies.shopping.setLastArea(target) }
-            backStack.add(target.root)
-            while (backStack.size > 1) backStack.removeAt(0)
-        }
+        if (target != area) backStack.showArea(target, scope, dependencies)
     }
     Scaffold(
         bottomBar = { if (area != null) AreaBar(selected = area, onSelect = open) },
@@ -126,6 +124,13 @@ private fun SignedIn(
             Modifier.padding(padding).consumeWindowInsets(padding),
         )
     }
+}
+
+/** Switches to [target] as the area bar does: remembers it as the area used last and makes its root the only screen. */
+private fun NavBackStack<NavKey>.showArea(target: Area, scope: CoroutineScope, dependencies: KombuDependencies) {
+    scope.launch { dependencies.shopping.setLastArea(target) }
+    add(target.root)
+    while (size > 1) removeAt(0)
 }
 
 private val Area.root: Route
@@ -244,6 +249,21 @@ private fun RecipeDetailEntry(
             initializer { RecipeDetailViewModel(key.localId, dependencies.recipes, createSavedStateHandle(), locale) }
         },
     )
+    val shopping = viewModel<RecipeShoppingViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                RecipeShoppingViewModel(
+                    tasks = dependencies.tasks,
+                    taskLists = dependencies.taskLists,
+                    preferences = dependencies.shopping,
+                    sync = dependencies.sync,
+                    catalogs = dependencies.catalogs,
+                    locale = locale,
+                )
+            }
+        },
+    )
+    val scope = rememberCoroutineScope()
     RecipeDetailRoute(
         viewModel = detail,
         onBack = { backStack.removeLastOrNull() },
@@ -252,6 +272,8 @@ private fun RecipeDetailEntry(
         onEdit = { backStack.add(Route.RecipeEditor(key.localId)) },
         onResolve = { backStack.add(Route.Conflict(key.localId)) },
         onCook = { servings -> backStack.add(Route.Cooking(key.localId, servings)) },
+        shopping = shopping,
+        onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
     )
 }
 
