@@ -167,7 +167,7 @@ Automatic runs never post a notification for a network or server failure (spec "
 
 **`install()`**
 1. When `packageManager.canRequestPackageInstalls()` is false, post the update notification with the text "not allowed". Its action opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for Kombu. The account screen shows the same. Stop.
-2. Open a `PackageInstaller` session (`MODE_FULL_INSTALL`, `setAppPackageName`). On API 31+ it uses `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`; on API 34+ also `setRequestUpdateOwnership(true)`.
+2. Open a `PackageInstaller` session (`MODE_FULL_INSTALL`, `setAppPackageName`). On API 31+ it uses `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`. Update ownership (API 34+) is not requested: it would need the extra permission `ENFORCE_UPDATE_OWNERSHIP`, and being the installer of record already lets Kombu update itself without a confirmation.
 3. Write the APK and commit with a `PendingIntent` to `InstallResultReceiver`.
 4. The manifest of the `release` source set adds `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. Debug builds do not request them.
 

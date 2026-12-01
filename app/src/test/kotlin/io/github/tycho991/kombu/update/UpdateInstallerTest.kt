@@ -1,0 +1,221 @@
+package io.github.tycho991.kombu.update
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
+import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+import java.nio.file.Files
+
+/** Tasks 5.1–5.3 of app-updates: waiting while in use, starting the install, its results and the notification. */
+@RunWith(RobolectricTestRunner::class)
+class UpdateInstallerTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val directory: File = Files.createTempDirectory("installer").toFile()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val preferences = updatePreferences(directory, scope)
+    private val control = FakeUpdateControl()
+    private val notifications = UpdateNotifications(context)
+    private var inUse = false
+    private val installer = UpdateInstaller(context, preferences, notifications, control) { inUse }
+    private val results = InstallResults(preferences, notifications)
+    private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
+    private val version = ReleaseVersion(0, 3, 0)
+    private val shown get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
+
+    @Before
+    fun setUp() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+    }
+
+    @After
+    fun close() {
+        scope.cancel()
+        directory.deleteRecursively()
+    }
+
+    private fun ready() = runBlocking { preferences.setReady(ReadyUpdate(version, apk)) }
+
+    private val sessions get() = context.packageManager.packageInstaller.allSessions
+
+    @Test
+    fun `nothing ready, nothing to do`() = runBlocking {
+        installer.installWhenIdle()
+
+        assertEquals(InstallStart.NOTHING_READY, installer.install())
+        assertEquals(emptyList<String>(), control.calls)
+        assertTrue(sessions.isEmpty())
+    }
+
+    @Test
+    fun `in use, the install waits 15 minutes`() = runBlocking {
+        ready()
+        inUse = true
+
+        installer.installWhenIdle()
+
+        assertEquals(listOf("installLater(15)"), control.calls)
+        assertTrue(sessions.isEmpty())
+    }
+
+    @Test
+    fun `not in use, the APK goes to a package installer session`() = runBlocking {
+        ready()
+
+        installer.installWhenIdle()
+
+        val session = sessions.single()
+        assertEquals(context.packageName, session.appPackageName)
+    }
+
+    @Test
+    fun `install now does not wait`() = runBlocking {
+        ready()
+        inUse = true
+
+        assertEquals(InstallStart.STARTED, installer.install())
+        assertEquals(1, sessions.size)
+    }
+
+    @Test
+    fun `the session asks for no user action`() {
+        val params = UpdateInstaller.sessionParams("io.github.tycho991.kombu", 42)
+
+        assertEquals(USER_ACTION_NOT_REQUIRED, params.field<Int>("requireUserAction"))
+    }
+
+    @Test
+    fun `a ready entry without its file is cleared`() = runBlocking {
+        ready()
+        apk.delete()
+
+        assertEquals(InstallStart.NOTHING_READY, installer.install())
+        assertNull(preferences.ready.first())
+    }
+
+    @Test
+    fun `not allowed to install apps`() = runBlocking {
+        ready()
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
+
+        assertEquals(InstallStart.NOT_ALLOWED, installer.install())
+
+        assertTrue(sessions.isEmpty())
+        val notification = shown.single()
+        assertEquals("Kombu 0.3.0 is ready", shadowOf(notification).contentTitle)
+        assertEquals("Allow Kombu to install apps so that it can update itself.", shadowOf(notification).contentText)
+        val setting = shadowOf(notification.contentIntent).savedIntent
+        assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, setting.action)
+        assertEquals("package:${context.packageName}", setting.dataString)
+    }
+
+    @Test
+    fun `a confirmation becomes a notification that opens it`() = runBlocking {
+        ready()
+        val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
+
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation)
+
+        val notification = shown.single()
+        assertEquals("Tap to install the update.", shadowOf(notification).contentText)
+        assertEquals(
+            "android.content.pm.action.CONFIRM_INSTALL",
+            shadowOf(notification.contentIntent).savedIntent.action,
+        )
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+    }
+
+    @Test
+    fun `no notification without the permission`() = runBlocking {
+        ready()
+        shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+
+        assertTrue(shown.isEmpty())
+    }
+
+    @Test
+    fun `success clears the update`() = runBlocking {
+        ready()
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+
+        results.handle(PackageInstaller.STATUS_SUCCESS, null)
+
+        assertNull(preferences.ready.first())
+        assertFalse(apk.exists())
+        assertTrue(shown.isEmpty())
+    }
+
+    @Test
+    fun `a refused APK rejects its version`() = runBlocking {
+        for (status in listOf(
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
+            PackageInstaller.STATUS_FAILURE_CONFLICT,
+            PackageInstaller.STATUS_FAILURE_INVALID,
+        )) {
+            apk.writeText("apk")
+            ready()
+
+            results.handle(status, null)
+
+            assertNull(preferences.ready.first())
+            assertEquals(version, preferences.rejected.first())
+            assertFalse(apk.exists())
+        }
+    }
+
+    @Test
+    fun `an aborted install keeps the update for the next attempt`() = runBlocking {
+        ready()
+
+        results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null)
+        results.handle(PackageInstaller.STATUS_FAILURE_STORAGE, null)
+
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+        assertNull(preferences.rejected.first())
+    }
+
+    @Test
+    fun `only release builds may install apps`() {
+        val requested = context.packageManager
+            .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions.orEmpty().toSet()
+
+        assertEquals(BuildConfig.UPDATER, Manifest.permission.REQUEST_INSTALL_PACKAGES in requested)
+        assertEquals(BuildConfig.UPDATER, "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" in requested)
+    }
+
+    private companion object {
+        /** `PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED`. */
+        const val USER_ACTION_NOT_REQUIRED = 2
+
+        @Suppress("UNCHECKED_CAST") // The framework field has the type the test names.
+        fun <T> PackageInstaller.SessionParams.field(name: String): T =
+            PackageInstaller.SessionParams::class.java.getField(name).get(this) as T
+    }
+}

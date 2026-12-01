@@ -1,0 +1,82 @@
+package io.github.tycho991.kombu.update
+
+import io.github.tycho991.kombu.releaseclient.ReleaseChannel
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+/** Task 4.1 of app-updates: the updater's settings, their defaults and that they persist. */
+class UpdatePreferencesTest {
+    private val directory: File = Files.createTempDirectory("updates").toFile()
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    private fun open(): UpdatePreferences =
+        updatePreferences(directory, CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it })
+
+    @After
+    fun close() {
+        scopes.forEach { it.cancel() }
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun defaults() = runBlocking {
+        val preferences = open()
+
+        assertTrue(preferences.automatic.first())
+        assertEquals(ReleaseChannel.STABLE, preferences.channel.first())
+        assertNull(preferences.ready.first())
+        assertNull(preferences.rejected.first())
+    }
+
+    @Test
+    fun `settings and state persist`() = runBlocking {
+        val first = open()
+        first.setAutomatic(false)
+        first.setChannel(ReleaseChannel.DEV)
+        first.setReady(ReadyUpdate(ReleaseVersion(0, 2, 0, 1), File("/x/kombu-0.2.0-dev.1.apk")))
+        scopes.removeFirst().cancel()
+
+        val second = open()
+
+        assertEquals(false, second.automatic.first())
+        assertEquals(ReleaseChannel.DEV, second.channel.first())
+        assertEquals(ReadyUpdate(ReleaseVersion(0, 2, 0, 1), File("/x/kombu-0.2.0-dev.1.apk")), second.ready.first())
+    }
+
+    @Test
+    fun `clearing and rejecting the ready update`() = runBlocking {
+        val preferences = open()
+        val ready = ReadyUpdate(ReleaseVersion(0, 3, 0), File("a.apk"))
+        preferences.setReady(ready)
+        preferences.clearReady()
+        assertNull(preferences.ready.first())
+
+        preferences.setReady(ready)
+        preferences.reject(ready.version)
+
+        assertNull(preferences.ready.first())
+        assertEquals(ReleaseVersion(0, 3, 0), preferences.rejected.first())
+    }
+
+    @Test
+    fun `the version change is told once and not on a first start`() = runBlocking {
+        val preferences = open()
+
+        assertNull(preferences.takeVersionChange("0.2.0"))
+        assertNull(preferences.takeVersionChange("0.2.0"))
+        assertEquals("0.3.0", preferences.takeVersionChange("0.3.0"))
+        assertNull(preferences.takeVersionChange("0.3.0"))
+    }
+}

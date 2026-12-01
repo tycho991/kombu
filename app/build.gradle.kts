@@ -20,6 +20,8 @@ dependencies {
     implementation(project(":shopping-catalog"))
     // Shared recipe text becomes a draft in the editor (spec recipe-import).
     implementation(project(":recipe-import"))
+    // Release builds update themselves from the project's GitHub releases (spec app-updates).
+    implementation(project(":release-client"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.core.ktx)
@@ -33,6 +35,7 @@ dependencies {
 
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.work.testing)
     // Screen and end-to-end tests run against an in-memory recipe database.
     testImplementation(libs.androidx.room.runtime)
     // The end-to-end conflict test (A3) syncs against a Cookbook in memory.

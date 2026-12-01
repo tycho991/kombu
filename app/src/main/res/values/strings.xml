@@ -379,4 +379,9 @@
         <item quantity="other">%1$d ingredients put on “%2$s”</item>
     </plurals>
     <string name="recipe_shopping_open">Open</string>
+    <!-- App updates (spec app-updates) -->
+    <string name="update_channel_name">Updates</string>
+    <string name="update_notification_title">Kombu %1$s is ready</string>
+    <string name="update_notification_confirm">Tap to install the update.</string>
+    <string name="update_notification_not_allowed">Allow Kombu to install apps so that it can update itself.</string>
 </resources>

@@ -1,0 +1,190 @@
+package io.github.tycho991.kombu.update
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.concurrent.TimeUnit
+
+/** The state of the user's "Check for updates" (spec "Version and update controls"). */
+sealed interface ManualCheck {
+    /** No manual check since the app started, or its result is gone. */
+    data object Idle : ManualCheck
+
+    /** The check runs or waits for a network. */
+    data object Running : ManualCheck
+
+    /** The check ended with [outcome]. */
+    data class Done(val outcome: CheckOutcome) : ManualCheck
+}
+
+/** Scheduling of update checks and installs, as the app uses it; [UpdateScheduler] implements it. */
+interface UpdateControl {
+    /** Looks now and about every 12 hours, over an unmetered network (spec "Looking for updates"). */
+    fun startAutomatic()
+
+    /** Stops looking by itself; a manual check still works. */
+    fun stopAutomatic()
+
+    /** Looks now, over any network, for the user. */
+    fun checkNow()
+
+    /** The state of the last manual check. */
+    val manual: Flow<ManualCheck>
+
+    /** Tries to install the ready update after [minutes], replacing an earlier attempt (design D5). */
+    fun installLater(minutes: Long)
+
+    /** Drops a pending install attempt, because the app is in use again. */
+    fun cancelPendingInstall()
+}
+
+/** The parts the update workers need; the application provides them. */
+interface UpdateComponents {
+    /** One look for an update. */
+    val check: UpdateCheck
+
+    /** Installing once nobody uses the app. */
+    val installer: IdleInstaller
+
+    /** What the installer's results mean for the ready update. */
+    val results: InstallResults
+}
+
+/** Gives the update workers their [UpdateComponents]; implemented by the application. */
+interface UpdateComponentsProvider {
+    /** The parts of the updater. */
+    val updateComponents: UpdateComponents
+}
+
+/** Starts an install of the ready update when the app is not in use, or later (design D5). */
+fun interface IdleInstaller {
+    /** Installs the ready update now if nobody uses the app, or tries again later. */
+    suspend fun installWhenIdle()
+}
+
+/** [UpdateControl] on WorkManager (design D4 of app-updates). */
+class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
+    override val manual: Flow<ManualCheck> = workManager.getWorkInfosForUniqueWorkFlow(MANUAL).map { infos ->
+        val info = infos.lastOrNull() ?: return@map ManualCheck.Idle
+        when (info.state) {
+            WorkInfo.State.SUCCEEDED -> ManualCheck.Done(info.outputData.toOutcome())
+            WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> ManualCheck.Running
+            WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> ManualCheck.Idle
+        }
+    }
+
+    override fun startAutomatic() {
+        val periodic = PeriodicWorkRequestBuilder<UpdateCheckWorker>(PERIOD_HOURS, TimeUnit.HOURS)
+            .setConstraints(AUTOMATIC_CONSTRAINTS)
+            .build()
+        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
+        val atStart = OneTimeWorkRequestBuilder<UpdateCheckWorker>().setConstraints(AUTOMATIC_CONSTRAINTS).build()
+        workManager.enqueueUniqueWork(AT_START, ExistingWorkPolicy.KEEP, atStart)
+    }
+
+    override fun stopAutomatic() {
+        workManager.cancelUniqueWork(PERIODIC)
+        workManager.cancelUniqueWork(AT_START)
+    }
+
+    override fun checkNow() {
+        val request = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
+            .setConstraints(MANUAL_CONSTRAINTS)
+            .setInputData(workDataOf(KEY_MANUAL to true))
+            .build()
+        workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    override fun installLater(minutes: Long) {
+        val request = OneTimeWorkRequestBuilder<InstallWorker>().setInitialDelay(minutes, TimeUnit.MINUTES).build()
+        workManager.enqueueUniqueWork(INSTALL, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    override fun cancelPendingInstall() {
+        workManager.cancelUniqueWork(INSTALL)
+    }
+
+    /** Unique work names, timings and the keys of the manual check's outcome. */
+    companion object {
+        /** The check about every 12 hours. */
+        const val PERIODIC = "app-update"
+
+        /** The check at app start. */
+        const val AT_START = "app-update-start"
+
+        /** The user's "Check for updates". */
+        const val MANUAL = "app-update-manual"
+
+        /** A delayed install attempt. */
+        const val INSTALL = "app-update-install"
+
+        /** Hours between automatic checks. */
+        const val PERIOD_HOURS = 12L
+
+        internal const val KEY_MANUAL = "manual"
+        private const val KEY_OUTCOME = "outcome"
+        private const val KEY_VERSION = "version"
+        private const val KEY_REASON = "reason"
+        private const val READY = "ready"
+        private const val UP_TO_DATE = "up_to_date"
+
+        /** Automatic checks download only over an unmetered network and not on a low battery. */
+        val AUTOMATIC_CONSTRAINTS: Constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.UNMETERED)
+            .setRequiresBatteryNotLow(true)
+            .build()
+
+        /** The manual check may use mobile data. */
+        val MANUAL_CONSTRAINTS: Constraints =
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+        internal fun CheckOutcome.toData(): Data = when (this) {
+            CheckOutcome.UpToDate -> workDataOf(KEY_OUTCOME to UP_TO_DATE)
+            is CheckOutcome.Ready -> workDataOf(KEY_OUTCOME to READY, KEY_VERSION to version.toString())
+            is CheckOutcome.Failed -> workDataOf(KEY_REASON to reason.name)
+        }
+
+        internal fun Data.toOutcome(): CheckOutcome {
+            val version = getString(KEY_VERSION)?.let(ReleaseVersion::parse)
+            val reason = CheckFailure.entries.firstOrNull { it.name == getString(KEY_REASON) }
+            return when {
+                getString(KEY_OUTCOME) == UP_TO_DATE -> CheckOutcome.UpToDate
+                version != null -> CheckOutcome.Ready(version)
+                else -> CheckOutcome.Failed(reason ?: CheckFailure.SERVER)
+            }
+        }
+    }
+}
+
+/** Looks for an update; after an automatic check, installs a ready update once nobody uses the app. */
+class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val components = (applicationContext as UpdateComponentsProvider).updateComponents
+        val manual = inputData.getBoolean(UpdateScheduler.KEY_MANUAL, false)
+        val outcome = components.check.run(manual)
+        if (!manual && outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
+        // Failures are not retried: the next periodic check tries again (design D4).
+        return with(UpdateScheduler) { Result.success(outcome.toData()) }
+    }
+}
+
+/** A delayed attempt to install the ready update (design D5). */
+class InstallWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        (applicationContext as UpdateComponentsProvider).updateComponents.installer.installWhenIdle()
+        return Result.success()
+    }
+}

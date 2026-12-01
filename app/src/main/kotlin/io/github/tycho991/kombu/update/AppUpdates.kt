@@ -1,0 +1,88 @@
+package io.github.tycho991.kombu.update
+
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.work.WorkManager
+import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.releaseclient.ReleaseClient
+import io.github.tycho991.kombu.timers.CookingTimers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.io.File
+
+/**
+ * The updater of release builds (spec app-updates): its settings, scheduling, checks and installs. With [enabled]
+ * false, as in debug builds, nothing is scheduled and the account screen shows only [versionName].
+ */
+class AppUpdates(
+    /** Whether this build updates itself: true in release builds. */
+    val enabled: Boolean,
+    /** The installed version, as Kombu shows it. */
+    val versionName: String,
+    /** The updater's settings and state. */
+    val preferences: UpdatePreferences,
+    /** Scheduling of checks and installs. */
+    val control: UpdateControl,
+    override val installer: UpdateInstaller,
+    override val check: UpdateCheck,
+    override val results: InstallResults,
+) : UpdateComponents {
+    /**
+     * Follows the switch for automatic updates, and installs a ready update shortly after the user leaves the app
+     * (design D5). Called once when the app starts.
+     */
+    fun start(scope: CoroutineScope, use: AppUse) {
+        if (!enabled) return
+        scope.launch {
+            preferences.automatic.distinctUntilChanged().collect { on ->
+                if (on) control.startAutomatic() else control.stopAutomatic()
+            }
+        }
+        use.listener = object : AppUse.Listener {
+            override fun onLeft() {
+                scope.launch {
+                    if (preferences.ready.first() != null) control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
+                }
+            }
+
+            override fun onReturned() {
+                control.cancelPendingInstall()
+            }
+        }
+    }
+
+    /** Creates the app's updater. */
+    companion object {
+        private const val DATASTORE_NAME = "updates"
+        private const val DOWNLOAD_DIRECTORY = "updates"
+
+        /** The updater of this build, looking in its configured repository with [http]. */
+        fun create(context: Context, http: OkHttpClient, timers: CookingTimers, use: AppUse): AppUpdates {
+            val preferences = UpdatePreferences(
+                PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile(DATASTORE_NAME) }),
+            )
+            val control = UpdateScheduler(WorkManager.getInstance(context))
+            val notifications = UpdateNotifications(context)
+            return AppUpdates(
+                enabled = BuildConfig.UPDATER,
+                versionName = BuildConfig.VERSION_NAME,
+                preferences = preferences,
+                control = control,
+                installer = UpdateInstaller(context, preferences, notifications, control) {
+                    use.screenShown || timers.timers.first().isNotEmpty()
+                },
+                check = UpdateCheck(
+                    releases = GitHubReleases(ReleaseClient(http, BuildConfig.UPDATE_REPOSITORY)),
+                    preferences = preferences,
+                    directory = File(context.noBackupFilesDir, DOWNLOAD_DIRECTORY),
+                    installedCode = BuildConfig.VERSION_CODE.toLong(),
+                ),
+                results = InstallResults(preferences, notifications),
+            )
+        }
+    }
+}

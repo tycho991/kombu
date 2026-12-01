@@ -36,6 +36,8 @@ import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
+import io.github.tycho991.kombu.update.AppUpdates
+import io.github.tycho991.kombu.update.AppUse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,7 +52,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** The app's shared objects, created once per process (design D11 of nextcloud-login, D10 of recipe-sync). */
-class AppContainer(context: Context) {
+class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** The HTTP client for every Nextcloud request; it sends Kombu's user agent and logs nothing. */
     val httpClient: OkHttpClient =
         OkHttpClient
@@ -138,6 +140,9 @@ class AppContainer(context: Context) {
             ),
             localData = accountData,
         )
+
+    /** The updater of release builds (spec app-updates); it follows the switch for automatic updates. */
+    val updates: AppUpdates = AppUpdates.create(context, httpClient, timers, use).also { it.start(scope, use) }
 
     init {
         // App start, login and a new login to the same account sync at once and then hourly; logout stops it.

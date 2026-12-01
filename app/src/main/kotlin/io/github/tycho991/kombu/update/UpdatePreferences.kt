@@ -1,0 +1,91 @@
+package io.github.tycho991.kombu.update
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.tycho991.kombu.releaseclient.ReleaseChannel
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.io.File
+
+/** A downloaded and verified update, waiting to be installed. */
+data class ReadyUpdate(val version: ReleaseVersion, val file: File)
+
+/** The updater's settings and state (design D4 of app-updates), in the DataStore `updates`. */
+class UpdatePreferences(private val store: DataStore<Preferences>) {
+    /** Whether Kombu looks for updates by itself; on by default (spec "Version and update controls"). */
+    val automatic: Flow<Boolean> = store.data.map { it[AUTOMATIC] ?: true }
+
+    /** The channel Kombu follows; Stable by default (spec "Update channel"). */
+    val channel: Flow<ReleaseChannel> = store.data.map { preferences ->
+        ReleaseChannel.entries.firstOrNull { it.name == preferences[CHANNEL] } ?: ReleaseChannel.STABLE
+    }
+
+    /** The update that is ready to install, if any. */
+    val ready: Flow<ReadyUpdate?> = store.data.map { preferences ->
+        val version = preferences[READY_VERSION]?.let(ReleaseVersion::parse)
+        val file = preferences[READY_FILE]
+        if (version != null && file != null) ReadyUpdate(version, File(file)) else null
+    }
+
+    /** The version Android refused to install, which automatic checks skip (design D5). */
+    val rejected: Flow<ReleaseVersion?> = store.data.map { it[REJECTED]?.let(ReleaseVersion::parse) }
+
+    /** Turns automatic updates on or off. */
+    suspend fun setAutomatic(on: Boolean) {
+        store.edit { it[AUTOMATIC] = on }
+    }
+
+    /** Follows [channel] from the next check on. */
+    suspend fun setChannel(channel: ReleaseChannel) {
+        store.edit { it[CHANNEL] = channel.name }
+    }
+
+    /** Remembers [update] as ready to install. */
+    suspend fun setReady(update: ReadyUpdate) {
+        store.edit {
+            it[READY_VERSION] = update.version.toString()
+            it[READY_FILE] = update.file.path
+        }
+    }
+
+    /** Forgets the ready update; the caller deletes its file. */
+    suspend fun clearReady() {
+        store.edit {
+            it.remove(READY_VERSION)
+            it.remove(READY_FILE)
+        }
+    }
+
+    /** Forgets the ready update and skips [version] on automatic checks from now on. */
+    suspend fun reject(version: ReleaseVersion) {
+        store.edit {
+            it.remove(READY_VERSION)
+            it.remove(READY_FILE)
+            it[REJECTED] = version.toString()
+        }
+    }
+
+    /**
+     * Stores [current] as the version that ran last and returns it when a different version ran before, so that
+     * Kombu says once that it was updated (spec "After an update"). Returns `null` on a first start.
+     */
+    suspend fun takeVersionChange(current: String): String? {
+        val before = store.data.first()[LAST_RUN]
+        if (before != current) store.edit { it[LAST_RUN] = current }
+        return current.takeIf { before != null && before != current }
+    }
+
+    private companion object {
+        val AUTOMATIC = booleanPreferencesKey("automatic")
+        val CHANNEL = stringPreferencesKey("channel")
+        val READY_VERSION = stringPreferencesKey("ready_version")
+        val READY_FILE = stringPreferencesKey("ready_file")
+        val REJECTED = stringPreferencesKey("rejected")
+        val LAST_RUN = stringPreferencesKey("last_run_version")
+    }
+}

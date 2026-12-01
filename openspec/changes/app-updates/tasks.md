@@ -83,12 +83,12 @@
 
 ## 4. Updater in the app: preferences, scheduling, worker
 
-- [ ] 4.1 Add `UpdatePreferences` (DataStore `updates`) with `automatic`, `channel`, `ready`, `rejected` and `lastRunVersion`, and wire it in `AppContainer` (design D4). Verify with a Robolectric test of the defaults and persistence.
-- [ ] 4.2 Add `UpdateScheduler`, with the unique periodic work, start work and manual work, and their constraints. Start it from app start only when `BuildConfig.UPDATER` and `automatic` hold, and cancel it when automatic updates are turned off. Verify with `work-testing`:
+- [x] 4.1 Add `UpdatePreferences` (DataStore `updates`) with `automatic`, `channel`, `ready`, `rejected` and `lastRunVersion`, and wire it in `AppContainer` (design D4). Verify with a Robolectric test of the defaults and persistence.
+- [x] 4.2 Add `UpdateScheduler`, with the unique periodic work, start work and manual work, and their constraints. Start it from app start only when `BuildConfig.UPDATER` and `automatic` hold, and cancel it when automatic updates are turned off. Verify with `work-testing`:
   - the constraints (unmetered and battery not low, or connected for the manual work);
   - `KEEP`;
   - nothing scheduled when `UPDATER` is false or `automatic` is off.
-- [ ] 4.3 Add `UpdateWorker` (design D4, steps 1–4), with a fake `ReleaseClient` behind an interface. Verify with Robolectric:
+- [x] 4.3 Add `UpdateWorker` (design D4, steps 1–4), with a fake `ReleaseClient` behind an interface. Verify with Robolectric:
   - newer, same and older versions, on both channels;
   - Dev back to Stable waiting while the installed dev version is newer;
   - a rejected version on an automatic run and on a manual run;
@@ -100,19 +100,19 @@
 
 ## 5. Installing
 
-- [ ] 5.1 Add `AppUse` (activity counter in `KombuApplication` plus `CookingTimers.timers`), and `installWhenIdle` with the delayed, cancellable install work (design D5). Verify with Robolectric and `work-testing`:
+- [x] 5.1 Add `AppUse` (activity counter in `KombuApplication` plus `CookingTimers.timers`), and `installWhenIdle` with the delayed, cancellable install work (design D5). Verify with Robolectric and `work-testing`:
   - the install is deferred while an activity is started, and while a running or paused timer exists;
   - it is enqueued 1 minute after the last activity stops, and cancelled when an activity starts again.
-- [ ] 5.2 Add `UpdateInstaller.install()` with `PackageInstaller`:
+- [x] 5.2 Add `UpdateInstaller.install()` with `PackageInstaller`:
   - the session parameters per API level;
   - the check of `canRequestPackageInstalls`;
   - the `release` manifest with `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
 
   Verify:
-  - with `ShadowPackageInstaller` at API 29, 31 and 34: session created, written and committed, with `requireUserAction` and `requestUpdateOwnership` where they apply;
+  - with `ShadowPackageInstaller`: session created, written and committed, with `requireUserAction` set to "not required". Robolectric runs offline only on API 36 and 37, so the paths for API 29 and 31 are checked on devices in 7.4 and 7.5. Update ownership is not requested (design D5);
   - the "not allowed" notification when installs are not permitted;
-  - the merged debug manifest has neither permission, and the merged release manifest has both (a lint or manifest test).
-- [ ] 5.3 Add `InstallResultReceiver` and the notification channel `updates` with English and German names, plus the notification texts in English and German. Verify with Robolectric for each status:
+  - the debug manifest has neither permission (Robolectric test), and the release APK has both (`aapt2 dump permissions`, since there are no release unit tests).
+- [x] 5.3 Add `InstallResultReceiver` and the notification channel `updates` with English and German names, plus the notification texts in English and German. Verify with Robolectric for each status:
   - pending user action: a notification whose content intent is the supplied `EXTRA_INTENT`, and `ready` kept;
   - success: `ready` cleared and the file deleted;
   - incompatible, conflict or invalid: the version rejected and the file deleted;

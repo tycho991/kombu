@@ -1,0 +1,121 @@
+package io.github.tycho991.kombu.update
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
+import android.provider.Settings
+import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/** How an attempt to install the ready update started. */
+enum class InstallStart {
+    /** Android has the APK; the result arrives at [InstallResultReceiver]. */
+    STARTED,
+
+    /** No update is ready. */
+    NOTHING_READY,
+
+    /** Kombu may not install apps; the user has to allow it first. */
+    NOT_ALLOWED,
+
+    /** Android could not take the APK, for example because the storage is full. */
+    FAILED,
+}
+
+/**
+ * Installs the ready update with Android's [PackageInstaller] (design D5 of app-updates). [installWhenIdle] waits
+ * while [inUse] holds, by asking [control] to try again later; [install] starts at once, for "Install now".
+ */
+class UpdateInstaller(
+    private val context: Context,
+    private val preferences: UpdatePreferences,
+    private val notifications: UpdateNotifications,
+    private val control: UpdateControl,
+    private val inUse: suspend () -> Boolean,
+) : IdleInstaller {
+    override suspend fun installWhenIdle() {
+        if (preferences.ready.first() == null) return
+        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install()
+    }
+
+    /** Starts installing the ready update now, without asking whether the app is in use. */
+    suspend fun install(): InstallStart {
+        val ready = preferences.ready.first() ?: return InstallStart.NOTHING_READY
+        return when {
+            !ready.file.isFile -> {
+                preferences.clearReady()
+                InstallStart.NOTHING_READY
+            }
+
+            !canInstall() -> {
+                notifications.notAllowed(ready.version, allowSetting())
+                InstallStart.NOT_ALLOWED
+            }
+
+            else -> withContext(Dispatchers.IO) { commit(ready) }
+        }
+    }
+
+    /** Whether Android lets Kombu install apps (spec "Permission to install"). */
+    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
+
+    /** The system setting where the user allows Kombu to install apps. */
+    fun allowSetting(): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
+
+    private fun commit(ready: ReadyUpdate): InstallStart {
+        val installer = context.packageManager.packageInstaller
+        val size = ready.file.length()
+        return try {
+            val id = installer.createSession(sessionParams(context.packageName, size))
+            installer.openSession(id).use { session ->
+                session.openWrite(APK_NAME, 0, size).use { output ->
+                    ready.file.inputStream().use { it.copyTo(output) }
+                    session.fsync(output)
+                }
+                session.commit(resultSender())
+            }
+            InstallStart.STARTED
+        } catch (ignored: IOException) {
+            // The session could not be written; the ready update stays and the next check tries again.
+            InstallStart.FAILED
+        }
+    }
+
+    private fun resultSender() = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, InstallResultReceiver::class.java).setPackage(context.packageName),
+        // Mutable: the package installer adds the status and, if needed, the confirmation to this intent.
+        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    ).intentSender
+
+    /** The session's name for the APK, the delay while the app is in use, and the session parameters. */
+    companion object {
+        private const val APK_NAME = "kombu.apk"
+
+        /** Minutes to wait before trying again while the app is in use. */
+        const val IN_USE_RETRY_MINUTES = 15L
+
+        /** Minutes to wait after the user left the app, so that a short switch to another app does not install. */
+        const val AFTER_LEAVING_MINUTES = 1L
+
+        /**
+         * The parameters of an update of [packageName] with [size] bytes, with no user action where Android allows
+         * it (API 31+): once Kombu is the installer of record, after its first confirmed self-update.
+         */
+        fun sessionParams(packageName: String, size: Long): PackageInstaller.SessionParams =
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(packageName)
+                setSize(size)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
+            }
+    }
+}
