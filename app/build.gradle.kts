@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":ingredient-parser"))
     // Cooking mode finds timers in step text (spec cooking-mode, "Timers from step text").
     implementation(project(":duration-parser"))
+    // The shopping list sorts and suggests items with the starter catalog (spec shopping-catalog).
+    implementation(project(":shopping-catalog"))
     // Shared recipe text becomes a draft in the editor (spec recipe-import).
     implementation(project(":recipe-import"))
     implementation(libs.androidx.activity.compose)

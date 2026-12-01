@@ -14,13 +14,18 @@ import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
+import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
+import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
+import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import io.github.tycho991.kombu.sync.SyncControl
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -44,6 +49,10 @@ data class ShoppingUiState(
     val groups: List<ItemGroup> = emptyList(),
     /** Items ticked off in the last 24 hours, the latest first. */
     val done: List<ShoppingItem> = emptyList(),
+    /** Every done item of the list, the latest ticked off first: the household's history (spec "Recently bought"). */
+    val bought: List<ShoppingItem> = emptyList(),
+    /** The suggestions for the input field while it is focused (design D8 of shopping-suggestions). */
+    val suggestions: List<String> = emptyList(),
     /** The categories used in the list, for the details. */
     val categories: List<String> = emptyList(),
     /** The open list's counts. */
@@ -66,7 +75,8 @@ data class ShoppingUiState(
 
 /**
  * The shopping list (design D2, D3 and D7 of shopping-list): groups the open items by category, keeps the items
- * ticked off in the last 24 hours, and stores every edit at once, also without network.
+ * ticked off in the last 24 hours, and stores every edit at once, also without network. It suggests items while the
+ * user types, reopens items bought before, and gives new items a category (design D4–D8 of shopping-suggestions).
  *
  * @param clock the current time in epoch milliseconds.
  */
@@ -77,12 +87,23 @@ class ShoppingListViewModel(
     private val preferences: ShoppingPreferences,
     private val sync: SyncControl,
     status: Flow<TaskSyncStatus>,
+    private val catalogs: ShoppingCatalogs,
     locale: Locale,
     private val clock: () -> Long,
 ) : ViewModel() {
     private val collator: Collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
     private val grouping = ItemGrouping(collator)
     private val screen = MutableStateFlow(Screen())
+    private val language = CatalogLanguage.of(locale)
+    private val catalog = MutableStateFlow<ShoppingCatalog?>(null)
+    private val order = MutableStateFlow<GroupOrder?>(null)
+
+    init {
+        viewModelScope.launch {
+            catalog.value = catalogs.catalog(language)
+            order.value = catalogs.order()
+        }
+    }
 
     private val open: Flow<LocalTaskList?> = combine(taskLists.lists(), preferences.lastListId) { lists, last ->
         lists.firstOrNull { it.localId == last } ?: lists.firstOrNull()
@@ -93,22 +114,24 @@ class ShoppingListViewModel(
 
     /** The state of the screen. */
     val state: StateFlow<ShoppingUiState> =
-        combine(combine(taskLists.lists(), open, items, ::Triple), status, sync.running, screen) {
-                (lists, list, rows),
-                synced,
-                running,
-                current,
-            ->
+        combine(
+            combine(taskLists.lists(), open, items, ::Triple),
+            status,
+            sync.running,
+            screen,
+            combine(catalog, order, ::Pair),
+        ) { (lists, list, rows), synced, running, current, (catalog, order) ->
             val visible = rows.filter { it.localId != current.deleting?.localId }
             val now = clock()
+            val (bought, openItems) = visible.partition { it.completed }
+            val history = bought.sortedWith(compareBy(nullsLast(reverseOrder())) { it.completedAt })
             ShoppingUiState(
                 loading = false,
                 lists = lists,
                 list = list,
-                groups = grouping.groups(visible.filter { !it.completed }),
-                done = visible
-                    .filter { it.completed && it.completedAt?.let { at -> now - at <= DONE_WINDOW_MILLIS } == true }
-                    .sortedByDescending { it.completedAt },
+                groups = grouping.groups(openItems, order),
+                done = history.filter { it.completedAt?.let { at -> now - at <= DONE_WINDOW_MILLIS } == true },
+                bought = history,
                 categories = visible.flatMap { it.categories }.distinctBy { collator.getCollationKey(it) }
                     .sortedWith(collator),
                 counts = synced.lists.firstOrNull { it.list.localId == list?.localId },
@@ -119,7 +142,11 @@ class ShoppingListViewModel(
                 addition = current.addition,
                 deleting = current.deleting,
                 confirmStop = current.confirmStop,
-            )
+            ).let { shown ->
+                val typed = ShoppingQuantity.fromInput(current.input).second
+                val offered = current.focused && shown.editable
+                shown.copy(suggestions = if (offered) suggestions(typed, history, openItems, catalog) else emptyList())
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingUiState())
 
     /** Opens the list [listId] and remembers it. */
@@ -129,24 +156,44 @@ class ShoppingListViewModel(
 
     /**
      * Adds an item from [text] to the open list, with a quantity typed in front of the name (design D6 of
-     * shopping-quantities); returns `false` when nothing was added, because the name is empty or already open in
-     * the list, which the screen then points out, offering to add the quantity where it adds up.
+     * shopping-quantities), or the [suggestion] the user chose with that quantity (design D8 of shopping-suggestions).
+     * A name among the done items opens the one ticked off last again (design D5); a new item gets its category from
+     * the household's lists or the catalog (design D6). Returns `false` when nothing was added, because the name is
+     * empty or already open in the list, which the screen then points out, offering to add the quantity where it
+     * adds up.
      */
-    fun add(text: String): Boolean {
-        val (typed, name) = ShoppingQuantity.fromInput(text)
+    fun add(text: String, suggestion: String? = null): Boolean {
+        val (typed, typedName) = ShoppingQuantity.fromInput(text)
+        val name = suggestion ?: typedName
         val current = state.value
         val list = current.list
         val existing = current.groups.flatMap { it.items }.firstOrNull { collator.equals(it.summary, name) }
         screen.value = screen.value.copy(duplicate = existing, addition = existing?.let { addition(it, typed) })
         val possible = name.isNotEmpty() && current.editable && existing == null
         if (!possible || list == null) return false
-        edit { tasks.create(list.localId, name, quantity = typed?.toStored()) }
+        val earlier = current.bought.firstOrNull { collator.equals(it.summary, name) }
+        val quantity = typed?.toStored()
+        viewModelScope.edit(sync) {
+            val category = earlier?.category
+                ?: newItemCategory(name, list.localId, tasks.items(null).first(), catalogs.catalog(language), collator)
+            if (earlier != null) {
+                tasks.change(earlier.localId, TaskEdit.Reuse(quantity, category.takeIf { earlier.category == null }))
+            } else {
+                tasks.create(list.localId, name, listOfNotNull(category), quantity)
+            }
+        }
         return true
+    }
+
+    /** Tells the input field's [text] and whether it is [focused], for the suggestions (design D8). */
+    fun input(text: String, focused: Boolean) {
+        screen.value = screen.value.copy(input = text, focused = focused)
     }
 
     /** Ticks [item] off, or opens it again when it is done. */
     fun toggle(item: ShoppingItem) {
-        edit { tasks.change(item.localId, if (item.completed) TaskEdit.Reopen else TaskEdit.Complete) }
+        val edit = if (item.completed) TaskEdit.Reopen else TaskEdit.Complete
+        viewModelScope.edit(sync) { tasks.change(item.localId, edit) }
     }
 
     /** Stores the details of [item]: its new [name], its only [category] or none, and its stored [quantity] or none. */
@@ -157,7 +204,7 @@ class ShoppingListViewModel(
         val recategorised = newCategory != item.category || (item.categories.size > 1 && newCategory != null)
         val requantified = quantity != item.quantity
         if (!renamed && !recategorised && !requantified) return
-        edit {
+        viewModelScope.edit(sync) {
             if (renamed) tasks.change(item.localId, TaskEdit.Rename(newName))
             if (recategorised) tasks.change(item.localId, TaskEdit.SetCategories(listOfNotNull(newCategory)))
             if (requantified) tasks.change(item.localId, TaskEdit.SetQuantity(quantity))
@@ -174,7 +221,7 @@ class ShoppingListViewModel(
     fun endDeletion(undone: Boolean) {
         val item = screen.value.deleting ?: return
         screen.value = screen.value.copy(deleting = null)
-        if (!undone) edit { tasks.delete(item.localId) }
+        if (!undone) viewModelScope.edit(sync) { tasks.delete(item.localId) }
     }
 
     /** Ends pointing out the item already on the list; [added] gives it the sum of the offered addition. */
@@ -183,7 +230,7 @@ class ShoppingListViewModel(
         val addition = screen.value.addition
         screen.value = screen.value.copy(duplicate = null, addition = null)
         if (added && item != null && addition != null) {
-            edit { tasks.change(item.localId, TaskEdit.SetQuantity(addition.sum.toStored())) }
+            viewModelScope.edit(sync) { tasks.change(item.localId, TaskEdit.SetQuantity(addition.sum.toStored())) }
         }
     }
 
@@ -208,14 +255,9 @@ class ShoppingListViewModel(
         if (confirmed) viewModelScope.launch { taskLists.stopUsing(list.localId, confirmed = true) }
     }
 
-    private fun edit(block: suspend () -> Unit) {
-        viewModelScope.launch {
-            block()
-            sync.afterLocalChange()
-        }
-    }
-
     private data class Screen(
+        val input: String = "",
+        val focused: Boolean = false,
         val duplicate: ShoppingItem? = null,
         val addition: Addition? = null,
         val deleting: ShoppingItem? = null,
@@ -239,4 +281,12 @@ private fun addition(existing: ShoppingItem, typed: ShoppingQuantity?): Addition
         ?: ShoppingQuantity.ONE.takeIf { existing.quantity == null }
     val adding = typed ?: ShoppingQuantity.ONE
     return have?.plus(adding)?.let { Addition(adding, it) }
+}
+
+/** Stores an edit with [block] and lets [sync] know about the local change, so that it is uploaded soon. */
+private fun CoroutineScope.edit(sync: SyncControl, block: suspend () -> Unit) {
+    launch {
+        block()
+        sync.afterLocalChange()
+    }
 }

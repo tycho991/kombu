@@ -1,0 +1,96 @@
+package io.github.tycho991.kombu.ui.shopping
+
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Tasks 3.1 to 3.4 of shopping-suggestions in German, with the spec's scenarios. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "de-w411dp-h1400dp")
+class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
+    override val suggestionsLabel: String = "Vorschläge"
+
+    private fun type(text: String) {
+        composeRule.onNode(hasSetTextAction()).performTextInput(text)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun groupsAndStoreOrder() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            item(list, "Milch", "Kühlregal")
+            item(list, "Joghurt", "Kühlregal")
+            item(list, "Brot", "Bäcker")
+            item(list, "Batterien")
+            item(list, "Erbsen", "Tiefkühl")
+            item(list, "Äpfel", "Obst & Gemüse")
+        }
+        waitFor("Batterien")
+
+        val order = listOf(
+            "Obst & Gemüse",
+            "Kühlregal",
+            "Joghurt",
+            "Milch",
+            "Tiefkühl",
+            "Bäcker",
+            "Brot",
+            "Ohne Kategorie",
+        ).map(::top)
+        assertEquals(order.sorted(), order)
+    }
+
+    @Test
+    fun historyFirstThenTheCatalogAndAWordOfTheName() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            bought(list, "Mehl", app.now - 7 * DAY)
+            bought(list, "Milch", app.now - DAY)
+            bought(list, "Griechischer Joghurt", app.now - DAY)
+        }
+        waitFor("Eintrag hinzufügen")
+
+        type("m")
+        composeRule.waitUntil(5_000) { chips().take(2) == listOf("Milch", "Mehl") }
+        assertEquals("Magerquark", chips()[2])
+
+        composeRule.onNode(hasSetTextAction()).performTextClearance()
+        type("jo")
+        composeRule.waitUntil(5_000) { chips().firstOrNull() == "Griechischer Joghurt" }
+    }
+
+    @Test
+    fun aCatalogItemGetsItsGroupAndAQuantityTypedWithASuggestion() {
+        lateinit var list: LocalTaskList
+        start { list = chosen("einkauf", "Einkauf") }
+        waitFor("Eintrag hinzufügen")
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("Äpfel")
+        composeRule.onNode(hasSetTextAction()).performImeAction()
+        waitFor("Obst & Gemüse")
+
+        type("2 mi")
+        composeRule.waitUntil(5_000) { "Milch" in chips() }
+        composeRule.onNodeWithText("Milch").performClick()
+
+        waitFor("Kühlregal")
+        val milch = items(list).single { it.summary == "Milch" }
+        assertEquals("2", milch.quantity)
+        assertEquals(listOf("Kühlregal"), milch.categories)
+        assertEquals(listOf("Obst & Gemüse"), items(list).single { it.summary == "Äpfel" }.categories)
+    }
+
+    private companion object {
+        const val DAY = 24 * 60 * 60 * 1_000L
+    }
+}

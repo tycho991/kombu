@@ -48,6 +48,7 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
                     preferences = dependencies.shopping,
                     sync = dependencies.sync,
                     status = dependencies.taskStatus,
+                    catalogs = dependencies.catalogs,
                     locale = locale,
                     clock = dependencies.clock,
                 )

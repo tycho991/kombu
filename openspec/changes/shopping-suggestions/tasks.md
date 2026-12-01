@@ -24,10 +24,10 @@
 
 ## 3. Shopping list (`app`)
 
-- [ ] 3.1 Sort the groups in catalog order (design D7). Verify "Groups", "Store order" and "Item added elsewhere" in English and German.
-- [ ] 3.2 Load the catalog in the app container for the app language, and give new and reopened items their category (design D6). Verify "From the catalog", "Learned by the household", "Unknown item" and "Existing items stay".
-- [ ] 3.3 Reopen a done item when its name is added again (design D5). Verify "Milk again", "Reopened with a quantity", that the latest of two done items is reopened, and that "Already on the list" still points out an open item. Every edit calls `afterLocalChange()`.
-- [ ] 3.4 Show the suggestion row above the input field and add a chosen suggestion (design D8), with any new text, such as the content description of the row, as string resources in English and German. Verify:
+- [x] 3.1 Sort the groups in catalog order (design D7). Verify "Groups", "Store order" and "Item added elsewhere" in English and German.
+- [x] 3.2 Load the catalog in the app container for the app language, and give new and reopened items their category (design D6). Verify "From the catalog", "Learned by the household", "Unknown item" and "Existing items stay".
+- [x] 3.3 Reopen a done item when its name is added again (design D5). Verify "Milk again", "Reopened with a quantity", that the latest of two done items is reopened, and that "Already on the list" still points out an open item. Every edit calls `afterLocalChange()`.
+- [x] 3.4 Show the suggestion row above the input field and add a chosen suggestion (design D8), with any new text, such as the content description of the row, as string resources in English and German. Verify:
   - "History first", "Open items are not suggested", "A word of the name";
   - "With a quantity", "Before typing";
   - that the row disappears when the field loses focus;

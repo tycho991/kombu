@@ -133,7 +133,7 @@ This is one local change and one upload. It goes through the existing refusals (
 
 The category is computed in the view model:
 
-1. An item of the same name with a category in the open list. Done items count too; the latest changed wins.
+1. An item of the same name with a category in the open list. Done items count too: an open one wins, then the one ticked off last, then the one created last.
 2. Else the same in the other chosen lists.
 3. Else the catalog: `catalog.groupOf(name)?.let(catalog::groupName)`.
 4. Else none.

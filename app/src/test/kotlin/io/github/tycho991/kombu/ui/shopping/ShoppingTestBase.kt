@@ -1,6 +1,9 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -69,6 +72,29 @@ abstract class ShoppingTestBase {
         )
         checkNotNull(app.taskStore.insert(task.change()))
     }
+
+    /** A synced item [summary] in [list] that was ticked off at [at], with its own [uid]. */
+    protected fun bought(
+        list: LocalTaskList,
+        summary: String,
+        at: Long,
+        category: String? = null,
+        quantity: String? = null,
+        uid: String = summary.lowercase().replace(' ', '-'),
+    ): LocalTask = item(list, summary, category, quantity) {
+        val todo = checkNotNull(VTodo.parse(checkNotNull(base))).apply { complete(Instant.ofEpochMilli(at)) }
+        copy(href = "${list.href}$uid.ics", base = todo.toIcs())
+    }
+
+    /** The texts of the suggestion chips on the screen, from left to right. */
+    protected fun chips(): List<String> = composeRule
+        .onAllNodes(hasClickAction() and hasAnyAncestor(hasContentDescription(suggestionsLabel)))
+        .fetchSemanticsNodes()
+        .sortedBy { it.positionInRoot.x }
+        .map { node -> node.config[SemanticsProperties.Text].joinToString() }
+
+    /** The content description of the suggestion row in the test's language. */
+    protected open val suggestionsLabel: String = "Suggestions"
 
     protected fun ics(uid: String, summary: String, done: Boolean = false, quantity: String? = null): String =
         VTodo.new(uid, summary, Clock.fixed(Instant.ofEpochMilli(app.now), ZoneOffset.UTC))

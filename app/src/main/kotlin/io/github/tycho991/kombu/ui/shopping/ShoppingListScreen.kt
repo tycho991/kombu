@@ -5,12 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -18,14 +14,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,8 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
@@ -61,6 +52,7 @@ fun ShoppingListRoute(
         actions = ShoppingActions(
             onSelect = viewModel::select,
             onAdd = viewModel::add,
+            onInput = viewModel::input,
             onToggle = viewModel::toggle,
             onSave = viewModel::save,
             onDelete = viewModel::delete,
@@ -79,7 +71,10 @@ fun ShoppingListRoute(
 /** What the user can do on the shopping list. */
 data class ShoppingActions(
     val onSelect: (Long) -> Unit = {},
-    val onAdd: (String) -> Boolean = { true },
+    /** Adds the typed text, or the chosen suggestion with the typed quantity; `false` when nothing was added. */
+    val onAdd: (String, String?) -> Boolean = { _, _ -> true },
+    /** Tells the input field's text and whether it is focused, for the suggestions. */
+    val onInput: (String, Boolean) -> Unit = { _, _ -> },
     val onToggle: (ShoppingItem) -> Unit = {},
     val onSave: (ShoppingItem, String, String?, String?) -> Unit = { _, _, _, _ -> },
     val onDelete: (ShoppingItem) -> Unit = {},
@@ -106,7 +101,7 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     Scaffold(
         modifier = modifier,
         topBar = { ShoppingTopBar(state, actions) },
-        bottomBar = { if (state.editable) AddItemBar(onAdd = actions.onAdd) },
+        bottomBar = { if (state.editable) AddItemBar(state.suggestions, actions.onAdd, actions.onInput) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -195,32 +190,6 @@ private fun ShoppingTopBar(state: ShoppingUiState, actions: ShoppingActions) {
             }
         },
     )
-}
-
-/** The input field that adds items; it stays ready for the next one (spec "Adding items"). */
-@Composable
-private fun AddItemBar(onAdd: (String) -> Boolean) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val submit = { if (onAdd(text) || text.isBlank()) text = "" }
-    Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.shopping_add_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = submit, enabled = text.isNotBlank()) {
-                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.shopping_add))
-            }
-        }
-    }
 }
 
 /** Offers to undo a deletion for a few seconds (design D3). */

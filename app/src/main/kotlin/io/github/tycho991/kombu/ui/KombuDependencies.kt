@@ -10,6 +10,7 @@ import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
+import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import kotlinx.coroutines.flow.Flow
 
 /** What the UI needs from the rest of the app; tests pass fakes and an in-memory database. */
@@ -26,6 +27,8 @@ class KombuDependencies(
     val taskLists: TaskListRepository,
     /** The area and the list used last. */
     val shopping: ShoppingPreferences,
+    /** The starter catalogs, loaded once (design D8 of shopping-suggestions). */
+    val catalogs: ShoppingCatalogs = ShoppingCatalogs(),
     /** The stored sync status; tests may replace it to show a state directly. */
     val status: Flow<SyncStatus> = recipes.status(),
     /** The stored task sync status; tests may replace it. */

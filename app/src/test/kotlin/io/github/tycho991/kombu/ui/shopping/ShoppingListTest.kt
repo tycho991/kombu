@@ -63,7 +63,7 @@ class ShoppingListTest : ShoppingTestBase() {
     }
 
     @Test
-    fun itemsAreGroupedByCategoryAlphabeticallyWithTheRestLast() {
+    fun itemsAreGroupedByCategoryCatalogGroupsFirstWithTheRestLast() {
         start {
             val list = chosen("einkauf", "Einkauf")
             item(list, "Milch", "Kühlregal")
@@ -74,11 +74,11 @@ class ShoppingListTest : ShoppingTestBase() {
         waitFor("Batterien")
 
         val order = listOf(
-            "Bäcker",
-            "Brot",
             "Kühlregal",
             "joghurt",
             "Milch",
+            "Bäcker",
+            "Brot",
             "Without category",
             "Batterien",
         ).map(::top)

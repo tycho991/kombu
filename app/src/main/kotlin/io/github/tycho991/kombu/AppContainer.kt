@@ -35,6 +35,7 @@ import io.github.tycho991.kombu.sync.tasks.TaskSyncEngine
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
+import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -76,6 +77,9 @@ class AppContainer(context: Context) {
                 produceFile = { context.preferencesDataStoreFile(SHOPPING_DATASTORE_NAME) },
             ),
         )
+
+    /** The starter catalogs of the shopping list, loaded once (design D8 of shopping-suggestions). */
+    val catalogs: ShoppingCatalogs = ShoppingCatalogs()
 
     /** The recipe list's sort order (design D7 of recipe-browse-edit). */
     val browse: BrowsePreferences =
