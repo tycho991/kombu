@@ -16,7 +16,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -97,7 +96,7 @@ class UpdateMessageTest {
 
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
-        eventually { runBlocking { preferences.ready.first() } == null }
-        assertEquals(false, apk.exists())
+        // The entry is forgotten first, then the file is deleted.
+        eventually { runBlocking { preferences.ready.first() } == null && !apk.exists() }
     }
 }

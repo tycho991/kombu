@@ -46,15 +46,22 @@ class UpdateInstaller(
     private val lock: Mutex = Mutex(),
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
+    private val sessions = OwnSessions(context.packageManager.packageInstaller)
+
     override suspend fun installWhenIdle() {
         if (preferences.ready.first() == null) return
-        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install()
+        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install(byUser = false)
     }
 
-    /** Starts installing the ready update now, without asking whether the app is in use. */
-    suspend fun install(): InstallStart = withContext(Dispatchers.IO) { lock.withLock { installLocked() } }
+    /**
+     * Starts installing the ready update now, without asking whether the app is in use. [byUser] for "Install now":
+     * the user is on Kombu's screen, so no confirmation of an earlier session is open, and that session is replaced.
+     * Otherwise an earlier session that still waits for its confirmation is left to it.
+     */
+    suspend fun install(byUser: Boolean = true): InstallStart =
+        withContext(Dispatchers.IO) { lock.withLock { installLocked(byUser) } }
 
-    private suspend fun installLocked(): InstallStart {
+    private suspend fun installLocked(byUser: Boolean): InstallStart {
         val ready = installable()
         return when {
             ready == null -> InstallStart.NOTHING_READY
@@ -64,12 +71,20 @@ class UpdateInstaller(
                 InstallStart.NOT_ALLOWED
             }
 
+            // Its confirmation may be open right now; one waiting session is enough.
+            !byUser && waiting() -> InstallStart.STARTED
+
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session; it
-            // only writes a local file. An earlier session stays, because its confirmation may be open right now;
-            // only the latest session's results count.
-            else -> commit(ready)
+            // only writes a local file.
+            else -> {
+                sessions.abandonAll()
+                commit(ready)
+            }
         }
     }
+
+    /** Whether Kombu's latest session still waits, for example for the user's confirmation. */
+    private suspend fun waiting(): Boolean = sessions.active(preferences.session.first())
 
     /**
      * Under the lock: the ready update, unless it is gone, already installed, or a dev version while Stable is
@@ -96,8 +111,7 @@ class UpdateInstaller(
      */
     fun withdraw() {
         notifications.cancel()
-        val installer = context.packageManager.packageInstaller
-        installer.mySessions.forEach { abandon(installer, it.sessionId) }
+        sessions.abandonAll()
     }
 
     /** Whether Android lets Kombu install apps (spec "Permission to install"). */
@@ -113,8 +127,6 @@ class UpdateInstaller(
         var id: Int? = null
         return try {
             id = installer.createSession(sessionParams(context.packageName, size))
-            // Results of other sessions are ignored (InstallResults).
-            preferences.setSession(id)
             installer.openSession(id).use { session ->
                 session.openWrite(APK_NAME, 0, size).use { output ->
                     ready.file.inputStream().use { it.copyTo(output) }
@@ -122,31 +134,26 @@ class UpdateInstaller(
                 }
                 session.commit(resultSender(ready.version))
             }
+            // Only now: results of other sessions are ignored (InstallResults), and the result of this one is handled
+            // under the lock this install holds, so it cannot arrive first.
+            preferences.setSession(id)
             InstallStart.STARTED
         } catch (ignored: IOException) {
             // The session could not be written, for example on a full storage; the next attempt tries again.
-            abandon(installer, id)
+            failed(id)
         } catch (ignored: SecurityException) {
             // A policy forbids installing; the ready update stays.
-            abandon(installer, id)
+            failed(id)
         } catch (ignored: IllegalStateException) {
-            abandon(installer, id)
+            failed(id)
         } catch (ignored: IllegalArgumentException) {
-            abandon(installer, id)
+            failed(id)
         }
     }
 
-    /** Drops the session [id], if one was created, so that a failed attempt leaves nothing behind. */
-    private fun abandon(installer: PackageInstaller, id: Int?): InstallStart {
-        id?.let { session ->
-            try {
-                installer.abandonSession(session)
-            } catch (ignored: SecurityException) {
-                // The session is already gone.
-            } catch (ignored: IllegalStateException) {
-                // The session is committed and can no longer be abandoned.
-            }
-        }
+    /** Drops the session [id] of a failed attempt, if one was created, so that it leaves nothing behind. */
+    private fun failed(id: Int?): InstallStart {
+        id?.let(sessions::abandon)
         return InstallStart.FAILED
     }
 
@@ -183,5 +190,27 @@ class UpdateInstaller(
                     setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
             }
+    }
+}
+
+/** Kombu's own sessions in Android's package installer. */
+private class OwnSessions(private val installer: PackageInstaller) {
+    /** Whether the session [id] still exists, for example because it waits for the user's confirmation. */
+    fun active(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id }
+
+    /** Abandons all of Kombu's sessions. */
+    fun abandonAll() {
+        installer.mySessions.forEach { abandon(it.sessionId) }
+    }
+
+    /** Abandons the session [id]; a session that is gone or already committed is left as it is. */
+    fun abandon(id: Int) {
+        try {
+            installer.abandonSession(id)
+        } catch (ignored: SecurityException) {
+            // The session is already gone.
+        } catch (ignored: IllegalStateException) {
+            // The session is committed and can no longer be abandoned.
+        }
     }
 }

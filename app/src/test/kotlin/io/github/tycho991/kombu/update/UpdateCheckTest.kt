@@ -66,7 +66,7 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun `choosing Stable during a dev download drops the download`() = runBlocking {
+    fun `choosing Stable during a dev download drops it and looks again on Stable`() = runBlocking {
         preferences.setChannel(ReleaseChannel.DEV)
         releases.latest[ReleaseChannel.DEV] = available("0.3.0-dev.1")
         val switching = object : Releases by releases {
@@ -84,6 +84,25 @@ class UpdateCheckTest {
         assertEquals(CheckOutcome.Ready(ReleaseVersion(0, 2, 1)), outcome)
         assertEquals(ReleaseVersion(0, 2, 1), preferences.ready.first()!!.version)
         assertEquals(listOf("kombu-0.2.1.apk"), downloads.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `an automatic look again on Stable still skips the rejected version`() = runBlocking {
+        preferences.setChannel(ReleaseChannel.DEV)
+        preferences.reject(ReleaseVersion(0, 2, 1))
+        releases.latest[ReleaseChannel.DEV] = available("0.3.0-dev.1")
+        releases.latest[ReleaseChannel.STABLE] = available("0.2.1")
+        val switching = object : Releases by releases {
+            override suspend fun download(apk: ReleaseApk, target: File): DownloadResult {
+                preferences.setChannel(ReleaseChannel.STABLE)
+                return releases.download(apk, target)
+            }
+        }
+
+        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code).run(manual = false)
+
+        assertEquals(CheckOutcome.UpToDate, outcome)
+        assertNull(preferences.ready.first())
     }
 
     @Test

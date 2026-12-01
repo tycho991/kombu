@@ -259,16 +259,28 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `a new install keeps the earlier session, and only the latest session's results count`() = runBlocking {
+    fun `in the background, a session that waits for its confirmation is left to it`() = runBlocking {
         ready()
-        installer.install()
+        installer.installWhenIdle()
         val first = sessions.single().sessionId
 
-        installer.install()
+        installer.installWhenIdle()
 
-        // The earlier session stays: its confirmation may be open right now.
-        val latest = preferences.session.first()!!
-        assertEquals(setOf(first, latest), sessions.map { it.sessionId }.toSet())
+        assertEquals(listOf(first), sessions.map { it.sessionId })
+        assertEquals(first, preferences.session.first())
+    }
+
+    @Test
+    fun `install now replaces the waiting session, and only the latest session's results count`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        val first = sessions.single().sessionId
+
+        assertEquals(InstallStart.STARTED, installer.install())
+
+        val latest = sessions.single().sessionId
+        assertTrue(latest != first)
+        assertEquals(latest, preferences.session.first())
         results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version, latest)
         results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
         assertEquals(1, shown.size)
