@@ -32,8 +32,8 @@
 
 ## 3. Shared adding (`app`)
 
-- [ ] 3.1 Extract `ItemAdder` with `add` from `ShoppingListViewModel.add` (design D3), and use it there, leaving the pointing-out of open duplicates in the view model. Verify that every existing shopping list, quantity and suggestion test passes unchanged.
-- [ ] 3.2 Add `ItemAdder.addAll` (design D3). Verify with Robolectric and Room:
+- [x] 3.1 Extract `ItemAdder` with `add` from `ShoppingListViewModel.add` (design D3), and use it there, leaving the pointing-out of open duplicates in the view model. Verify that every existing shopping list, quantity and suggestion test passes unchanged.
+- [x] 3.2 Add `ItemAdder.addAll` (design D3). Verify with Robolectric and Room:
   - an open item gets the sum when both quantities add up, and stays unchanged without a quantity or with one that does not add up;
   - a done item is reopened with the row's quantity, the latest of two;
   - a new item gets its category from the household or the catalog;

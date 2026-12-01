@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -97,6 +96,7 @@ class ShoppingListViewModel(
     private val language = CatalogLanguage.of(locale)
     private val catalog = MutableStateFlow<ShoppingCatalog?>(null)
     private val order = MutableStateFlow<GroupOrder?>(null)
+    private val adder = ItemAdder(tasks, catalogs, language, collator)
 
     init {
         viewModelScope.launch {
@@ -171,17 +171,7 @@ class ShoppingListViewModel(
         screen.value = screen.value.copy(duplicate = existing, addition = existing?.let { addition(it, typed) })
         val possible = name.isNotEmpty() && current.editable && existing == null
         if (!possible || list == null) return false
-        val earlier = current.bought.firstOrNull { collator.equals(it.summary, name) }
-        val quantity = typed?.toStored()
-        viewModelScope.edit(sync) {
-            val category = earlier?.category
-                ?: newItemCategory(name, list.localId, tasks.items(null).first(), catalogs.catalog(language), collator)
-            if (earlier != null) {
-                tasks.change(earlier.localId, TaskEdit.Reuse(quantity, category.takeIf { earlier.category == null }))
-            } else {
-                tasks.create(list.localId, name, listOfNotNull(category), quantity)
-            }
-        }
+        viewModelScope.edit(sync) { adder.add(list.localId, name, typed, current.bought) }
         return true
     }
 
