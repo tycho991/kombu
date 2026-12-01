@@ -122,18 +122,18 @@
 
 ## 6. After an update and the account screen
 
-- [ ] 6.1 Show the message after an update from `MainViewModel`, comparing with `lastRunVersion` and cleaning up stale ready files (design D6), with the string in English and German. Verify with a Robolectric UI test:
+- [x] 6.1 Show the message after an update from `MainViewModel`, comparing with `lastRunVersion` and cleaning up stale ready files (design D6), with the string in English and German. Verify with a Robolectric UI test:
   - shown once after a version change;
   - not on a first install;
   - not on the next start.
-- [ ] 6.2 Add the section "App" to the account screen: the version, the channel with its waiting hint, the switch, "Check for updates" with its outcomes, a ready update with "Install now", and the "not allowed" hint with "Allow". In debug builds it shows only the version. All strings are in English and German. Verify with Robolectric UI tests in English and German:
+- [x] 6.2 Add the section "App" to the account screen: the version, the channel with its waiting hint, the switch, "Check for updates" with its outcomes, a ready update with "Install now", and the "not allowed" hint with "Allow". In debug builds it shows only the version. All strings are in English and German. Verify with Robolectric UI tests in English and German:
   - choosing Dev or Stable is stored and used at the next check, and the waiting hint appears;
   - the switch cancels and schedules the work;
   - each outcome text;
   - "Install now" calls the installer without the in-use check;
   - "Allow" opens the settings intent;
   - a debug build shows the version only.
-- [ ] 6.3 Update the README: automatic updates, the two channels, what Kombu sends to GitHub (an unauthenticated request for the latest release, and the APK download), the switch, and the first install from the release page. Verify that `./gradlew build` is green and CI is green.
+- [x] 6.3 Update the README: automatic updates, the two channels, what Kombu sends to GitHub (an unauthenticated request for the latest release, and the APK download), the switch, and the first install from the release page. Verify that `./gradlew build` is green and CI is green.
 
 ## 7. First distribution (with the user)
 

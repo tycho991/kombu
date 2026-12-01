@@ -11,6 +11,7 @@ import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
+import io.github.tycho991.kombu.update.AppUpdates
 import kotlinx.coroutines.flow.Flow
 
 /** What the UI needs from the rest of the app; tests pass fakes and an in-memory database. */
@@ -35,4 +36,6 @@ class KombuDependencies(
     val taskStatus: Flow<TaskSyncStatus> = taskLists.status(),
     /** The current time in epoch milliseconds, for the shopping list's "Done" window. */
     val clock: () -> Long = System::currentTimeMillis,
+    /** The updater (spec app-updates); `null` in tests that do not need it. */
+    val updates: AppUpdates? = null,
 )

@@ -35,6 +35,7 @@ class AppUseTest {
         return AppUpdates(
             enabled = enabled,
             versionName = "0.2.0",
+            installedCode = 1,
             preferences = preferences,
             control = control,
             installer = UpdateInstaller(context, preferences, notifications, control) { use.screenShown },

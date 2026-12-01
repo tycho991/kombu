@@ -65,3 +65,27 @@ class FakeUpdateControl : UpdateControl {
         calls += "cancelPendingInstall"
     }
 }
+
+/** An [AppUpdates] with [control] and [releases], storing its state in [preferences]. */
+fun appUpdates(
+    context: android.content.Context,
+    preferences: UpdatePreferences,
+    control: UpdateControl = FakeUpdateControl(),
+    versionName: String = "0.2.0",
+    enabled: Boolean = true,
+    releases: Releases = FakeReleases(),
+    directory: File = File(context.cacheDir, "updates"),
+): AppUpdates {
+    val notifications = UpdateNotifications(context)
+    val code = ReleaseVersion.parse(versionName)?.code ?: 1
+    return AppUpdates(
+        enabled = enabled,
+        versionName = versionName,
+        installedCode = code,
+        preferences = preferences,
+        control = control,
+        installer = UpdateInstaller(context, preferences, notifications, control) { false },
+        check = UpdateCheck(releases, preferences, directory, code),
+        results = InstallResults(preferences, notifications),
+    )
+}

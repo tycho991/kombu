@@ -23,6 +23,8 @@ class AppUpdates(
     val enabled: Boolean,
     /** The installed version, as Kombu shows it. */
     val versionName: String,
+    /** The installed version code. */
+    val installedCode: Long,
     /** The updater's settings and state. */
     val preferences: UpdatePreferences,
     /** Scheduling of checks and installs. */
@@ -55,6 +57,18 @@ class AppUpdates(
         }
     }
 
+    /**
+     * The version Kombu now runs, if it was updated since it ran last, so that the app says so once (spec "After an
+     * update"). Also deletes a ready update that is not newer than the running version.
+     */
+    suspend fun takeUpdatedVersion(): String? {
+        preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let {
+            it.file.delete()
+            preferences.clearReady()
+        }
+        return preferences.takeVersionChange(versionName)
+    }
+
     /** Creates the app's updater. */
     companion object {
         private const val DATASTORE_NAME = "updates"
@@ -70,6 +84,7 @@ class AppUpdates(
             return AppUpdates(
                 enabled = BuildConfig.UPDATER,
                 versionName = BuildConfig.VERSION_NAME,
+                installedCode = BuildConfig.VERSION_CODE.toLong(),
                 preferences = preferences,
                 control = control,
                 installer = UpdateInstaller(context, preferences, notifications, control) {

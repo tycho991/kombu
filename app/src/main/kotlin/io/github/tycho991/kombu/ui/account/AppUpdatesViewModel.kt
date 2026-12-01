@@ -1,0 +1,92 @@
+package io.github.tycho991.kombu.ui.account
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.tycho991.kombu.releaseclient.ReleaseChannel
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import io.github.tycho991.kombu.update.AppUpdates
+import io.github.tycho991.kombu.update.InstallStart
+import io.github.tycho991.kombu.update.ManualCheck
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the account screen's section "App" shows (spec app-updates, "Version and update controls"). */
+data class AppUpdatesUiState(
+    /** The installed version. */
+    val versionName: String,
+    /** Whether this build updates itself; without it, only the version is shown. */
+    val enabled: Boolean = false,
+    val channel: ReleaseChannel = ReleaseChannel.STABLE,
+    val automatic: Boolean = true,
+    /** Whether Stable is chosen while a dev version runs, so that Kombu waits for the next stable release. */
+    val waitingForStable: Boolean = false,
+    /** Whether Android lets Kombu install apps (spec "Permission to install"). */
+    val canInstall: Boolean = true,
+    /** The update that is ready to install. */
+    val ready: ReleaseVersion? = null,
+    val manual: ManualCheck = ManualCheck.Idle,
+    /** Whether the last "Install now" could not hand the update to Android. */
+    val installFailed: Boolean = false,
+)
+
+/** The section "App" of the account screen: the version, the channel, the switch and the update actions. */
+class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
+    private val installedIsDev = ReleaseVersion.parse(updates.versionName)?.isStable == false
+    private val canInstall = MutableStateFlow(updates.installer.canInstall())
+    private val installFailed = MutableStateFlow(false)
+
+    /** The state of the section. */
+    val state: StateFlow<AppUpdatesUiState> = combine(
+        combine(updates.preferences.channel, updates.preferences.automatic, ::Pair),
+        updates.preferences.ready,
+        updates.control.manual,
+        canInstall,
+        installFailed,
+    ) { (channel, automatic), ready, manual, allowed, failed ->
+        AppUpdatesUiState(
+            versionName = updates.versionName,
+            enabled = updates.enabled,
+            channel = channel,
+            automatic = automatic,
+            waitingForStable = channel == ReleaseChannel.STABLE && installedIsDev,
+            canInstall = allowed,
+            ready = ready?.version,
+            manual = manual,
+            installFailed = failed,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUpdatesUiState(updates.versionName, updates.enabled))
+
+    /** Follows [channel] from the next check on (spec "Update channel"). */
+    fun choose(channel: ReleaseChannel) {
+        viewModelScope.launch { updates.preferences.setChannel(channel) }
+    }
+
+    /** Turns automatic updates on or off; the updater starts or stops its checks. */
+    fun setAutomatic(on: Boolean) {
+        viewModelScope.launch { updates.preferences.setAutomatic(on) }
+    }
+
+    /** Looks for an update now, also over mobile data. */
+    fun checkNow() {
+        installFailed.value = false
+        updates.control.checkNow()
+    }
+
+    /** Installs the ready update at once, as the user asked (spec "Installing at once"). */
+    fun installNow() {
+        viewModelScope.launch {
+            val start = updates.installer.install()
+            installFailed.value = start == InstallStart.FAILED
+            if (start == InstallStart.NOT_ALLOWED) canInstall.value = false
+        }
+    }
+
+    /** Reads again whether Kombu may install apps, for example after the user came back from the setting. */
+    fun refresh() {
+        canInstall.value = updates.installer.canInstall()
+    }
+}

@@ -12,7 +12,7 @@ Kombu has no server of its own. Everything is stored in your Nextcloud and share
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out. Releases are published on GitHub, and installed copies update themselves from a stable or a dev channel.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 
@@ -24,6 +24,21 @@ The first milestone (v1) covers recipes and the cooking mode. The shopping list 
 - A Nextcloud reachable over HTTPS with a certificate your device trusts. Plain HTTP and self-signed certificates are not supported.
 - The Cookbook app installed and enabled in that Nextcloud. Shopping lists are the Nextcloud's task lists (CalDAV), which the Tasks app shows as well.
 - A web browser on the device for the login.
+
+## Installing and updates
+
+Kombu is not in an app store yet. Install it from the [releases page](https://github.com/tycho991/kombu/releases): download `kombu-<version>.apk` from the latest release on the phone and open it. Android asks once whether your browser may install apps.
+
+After that, Kombu keeps itself up to date. On the account screen, under "App":
+
+- **Channel.** *Stable* gets only approved releases. *Dev* also gets pre-releases with every reviewed state, earlier and with a higher risk of errors. Switching from Dev back to Stable never installs an older version; Kombu waits until a stable release is newer than the one you have.
+- **Automatic updates.** On by default. About twice a day, and when the app starts, Kombu looks for a newer release of its channel over Wi‑Fi. It downloads the APK, checks it against the SHA-256 digest GitHub publishes, and installs it while Kombu is not in use: never while one of its screens is open or a cooking timer exists. Your recipes, shopping lists and changes not yet uploaded stay as they are.
+- **Check for updates** looks at once, also over mobile data. A ready update can be installed right away with **Install now**.
+- **Allow.** Kombu has to be allowed to install apps once. If it is not, the account screen says so and opens the setting.
+
+The first update asks for a confirmation, through a notification. From Android 12 on, later updates install without asking, because Kombu installed the previous one itself. On Android 10 and 11, Android always asks.
+
+**What Kombu sends to GitHub:** to look for an update, Kombu asks GitHub's public API for the latest release of [tycho991/kombu](https://github.com/tycho991/kombu), without any account, and downloads the APK from GitHub when there is one. GitHub sees your IP address, as for any download. Nothing about your Nextcloud, your account or your data is sent. Turn off automatic updates to stop these requests.
 
 ## Signing in
 
