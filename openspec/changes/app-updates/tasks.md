@@ -47,12 +47,13 @@
   Leave `ci.yml` untouched.
 
   Verify with `actionlint` if available, or a careful read, and by pushing the workflow to `dev`: CI stays green, and no release run starts without a tag. The real runs are tasks 7.2 and 7.4.
-- [ ] 2.2 With the maintainer's OK, set up the GitHub settings with `gh api` (design D8):
+- [x] 2.2 With the maintainer's OK, set up the GitHub settings with `gh api` (design D8):
   - the ruleset for `main` (pull request and the check "Build and check" required, no force push, no deletion);
   - immutable releases;
   - the environments `release`, with the maintainer as required reviewer and tags `v*.*.*`, and `dev-release`, without a reviewer and with tags `v*.*.*-dev.*`.
 
-  Verify by reading them back with `gh api`, and by a test push to `main` being refused.
+  Verify by reading them back with `gh api`, including the rules in effect for `main` (`rules/branches/main`). A test push to `main` is left out on purpose: if a rule were wrong, it would change `main`.
+  - Done on 2026-12-01: `release` (reviewer: the maintainer, tags `v*.*.*`), `dev-release` (tags `v*.*.*-dev.*`), immutable releases on, and on `main` the rules deletion, non_fast_forward, pull_request (merge commits only) and required_status_checks ("Build and check").
 
 ## 3. Release client (`release-client`, pure Kotlin)
 
