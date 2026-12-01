@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,15 +33,16 @@ class AppUseTest {
     private fun updates(enabled: Boolean = true): AppUpdates {
         val context = activity.applicationContext
         val notifications = UpdateNotifications(context)
+        val lock = Mutex()
         return AppUpdates(
             enabled = enabled,
             versionName = "0.2.0",
             installedCode = 1,
             preferences = preferences,
             control = control,
-            installer = UpdateInstaller(context, preferences, notifications, control, 1) { use.screenShown },
-            check = UpdateCheck(FakeReleases(), preferences, directory, 1),
-            results = InstallResults(preferences, notifications),
+            installer = UpdateInstaller(context, preferences, notifications, control, 1, lock) { use.screenShown },
+            check = UpdateCheck(FakeReleases(), preferences, directory, 1, lock),
+            results = InstallResults(preferences, notifications, lock),
         )
     }
 

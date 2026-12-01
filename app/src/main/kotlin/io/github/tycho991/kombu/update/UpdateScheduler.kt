@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** The state of the user's "Check for updates" (spec "Version and update controls"). */
@@ -82,14 +83,20 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     /** The manual check requested since the app started; WorkManager also keeps older results for a while. */
     private val requested = MutableStateFlow<UUID?>(null)
 
+    /** Requests WorkManager has listed at least once. */
+    private val listed: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+
     override val manual: Flow<ManualCheck> =
         combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested) { infos, id ->
             when (id) {
                 // A check from an earlier run counts only while it still runs, so that a tap does not replace it.
                 null -> if (infos.any { !it.state.isFinished }) ManualCheck.Running else ManualCheck.Idle
 
-                // Not listed (yet, or no more): Idle, so that the button is never stuck.
-                else -> infos.firstOrNull { it.id == id }?.toManualCheck() ?: ManualCheck.Idle
+                // Just requested and not listed yet: running. Listed once and gone: idle, so the button never sticks.
+                else -> infos.firstOrNull { it.id == id }
+                    ?.also { listed += id }
+                    ?.toManualCheck()
+                    ?: if (id in listed) ManualCheck.Idle else ManualCheck.Running
             }
         }
 

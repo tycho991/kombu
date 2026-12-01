@@ -51,33 +51,36 @@ class UpdateInstaller(
     }
 
     /** Starts installing the ready update now, without asking whether the app is in use. */
-    suspend fun install(): InstallStart {
-        val ready = installable() ?: return InstallStart.NOTHING_READY
-        return if (canInstall()) {
-            // Outside the lock: writing the session takes a while, and an open file stays readable if a check
-            // deletes it meanwhile.
-            withContext(Dispatchers.IO) { commit(ready) }
-        } else {
-            notifications.notAllowed(ready.version, allowSetting())
-            InstallStart.NOT_ALLOWED
+    suspend fun install(): InstallStart = lock.withLock {
+        val ready = installable()
+        when {
+            ready == null -> InstallStart.NOTHING_READY
+
+            !canInstall() -> {
+                notifications.notAllowed(ready.version, allowSetting())
+                InstallStart.NOT_ALLOWED
+            }
+
+            // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. It
+            // only writes a local file; earlier sessions of Kombu are abandoned first, so only one waits.
+            else -> withContext(Dispatchers.IO) {
+                withdraw()
+                commit(ready)
+            }
         }
     }
 
-    /** The ready update, unless it is gone or already installed; such an entry is dropped. */
-    private suspend fun installable(): ReadyUpdate? = lock.withLock {
+    /** Under the lock: the ready update, unless it is gone or already installed; such an entry is dropped. */
+    private suspend fun installable(): ReadyUpdate? {
         val ready = preferences.ready.first()
-        when {
-            ready == null -> null
-
-            // An update whose success went unreported must not install again.
-            !ready.file.isFile || ready.version.code <= installedCode -> {
-                preferences.clearReady()
-                ready.file.delete()
-                null
-            }
-
-            else -> ready
+        // Gone, or already installed: an update whose success went unreported must not install again.
+        val stale = ready?.takeIf { !it.file.isFile || it.version.code <= installedCode }
+        stale?.let {
+            preferences.clearReady()
+            it.file.delete()
+            withdraw()
         }
+        return ready.takeIf { stale == null }
     }
 
     /**
@@ -97,12 +100,14 @@ class UpdateInstaller(
     fun allowSetting(): Intent =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
 
-    private fun commit(ready: ReadyUpdate): InstallStart {
+    private suspend fun commit(ready: ReadyUpdate): InstallStart {
         val installer = context.packageManager.packageInstaller
         val size = ready.file.length()
         var id: Int? = null
         return try {
             id = installer.createSession(sessionParams(context.packageName, size))
+            // Results of other sessions are ignored (InstallResults).
+            preferences.setSession(id)
             installer.openSession(id).use { session ->
                 session.openWrite(APK_NAME, 0, size).use { output ->
                     ready.file.inputStream().use { it.copyTo(output) }

@@ -82,6 +82,15 @@ class UpdateSchedulerTest {
     }
 
     @Test
+    fun `a manual check runs from the tap on, before WorkManager lists it`() = runBlocking {
+        scheduler.checkNow()
+
+        assertEquals(ManualCheck.Running, scheduler.manual.first())
+        workManager.cancelUniqueWork(UpdateScheduler.MANUAL).result.get()
+        assertEquals(ManualCheck.Idle, scheduler.manual.first())
+    }
+
+    @Test
     fun `a manual check from before the app started counts only while it runs`() = runBlocking {
         scheduler.checkNow()
         assertEquals(ManualCheck.Running, UpdateScheduler(workManager).manual.first())

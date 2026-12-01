@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
@@ -61,6 +62,14 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         }
     }
 
+    /** The latest install session Kombu committed; results of other sessions are ignored. */
+    val session: Flow<Int?> = store.data.map { it[SESSION] }
+
+    /** Remembers [id] as the latest install session. */
+    suspend fun setSession(id: Int) {
+        store.edit { it[SESSION] = id }
+    }
+
     /** Forgets the ready update and skips [version] on automatic checks from now on. */
     suspend fun reject(version: ReleaseVersion) {
         store.edit {
@@ -87,5 +96,6 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         val READY_FILE = stringPreferencesKey("ready_file")
         val REJECTED = stringPreferencesKey("rejected")
         val LAST_RUN = stringPreferencesKey("last_run_version")
+        val SESSION = intPreferencesKey("session")
     }
 }

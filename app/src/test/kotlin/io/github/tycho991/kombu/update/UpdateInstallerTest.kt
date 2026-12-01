@@ -246,6 +246,22 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a new install abandons the earlier session, and only the latest session's results count`() = runBlocking {
+        ready()
+        installer.install()
+        val first = sessions.single().sessionId
+
+        installer.install()
+
+        val latest = sessions.single().sessionId
+        assertTrue(latest != first)
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version, latest)
+        results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
+        assertEquals(1, shown.size)
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+    }
+
+    @Test
     fun `the notification goes once Kombu was replaced by the update`() = runBlocking {
         ready()
         results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)

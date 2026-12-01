@@ -21,10 +21,11 @@ class InstallResultReceiver : BroadcastReceiver() {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
         val version = intent.getStringExtra(EXTRA_VERSION)?.let(ReleaseVersion::parse)
+        val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1).takeIf { it >= 0 }
         val pending = goAsync()
         scope.launch {
             try {
-                provider.updateComponents.results.handle(status, confirmation, version)
+                provider.updateComponents.results.handle(status, confirmation, version, session)
             } finally {
                 pending.finish()
             }
@@ -44,7 +45,8 @@ class InstallResultReceiver : BroadcastReceiver() {
  * What the installer's result means for the ready update (design D5): a confirmation is handed to [openNow], which
  * opens it at once while Kombu is on screen and returns whether it did, and is also offered through a notification,
  * silent when it opened; a success clears the update, a refusal rejects its version, and anything else keeps it for
- * the next attempt. A result of another version than the ready one is ignored.
+ * the next attempt. A result of another version than the ready one, or of another session than the latest, is
+ * ignored.
  */
 class InstallResults(
     private val preferences: UpdatePreferences,
@@ -53,39 +55,42 @@ class InstallResults(
     private val lock: Mutex = Mutex(),
     private val openNow: (Intent) -> Boolean = { false },
 ) {
-    /** Handles [status] of the session for [version], with Android's [confirmation] when it needs one. */
-    suspend fun handle(status: Int, confirmation: Intent?, version: ReleaseVersion?): Unit = lock.withLock {
-        val ready = preferences.ready.first()
-        // A late result of an older session must not touch a newer ready update.
-        if (version != null && ready?.version != version) return@withLock
-        when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                if (ready != null && confirmation != null) {
-                    // Also posted when the confirmation opens at once, because Android may drop that start without
-                    // a sign; then silently.
-                    val opened = openNow(confirmation)
-                    notifications.confirm(ready.version, confirmation, silent = opened)
+    /** Handles [status] of [session] for [version], with Android's [confirmation] when it needs one. */
+    suspend fun handle(status: Int, confirmation: Intent?, version: ReleaseVersion?, session: Int? = null): Unit =
+        lock.withLock {
+            val ready = preferences.ready.first()
+            // A late result of an older session must not touch a newer ready update, nor the latest session's state.
+            val older = (version != null && ready?.version != version) ||
+                (session != null && session != preferences.session.first())
+            if (older) return@withLock
+            when (status) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                    if (ready != null && confirmation != null) {
+                        // Also posted when the confirmation opens at once, because Android may drop that start without
+                        // a sign; then silently.
+                        val opened = openNow(confirmation)
+                        notifications.confirm(ready.version, confirmation, silent = opened)
+                    }
+
+                PackageInstaller.STATUS_SUCCESS -> {
+                    notifications.cancel()
+                    preferences.clearReady()
+                    ready?.file?.delete()
                 }
 
-            PackageInstaller.STATUS_SUCCESS -> {
-                notifications.cancel()
-                preferences.clearReady()
-                ready?.file?.delete()
-            }
-
-            in REFUSED -> {
-                notifications.cancel()
-                ready?.let {
-                    preferences.reject(it.version)
-                    it.file.delete()
+                in REFUSED -> {
+                    notifications.cancel()
+                    ready?.let {
+                        preferences.reject(it.version)
+                        it.file.delete()
+                    }
                 }
-            }
 
-            // Aborted (also a dismissed confirmation), blocked or out of storage: offered again at the next check. The
-            // confirmation's notification would only open the ended session.
-            else -> notifications.cancel()
+                // Aborted (also a dismissed confirmation), blocked or out of storage: offered again at the next
+                // check. The confirmation's notification would only open the ended session.
+                else -> notifications.cancel()
+            }
         }
-    }
 
     private companion object {
         /** Results that will not change by trying again with the same APK, such as another signing key. */

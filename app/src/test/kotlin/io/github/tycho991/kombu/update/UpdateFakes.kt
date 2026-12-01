@@ -8,6 +8,7 @@ import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
 import java.io.File
 
 /** [UpdatePreferences] in a file of [directory], written on [scope]. */
@@ -78,14 +79,16 @@ fun appUpdates(
 ): AppUpdates {
     val notifications = UpdateNotifications(context)
     val code = ReleaseVersion.parse(versionName)?.code ?: 1
+    // One lock for the ready update, as in the app.
+    val lock = Mutex()
     return AppUpdates(
         enabled = enabled,
         versionName = versionName,
         installedCode = code,
         preferences = preferences,
         control = control,
-        installer = UpdateInstaller(context, preferences, notifications, control, code) { false },
-        check = UpdateCheck(releases, preferences, directory, code),
-        results = InstallResults(preferences, notifications),
+        installer = UpdateInstaller(context, preferences, notifications, control, code, lock) { false },
+        check = UpdateCheck(releases, preferences, directory, code, lock),
+        results = InstallResults(preferences, notifications, lock),
     )
 }

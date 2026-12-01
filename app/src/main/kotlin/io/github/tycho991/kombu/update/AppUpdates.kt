@@ -11,11 +11,13 @@ import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseClient
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -77,7 +79,7 @@ class AppUpdates(
     }
 
     /** Deletes a ready update that is not newer than the running version, for example after it was installed. */
-    private suspend fun discardInstalled() {
+    private suspend fun discardInstalled(): Unit = withContext(Dispatchers.IO) {
         check.lock.withLock {
             preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let { drop(it) }
         }
@@ -91,10 +93,12 @@ class AppUpdates(
         preferences.setChannel(channel)
         if (channel != ReleaseChannel.STABLE) return
         // A check that is still downloading a dev version reads the channel again before it stores the download.
-        check.lock.withLock {
-            preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
-                drop(it)
-                control.cancelPendingInstall()
+        withContext(Dispatchers.IO) {
+            check.lock.withLock {
+                preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
+                    drop(it)
+                    control.cancelPendingInstall()
+                }
             }
         }
     }
