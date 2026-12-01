@@ -61,7 +61,7 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run `./gradlew build` and `openspec validate recipe-shopping --strict`, push, and confirm that CI is green.
+- [x] 5.1 Run `./gradlew build` and `openspec validate recipe-shopping --strict`, push, and confirm that CI is green.
 - [ ] 5.2 Show the user the marked staples and the water entries of the German catalog for review, together with shopping-suggestions 4.3, and apply their corrections.
 - [ ] 5.3 Install the debug build on the user's phone (only on their request), and add a real recipe to the list there.
 
