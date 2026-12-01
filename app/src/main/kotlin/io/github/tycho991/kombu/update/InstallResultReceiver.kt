@@ -67,10 +67,11 @@ class InstallResults(
         byUser: Boolean = false,
     ): Unit = lock.withLock {
         val ready = preferences.ready.first()
-        // A late result of an older session must not touch a newer ready update, nor the latest session's state.
-        val older = (version != null && ready?.version != version) ||
-            (session != null && session != preferences.session.first())
-        if (older) return@withLock
+        if (older(ready, version, session)) return@withLock
+        // Any other result ends the wait for the confirmation of this session.
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION && session != null) {
+            preferences.clearConfirmation(session)
+        }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 if (ready != null && confirmation != null) {
@@ -101,6 +102,10 @@ class InstallResults(
             else -> notifications.cancel()
         }
     }
+
+    /** Whether a result is late, of an older session: it must not touch a newer ready update. */
+    private suspend fun older(ready: ReadyUpdate?, version: ReleaseVersion?, session: Int?): Boolean =
+        (version != null && ready?.version != version) || (session != null && session != preferences.session.first())
 
     private companion object {
         /** Results that will not change by trying again with the same APK, such as another signing key. */

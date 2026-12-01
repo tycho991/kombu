@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.URISyntaxException
+import java.util.concurrent.TimeUnit
 
 /** How an attempt to install the ready update started. */
 enum class InstallStart {
@@ -49,7 +50,7 @@ class UpdateInstaller(
     private val lock: Mutex,
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
-    private val sessions = OwnSessions(context.packageManager.packageInstaller)
+    private val sessions = OwnSessions(context.packageManager.packageInstaller, preferences)
 
     override suspend fun installWhenIdle() {
         if (preferences.ready.first() == null) return
@@ -68,7 +69,7 @@ class UpdateInstaller(
     private suspend fun installLocked(byUser: Boolean): InstallStart {
         val ready = installable()
         val latest = preferences.session.first()
-        val confirmation = waitingConfirmation(latest)
+        val confirmation = sessions.waitingConfirmation(latest)
         return when {
             ready == null -> InstallStart.NOTHING_READY
 
@@ -84,8 +85,9 @@ class UpdateInstaller(
             }
 
             // Committed and under way without a confirmation, for example installing; "Install now" starts over. A
-            // session that was never committed, for example because the process died, is replaced.
-            !byUser && sessions.committed(latest) -> InstallStart.STARTED
+            // session that was never committed, for example because the process died, is replaced, and so is one
+            // whose confirmation got lost after a while.
+            !byUser && sessions.underWay(latest) -> InstallStart.STARTED
 
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
             // lock is held while the APK is copied into the session, a local write.
@@ -94,12 +96,6 @@ class UpdateInstaller(
                 commit(ready, byUser)
             }
         }
-    }
-
-    /** The confirmation Android asked for, while Kombu's [latest] session still waits for it. */
-    private suspend fun waitingConfirmation(latest: Int?): Intent? {
-        val (session, uri) = preferences.confirmation.first() ?: return null
-        return if (session == latest && sessions.committed(session)) confirmationIntent(uri) else null
     }
 
     /**
@@ -189,6 +185,9 @@ class UpdateInstaller(
         /** Minutes to wait before trying again while the app is in use. */
         const val IN_USE_RETRY_MINUTES = 15L
 
+        /** Minutes a committed session without a confirmation counts as installing, before it is replaced. */
+        const val UNDER_WAY_MINUTES = 30L
+
         /** Minutes to wait after the user left the app, so that a short switch to another app does not install. */
         const val AFTER_LEAVING_MINUTES = 1L
 
@@ -208,7 +207,20 @@ class UpdateInstaller(
 }
 
 /** Kombu's own sessions in Android's package installer. */
-private class OwnSessions(private val installer: PackageInstaller) {
+private class OwnSessions(private val installer: PackageInstaller, private val preferences: UpdatePreferences) {
+    /** The confirmation Android asked for, while Kombu's [latest] session still waits for it. */
+    suspend fun waitingConfirmation(latest: Int?): Intent? {
+        val (session, uri) = preferences.confirmation.first() ?: return null
+        return if (session == latest && committed(session)) confirmationIntent(uri) else null
+    }
+
+    /** Whether [latest] is committed and was made less than [UpdateInstaller.UNDER_WAY_MINUTES] ago. */
+    suspend fun underWay(latest: Int?): Boolean {
+        val made = preferences.sessionMade.first() ?: return false
+        val recent = System.currentTimeMillis() - made < TimeUnit.MINUTES.toMillis(UpdateInstaller.UNDER_WAY_MINUTES)
+        return recent && committed(latest)
+    }
+
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */
     fun committed(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id && it.isCommitted }
 

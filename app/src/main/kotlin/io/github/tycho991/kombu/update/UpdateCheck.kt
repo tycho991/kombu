@@ -101,17 +101,18 @@ class UpdateCheck(
         val release = latest.takeIf {
             it.version.code > installedCode && (manual || preferences.rejected.first() != it.version)
         }
+        // A dev release is not kept nor downloaded once the user chose Stable meanwhile: look again on Stable.
+        var optedOut = false
         val kept = lock.withLock {
             val ready = preferences.ready.first()
-            // A dev update is not kept once the user chose Stable meanwhile.
-            val optedOut = release?.version?.isStable == false &&
-                preferences.channel.first() == ReleaseChannel.STABLE
+            optedOut = release?.version?.isStable == false && preferences.channel.first() == ReleaseChannel.STABLE
             (release != null && !optedOut && ready?.version == release.version && ready.file.isFile).also { same ->
                 if (!same) discardReady()
             }
         }
         return when {
             release == null -> CheckOutcome.UpToDate
+            optedOut -> look(manual)
             kept -> CheckOutcome.Ready(release.version)
             else -> download(release, manual)
         }

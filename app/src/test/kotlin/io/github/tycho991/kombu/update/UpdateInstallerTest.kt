@@ -306,6 +306,20 @@ class UpdateInstallerTest {
         }
 
     @Test
+    fun `a committed session whose confirmation got lost is replaced after a while`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        val longAgo = System.currentTimeMillis() - (UpdateInstaller.UNDER_WAY_MINUTES + 1) * 60_000
+        preferences.setSession(first, made = longAgo)
+
+        installer.installWhenIdle()
+
+        assertTrue(sessions.single().sessionId != first)
+    }
+
+    @Test
     fun `a session that was never committed is replaced in the background`() = runBlocking {
         ready()
         val params = UpdateInstaller.sessionParams(context.packageName, 3)

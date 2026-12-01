@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
@@ -80,9 +81,25 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         }
     }
 
-    /** Remembers [id] as the latest install session. */
-    suspend fun setSession(id: Int) {
-        store.edit { it[SESSION] = id }
+    /** When the latest install session was made, in milliseconds since the epoch. */
+    val sessionMade: Flow<Long?> = store.data.map { it[SESSION_MADE] }
+
+    /** Remembers [id] as the latest install session, made at [made]. */
+    suspend fun setSession(id: Int, made: Long = System.currentTimeMillis()) {
+        store.edit {
+            it[SESSION] = id
+            it[SESSION_MADE] = made
+        }
+    }
+
+    /** Forgets the confirmation of [session], once a result for it arrived. */
+    suspend fun clearConfirmation(session: Int) {
+        store.edit {
+            if (it[CONFIRMATION_SESSION] == session) {
+                it.remove(CONFIRMATION_SESSION)
+                it.remove(CONFIRMATION)
+            }
+        }
     }
 
     /** Forgets the ready update and skips [version] on automatic checks from now on. */
@@ -112,6 +129,7 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         val REJECTED = stringPreferencesKey("rejected")
         val LAST_RUN = stringPreferencesKey("last_run_version")
         val SESSION = intPreferencesKey("session")
+        val SESSION_MADE = longPreferencesKey("session_made")
         val CONFIRMATION_SESSION = intPreferencesKey("confirmation_session")
         val CONFIRMATION = stringPreferencesKey("confirmation")
     }

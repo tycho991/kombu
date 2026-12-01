@@ -126,6 +126,25 @@ class UpdateCheckTest {
     }
 
     @Test
+    fun `a ready dev update is not downloaded again after choosing Stable`() = runBlocking {
+        preferences.setChannel(ReleaseChannel.DEV)
+        releases.latest[ReleaseChannel.DEV] = available("0.3.0-dev.1")
+        check().run(manual = false)
+        releases.downloaded.clear()
+        val switching = object : Releases by releases {
+            override suspend fun latest(channel: ReleaseChannel): LatestRelease =
+                releases.latest(channel).also { preferences.setChannel(ReleaseChannel.STABLE) }
+        }
+
+        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code, Mutex())
+            .run(manual = true)
+
+        assertEquals(CheckOutcome.UpToDate, outcome)
+        assertEquals(emptyList<String>(), releases.downloaded)
+        assertNull(preferences.ready.first())
+    }
+
+    @Test
     fun `a release without its APK yet keeps the ready update`() = runBlocking {
         releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
         check().run(manual = false)

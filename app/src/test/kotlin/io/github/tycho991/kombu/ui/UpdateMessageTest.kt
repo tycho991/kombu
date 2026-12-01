@@ -98,5 +98,7 @@ class UpdateMessageTest {
 
         // The entry is forgotten first, then the file is deleted.
         eventually { runBlocking { preferences.ready.first() } == null && !apk.exists() }
+        // Then the running version is stored; wait for it, so that the test does not delete the store mid-write.
+        eventually { runBlocking { preferences.takeVersionChange("0.3.0") } == null }
     }
 }
