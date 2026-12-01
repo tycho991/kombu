@@ -79,7 +79,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Installs the ready update at once, as the user asked (spec "Installing at once"). */
     fun installNow() {
         viewModelScope.launch {
-            val start = updates.installer.install()
+            val start = updates.installer.install(byUser = true)
             installFailed.value = start == InstallStart.FAILED
             if (start == InstallStart.NOT_ALLOWED) canInstall.value = false
         }

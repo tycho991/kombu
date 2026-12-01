@@ -65,6 +65,21 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
     /** The latest install session Kombu committed; results of other sessions are ignored. */
     val session: Flow<Int?> = store.data.map { it[SESSION] }
 
+    /** The confirmation Android asked for, as an intent URI, with the session it belongs to. */
+    val confirmation: Flow<Pair<Int, String>?> = store.data.map { preferences ->
+        val session = preferences[CONFIRMATION_SESSION]
+        val uri = preferences[CONFIRMATION]
+        if (session != null && uri != null) session to uri else null
+    }
+
+    /** Remembers [uri], the confirmation Android asked for in [session]. */
+    suspend fun setConfirmation(session: Int, uri: String) {
+        store.edit {
+            it[CONFIRMATION_SESSION] = session
+            it[CONFIRMATION] = uri
+        }
+    }
+
     /** Remembers [id] as the latest install session. */
     suspend fun setSession(id: Int) {
         store.edit { it[SESSION] = id }
@@ -97,5 +112,7 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         val REJECTED = stringPreferencesKey("rejected")
         val LAST_RUN = stringPreferencesKey("last_run_version")
         val SESSION = intPreferencesKey("session")
+        val CONFIRMATION_SESSION = intPreferencesKey("confirmation_session")
+        val CONFIRMATION = stringPreferencesKey("confirmation")
     }
 }

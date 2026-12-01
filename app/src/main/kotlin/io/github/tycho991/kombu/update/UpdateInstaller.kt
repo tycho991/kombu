@@ -1,9 +1,11 @@
 package io.github.tycho991.kombu.update
 
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.net.toUri
@@ -15,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.URISyntaxException
 
 /** How an attempt to install the ready update started. */
 enum class InstallStart {
@@ -50,17 +53,22 @@ class UpdateInstaller(
 
     override suspend fun installWhenIdle() {
         if (preferences.ready.first() == null) return
-        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install()
+        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install(byUser = false)
     }
 
     /**
-     * Starts installing the ready update now, without asking whether the app is in use. Each attempt takes back the
-     * earlier ones, so that exactly one session waits and its notification is current.
+     * Starts installing the ready update now, without asking whether the app is in use; [byUser] for "Install now".
+     * Kombu's latest session is kept while it is under way: when it waits for the user's confirmation, "Install now"
+     * opens that confirmation and a background attempt brings its notification back, so a confirmation that is open
+     * is never ended and sessions do not pile up. Otherwise a new session is committed.
      */
-    suspend fun install(): InstallStart = withContext(Dispatchers.IO) { lock.withLock { installLocked() } }
+    suspend fun install(byUser: Boolean): InstallStart =
+        withContext(Dispatchers.IO) { lock.withLock { installLocked(byUser) } }
 
-    private suspend fun installLocked(): InstallStart {
+    private suspend fun installLocked(byUser: Boolean): InstallStart {
         val ready = installable()
+        val latest = preferences.session.first()
+        val confirmation = waitingConfirmation(latest)
         return when {
             ready == null -> InstallStart.NOTHING_READY
 
@@ -69,13 +77,28 @@ class UpdateInstaller(
                 InstallStart.NOT_ALLOWED
             }
 
-            // Under the lock, so that dropping the update cannot withdraw in between and miss the new session; it
-            // only writes a local file.
+            confirmation != null -> {
+                if (byUser) openConfirmation(context, confirmation)
+                notifications.confirm(ready.version, confirmation)
+                InstallStart.STARTED
+            }
+
+            // Under way without a confirmation, for example installing; "Install now" starts over.
+            !byUser && sessions.active(latest) -> InstallStart.STARTED
+
+            // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
+            // lock is held while the APK is copied into the session, a local write.
             else -> {
-                withdraw()
-                commit(ready)
+                sessions.abandonAll()
+                commit(ready, byUser)
             }
         }
+    }
+
+    /** The confirmation Android asked for, while Kombu's [latest] session still waits for it. */
+    private suspend fun waitingConfirmation(latest: Int?): Intent? {
+        val (session, uri) = preferences.confirmation.first() ?: return null
+        return if (session == latest && sessions.active(session)) confirmationIntent(uri) else null
     }
 
     /**
@@ -106,6 +129,16 @@ class UpdateInstaller(
         sessions.abandonAll()
     }
 
+    /**
+     * Whether Android installs an update without asking: from Android 12 on, once Kombu installed itself. Only then
+     * does leaving the app start an install (design D5); otherwise the checks offer the update.
+     */
+    fun silent(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && try {
+        context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName == context.packageName
+    } catch (ignored: PackageManager.NameNotFoundException) {
+        false
+    }
+
     /** Whether Android lets Kombu install apps (spec "Permission to install"). */
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
@@ -113,7 +146,7 @@ class UpdateInstaller(
     fun allowSetting(): Intent =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
 
-    private suspend fun commit(ready: ReadyUpdate): InstallStart {
+    private suspend fun commit(ready: ReadyUpdate, byUser: Boolean): InstallStart {
         val installer = context.packageManager.packageInstaller
         val size = ready.file.length()
         var id: Int? = null
@@ -126,7 +159,7 @@ class UpdateInstaller(
                     ready.file.inputStream().use { it.copyTo(output) }
                     session.fsync(output)
                 }
-                session.commit(resultSender(ready.version))
+                session.commit(resultSender(context, ready.version, byUser))
             }
             InstallStart.STARTED
         } catch (ignored: IOException) {
@@ -147,17 +180,6 @@ class UpdateInstaller(
         id?.let(sessions::abandon)
         return InstallStart.FAILED
     }
-
-    /** One result intent per version, so that a late result of an older session is told apart. */
-    private fun resultSender(version: ReleaseVersion) = PendingIntent.getBroadcast(
-        context,
-        version.code.toInt(),
-        Intent(context, InstallResultReceiver::class.java)
-            .setPackage(context.packageName)
-            .putExtra(InstallResultReceiver.EXTRA_VERSION, version.toString()),
-        // Mutable: the package installer adds the status and, if needed, the confirmation to this intent.
-        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    ).intentSender
 
     /** The session's name for the APK, the delay while the app is in use, and the session parameters. */
     companion object {
@@ -186,6 +208,9 @@ class UpdateInstaller(
 
 /** Kombu's own sessions in Android's package installer. */
 private class OwnSessions(private val installer: PackageInstaller) {
+    /** Whether the session [id] still exists, for example because it waits for the user's confirmation. */
+    fun active(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id }
+
     /** Abandons all of Kombu's sessions. */
     fun abandonAll() {
         installer.mySessions.forEach { abandon(it.sessionId) }
@@ -201,4 +226,35 @@ private class OwnSessions(private val installer: PackageInstaller) {
             // The session is committed and can no longer be abandoned.
         }
     }
+}
+
+/**
+ * Where the result of an install of [version] goes; one intent per version, so that a late result of an older
+ * session is told apart. [byUser] marks "Install now", whose confirmation opens at once.
+ */
+private fun resultSender(context: Context, version: ReleaseVersion, byUser: Boolean) = PendingIntent.getBroadcast(
+    context,
+    version.code.toInt(),
+    Intent(context, InstallResultReceiver::class.java)
+        .setPackage(context.packageName)
+        .putExtra(InstallResultReceiver.EXTRA_VERSION, version.toString())
+        .putExtra(InstallResultReceiver.EXTRA_BY_USER, byUser),
+    // Mutable: the package installer adds the status and, if needed, the confirmation to this intent.
+    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+).intentSender
+
+/** Opens Android's [confirmation] of an install at once; the notification still offers it if that fails. */
+internal fun openConfirmation(context: Context, confirmation: Intent) {
+    try {
+        context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (ignored: ActivityNotFoundException) {
+        // The notification still offers the confirmation.
+    }
+}
+
+/** The confirmation intent stored as [uri], or null if it cannot be read back. */
+internal fun confirmationIntent(uri: String): Intent? = try {
+    Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
+} catch (ignored: URISyntaxException) {
+    null
 }

@@ -81,8 +81,23 @@ class UpdateCheck(
 
     private suspend fun look(manual: Boolean): CheckOutcome {
         val latest = releases.latest(preferences.channel.first())
-        if (latest is LatestRelease.Failed) return CheckOutcome.Failed(latest.reason.toCheckFailure())
-        val release = (latest as? LatestRelease.Available)?.takeIf {
+        return outcome(latest, manual)
+    }
+
+    private suspend fun outcome(latest: LatestRelease, manual: Boolean): CheckOutcome = when (latest) {
+        is LatestRelease.Failed -> CheckOutcome.Failed(latest.reason.toCheckFailure())
+
+        // For example, the APK of a new release is still being uploaded: a ready update stays.
+        LatestRelease.NoRelease -> lock.withLock {
+            preferences.ready.first()?.takeIf { it.file.isFile }?.let { CheckOutcome.Ready(it.version) }
+                ?: CheckOutcome.UpToDate
+        }
+
+        is LatestRelease.Available -> consider(latest, manual)
+    }
+
+    private suspend fun consider(latest: LatestRelease.Available, manual: Boolean): CheckOutcome {
+        val release = latest.takeIf {
             it.version.code > installedCode && (manual || preferences.rejected.first() != it.version)
         }
         val kept = lock.withLock {

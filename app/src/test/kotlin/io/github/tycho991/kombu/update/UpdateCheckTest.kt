@@ -107,6 +107,17 @@ class UpdateCheckTest {
     }
 
     @Test
+    fun `a release without its APK yet keeps the ready update`() = runBlocking {
+        releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
+        check().run(manual = false)
+
+        releases.latest[ReleaseChannel.STABLE] = LatestRelease.NoRelease
+
+        assertEquals(CheckOutcome.Ready(ReleaseVersion(0, 3, 0)), check().run(manual = false))
+        assertEquals(ReleaseVersion(0, 3, 0), preferences.ready.first()!!.version)
+    }
+
+    @Test
     fun `replacing a ready update takes back what is under way for it`() = runBlocking {
         var withdrawn = 0
         val check = UpdateCheck(releases, preferences, downloads, ReleaseVersion(0, 2, 0).code) { withdrawn++ }

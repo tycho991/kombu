@@ -1,8 +1,6 @@
 package io.github.tycho991.kombu.update
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
@@ -12,6 +10,7 @@ import io.github.tycho991.kombu.releaseclient.ReleaseClient
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -55,7 +54,9 @@ class AppUpdates(
         use.listener = object : AppUse.Listener {
             override fun onLeft() {
                 scope.launch {
-                    if (preferences.ready.first() != null && !use.screenShown) {
+                    // Only when Android installs without asking; otherwise the checks offer the update, and leaving
+                    // the app does not bring a notification each time.
+                    if (preferences.ready.first() != null && !use.screenShown && installer.silent()) {
                         control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
                         // The user may have come back meanwhile, and onReturned found nothing to cancel yet.
                         if (use.screenShown) control.cancelPendingInstall()
@@ -93,7 +94,8 @@ class AppUpdates(
         preferences.setChannel(channel)
         if (channel != ReleaseChannel.STABLE) return
         // A check that is still downloading a dev version reads the channel again before it stores the download.
-        withContext(Dispatchers.IO) {
+        // Not cancellable: leaving the screen must not keep a dev update the user opted out of.
+        withContext(Dispatchers.IO + NonCancellable) {
             check.lock.withLock {
                 preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
                     drop(it)
@@ -112,14 +114,6 @@ class AppUpdates(
 
     /** Creates the app's updater. */
     companion object {
-        /** Opens Android's [confirmation] of an install at once, while a screen of Kombu is shown. */
-        private fun openConfirmation(context: Context, confirmation: Intent) {
-            try {
-                context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (ignored: ActivityNotFoundException) {
-                // The notification still offers the confirmation.
-            }
-        }
 
         private const val DATASTORE_NAME = "updates"
         private const val DOWNLOAD_DIRECTORY = "updates"

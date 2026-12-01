@@ -72,7 +72,7 @@ class UpdateInstallerTest {
     fun `nothing ready, nothing to do`() = runBlocking {
         installer.installWhenIdle()
 
-        assertEquals(InstallStart.NOTHING_READY, installer.install())
+        assertEquals(InstallStart.NOTHING_READY, installer.install(byUser = true))
         assertEquals(emptyList<String>(), control.calls)
         assertTrue(sessions.isEmpty())
     }
@@ -103,7 +103,7 @@ class UpdateInstallerTest {
         ready()
         inUse = true
 
-        assertEquals(InstallStart.STARTED, installer.install())
+        assertEquals(InstallStart.STARTED, installer.install(byUser = true))
         assertEquals(1, sessions.size)
     }
 
@@ -119,7 +119,7 @@ class UpdateInstallerTest {
         ready()
         apk.delete()
 
-        assertEquals(InstallStart.NOTHING_READY, installer.install())
+        assertEquals(InstallStart.NOTHING_READY, installer.install(byUser = true))
         assertNull(preferences.ready.first())
     }
 
@@ -130,7 +130,7 @@ class UpdateInstallerTest {
 
         installed.installWhenIdle()
 
-        assertEquals(InstallStart.NOTHING_READY, installed.install())
+        assertEquals(InstallStart.NOTHING_READY, installed.install(byUser = true))
         assertTrue(sessions.isEmpty())
         assertNull(preferences.ready.first())
         assertFalse(apk.exists())
@@ -139,7 +139,7 @@ class UpdateInstallerTest {
     @Test
     fun `withdrawing removes the notification and the waiting session`() = runBlocking {
         ready()
-        installer.install()
+        installer.install(byUser = true)
         results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
 
         installer.withdraw()
@@ -154,7 +154,7 @@ class UpdateInstallerTest {
         preferences.setReady(ReadyUpdate(dev, apk))
         preferences.setChannel(ReleaseChannel.STABLE)
 
-        assertEquals(InstallStart.NOTHING_READY, installer.install())
+        assertEquals(InstallStart.NOTHING_READY, installer.install(byUser = true))
 
         assertTrue(sessions.isEmpty())
         assertNull(preferences.ready.first())
@@ -165,7 +165,7 @@ class UpdateInstallerTest {
         ready()
         shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
 
-        assertEquals(InstallStart.NOT_ALLOWED, installer.install())
+        assertEquals(InstallStart.NOT_ALLOWED, installer.install(byUser = true))
 
         assertTrue(sessions.isEmpty())
         val notification = shown.single()
@@ -193,18 +193,17 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `while Kombu is on screen, the confirmation opens at once and the notification stays as a fallback`() =
-        runBlocking {
-            ready()
-            onScreen = true
-            val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
+    fun `after install now, the confirmation opens at once and the notification stays as a fallback`() = runBlocking {
+        ready()
+        onScreen = true
+        val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
 
-            results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version)
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version, byUser = true)
 
-            assertEquals(listOf(confirmation), opened)
-            assertEquals(1, shown.size)
-            assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
-        }
+        assertEquals(listOf(confirmation), opened)
+        assertEquals(1, shown.size)
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+    }
 
     @Test
     fun `no notification without the permission`() = runBlocking {
@@ -259,20 +258,54 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `a new attempt replaces the waiting session, and only the latest session's results count`() = runBlocking {
+    fun `a waiting confirmation is kept, the background brings its notification back, install now opens it`() =
+        runBlocking {
+            ready()
+            installer.installWhenIdle()
+            val first = sessions.single().sessionId
+            val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL").putExtra("session", first)
+            results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version, first)
+            notifications.cancel()
+
+            installer.installWhenIdle()
+            assertEquals(listOf(first), sessions.map { it.sessionId })
+            assertEquals(1, shown.size)
+
+            assertEquals(InstallStart.STARTED, installer.install(byUser = true))
+            assertEquals(listOf(first), sessions.map { it.sessionId })
+            val opened = shadowOf(context as Application).nextStartedActivity
+            assertEquals("android.content.pm.action.CONFIRM_INSTALL", opened.action)
+            assertEquals(first, opened.getIntExtra("session", -1))
+        }
+
+    @Test
+    fun `a session under way without a confirmation is left in the background, install now starts over`() =
+        runBlocking {
+            ready()
+            installer.installWhenIdle()
+            val first = sessions.single().sessionId
+
+            installer.installWhenIdle()
+            assertEquals(listOf(first), sessions.map { it.sessionId })
+
+            installer.install(byUser = true)
+            val latest = sessions.single().sessionId
+            assertTrue(latest != first)
+            assertEquals(latest, preferences.session.first())
+            results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
+            assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+        }
+
+    @Test
+    fun `only the confirmation of install now opens at once`() = runBlocking {
         ready()
-        installer.installWhenIdle()
-        val first = sessions.single().sessionId
+        onScreen = true
+        val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
 
-        assertEquals(InstallStart.STARTED, installer.install())
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version, byUser = false)
 
-        val latest = sessions.single().sessionId
-        assertTrue(latest != first)
-        assertEquals(latest, preferences.session.first())
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version, latest)
-        results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
+        assertTrue(opened.isEmpty())
         assertEquals(1, shown.size)
-        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
     }
 
     @Test

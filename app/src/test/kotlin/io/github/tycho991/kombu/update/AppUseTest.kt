@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.nio.file.Files
 
@@ -73,8 +74,17 @@ class AppUseTest {
         assertFalse(use.screenShown)
     }
 
+    /** Kombu installed itself before, so Android 12+ installs its updates without asking. */
+    private fun installedByItself() {
+        val context = activity.applicationContext
+        shadowOf(
+            context.packageManager,
+        ).setInstallSourceInfo(context.packageName, context.packageName, context.packageName)
+    }
+
     @Test
     fun `leaving with a ready update installs a minute later, coming back drops it`() {
+        installedByItself()
         runBlocking { preferences.setReady(ReadyUpdate(ReleaseVersion(0, 3, 0), File(directory, "a.apk"))) }
         updates().start(scope, use)
         eventually { "startAutomatic" in control.calls }
@@ -85,6 +95,19 @@ class AppUseTest {
         use.onActivityStarted(activity)
 
         assertEquals("cancelPendingInstall", control.calls.last())
+    }
+
+    @Test
+    fun `leaving does not start an install that Android would ask about`() {
+        runBlocking { preferences.setReady(ReadyUpdate(ReleaseVersion(0, 3, 0), File(directory, "a.apk"))) }
+        updates().start(scope, use)
+        eventually { "startAutomatic" in control.calls }
+
+        use.onActivityStarted(activity)
+        use.onActivityStopped(activity)
+        Thread.sleep(100)
+
+        assertFalse(control.calls.any { it.startsWith("installLater") })
     }
 
     @Test
