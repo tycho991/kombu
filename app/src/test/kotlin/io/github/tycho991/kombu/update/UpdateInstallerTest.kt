@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,11 +42,12 @@ class UpdateInstallerTest {
     private val control = FakeUpdateControl()
     private val notifications = UpdateNotifications(context)
     private var inUse = false
+    private val lock = Mutex()
     private val installer =
-        UpdateInstaller(context, preferences, notifications, control, ReleaseVersion(0, 2, 0).code) { inUse }
+        UpdateInstaller(context, preferences, notifications, control, ReleaseVersion(0, 2, 0).code, lock) { inUse }
     private val opened = mutableListOf<Intent>()
     private var onScreen = false
-    private val results = InstallResults(preferences, notifications) { confirmation ->
+    private val results = InstallResults(preferences, notifications, lock) { confirmation ->
         if (onScreen) opened += confirmation
     }
     private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
@@ -68,6 +70,11 @@ class UpdateInstallerTest {
 
     private val sessions get() = context.packageManager.packageInstaller.allSessions
 
+    /** Robolectric does not mark a committed session as Android does; this test helper does. */
+    private fun markCommitted() {
+        sessions.forEach { PackageInstaller.SessionInfo::class.java.getField("isCommitted").setBoolean(it, true) }
+    }
+
     @Test
     fun `nothing ready, nothing to do`() = runBlocking {
         installer.installWhenIdle()
@@ -84,7 +91,7 @@ class UpdateInstallerTest {
 
         installer.installWhenIdle()
 
-        assertEquals(listOf("installLater(15)"), control.calls)
+        assertEquals(listOf("retryInstall(15)"), control.calls)
         assertTrue(sessions.isEmpty())
     }
 
@@ -126,7 +133,7 @@ class UpdateInstallerTest {
     @Test
     fun `an update that is already installed is dropped, not installed again`() = runBlocking {
         ready()
-        val installed = UpdateInstaller(context, preferences, notifications, control, version.code) { false }
+        val installed = UpdateInstaller(context, preferences, notifications, control, version.code, lock) { false }
 
         installed.installWhenIdle()
 
@@ -262,6 +269,7 @@ class UpdateInstallerTest {
         runBlocking {
             ready()
             installer.installWhenIdle()
+            markCommitted()
             val first = sessions.single().sessionId
             val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL").putExtra("session", first)
             results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version, first)
@@ -283,6 +291,7 @@ class UpdateInstallerTest {
         runBlocking {
             ready()
             installer.installWhenIdle()
+            markCommitted()
             val first = sessions.single().sessionId
 
             installer.installWhenIdle()
@@ -295,6 +304,20 @@ class UpdateInstallerTest {
             results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
             assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
         }
+
+    @Test
+    fun `a session that was never committed is replaced in the background`() = runBlocking {
+        ready()
+        val params = UpdateInstaller.sessionParams(context.packageName, 3)
+        val leftover = context.packageManager.packageInstaller.createSession(params)
+        preferences.setSession(leftover)
+
+        installer.installWhenIdle()
+
+        val latest = sessions.single().sessionId
+        assertTrue(latest != leftover)
+        assertEquals(latest, preferences.session.first())
+    }
 
     @Test
     fun `only the confirmation of install now opens at once`() = runBlocking {

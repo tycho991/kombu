@@ -49,8 +49,11 @@ interface UpdateControl {
     /** Tries to install the ready update after [minutes], replacing an earlier attempt (design D5). */
     fun installLater(minutes: Long)
 
-    /** Drops a pending install attempt, because the app is in use again. */
+    /** Drops a pending install attempt after leaving, because the app is in use again. */
     fun cancelPendingInstall()
+
+    /** Tries to install the ready update again after [minutes], because the app was in use; returning keeps it. */
+    fun retryInstall(minutes: Long)
 }
 
 /** The parts the update workers need; the application provides them. */
@@ -139,6 +142,11 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
         workManager.cancelUniqueWork(INSTALL)
     }
 
+    override fun retryInstall(minutes: Long) {
+        val request = OneTimeWorkRequestBuilder<InstallWorker>().setInitialDelay(minutes, TimeUnit.MINUTES).build()
+        workManager.enqueueUniqueWork(RETRY, ExistingWorkPolicy.REPLACE, request)
+    }
+
     /** Unique work names, timings and the keys of the manual check's outcome. */
     companion object {
         /** The check about every 12 hours. */
@@ -150,8 +158,11 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
         /** The user's "Check for updates". */
         const val MANUAL = "app-update-manual"
 
-        /** A delayed install attempt. */
+        /** A delayed install attempt after the user left the app. */
         const val INSTALL = "app-update-install"
+
+        /** A later install attempt, because the app was in use. */
+        const val RETRY = "app-update-retry"
 
         /** Hours between automatic checks. */
         const val PERIOD_HOURS = 12L

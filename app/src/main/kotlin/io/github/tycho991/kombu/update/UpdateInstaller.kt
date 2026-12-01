@@ -46,14 +46,14 @@ class UpdateInstaller(
     /** The installed version code; a ready update that is not newer is dropped instead of installed. */
     private val installedCode: Long,
     /** The lock of the ready update, shared with [UpdateCheck]. */
-    private val lock: Mutex = Mutex(),
+    private val lock: Mutex,
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
     private val sessions = OwnSessions(context.packageManager.packageInstaller)
 
     override suspend fun installWhenIdle() {
         if (preferences.ready.first() == null) return
-        if (inUse()) control.installLater(IN_USE_RETRY_MINUTES) else install(byUser = false)
+        if (inUse()) control.retryInstall(IN_USE_RETRY_MINUTES) else install(byUser = false)
     }
 
     /**
@@ -83,8 +83,9 @@ class UpdateInstaller(
                 InstallStart.STARTED
             }
 
-            // Under way without a confirmation, for example installing; "Install now" starts over.
-            !byUser && sessions.active(latest) -> InstallStart.STARTED
+            // Committed and under way without a confirmation, for example installing; "Install now" starts over. A
+            // session that was never committed, for example because the process died, is replaced.
+            !byUser && sessions.committed(latest) -> InstallStart.STARTED
 
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
             // lock is held while the APK is copied into the session, a local write.
@@ -98,7 +99,7 @@ class UpdateInstaller(
     /** The confirmation Android asked for, while Kombu's [latest] session still waits for it. */
     private suspend fun waitingConfirmation(latest: Int?): Intent? {
         val (session, uri) = preferences.confirmation.first() ?: return null
-        return if (session == latest && sessions.active(session)) confirmationIntent(uri) else null
+        return if (session == latest && sessions.committed(session)) confirmationIntent(uri) else null
     }
 
     /**
@@ -208,8 +209,8 @@ class UpdateInstaller(
 
 /** Kombu's own sessions in Android's package installer. */
 private class OwnSessions(private val installer: PackageInstaller) {
-    /** Whether the session [id] still exists, for example because it waits for the user's confirmation. */
-    fun active(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id }
+    /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */
+    fun committed(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id && it.isCommitted }
 
     /** Abandons all of Kombu's sessions. */
     fun abandonAll() {

@@ -55,7 +55,7 @@ class InstallResults(
     private val preferences: UpdatePreferences,
     private val notifications: UpdateNotifications,
     /** The lock of the ready update, shared with [UpdateCheck]. */
-    private val lock: Mutex = Mutex(),
+    private val lock: Mutex,
     private val openNow: (Intent) -> Unit = {},
 ) {
     /** Handles [status] of [session] for [version], with Android's [confirmation] when it needs one. */

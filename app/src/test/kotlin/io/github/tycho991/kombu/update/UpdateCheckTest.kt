@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +33,7 @@ class UpdateCheckTest {
 
     /** Installed: 0.2.0. */
     private fun check(installed: String = "0.2.0") =
-        UpdateCheck(releases, preferences, downloads, ReleaseVersion.parse(installed)!!.code)
+        UpdateCheck(releases, preferences, downloads, ReleaseVersion.parse(installed)!!.code, Mutex())
 
     @After
     fun close() {
@@ -52,7 +53,13 @@ class UpdateCheckTest {
             }
         }
         releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
-        val check = UpdateCheck(slow, preferences, this@UpdateCheckTest.downloads, ReleaseVersion(0, 2, 0).code)
+        val check = UpdateCheck(
+            slow,
+            preferences,
+            this@UpdateCheckTest.downloads,
+            ReleaseVersion(0, 2, 0).code,
+            Mutex(),
+        )
 
         val first = async(Dispatchers.IO) { check.run(manual = false) }
         val second = async(Dispatchers.IO) { check.run(manual = true) }
@@ -78,7 +85,13 @@ class UpdateCheckTest {
 
         releases.latest[ReleaseChannel.STABLE] = available("0.2.1")
 
-        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code).run(manual = true)
+        val outcome = UpdateCheck(
+            switching,
+            preferences,
+            downloads,
+            ReleaseVersion(0, 2, 0).code,
+            Mutex(),
+        ).run(manual = true)
 
         // The dev download is dropped, and the check looks again on Stable.
         assertEquals(CheckOutcome.Ready(ReleaseVersion(0, 2, 1)), outcome)
@@ -99,7 +112,13 @@ class UpdateCheckTest {
             }
         }
 
-        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code).run(manual = false)
+        val outcome = UpdateCheck(
+            switching,
+            preferences,
+            downloads,
+            ReleaseVersion(0, 2, 0).code,
+            Mutex(),
+        ).run(manual = false)
 
         assertEquals(CheckOutcome.UpToDate, outcome)
         assertNull(preferences.ready.first())
@@ -120,7 +139,7 @@ class UpdateCheckTest {
     @Test
     fun `replacing a ready update takes back what is under way for it`() = runBlocking {
         var withdrawn = 0
-        val check = UpdateCheck(releases, preferences, downloads, ReleaseVersion(0, 2, 0).code) { withdrawn++ }
+        val check = UpdateCheck(releases, preferences, downloads, ReleaseVersion(0, 2, 0).code, Mutex()) { withdrawn++ }
         releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
         check.run(manual = false)
         assertEquals(0, withdrawn)

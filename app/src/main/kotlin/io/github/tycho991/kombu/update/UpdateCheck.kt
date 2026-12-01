@@ -69,8 +69,8 @@ class UpdateCheck(
     private val preferences: UpdatePreferences,
     private val directory: File,
     private val installedCode: Long,
-    /** Held while the ready update changes. */
-    val lock: Mutex = Mutex(),
+    /** Held while the ready update changes; the installer and its results get the same lock. */
+    val lock: Mutex,
     /** Takes back what is under way for a dropped update: [UpdateInstaller.withdraw] in the app. */
     private val withdraw: () -> Unit = {},
 ) {
@@ -89,8 +89,9 @@ class UpdateCheck(
 
         // For example, the APK of a new release is still being uploaded: a ready update stays.
         LatestRelease.NoRelease -> lock.withLock {
-            preferences.ready.first()?.takeIf { it.file.isFile }?.let { CheckOutcome.Ready(it.version) }
-                ?: CheckOutcome.UpToDate
+            val ready = preferences.ready.first()?.takeIf { it.file.isFile && it.version.code > installedCode }
+            if (ready == null) discardReady()
+            ready?.let { CheckOutcome.Ready(it.version) } ?: CheckOutcome.UpToDate
         }
 
         is LatestRelease.Available -> consider(latest, manual)
@@ -102,7 +103,10 @@ class UpdateCheck(
         }
         val kept = lock.withLock {
             val ready = preferences.ready.first()
-            (release != null && ready?.version == release.version && ready.file.isFile).also { same ->
+            // A dev update is not kept once the user chose Stable meanwhile.
+            val optedOut = release?.version?.isStable == false &&
+                preferences.channel.first() == ReleaseChannel.STABLE
+            (release != null && !optedOut && ready?.version == release.version && ready.file.isFile).also { same ->
                 if (!same) discardReady()
             }
         }

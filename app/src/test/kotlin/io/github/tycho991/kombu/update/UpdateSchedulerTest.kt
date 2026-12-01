@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -101,6 +102,14 @@ class UpdateSchedulerTest {
     }
 
     @Test
+    fun `returning to the app keeps the retry of an install that waited for it`() {
+        scheduler.retryInstall(15)
+        scheduler.cancelPendingInstall()
+
+        assertTrue(infos(UpdateScheduler.RETRY).single().state == WorkInfo.State.ENQUEUED)
+    }
+
+    @Test
     fun `an install attempt replaces the earlier one and can be dropped`() {
         scheduler.installLater(15)
         val first = infos(UpdateScheduler.INSTALL).single().id
@@ -141,6 +150,7 @@ class UpdateSchedulerTest {
                 preferences,
                 File(directory, "apks"),
                 ReleaseVersion(0, 2, 0).code,
+                Mutex(),
             )
             override val installer = IdleInstaller { installs += "installWhenIdle" }
             override val results get() = error("not used")

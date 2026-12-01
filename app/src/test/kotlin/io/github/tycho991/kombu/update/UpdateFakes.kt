@@ -65,6 +65,10 @@ class FakeUpdateControl : UpdateControl {
     override fun cancelPendingInstall() {
         calls += "cancelPendingInstall"
     }
+
+    override fun retryInstall(minutes: Long) {
+        calls += "retryInstall($minutes)"
+    }
 }
 
 /** An [AppUpdates] with [control] and [releases], storing its state in [preferences]. */
