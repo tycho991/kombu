@@ -32,6 +32,12 @@ sealed interface TaskEdit {
 
     /** Opens a completed task again. */
     data object Reopen : TaskEdit
+
+    /**
+     * Opens a done task again because the user adds its name once more (design D5 of shopping-suggestions): with the
+     * typed [quantity], or none, and with [category] where the task has no category yet.
+     */
+    data class Reuse(val quantity: String?, val category: String?) : TaskEdit
 }
 
 /** The outcome of an edit. */
@@ -70,8 +76,13 @@ class TaskRepository(
     /** The tasks the app shows for the list [listId]: open ones first, deleted and unreadable ones left out. */
     fun tasks(listId: Long): Flow<List<LocalTask>> = views.visible(listId).map { rows -> rows.map { it.toModel() } }
 
-    /** The items of the list [listId] as the shopping list shows them, without parsing (design D2 of shopping-list). */
-    fun items(listId: Long): Flow<List<ShoppingItem>> = views.visible(listId).map { rows -> rows.map { it.toItem() } }
+    /**
+     * The items of the list [listId] as the shopping list shows them, without parsing (design D2 of shopping-list);
+     * with `null`, the items of every chosen list, the source of the categories the household gave its items (design
+     * D6 of shopping-suggestions).
+     */
+    fun items(listId: Long?): Flow<List<ShoppingItem>> =
+        (listId?.let(views::visible) ?: views.visibleInAll()).map { rows -> rows.map { it.toItem() } }
 
     /** The task [localId] as stored, for a conflict view; `null` when there is none. */
     suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()
@@ -120,6 +131,7 @@ class TaskRepository(
             is TaskEdit.SetQuantity -> todo.quantity = edit.quantity
             TaskEdit.Complete -> todo.complete()
             TaskEdit.Reopen -> todo.reopen()
+            is TaskEdit.Reuse -> todo.reuse(edit)
         }
         val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
         save(task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis()))
@@ -236,4 +248,11 @@ class TaskRepository(
             }
         }
     }
+}
+
+/** Applies [edit] to this task: open again, the new quantity, and the category where there is none. */
+private fun VTodo.reuse(edit: TaskEdit.Reuse) {
+    reopen()
+    quantity = edit.quantity
+    if (categories.isEmpty() && edit.category != null) categories = listOf(edit.category)
 }

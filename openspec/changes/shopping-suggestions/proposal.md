@@ -49,7 +49,7 @@ Fixed decisions and design rules this relies on:
 - **New module `shopping-catalog`** (pure Kotlin, plugin `kombu.jvm.library`): the catalog files for German and English as JVM resources, loading them, finding a name's group, the group order, and ranking suggestions. Tested on the JVM with the module's coverage gate.
 - **`data`:**
   - a `TaskEdit` that reopens an item with a new quantity and, where it has none, a category;
-  - `TaskRepository.items` for all chosen lists, as the source for learned categories.
+  - the items of all chosen lists through `TaskRepository.items`, as the source for learned categories.
   - No new column and no migration: the categories and done items are already stored.
 - **`app`:**
   - `ShoppingListViewModel`: suggestions for the input text, adding by reopening, categories for new items;

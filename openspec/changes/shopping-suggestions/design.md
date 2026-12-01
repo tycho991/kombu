@@ -138,7 +138,7 @@ The category is computed in the view model:
 3. Else the catalog: `catalog.groupOf(name)?.let(catalog::groupName)`.
 4. Else none.
 
-For this, `TaskRepository.allItems(): Flow<List<ShoppingItem>>` is added, backed by a new `TaskViewDao.visibleInAll()`. It is the same query as `visible` without the list filter. Only a DAO query is added, so the Room schema stays at version 4.
+For this, `TaskRepository.items(listId)` takes `null` for the items of every list, backed by a new `TaskViewDao.visibleInAll()`. It is the same query as `visible` without the list filter. Only a DAO query is added, so the Room schema stays at version 4.
 
 The catalog's group name is written in the app language of the device that adds the item. A household with mixed app languages may therefore get `Kühlregal` and `Cold shelf` as two groups (Risks).
 

@@ -181,6 +181,84 @@ class TaskRepositoryTest {
         assertEquals("Mehl", summaryOf(task(mehl.localId)))
     }
 
+    // Reusing a done item (task 2.1 of shopping-suggestions)
+
+    @Test
+    fun reusingADoneTaskReopensItWithTheTypedQuantityAndKeepsItsCategory() = runTest {
+        val list = lists.choose(einkauf)
+        val milch = checkNotNull(store.insert(synced(list.localId, "m", "Milch")))
+        repository.change(milch.localId, TaskEdit.SetQuantity("2"))
+        repository.change(milch.localId, TaskEdit.Complete)
+        val changes = store.localChangeSeq()
+
+        val result = repository.change(milch.localId, TaskEdit.Reuse(quantity = null, category = "Getränke"))
+
+        assertEquals(EditResult.Done(milch.localId), result)
+        assertEquals(changes + 1, store.localChangeSeq())
+        val item = repository.items(list.localId).first().single()
+        assertFalse(item.completed)
+        assertNull(item.completedAt)
+        assertNull(item.quantity)
+        assertEquals(listOf("Kühlregal"), item.categories)
+        assertEquals("Milch", item.summary)
+        assertEquals(TaskState.CHANGED, task(milch.localId).state)
+        assertEquals(TaskStatus.NEEDS_ACTION, VTodo.parse(checkNotNull(task(milch.localId).local))?.status)
+
+        repository.change(milch.localId, TaskEdit.Complete)
+        repository.change(milch.localId, TaskEdit.Reuse(quantity = "1 kg", category = null))
+
+        assertEquals("1 kg", repository.items(list.localId).first().single().quantity)
+    }
+
+    @Test
+    fun reusingFillsAMissingCategoryOnly() = runTest {
+        val list = lists.choose(einkauf)
+        val batterien = repository.create(list.localId, "Batterien") as EditResult.Done
+        val seife = repository.create(list.localId, "Seife") as EditResult.Done
+        listOf(batterien, seife).forEach { repository.change(it.localId, TaskEdit.Complete) }
+
+        repository.change(batterien.localId, TaskEdit.Reuse(quantity = "4", category = "Haushalt"))
+        repository.change(seife.localId, TaskEdit.Reuse(quantity = null, category = null))
+
+        val items = repository.items(list.localId).first().associateBy { it.summary }
+        assertEquals(listOf("Haushalt"), items.getValue("Batterien").categories)
+        assertEquals("4", items.getValue("Batterien").quantity)
+        assertEquals(emptyList<String>(), items.getValue("Seife").categories)
+        assertFalse(items.getValue("Seife").completed)
+        assertEquals(TaskState.CREATED, task(batterien.localId).state)
+    }
+
+    @Test
+    fun reusingIsRefusedInReadOnlyListsAndDuringConflicts() = runTest {
+        val readOnly = lists.choose(remote("geteilt", "Geteilt", writable = false))
+        val list = lists.choose(einkauf)
+        val shared = checkNotNull(store.insert(synced(readOnly.localId, "s", "Spülmittel")))
+        val conflict = checkNotNull(store.insert(conflict(list.localId, TaskConflict.BOTH_CHANGED)))
+        val reuse = TaskEdit.Reuse(quantity = "2", category = "Haushalt")
+
+        assertEquals(EditResult.ReadOnly, repository.change(shared.localId, reuse))
+        assertEquals(EditResult.InConflict, repository.change(conflict.localId, reuse))
+        assertEquals(0L, store.localChangeSeq())
+    }
+
+    @Test
+    fun itemsOfEveryListSpanTheListsWithoutDeletedOrUnreadableRows() = runTest {
+        val list = lists.choose(einkauf)
+        val other = lists.choose(todo)
+        everyState(list.localId).forEach { store.insert(it) }
+        store.insert(synced(list.localId, "u", "x").copy(base = "kaputt"))
+        store.insert(synced(other.localId, "b", "Batterien"))
+
+        val items = repository.items(null).first()
+
+        assertEquals(
+            setOf("Brot", "Eier", "Milch", "Bergkäse", "Basmati", "Batterien"),
+            items.map { it.summary }.toSet(),
+        )
+        assertEquals(other.localId, items.single { it.summary == "Batterien" }.listId)
+        assertEquals(listOf("Kühlregal"), items.single { it.summary == "Batterien" }.categories)
+    }
+
     @Test
     fun deletingASyncedTaskWaitsForTheSync() = runTest {
         val list = lists.choose(einkauf)

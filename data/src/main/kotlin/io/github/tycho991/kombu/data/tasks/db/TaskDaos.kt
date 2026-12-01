@@ -77,6 +77,13 @@ internal interface TaskViewDao {
     )
     fun visible(listId: Long): Flow<List<TaskEntity>>
 
+    /** The tasks the app shows, as [visible] gives them, for every list. */
+    @Query(
+        "SELECT * FROM tasks WHERE state != 'DELETED' AND readable = 1 " +
+            "ORDER BY listId, completed, summary COLLATE NOCASE, localId",
+    )
+    fun visibleInAll(): Flow<List<TaskEntity>>
+
     @Query(
         "SELECT listId, " +
             "SUM(CASE WHEN state != 'DELETED' AND readable = 1 AND completed = 0 THEN 1 ELSE 0 END) AS open, " +

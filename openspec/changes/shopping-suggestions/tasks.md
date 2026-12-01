@@ -15,12 +15,12 @@
 
 ## 2. Data (`data`)
 
-- [ ] 2.1 Add `TaskEdit.Reuse` (design D5). Verify with Robolectric and Room:
+- [x] 2.1 Add `TaskEdit.Reuse` (design D5). Verify with Robolectric and Room:
   - a done task is reopened with a new quantity, or with none;
   - an empty category is filled and an existing one is kept;
   - it is one local change;
   - read-only lists and conflicts refuse it.
-- [ ] 2.2 Add `TaskViewDao.visibleInAll()` and `TaskRepository.allItems()` (design D6), with no schema change. Verify that items of several lists come back, and that deleted and unreadable tasks are left out.
+- [x] 2.2 Add `TaskViewDao.visibleInAll()` and the items of every list through `TaskRepository.items(null)` (design D6), with no schema change. Verify that items of several lists come back, and that deleted and unreadable tasks are left out.
 
 ## 3. Shopping list (`app`)
 
