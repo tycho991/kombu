@@ -1,0 +1,321 @@
+# Kombu starter catalog, German (design D2 of shopping-suggestions).
+# A header "[KEY] Name" starts a group; each following line is one item, its spellings separated by "|".
+# The first spelling is the one Kombu suggests. General products only: no brands, no stores.
+
+[PRODUCE] Obst & Gemüse
+Äpfel | Apfel
+Bananen | Banane
+Birnen | Birne
+Orangen | Orange
+Zitronen | Zitrone
+Limetten | Limette
+Mandarinen | Mandarine | Clementinen | Clementine
+Weintrauben | Trauben | Traube
+Erdbeeren | Erdbeere
+Himbeeren | Himbeere
+Heidelbeeren | Heidelbeere | Blaubeeren | Blaubeere
+Kiwis | Kiwi
+Mango | Mangos
+Ananas
+Melone | Melonen | Wassermelone
+Pfirsiche | Pfirsich
+Nektarinen | Nektarine
+Pflaumen | Pflaume | Zwetschgen
+Avocados | Avocado
+Tomaten | Tomate
+Gurke | Gurken | Salatgurke
+Paprika | Paprikaschote
+Zwiebeln | Zwiebel
+Knoblauch
+Kartoffeln | Kartoffel
+Süßkartoffeln | Süßkartoffel
+Karotten | Karotte | Möhren | Möhre
+Brokkoli
+Blumenkohl
+Zucchini
+Auberginen | Aubergine
+Champignons | Champignon | Pilze | Pilz
+Spinat | Blattspinat
+Salat | Kopfsalat | Eisbergsalat
+Rucola
+Feldsalat
+Lauch | Porree
+Sellerie | Staudensellerie
+Frühlingszwiebeln | Frühlingszwiebel | Lauchzwiebeln
+Grüne Bohnen | Buschbohnen
+Ingwer
+Petersilie
+Basilikum
+Schnittlauch
+Koriander
+Dill
+Minze
+Radieschen
+Kohlrabi
+Rotkohl
+Weißkohl
+Spargel
+Kürbis
+Rote Bete
+Fenchel
+
+[BAKERY] Brot & Backwaren
+Brot
+Brötchen | Semmeln | Schrippen
+Toast | Toastbrot
+Vollkornbrot
+Baguette
+Croissants | Croissant
+Brezeln | Brezel | Laugenbrezeln | Breze
+Kuchen
+Knäckebrot
+Wraps | Wrap | Tortillas
+Fladenbrot
+Zwieback
+Hefezopf
+
+[MEAT_FISH] Fleisch & Fisch
+Fleisch
+Hähnchen | Hühnchen | Hähnchenbrust | Hähnchenbrustfilet
+Hackfleisch | Hack | Gehacktes
+Schnitzel
+Steaks | Steak
+Bratwurst | Bratwürste
+Würstchen | Wiener
+Lachs | Lachsfilet
+Fisch | Fischfilet
+Garnelen | Shrimps
+Speck | Bacon
+Putenbrust | Pute
+Gulasch
+Forelle
+Kassler
+
+[COLD_SHELF] Kühlregal
+Milch
+Butter
+Eier | Ei
+Joghurt | Joghurts
+Quark | Magerquark
+Sahne | Schlagsahne
+Schmand | Saure Sahne
+Crème fraîche | Creme fraiche
+Frischkäse
+Käse
+Gouda
+Mozzarella
+Parmesan
+Feta | Schafskäse
+Hüttenkäse
+Schinken | Kochschinken
+Salami
+Aufschnitt
+Wurst
+Margarine
+Pudding
+Tofu
+Hefe
+Kefir
+Buttermilch
+Mascarpone
+Ricotta
+Skyr
+Hummus
+Blätterteig
+Pizzateig
+Gnocchi
+
+[STAPLES] Vorrat & Backen
+Nudeln | Spaghetti | Pasta | Penne | Fusilli
+Reis | Basmatireis
+Mehl
+Zucker
+Puderzucker
+Vanillezucker
+Backpulver
+Trockenhefe
+Linsen
+Couscous
+Bulgur
+Quinoa
+Grieß
+Speisestärke
+Semmelbrösel | Paniermehl
+Backkakao | Kakaopulver
+Mandeln
+Haselnüsse | Nüsse
+Walnüsse
+Rosinen
+Kokosraspeln
+Gelatine
+Polenta
+Lasagneplatten
+Spätzle
+Puddingpulver
+Gemüsebrühe | Brühe | Brühwürfel
+
+[CANS_JARS] Konserven & Gläser
+Dosentomaten | Gehackte Tomaten | Passierte Tomaten | Tomaten aus der Dose
+Tomatenmark
+Mais
+Kidneybohnen
+Kichererbsen
+Weiße Bohnen | Bohnen
+Thunfisch
+Kokosmilch
+Oliven
+Gewürzgurken | Essiggurken
+Sauerkraut
+Apfelmus
+Ravioli
+Sardinen
+Kapern
+Rotkohl aus dem Glas
+
+[SPICES_SAUCES] Gewürze, Öl & Saucen
+Salz
+Pfeffer
+Olivenöl
+Öl | Rapsöl | Sonnenblumenöl | Speiseöl
+Sesamöl
+Kokosöl
+Essig | Balsamico | Balsamessig
+Senf
+Ketchup
+Mayonnaise | Mayo
+Sojasauce | Sojasoße
+Paprikapulver
+Curry | Currypulver
+Zimt
+Oregano
+Thymian
+Rosmarin
+Majoran
+Muskatnuss | Muskat
+Chili | Chiliflocken
+Kreuzkümmel
+Lorbeerblätter
+Tomatensauce | Tomatensoße | Pastasauce | Nudelsauce
+Pesto
+Barbecuesauce | Grillsauce
+Senfkörner
+
+[BREAKFAST] Frühstück
+Müsli
+Haferflocken
+Cornflakes
+Kaffee | Kaffeebohnen | Filterkaffee
+Espresso
+Kaffeekapseln
+Tee | Schwarztee | Grüner Tee
+Kräutertee | Pfefferminztee
+Kakao
+Marmelade | Konfitüre
+Honig
+Nussnougatcreme | Schokocreme
+Erdnussbutter
+Ahornsirup
+
+[SWEETS_SNACKS] Süßes & Knabberei
+Schokolade
+Kekse | Plätzchen
+Chips
+Gummibärchen | Fruchtgummi
+Bonbons
+Salzstangen | Salzbrezeln
+Erdnüsse
+Popcorn
+Cracker
+Müsliriegel | Riegel
+Kaugummi
+Pralinen
+Studentenfutter
+Lakritz
+Waffeln
+Tortillachips | Nachos
+
+[DRINKS] Getränke
+Wasser | Mineralwasser | Sprudel
+Apfelsaft
+Orangensaft
+Saft
+Apfelschorle | Schorle
+Cola
+Limonade | Limo
+Eistee
+Bier
+Wein | Rotwein | Weißwein
+Sekt | Prosecco
+Tonic Water | Tonic
+Sirup
+Radler
+Alkoholfreies Bier
+
+[FROZEN] Tiefkühl
+Tiefkühlpizza | Pizza
+Eis | Eiscreme | Speiseeis
+Pommes | Pommes frites
+Erbsen
+Rahmspinat
+Fischstäbchen
+Tiefkühlbeeren
+Tiefkühlgemüse | Gemüsepfanne
+Eiswürfel
+Kroketten
+Lasagne
+Tiefkühlkräuter
+
+[PERSONAL_CARE] Drogerie
+Zahnpasta | Zahncreme
+Zahnbürsten | Zahnbürste
+Zahnseide
+Mundspülung
+Duschgel
+Shampoo
+Spülung | Haarspülung
+Seife | Flüssigseife
+Deo | Deodorant
+Toilettenpapier | Klopapier
+Taschentücher
+Wattepads
+Wattestäbchen
+Rasierer | Rasierklingen
+Rasierschaum
+Sonnencreme
+Bodylotion | Körperlotion
+Handcreme
+Pflaster
+Binden
+Tampons
+Windeln
+Feuchttücher
+Kondome
+
+[HOUSEHOLD] Haushalt
+Spülmittel
+Spülmaschinentabs | Geschirrspültabs | Tabs
+Spülmaschinensalz
+Klarspüler
+Waschmittel
+Weichspüler
+Müllbeutel | Mülltüten
+Küchenrolle | Küchenpapier
+Alufolie
+Frischhaltefolie
+Backpapier
+Gefrierbeutel
+Schwämme | Schwamm | Spülschwamm
+Allzweckreiniger | Putzmittel | Reiniger
+Glasreiniger
+WC-Reiniger
+Entkalker
+Batterien
+Glühbirnen | Leuchtmittel
+Kerzen
+Servietten
+Streichhölzer
+Feuerzeug
+Kaffeefilter
+Katzenfutter
+Hundefutter
+Katzenstreu

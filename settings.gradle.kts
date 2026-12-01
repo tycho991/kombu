@@ -29,6 +29,7 @@ include(":recipe-import")
 include(":cookbook-client")
 include(":nextcloud-auth")
 include(":caldav-client")
+include(":shopping-catalog")
 
 // Test support (pure Kotlin/JVM, used only by tests)
 include(":test-cookbook-server")

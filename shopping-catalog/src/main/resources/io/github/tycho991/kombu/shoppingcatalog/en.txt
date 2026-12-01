@@ -1,0 +1,319 @@
+# Kombu starter catalog, English (design D2 of shopping-suggestions).
+# A header "[KEY] Name" starts a group; each following line is one item, its spellings separated by "|".
+# The first spelling is the one Kombu suggests. General products only: no brands, no stores.
+
+[PRODUCE] Fruit & vegetables
+Apples | Apple
+Bananas | Banana
+Pears | Pear
+Oranges | Orange
+Lemons | Lemon
+Limes | Lime
+Clementines | Clementine | Mandarins | Mandarin | Tangerines
+Grapes
+Strawberries | Strawberry
+Raspberries | Raspberry
+Blueberries | Blueberry
+Kiwis | Kiwi
+Mango | Mangoes | Mangos
+Pineapple
+Melon | Watermelon
+Peaches | Peach
+Nectarines | Nectarine
+Plums | Plum
+Avocados | Avocado
+Tomatoes | Tomato | Cherry tomatoes
+Cucumber | Cucumbers
+Peppers | Pepper | Bell peppers | Bell pepper
+Onions | Onion | Red onions
+Garlic
+Potatoes | Potato
+Sweet potatoes | Sweet potato
+Carrots | Carrot
+Broccoli
+Cauliflower
+Courgettes | Courgette | Zucchini
+Aubergine | Aubergines | Eggplant
+Mushrooms | Mushroom
+Spinach
+Lettuce | Salad | Iceberg lettuce
+Rocket | Arugula
+Leeks | Leek
+Celery
+Spring onions | Spring onion | Scallions | Green onions
+Green beans
+Ginger
+Parsley
+Basil
+Chives
+Coriander | Cilantro
+Dill
+Mint
+Radishes | Radish
+Kohlrabi
+Red cabbage
+Cabbage | White cabbage
+Asparagus
+Pumpkin | Squash | Butternut squash
+Beetroot | Beets
+Fennel
+Fresh herbs | Herbs
+
+[BAKERY] Bread & pastries
+Bread | Loaf
+Bread rolls | Rolls | Buns
+Toast | Sliced bread
+Wholemeal bread | Whole wheat bread
+Baguette
+Croissants | Croissant
+Pretzels | Pretzel
+Cake
+Crispbread
+Wraps | Wrap | Tortillas
+Pita bread | Pitta | Flatbread
+Bagels | Bagel
+Muffins | Muffin
+
+[MEAT_FISH] Meat & fish
+Meat
+Chicken | Chicken breast | Chicken thighs
+Minced beef | Mince | Ground beef
+Pork
+Beef
+Steaks | Steak
+Sausages | Sausage
+Salmon | Salmon fillets
+Fish | Fish fillets | White fish
+Prawns | Shrimp
+Bacon
+Turkey | Turkey breast
+Lamb
+Trout
+Pork chops
+
+[COLD_SHELF] Cold shelf
+Milk
+Butter
+Eggs | Egg
+Yoghurt | Yogurt | Greek yoghurt
+Quark
+Cream | Double cream | Whipping cream
+Sour cream | Crème fraîche | Creme fraiche
+Cream cheese
+Cheese | Cheddar
+Gouda
+Mozzarella
+Parmesan
+Feta
+Cottage cheese
+Ham
+Salami
+Cold cuts | Sliced meat
+Margarine | Spread
+Pudding | Custard
+Tofu
+Fresh yeast
+Kefir
+Buttermilk
+Mascarpone
+Ricotta
+Skyr
+Hummus
+Puff pastry
+Pizza dough
+Gnocchi
+Oat milk | Plant milk | Soy milk
+
+[STAPLES] Staples & baking
+Pasta | Spaghetti | Penne | Noodles | Fusilli
+Rice | Basmati rice
+Flour
+Sugar | Brown sugar
+Icing sugar | Powdered sugar
+Vanilla sugar | Vanilla extract
+Baking powder
+Baking soda | Bicarbonate of soda
+Dried yeast | Yeast
+Lentils
+Couscous
+Bulgur
+Quinoa
+Semolina
+Cornflour | Cornstarch
+Breadcrumbs
+Cocoa powder
+Almonds
+Hazelnuts | Nuts
+Walnuts
+Raisins
+Desiccated coconut
+Gelatine | Gelatin
+Polenta
+Lasagne sheets
+Stock | Stock cubes | Broth
+
+[CANS_JARS] Cans & jars
+Chopped tomatoes | Tinned tomatoes | Canned tomatoes | Passata
+Tomato paste | Tomato purée
+Sweetcorn | Corn
+Kidney beans
+Chickpeas
+Baked beans | Beans | White beans
+Tuna
+Coconut milk
+Olives
+Pickles | Gherkins
+Sauerkraut
+Apple sauce
+Soup | Canned soup
+Sardines
+Capers
+Jarred peppers | Roasted peppers
+
+[SPICES_SAUCES] Spices, oil & sauces
+Salt
+Black pepper | Peppercorns
+Olive oil
+Oil | Vegetable oil | Sunflower oil | Rapeseed oil
+Sesame oil
+Coconut oil
+Vinegar | Balsamic vinegar
+Mustard
+Ketchup
+Mayonnaise | Mayo
+Soy sauce
+Paprika
+Curry powder | Curry
+Cinnamon
+Oregano
+Thyme
+Rosemary
+Nutmeg
+Chilli flakes | Chili flakes | Chilli | Chili
+Cumin
+Bay leaves
+Tomato sauce | Pasta sauce
+Pesto
+Barbecue sauce | BBQ sauce
+Hot sauce
+Mustard seeds
+
+[BREAKFAST] Breakfast
+Muesli | Granola
+Porridge oats | Oats | Oatmeal
+Cornflakes | Cereal
+Coffee | Coffee beans | Ground coffee
+Espresso
+Coffee pods | Coffee capsules
+Tea | Black tea | Green tea
+Herbal tea | Peppermint tea
+Hot chocolate | Cocoa
+Jam | Marmalade
+Honey
+Chocolate spread
+Peanut butter
+Maple syrup
+
+[SWEETS_SNACKS] Sweets & snacks
+Chocolate
+Biscuits | Cookies
+Crisps | Chips
+Gummy bears | Fruit gums
+Sweets | Candy
+Pretzel sticks
+Peanuts
+Popcorn
+Crackers
+Cereal bars | Granola bars
+Chewing gum
+Chocolates | Pralines
+Trail mix | Mixed nuts
+Liquorice | Licorice
+Wafers
+Tortilla chips | Nachos
+
+[DRINKS] Drinks
+Water | Mineral water | Sparkling water
+Apple juice
+Orange juice
+Juice
+Lemonade
+Cola
+Iced tea
+Beer
+Wine | Red wine | White wine
+Sparkling wine | Prosecco
+Tonic water | Tonic
+Cordial | Syrup
+Alcohol-free beer
+Smoothies | Smoothie
+Soda
+
+[FROZEN] Frozen
+Frozen pizza | Pizza
+Ice cream
+Oven chips | French fries | Fries
+Frozen peas | Peas
+Frozen spinach
+Fish fingers | Fish sticks
+Frozen berries
+Frozen vegetables
+Ice cubes | Ice
+Croquettes
+Lasagne | Lasagna
+Frozen herbs
+
+[PERSONAL_CARE] Personal care
+Toothpaste
+Toothbrushes | Toothbrush
+Dental floss | Floss
+Mouthwash
+Shower gel | Body wash
+Shampoo
+Conditioner
+Soap | Hand soap | Liquid soap
+Deodorant | Deo
+Toilet paper | Toilet roll | Loo roll
+Tissues
+Cotton pads
+Cotton buds | Cotton swabs
+Razors | Razor blades
+Shaving foam
+Sun cream | Sunscreen
+Body lotion
+Hand cream
+Plasters | Band-aids
+Sanitary pads | Pads
+Tampons
+Nappies | Diapers
+Wet wipes | Baby wipes
+Condoms
+
+[HOUSEHOLD] Household
+Washing-up liquid | Dish soap
+Dishwasher tablets | Dishwasher tabs
+Dishwasher salt
+Rinse aid
+Laundry detergent | Washing powder | Detergent
+Fabric softener
+Bin bags | Rubbish bags | Trash bags
+Kitchen roll | Paper towels
+Aluminium foil | Tin foil | Aluminum foil
+Cling film | Plastic wrap
+Baking paper | Parchment paper
+Freezer bags
+Sponges | Sponge
+All-purpose cleaner | Cleaner
+Glass cleaner
+Toilet cleaner
+Descaler
+Batteries
+Light bulbs
+Candles
+Napkins | Serviettes
+Matches
+Lighter
+Coffee filters
+Cat food
+Dog food
+Cat litter

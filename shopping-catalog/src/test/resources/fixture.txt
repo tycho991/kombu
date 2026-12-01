@@ -1,0 +1,32 @@
+# A small catalog for the tests: every group with a few items.
+
+[PRODUCE] Obst & Gemüse
+Äpfel | Apfel
+Tomaten | Tomate
+[BAKERY] Brot & Backwaren
+Brot
+[MEAT_FISH] Fleisch & Fisch
+Hackfleisch | Hack
+[COLD_SHELF] Kühlregal
+Milch
+Butter
+Saure Sahne | Schmand
+[STAPLES] Vorrat & Backen
+Mehl
+[CANS_JARS] Konserven & Gläser
+Mais
+[SPICES_SAUCES] Gewürze, Öl & Saucen
+Öl
+[BREAKFAST] Frühstück
+Peanut butter
+Honig
+[SWEETS_SNACKS] Süßes & Knabberei
+Chips
+[DRINKS] Getränke
+Wasser
+[FROZEN] Tiefkühl
+Eis
+[PERSONAL_CARE] Drogerie
+Seife
+[HOUSEHOLD] Haushalt
+WC-Reiniger
