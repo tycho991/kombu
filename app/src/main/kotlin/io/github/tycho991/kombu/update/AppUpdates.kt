@@ -74,10 +74,9 @@ class AppUpdates(
      * already waits is offered by its notification.
      */
     private suspend fun installAfterLeaving(): Boolean {
-        val kept = preferences.confirmation.first()
-        val confirming = kept != null && kept.session == preferences.session.first()
         val silent = installer.silent() && installer.canInstall()
-        return preferences.ready.first() != null && silent && !confirming
+        val wanted = preferences.automatic.first() && preferences.ready.first() != null
+        return wanted && silent && !installer.confirming()
     }
 
     /**
@@ -101,15 +100,16 @@ class AppUpdates(
      * dropped, so that Kombu does not install it after the user chose Stable.
      */
     suspend fun choose(channel: ReleaseChannel) {
-        preferences.setChannel(channel)
-        if (channel != ReleaseChannel.STABLE) return
-        // A check that is still downloading a dev version reads the channel again before it stores the download.
-        // Not cancellable: leaving the screen must not keep a dev update the user opted out of.
+        // Not cancellable as a whole: leaving the screen must not store Stable but keep a dev update. A check that is
+        // still downloading a dev version reads the channel again before it stores the download.
         withContext(Dispatchers.IO + NonCancellable) {
-            check.lock.withLock {
-                preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
-                    drop(it)
-                    control.cancelPendingInstall()
+            preferences.setChannel(channel)
+            if (channel == ReleaseChannel.STABLE) {
+                check.lock.withLock {
+                    preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
+                        drop(it)
+                        control.cancelPendingInstall()
+                    }
                 }
             }
         }

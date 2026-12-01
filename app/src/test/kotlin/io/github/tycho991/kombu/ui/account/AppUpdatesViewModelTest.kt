@@ -98,8 +98,10 @@ class AppUpdatesViewModelTest {
 
         model.choose(ReleaseChannel.STABLE)
 
-        eventually { model.state.value.channel == ReleaseChannel.STABLE && model.state.value.ready == null }
-        assertFalse(apk.exists())
+        // The entry is forgotten first, then the file is deleted.
+        eventually {
+            model.state.value.channel == ReleaseChannel.STABLE && model.state.value.ready == null && !apk.exists()
+        }
         assertTrue(model.state.value.waitingForStable)
     }
 

@@ -11,7 +11,7 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
@@ -39,7 +39,8 @@ class MainDispatcherRule(val dispatcher: TestDispatcher = UnconfinedTestDispatch
         // Joined, not only cancelled: a flow that emits on another thread may still be resuming on Dispatchers.Main,
         // and resetting it meanwhile fails the test.
         runBlocking {
-            withTimeoutOrNull(JOIN_TIMEOUT_MILLIS) {
+            // A view model that does not stop fails the test instead of leaving it flaky.
+            withTimeout(JOIN_TIMEOUT_MILLIS) {
                 viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
             }
         }

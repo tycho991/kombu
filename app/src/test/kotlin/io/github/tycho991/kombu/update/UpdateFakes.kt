@@ -85,14 +85,15 @@ fun appUpdates(
     val code = ReleaseVersion.parse(versionName)?.code ?: 1
     // One lock for the ready update, as in the app.
     val lock = Mutex()
+    val installer = UpdateInstaller(context, preferences, notifications, control, code, lock) { false }
     return AppUpdates(
         enabled = enabled,
         versionName = versionName,
         installedCode = code,
         preferences = preferences,
         control = control,
-        installer = UpdateInstaller(context, preferences, notifications, control, code, lock) { false },
-        check = UpdateCheck(releases, preferences, directory, code, lock),
+        installer = installer,
+        check = UpdateCheck(releases, preferences, directory, code, lock, installer::withdraw),
         results = InstallResults(preferences, notifications, lock),
     )
 }

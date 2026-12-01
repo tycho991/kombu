@@ -121,6 +121,12 @@ class UpdateInstaller(
         return ready.takeIf { stale == null }
     }
 
+    /** Whether Android's confirmation of the ready update waits in Kombu's latest session. */
+    suspend fun confirming(): Boolean {
+        val ready = preferences.ready.first() ?: return false
+        return sessions.waitingConfirmation(preferences.session.first(), ready.version) != null
+    }
+
     /**
      * Takes back what is under way for a ready update that is dropped: its notification and Kombu's sessions that
      * wait for a confirmation, so that confirming later does not install it anyway.
