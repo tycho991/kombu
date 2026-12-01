@@ -1,4 +1,5 @@
-# A small catalog for the tests: every group with a few items.
+# A small catalog for the tests: every group with a few items. "* " marks a pantry staple, "- " an item left
+# out of recipes.
 
 [PRODUCE] Obst & Gemüse
 Äpfel | Apfel
@@ -16,17 +17,19 @@ Mehl
 [CANS_JARS] Konserven & Gläser
 Mais
 [SPICES_SAUCES] Gewürze, Öl & Saucen
-Öl
+* Öl
 [BREAKFAST] Frühstück
 Peanut butter
 Honig
 [SWEETS_SNACKS] Süßes & Knabberei
 Chips
 [DRINKS] Getränke
-Wasser
+- Wasser
+Sprudelwasser
 [FROZEN] Tiefkühl
 Eis
 [PERSONAL_CARE] Drogerie
 Seife
+Ätherisches Öl
 [HOUSEHOLD] Haushalt
 WC-Reiniger

@@ -1,5 +1,7 @@
 # Kombu starter catalog, English (design D2 of shopping-suggestions).
 # A header "[KEY] Name" starts a group; each following line is one item, its spellings separated by "|".
+# An item line may start with "* " for a pantry staple, which a recipe lists but does not select, or with "- "
+# for an item a recipe never adds, such as water (design D2 of recipe-shopping).
 # The first spelling is the one Kombu suggests. General products only: no brands, no stores.
 
 [PRODUCE] Fruit & vegetables
@@ -128,7 +130,7 @@ Oat milk | Plant milk | Soy milk
 Pasta | Spaghetti | Penne | Noodles | Fusilli
 Rice | Basmati rice
 Flour
-Sugar | Brown sugar
+* Sugar | Brown sugar
 Icing sugar | Powdered sugar
 Vanilla sugar | Vanilla extract
 Baking powder
@@ -151,6 +153,7 @@ Gelatine | Gelatin
 Polenta
 Lasagne sheets
 Stock | Stock cubes | Broth
+Rose water | Rosewater
 
 [CANS_JARS] Cans & jars
 Chopped tomatoes | Tinned tomatoes | Canned tomatoes | Passata
@@ -171,13 +174,13 @@ Capers
 Jarred peppers | Roasted peppers
 
 [SPICES_SAUCES] Spices, oil & sauces
-Salt
-Black pepper | Peppercorns
-Olive oil
-Oil | Vegetable oil | Sunflower oil | Rapeseed oil
+* Salt | Sea salt
+* Black pepper | Peppercorns
+* Olive oil
+* Oil | Vegetable oil | Sunflower oil | Rapeseed oil
 Sesame oil
 Coconut oil
-Vinegar | Balsamic vinegar
+* Vinegar | Balsamic vinegar
 Mustard
 Ketchup
 Mayonnaise | Mayo
@@ -233,7 +236,8 @@ Wafers
 Tortilla chips | Nachos
 
 [DRINKS] Drinks
-Water | Mineral water | Sparkling water
+- Water
+Mineral water | Sparkling water
 Apple juice
 Orange juice
 Juice
@@ -248,6 +252,7 @@ Cordial | Syrup
 Alcohol-free beer
 Smoothies | Smoothie
 Soda
+Coconut water
 
 [FROZEN] Frozen
 Frozen pizza | Pizza

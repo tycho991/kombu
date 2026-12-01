@@ -8,7 +8,10 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 
-/** Task 1.2 of shopping-suggestions: the real catalog files for German and English (design D2). */
+/**
+ * Task 1.2 of shopping-suggestions and task 2.2 of recipe-shopping: the real catalog files for German and English
+ * (design D2 of each).
+ */
 class CatalogFilesTest {
     private val german = ShoppingCatalog.load(CatalogLanguage.GERMAN)
     private val english = ShoppingCatalog.load(CatalogLanguage.ENGLISH)
@@ -106,6 +109,59 @@ class CatalogFilesTest {
     fun `Unknown name`() {
         assertNull(german.groupOf("Geburtstagskarte für Oma"))
         assertNull(english.groupOf("birthday card for grandma"))
+    }
+
+    private val marks = ItemMarks(listOf(german, english))
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        value = [
+            "Salz", "schwarzer Pfeffer", "Olivenöl", "Meersalz", "Zucker", "brauner Zucker", "Essig", "Rapsöl",
+            "Salz und Pfeffer", "salt", "Sea salt", "freshly ground black pepper", "olive oil", "sugar", "vinegar",
+        ],
+    )
+    fun `Staples`(name: String) {
+        assertEquals(ItemMark.PANTRY, marks.markOf(name))
+    }
+
+    @Test
+    fun `Water and mineral water`() {
+        assertEquals(ItemMark.LEFT_OUT, marks.markOf("lauwarmes Wasser"))
+        assertEquals(ItemMark.LEFT_OUT, marks.markOf("Wasser"))
+        assertEquals(ItemMark.LEFT_OUT, marks.markOf("boiling water"))
+        val drinks = listOf("Mineralwasser", "sparkling water", "Sprudel", "Kokoswasser", "coconut water")
+        (drinks + listOf("Rosenwasser", "rose water")).forEach { assertNull(marks.markOf(it), it) }
+        assertEquals(CatalogGroup.DRINKS, german.groupOf("Mineralwasser"))
+        assertEquals(CatalogGroup.DRINKS, english.groupOf("sparkling water"))
+    }
+
+    @Test
+    fun `Compound words`() {
+        assertNull(marks.markOf("Zuckerschoten"))
+        assertNull(marks.markOf("Puderzucker"))
+        assertNull(marks.markOf("Milch"))
+    }
+
+    @Test
+    fun `Other language`() {
+        assertEquals(CatalogLanguage.GERMAN, CatalogLanguage.of(java.util.Locale.GERMAN))
+        assertEquals(ItemMark.PANTRY, marks.markOf("salt"))
+        assertNull(german.markOf("salt"))
+    }
+
+    @Test
+    fun `only the named staples and water are marked`() {
+        val marked = (german.items + english.items).filter { it.mark != null }.map { it.name to it.mark }
+        assertEquals(
+            listOf(
+                "Zucker" to ItemMark.PANTRY, "Salz" to ItemMark.PANTRY, "Pfeffer" to ItemMark.PANTRY,
+                "Olivenöl" to ItemMark.PANTRY, "Öl" to ItemMark.PANTRY, "Essig" to ItemMark.PANTRY,
+                "Wasser" to ItemMark.LEFT_OUT, "Sugar" to ItemMark.PANTRY, "Salt" to ItemMark.PANTRY,
+                "Black pepper" to ItemMark.PANTRY, "Olive oil" to ItemMark.PANTRY, "Oil" to ItemMark.PANTRY,
+                "Vinegar" to ItemMark.PANTRY, "Water" to ItemMark.LEFT_OUT,
+            ),
+            marked,
+        )
     }
 
     private companion object {

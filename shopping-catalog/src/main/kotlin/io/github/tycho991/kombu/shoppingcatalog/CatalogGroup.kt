@@ -79,6 +79,8 @@ public data class CatalogItem(
     public val spellings: List<String>,
     /** The group the item belongs to. */
     public val group: CatalogGroup,
+    /** How recipes treat the item, or `null` for an ordinary item (design D2 of recipe-shopping). */
+    public val mark: ItemMark? = null,
 ) {
     init {
         require(spellings.isNotEmpty()) { "An item needs at least one spelling" }

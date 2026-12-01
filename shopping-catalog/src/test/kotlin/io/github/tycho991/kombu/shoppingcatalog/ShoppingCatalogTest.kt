@@ -22,7 +22,7 @@ class ShoppingCatalogTest {
             assertEquals("Gewürze, Öl & Saucen", catalog.groupName(CatalogGroup.SPICES_SAUCES))
             assertEquals(CatalogItem(listOf("Äpfel", "Apfel"), CatalogGroup.PRODUCE), catalog.items.first())
             assertEquals("Äpfel", catalog.items.first().name)
-            assertEquals(17, catalog.items.size)
+            assertEquals(19, catalog.items.size)
         }
 
         @Test
@@ -67,7 +67,7 @@ class ShoppingCatalogTest {
         @Test
         fun `an empty spelling`() {
             assertTrue("empty spelling" in broken(FIXTURE + "Quark | \n"))
-            assertTrue("empty spelling" in broken(FIXTURE + "-\n"))
+            assertTrue("empty spelling" in broken(FIXTURE + "&\n"))
         }
 
         @Test
@@ -121,6 +121,68 @@ class ShoppingCatalogTest {
         fun `the item of a name`() {
             assertEquals("Hackfleisch", fixture().itemOf("Hack")?.name)
             assertNull(fixture().itemOf("Kuchen"))
+        }
+    }
+
+    @Nested
+    inner class Marks {
+        @Test
+        fun `markers are read`() {
+            val items = fixture().items.associateBy { it.name }
+            assertEquals(ItemMark.PANTRY, items.getValue("Öl").mark)
+            assertEquals(ItemMark.LEFT_OUT, items.getValue("Wasser").mark)
+            assertNull(items.getValue("Sprudelwasser").mark)
+            assertEquals(listOf("Öl"), items.getValue("Öl").spellings)
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(value = ["*", "-", "*   ", "- |"])
+        fun `a marker without spellings is a load error`(line: String) {
+            val text = FIXTURE.replace("\nHonig\n", "\nHonig\n$line\n")
+            val error = assertThrows<IllegalArgumentException> { ShoppingCatalog.parse(CatalogLanguage.GERMAN, text) }
+            assertTrue("Line" in error.message.orEmpty(), error.message)
+        }
+
+        @Test
+        fun `a marker needs a space, otherwise it is part of the spelling`() {
+            val text = FIXTURE.replace("\nHonig\n", "\nHonig\n-Honigmelone\n")
+            val catalog = ShoppingCatalog.parse(CatalogLanguage.GERMAN, text)
+            assertNull(catalog.items.single { it.name == "-Honigmelone" }.mark)
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(
+            delimiter = '|',
+            value = [
+                "Öl|PANTRY",
+                "  öl |PANTRY",
+                "kaltgepresstes Öl|PANTRY",
+                "Wasser|LEFT_OUT",
+                "lauwarmes Wasser|LEFT_OUT",
+            ],
+        )
+        fun `the whole name or one of its ends`(name: String, mark: ItemMark) {
+            assertEquals(mark, fixture().markOf(name))
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(value = ["Sprudelwasser", "ätherisches Öl", "Leinöl", "Öl zum Braten", "Milch", "Reis", "''"])
+        fun `unmarked items, earlier words and compounds give no mark`(name: String) {
+            assertNull(fixture().markOf(name))
+        }
+
+        @Test
+        fun `marks across languages`() {
+            val english = ShoppingCatalog.parse(
+                CatalogLanguage.ENGLISH,
+                FIXTURE.replace("* Öl", "* Salt").replace("- Wasser", "- Water"),
+            )
+            val marks = ItemMarks(listOf(fixture(), english))
+            assertEquals(ItemMark.PANTRY, marks.markOf("salt"))
+            assertEquals(ItemMark.PANTRY, marks.markOf("Öl"))
+            assertEquals(ItemMark.LEFT_OUT, marks.markOf("boiling water"))
+            assertNull(marks.markOf("Sprudelwasser"))
+            assertNull(ItemMarks(emptyList()).markOf("Öl"))
         }
     }
 

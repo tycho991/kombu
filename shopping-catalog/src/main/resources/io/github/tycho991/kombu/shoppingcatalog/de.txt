@@ -1,5 +1,7 @@
 # Kombu starter catalog, German (design D2 of shopping-suggestions).
 # A header "[KEY] Name" starts a group; each following line is one item, its spellings separated by "|".
+# An item line may start with "* " for a pantry staple, which a recipe lists but does not select, or with "- "
+# for an item a recipe never adds, such as water (design D2 of recipe-shopping).
 # The first spelling is the one Kombu suggests. General products only: no brands, no stores.
 
 [PRODUCE] Obst & Gemüse
@@ -129,7 +131,7 @@ Gnocchi
 Nudeln | Spaghetti | Pasta | Penne | Fusilli
 Reis | Basmatireis
 Mehl
-Zucker
+* Zucker
 Puderzucker
 Vanillezucker
 Backpulver
@@ -153,6 +155,7 @@ Lasagneplatten
 Spätzle
 Puddingpulver
 Gemüsebrühe | Brühe | Brühwürfel
+Rosenwasser
 
 [CANS_JARS] Konserven & Gläser
 Dosentomaten | Gehackte Tomaten | Passierte Tomaten | Tomaten aus der Dose
@@ -173,13 +176,13 @@ Kapern
 Rotkohl aus dem Glas
 
 [SPICES_SAUCES] Gewürze, Öl & Saucen
-Salz
-Pfeffer
-Olivenöl
-Öl | Rapsöl | Sonnenblumenöl | Speiseöl
+* Salz | Meersalz
+* Pfeffer
+* Olivenöl
+* Öl | Rapsöl | Sonnenblumenöl | Speiseöl
 Sesamöl
 Kokosöl
-Essig | Balsamico | Balsamessig
+* Essig | Balsamico | Balsamessig
 Senf
 Ketchup
 Mayonnaise | Mayo
@@ -235,7 +238,8 @@ Waffeln
 Tortillachips | Nachos
 
 [DRINKS] Getränke
-Wasser | Mineralwasser | Sprudel
+- Wasser
+Mineralwasser | Sprudel | Sprudelwasser
 Apfelsaft
 Orangensaft
 Saft
@@ -250,6 +254,7 @@ Tonic Water | Tonic
 Sirup
 Radler
 Alkoholfreies Bier
+Kokoswasser
 
 [FROZEN] Tiefkühl
 Tiefkühlpizza | Pizza

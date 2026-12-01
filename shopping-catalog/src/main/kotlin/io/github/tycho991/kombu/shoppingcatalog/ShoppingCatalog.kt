@@ -46,6 +46,17 @@ public class ShoppingCatalog internal constructor(
             ?: words.asReversed().firstNotNullOfOrNull(::compound)
     }
 
+    /**
+     * The mark of the item [name] stands for in recipes, or `null` (spec shopping-catalog, "Pantry staples and items
+     * left out of recipes", design D2 of recipe-shopping): only the whole name and then its ends, the longest first,
+     * count, and the first item found decides, marked or not. Earlier words and compounds do not count, so that
+     * `Zuckerschoten` is not sugar and `Mineralwasser` is not water.
+     */
+    public fun markOf(name: String): ItemMark? {
+        val words = words(name)
+        return words.indices.firstNotNullOfOrNull { bySpelling[words.drop(it).joinToString(" ")] }?.mark
+    }
+
     /** The item a German compound [word] ends with, the longest spelling first (design D3, step 3). */
     private fun compound(word: String): CatalogItem? = endings.firstOrNull { word.endsWith(it.first) }?.second
 
@@ -97,10 +108,13 @@ private class CatalogFile(private val language: CatalogLanguage) {
 
     private fun item(number: Int, line: String) {
         val current = requireNotNull(group) { "Line $number: item before the first group" }
-        val names = line.split('|').map { it.trim() }
+        val mark = MARKS[line.first()]?.takeIf { line.length == 1 || line[1].isWhitespace() }
+        val spelled = if (mark == null) line else line.drop(1).trim()
+        require(spelled.isNotEmpty()) { "Line $number: marker without spellings" }
+        val names = spelled.split('|').map { it.trim() }
         require(names.none { key(it).isEmpty() }) { "Line $number: empty spelling" }
         names.forEach { require(spellings.add(key(it))) { "Line $number: spelling $it twice" } }
-        items += CatalogItem(names, current)
+        items += CatalogItem(names, current, mark)
     }
 
     fun finish(): ShoppingCatalog {
@@ -113,5 +127,6 @@ private class CatalogFile(private val language: CatalogLanguage) {
 
     private companion object {
         val HEADER = Regex("""\[([A-Z_]+)]\s*(\S.*)""")
+        val MARKS = mapOf('*' to ItemMark.PANTRY, '-' to ItemMark.LEFT_OUT)
     }
 }
