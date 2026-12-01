@@ -35,7 +35,7 @@
 
 ## 2. Release workflow (CI)
 
-- [ ] 2.1 Add `.github/workflows/release.yml` (design D2):
+- [x] 2.1 Add `.github/workflows/release.yml` (design D2):
   - **Classification:** the tag pattern `v*.*.*`, the stable and dev forms, and the branch ancestry check (`main` or `dev`).
   - **Job `build`:** no secrets and `contents: read`. The pinned actions of `ci.yml` with the Gradle cache disabled, `build :app:assembleRelease -Pkombu.version`, the `aapt2` version check, and the unsigned APK uploaded as an artifact.
   - **Job `sign`:**
