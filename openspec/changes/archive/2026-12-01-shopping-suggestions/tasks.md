@@ -46,7 +46,8 @@
   - Result (Nextcloud 31 with Tasks 0.18.1 in Docker, reached on localhost only; one throwaway account): a done task as another app writes it, with `CATEGORIES:Kühlregal`, `X-KOMBU-QUANTITY:2`, `PRIORITY:1` and `X-OTHER-APP`, was read with Kombu's CalDAV client, reopened as `TaskEdit.Reuse` does without a typed quantity, and written back with `If-Match`. Read back, it had `STATUS:NEEDS-ACTION`, `PERCENT-COMPLETE:0`, no `COMPLETED` and no `X-KOMBU-QUANTITY`, and the summary, the category, `PRIORITY` and `X-OTHER-APP` unchanged. The Tasks web app showed `Milch` as open with the tag `Kühlregal`.
   - The container, its volume, the image, the password file, the browser script and the temporary test were removed afterwards.
 - [ ] 4.3 Show the German catalog to the user for review, and apply their corrections.
-- [ ] 4.4 Install the debug build on the user's phone (only on their request) for a week of real shopping with suggestions.
+- [x] 4.4 Install the debug build on the user's phone (only on their request) for a week of real shopping with suggestions.
+  - Result: the user installed the debug build of 6c2baf9 on their phone on 2026-12-01 and reports that suggestions and the store order work well. The week of real shopping continues together with shopping-list 4.3.
 
 ## Workflow follow-up
 
