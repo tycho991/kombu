@@ -7,6 +7,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.provider.Settings
 import androidx.core.net.toUri
+import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -51,9 +52,11 @@ class UpdateInstaller(
     }
 
     /** Starts installing the ready update now, without asking whether the app is in use. */
-    suspend fun install(): InstallStart = lock.withLock {
+    suspend fun install(): InstallStart = withContext(Dispatchers.IO) { lock.withLock { installLocked() } }
+
+    private suspend fun installLocked(): InstallStart {
         val ready = installable()
-        when {
+        return when {
             ready == null -> InstallStart.NOTHING_READY
 
             !canInstall() -> {
@@ -61,20 +64,24 @@ class UpdateInstaller(
                 InstallStart.NOT_ALLOWED
             }
 
-            // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. It
-            // only writes a local file; earlier sessions of Kombu are abandoned first, so only one waits.
-            else -> withContext(Dispatchers.IO) {
-                withdraw()
-                commit(ready)
-            }
+            // Under the lock, so that dropping the update cannot withdraw in between and miss the new session; it
+            // only writes a local file. An earlier session stays, because its confirmation may be open right now;
+            // only the latest session's results count.
+            else -> commit(ready)
         }
     }
 
-    /** Under the lock: the ready update, unless it is gone or already installed; such an entry is dropped. */
+    /**
+     * Under the lock: the ready update, unless it is gone, already installed, or a dev version while Stable is
+     * chosen; such an entry is dropped.
+     */
     private suspend fun installable(): ReadyUpdate? {
         val ready = preferences.ready.first()
-        // Gone, or already installed: an update whose success went unreported must not install again.
-        val stale = ready?.takeIf { !it.file.isFile || it.version.code <= installedCode }
+        val stable = preferences.channel.first() == ReleaseChannel.STABLE
+        // An update whose success went unreported must not install again, nor a dev version after choosing Stable.
+        val stale = ready?.takeIf {
+            !it.file.isFile || it.version.code <= installedCode || (stable && !it.version.isStable)
+        }
         stale?.let {
             preferences.clearReady()
             it.file.delete()

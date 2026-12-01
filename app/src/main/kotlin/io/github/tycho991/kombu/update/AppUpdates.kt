@@ -113,11 +113,12 @@ class AppUpdates(
     /** Creates the app's updater. */
     companion object {
         /** Opens Android's [confirmation] of an install at once, while a screen of Kombu is shown. */
-        private fun openConfirmation(context: Context, confirmation: Intent): Boolean = try {
-            context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (ignored: ActivityNotFoundException) {
-            false
+        private fun openConfirmation(context: Context, confirmation: Intent) {
+            try {
+                context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (ignored: ActivityNotFoundException) {
+                // The notification still offers the confirmation.
+            }
         }
 
         private const val DATASTORE_NAME = "updates"
@@ -151,7 +152,7 @@ class AppUpdates(
                     withdraw = installer::withdraw,
                 ),
                 results = InstallResults(preferences, notifications, lock) { confirmation ->
-                    use.screenShown && openConfirmation(context, confirmation)
+                    if (use.screenShown) openConfirmation(context, confirmation)
                 },
             )
         }

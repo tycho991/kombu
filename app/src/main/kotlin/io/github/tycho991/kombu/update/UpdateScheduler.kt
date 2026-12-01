@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** The state of the user's "Check for updates" (spec "Version and update controls"). */
@@ -83,8 +82,9 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     /** The manual check requested since the app started; WorkManager also keeps older results for a while. */
     private val requested = MutableStateFlow<UUID?>(null)
 
-    /** Requests WorkManager has listed at least once. */
-    private val listed: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+    /** The latest request WorkManager has listed at least once. */
+    @Volatile
+    private var listed: UUID? = null
 
     override val manual: Flow<ManualCheck> =
         combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested) { infos, id ->
@@ -94,9 +94,9 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
 
                 // Just requested and not listed yet: running. Listed once and gone: idle, so the button never sticks.
                 else -> infos.firstOrNull { it.id == id }
-                    ?.also { listed += id }
+                    ?.also { listed = id }
                     ?.toManualCheck()
-                    ?: if (id in listed) ManualCheck.Idle else ManualCheck.Running
+                    ?: if (id == listed) ManualCheck.Idle else ManualCheck.Running
             }
         }
 

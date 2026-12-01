@@ -76,11 +76,14 @@ class UpdateCheckTest {
             }
         }
 
-        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code).run(manual = false)
+        releases.latest[ReleaseChannel.STABLE] = available("0.2.1")
 
-        assertEquals(CheckOutcome.UpToDate, outcome)
-        assertNull(preferences.ready.first())
-        assertEquals(emptyList<String>(), downloads.list().orEmpty().toList())
+        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code).run(manual = true)
+
+        // The dev download is dropped, and the check looks again on Stable.
+        assertEquals(CheckOutcome.Ready(ReleaseVersion(0, 2, 1)), outcome)
+        assertEquals(ReleaseVersion(0, 2, 1), preferences.ready.first()!!.version)
+        assertEquals(listOf("kombu-0.2.1.apk"), downloads.list().orEmpty().toList())
     }
 
     @Test

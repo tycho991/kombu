@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,7 @@ class UpdateInstallerTest {
     private val opened = mutableListOf<Intent>()
     private var onScreen = false
     private val results = InstallResults(preferences, notifications) { confirmation ->
-        onScreen.also { if (it) opened += confirmation }
+        if (onScreen) opened += confirmation
     }
     private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
     private val version = ReleaseVersion(0, 3, 0)
@@ -148,6 +149,18 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a dev update is not installed once Stable is chosen`() = runBlocking {
+        val dev = ReleaseVersion(0, 3, 0, 1)
+        preferences.setReady(ReadyUpdate(dev, apk))
+        preferences.setChannel(ReleaseChannel.STABLE)
+
+        assertEquals(InstallStart.NOTHING_READY, installer.install())
+
+        assertTrue(sessions.isEmpty())
+        assertNull(preferences.ready.first())
+    }
+
+    @Test
     fun `not allowed to install apps`() = runBlocking {
         ready()
         shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
@@ -246,15 +259,16 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `a new install abandons the earlier session, and only the latest session's results count`() = runBlocking {
+    fun `a new install keeps the earlier session, and only the latest session's results count`() = runBlocking {
         ready()
         installer.install()
         val first = sessions.single().sessionId
 
         installer.install()
 
-        val latest = sessions.single().sessionId
-        assertTrue(latest != first)
+        // The earlier session stays: its confirmation may be open right now.
+        val latest = preferences.session.first()!!
+        assertEquals(setOf(first, latest), sessions.map { it.sessionId }.toSet())
         results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version, latest)
         results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
         assertEquals(1, shown.size)

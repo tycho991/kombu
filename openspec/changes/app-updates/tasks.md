@@ -153,7 +153,8 @@
   - `dev.2` installs on Android 12+ without a confirmation, only after the app was left;
   - an open app or an existing cooking timer holds the install back;
   - the message after an update appears once;
-  - local unsynced changes survive.
+  - local unsynced changes survive;
+  - while Android's confirmation is open, Kombu's screen only pauses, and no second install attempt starts (review of 0.1.0-dev.1).
 
 - [ ] 7.5 Run the deferred checks before the first distribution:
   - the open points of `nextcloud-login` 6.2: the browser login, the app password "Kombu" in the security settings, staying signed in after an offline restart, logout removing the app password, and the errors for a wrong address and for an address without Cookbook, in English and German;

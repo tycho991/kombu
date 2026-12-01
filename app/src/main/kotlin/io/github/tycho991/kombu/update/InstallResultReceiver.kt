@@ -43,17 +43,16 @@ class InstallResultReceiver : BroadcastReceiver() {
 
 /**
  * What the installer's result means for the ready update (design D5): a confirmation is handed to [openNow], which
- * opens it at once while Kombu is on screen and returns whether it did, and is also offered through a notification,
- * silent when it opened; a success clears the update, a refusal rejects its version, and anything else keeps it for
- * the next attempt. A result of another version than the ready one, or of another session than the latest, is
- * ignored.
+ * opens it at once while Kombu is on screen, and is also offered through a notification; a success clears the
+ * update, a refusal rejects its version, and anything else keeps it for the next attempt. A result of another version
+ * than the ready one, or of another session than the latest, is ignored.
  */
 class InstallResults(
     private val preferences: UpdatePreferences,
     private val notifications: UpdateNotifications,
     /** The lock of the ready update, shared with [UpdateCheck]. */
     private val lock: Mutex = Mutex(),
-    private val openNow: (Intent) -> Boolean = { false },
+    private val openNow: (Intent) -> Unit = {},
 ) {
     /** Handles [status] of [session] for [version], with Android's [confirmation] when it needs one. */
     suspend fun handle(status: Int, confirmation: Intent?, version: ReleaseVersion?, session: Int? = null): Unit =
@@ -67,9 +66,9 @@ class InstallResults(
                 PackageInstaller.STATUS_PENDING_USER_ACTION ->
                     if (ready != null && confirmation != null) {
                         // Also posted when the confirmation opens at once, because Android may drop that start without
-                        // a sign; then silently.
-                        val opened = openNow(confirmation)
-                        notifications.confirm(ready.version, confirmation, silent = opened)
+                        // a sign.
+                        openNow(confirmation)
+                        notifications.confirm(ready.version, confirmation)
                     }
 
                 PackageInstaller.STATUS_SUCCESS -> {

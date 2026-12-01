@@ -94,25 +94,28 @@ class UpdateCheck(
         return when {
             release == null -> CheckOutcome.UpToDate
             kept -> CheckOutcome.Ready(release.version)
-            else -> download(release)
+            else -> download(release, manual)
         }
     }
 
-    private suspend fun download(release: LatestRelease.Available): CheckOutcome {
+    private suspend fun download(release: LatestRelease.Available, manual: Boolean): CheckOutcome {
         directory.mkdirs()
         val target = File(directory, release.apk.name)
         return when (val result = releases.download(release.apk, target)) {
-            DownloadResult.Downloaded -> store(release.version, target)
+            // Dropped because the user chose Stable meanwhile: look again on Stable.
+            DownloadResult.Downloaded -> store(release.version, target) ?: look(manual)
+
             DownloadResult.Mismatch -> CheckOutcome.Failed(CheckFailure.DAMAGED)
+
             is DownloadResult.Failed -> CheckOutcome.Failed(result.reason.toCheckFailure())
         }
     }
 
-    /** Stores the download as ready, unless the user chose Stable for a dev version while it downloaded. */
-    private suspend fun store(version: ReleaseVersion, file: File): CheckOutcome = lock.withLock {
+    /** Stores the download as ready; null if the user chose Stable for a dev version while it downloaded. */
+    private suspend fun store(version: ReleaseVersion, file: File): CheckOutcome? = lock.withLock {
         if (!version.isStable && preferences.channel.first() == ReleaseChannel.STABLE) {
             file.delete()
-            CheckOutcome.UpToDate
+            null
         } else {
             preferences.setReady(ReadyUpdate(version, file))
             CheckOutcome.Ready(version)
