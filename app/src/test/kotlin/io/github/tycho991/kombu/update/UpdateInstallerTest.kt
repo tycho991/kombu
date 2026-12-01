@@ -168,6 +168,17 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `with automatic updates off, nothing installs on its own`() = runBlocking {
+        ready()
+        preferences.setAutomatic(false)
+
+        installer.installWhenIdle()
+
+        assertTrue(sessions.isEmpty())
+        assertEquals(InstallStart.STARTED, installer.install(byUser = true))
+    }
+
+    @Test
     fun `not allowed to install apps`() = runBlocking {
         ready()
         shadowOf(context.packageManager).setCanRequestPackageInstalls(false)

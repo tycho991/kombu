@@ -150,7 +150,7 @@ It holds:
 1. Ask `ReleaseClient.latest(channel)`. When there is no usable release, for example while the APK of a new release is still being uploaded, a ready update is kept if its file exists and it is newer than the running version. Releases are immutable, so a broken release is fixed by a newer one, not by deleting it. When the release's code is not higher than `BuildConfig.VERSION_CODE` (so switching from Dev back to Stable simply waits), or it is the rejected version (except on a manual check), delete any stale ready file and stop.
 2. When this version is already ready and its file exists, go to step 4.
 3. Download it into `noBackupFilesDir/updates/kombu-<version>.apk`. Delete older files there. On a mismatch or failure, return success without retry: the next periodic run tries again, so a bad download does not loop. Store `ready`.
-4. Hand the update to the installer (D5). On a manual check, only report it as ready.
+4. Hand the update to the installer (D5), also after a manual check, so that a confirmation Android needs is offered by notification. The installer does nothing on its own while automatic updates are off; turning them off also cancels pending install attempts.
 
 Automatic runs never post a notification for a network or server failure (spec "Permission to install"). Only the manual check reports the reason.
 

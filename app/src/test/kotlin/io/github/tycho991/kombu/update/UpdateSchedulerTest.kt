@@ -206,7 +206,7 @@ class UpdateSchedulerTest {
     }
 
     @Test
-    fun `a manual check only reports the ready update`() {
+    fun `a manual check reports the ready update and hands it to the installer`() {
         workers.release("0.3.0")
 
         val result = workers.runCheck(manual = true)
@@ -215,7 +215,19 @@ class UpdateSchedulerTest {
             CheckOutcome.Ready(ReleaseVersion(0, 3, 0)),
             (result as ListenableWorker.Result.Success).outputData.toOutcome(),
         )
-        assertEquals(emptyList<String>(), workers.installCalls)
+        assertEquals(listOf("installWhenIdle"), workers.installCalls)
+    }
+
+    @Test
+    fun `turning automatic updates off also drops pending install attempts`() {
+        scheduler.startAutomatic()
+        scheduler.installLater(1)
+        scheduler.retryInstall(15)
+
+        scheduler.stopAutomatic()
+
+        assertTrue(infos(UpdateScheduler.INSTALL).all { it.state == WorkInfo.State.CANCELLED })
+        assertTrue(infos(UpdateScheduler.RETRY).all { it.state == WorkInfo.State.CANCELLED })
     }
 
     @Test

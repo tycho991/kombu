@@ -11,7 +11,9 @@ import android.provider.Settings
 import androidx.core.net.toUri
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,7 +55,8 @@ class UpdateInstaller(
     private val sessions = OwnSessions(context.packageManager.packageInstaller, preferences)
 
     override suspend fun installWhenIdle() {
-        if (preferences.ready.first() == null) return
+        // With automatic updates off, Kombu installs only when the user taps "Install now".
+        if (preferences.ready.first() == null || !preferences.automatic.first()) return
         if (inUse()) control.retryInstall(IN_USE_RETRY_MINUTES) else install(byUser = false)
     }
 
@@ -64,7 +67,8 @@ class UpdateInstaller(
      * is never ended and sessions do not pile up. Otherwise a new session is committed.
      */
     suspend fun install(byUser: Boolean): InstallStart =
-        withContext(Dispatchers.IO) { lock.withLock { installLocked(byUser) } }
+        // Not cancellable: leaving the screen right after "Install now" must not abandon a half-made session.
+        withContext(Dispatchers.IO + NonCancellable) { lock.withLock { installLocked(byUser) } }
 
     private suspend fun installLocked(byUser: Boolean): InstallStart {
         val ready = installable()
@@ -159,6 +163,9 @@ class UpdateInstaller(
                 session.commit(resultSender(context, ready.version, byUser))
             }
             InstallStart.STARTED
+        } catch (cancelled: CancellationException) {
+            // An IllegalStateException, too, but not a failure of the session.
+            throw cancelled
         } catch (ignored: IOException) {
             // The session could not be written, for example on a full storage; the next attempt tries again.
             failed(id)

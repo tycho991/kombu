@@ -93,7 +93,7 @@ On the first start after an update, Kombu SHALL say once which version it now ru
 - **THEN** a message says that Kombu was updated to 0.3.0, and it does not appear on the next start
 
 ### Requirement: Version and update controls
-The account screen SHALL show the installed version. In release builds it SHALL offer the channel, a switch for automatic updates, on by default, and an action to check for updates now. With the switch off, Kombu SHALL NOT contact the release server on its own. A manual check SHALL say whether Kombu is up to date, an update is ready, or the check failed. A ready update SHALL be offered for installing at once.
+The account screen SHALL show the installed version. In release builds it SHALL offer the channel, a switch for automatic updates, on by default, and an action to check for updates now. With the switch off, Kombu SHALL NOT contact the release server nor install an update on its own; a ready update is then offered only on the account screen. A manual check SHALL say whether Kombu is up to date, an update is ready, or the check failed. A ready update SHALL be offered for installing at once.
 
 #### Scenario: Automatic updates off
 - **WHEN** the user turns automatic updates off

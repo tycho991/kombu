@@ -37,7 +37,7 @@ interface UpdateControl {
     /** Looks now and about every 12 hours, over an unmetered network (spec "Looking for updates"). */
     fun startAutomatic()
 
-    /** Stops looking by itself; a manual check still works. */
+    /** Stops looking and installing by itself; a manual check and "Install now" still work. */
     fun stopAutomatic()
 
     /** Looks now, over any network, for the user. */
@@ -119,8 +119,7 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     }
 
     override fun stopAutomatic() {
-        workManager.cancelUniqueWork(PERIODIC)
-        workManager.cancelUniqueWork(AT_START)
+        listOf(PERIODIC, AT_START, INSTALL, RETRY).forEach(workManager::cancelUniqueWork)
     }
 
     override fun checkNow() {
@@ -199,13 +198,15 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     }
 }
 
-/** Looks for an update; after an automatic check, installs a ready update once nobody uses the app. */
+/** Looks for an update, and installs a ready update once nobody uses the app, if automatic updates are on. */
 class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val components = (applicationContext as UpdateComponentsProvider).updateComponents
         val manual = inputData.getBoolean(UpdateScheduler.KEY_MANUAL, false)
         val outcome = components.check.run(manual)
-        if (!manual && outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
+        // Also after a manual check, so that a confirmation Android needs is offered by notification; the installer
+        // does nothing on its own while automatic updates are off.
+        if (outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
         // Failures are not retried: the next periodic check tries again (design D4).
         return with(UpdateScheduler) { Result.success(outcome.toData()) }
     }
