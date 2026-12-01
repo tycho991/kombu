@@ -59,18 +59,18 @@ sealed interface CheckOutcome {
  * One look for an update (design D4 of app-updates, steps 1–3): asks [releases] for the latest release of the
  * chosen channel, and downloads it into [directory] when its code is higher than [installedCode]. A version Android
  * refused is skipped on automatic checks. Files of other versions in [directory] are deleted. Checks run one at a
- * time, because the periodic, the start and the manual check may overlap and share [directory].
+ * time under [lock], because the periodic, the start and the manual check may overlap and share [directory].
  */
 class UpdateCheck(
     private val releases: Releases,
     private val preferences: UpdatePreferences,
     private val directory: File,
     private val installedCode: Long,
+    /** Held while the ready update changes; the installer, its results and the updater's cleanups share it. */
+    val lock: Mutex = Mutex(),
 ) {
-    private val running = Mutex()
-
     /** Looks once; [manual] for the user's "Check for updates", which also retries a rejected version. */
-    suspend fun run(manual: Boolean): CheckOutcome = running.withLock { look(manual) }
+    suspend fun run(manual: Boolean): CheckOutcome = lock.withLock { look(manual) }
 
     private suspend fun look(manual: Boolean): CheckOutcome {
         val latest = releases.latest(preferences.channel.first())

@@ -9,6 +9,8 @@ import android.provider.Settings
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -38,6 +40,8 @@ class UpdateInstaller(
     private val control: UpdateControl,
     /** The installed version code; a ready update that is not newer is dropped instead of installed. */
     private val installedCode: Long,
+    /** The lock of the ready update, shared with [UpdateCheck]. */
+    private val lock: Mutex = Mutex(),
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
     override suspend fun installWhenIdle() {
@@ -46,13 +50,13 @@ class UpdateInstaller(
     }
 
     /** Starts installing the ready update now, without asking whether the app is in use. */
-    suspend fun install(): InstallStart {
-        val ready = preferences.ready.first() ?: return InstallStart.NOTHING_READY
-        return when {
+    suspend fun install(): InstallStart = lock.withLock {
+        val ready = preferences.ready.first() ?: return@withLock InstallStart.NOTHING_READY
+        when {
             !ready.file.isFile || ready.version.code <= installedCode -> {
                 // Gone, or already installed: an update whose success went unreported must not install again.
+                preferences.clearReady()
                 ready.file.delete()
-                preferences.clearReady(ready)
                 InstallStart.NOTHING_READY
             }
 
@@ -63,6 +67,16 @@ class UpdateInstaller(
 
             else -> withContext(Dispatchers.IO) { commit(ready) }
         }
+    }
+
+    /**
+     * Takes back what is under way for a ready update that is dropped: its notification and Kombu's sessions that
+     * wait for a confirmation, so that confirming later does not install it anyway.
+     */
+    fun withdraw() {
+        notifications.cancel()
+        val installer = context.packageManager.packageInstaller
+        installer.mySessions.forEach { abandon(installer, it.sessionId) }
     }
 
     /** Whether Android lets Kombu install apps (spec "Permission to install"). */

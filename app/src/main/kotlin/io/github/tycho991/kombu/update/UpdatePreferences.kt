@@ -61,19 +61,6 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         }
     }
 
-    /**
-     * Forgets the ready update if it is still [update], so that a cleanup outside a check cannot drop an update a
-     * check has just stored; the caller deletes the file.
-     */
-    suspend fun clearReady(update: ReadyUpdate) {
-        store.edit {
-            if (it[READY_VERSION] == update.version.toString() && it[READY_FILE] == update.file.path) {
-                it.remove(READY_VERSION)
-                it.remove(READY_FILE)
-            }
-        }
-    }
-
     /** Forgets the ready update and skips [version] on automatic checks from now on. */
     suspend fun reject(version: ReleaseVersion) {
         store.edit {

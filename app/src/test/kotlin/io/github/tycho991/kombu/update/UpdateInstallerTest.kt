@@ -136,6 +136,18 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `withdrawing removes the notification and the waiting session`() = runBlocking {
+        ready()
+        installer.install()
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+
+        installer.withdraw()
+
+        assertTrue(shown.isEmpty())
+        assertTrue(sessions.isEmpty())
+    }
+
+    @Test
     fun `not allowed to install apps`() = runBlocking {
         ready()
         shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
@@ -224,8 +236,10 @@ class UpdateInstallerTest {
     @Test
     fun `an aborted install keeps the update for the next attempt`() = runBlocking {
         ready()
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
 
         results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null)
+        assertTrue(shown.isEmpty())
         results.handle(PackageInstaller.STATUS_FAILURE_STORAGE, null)
 
         assertEquals(ReadyUpdate(version, apk), preferences.ready.first())

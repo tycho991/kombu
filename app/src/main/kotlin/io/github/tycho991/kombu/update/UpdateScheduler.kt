@@ -88,8 +88,8 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
                 // A check from an earlier run counts only while it still runs, so that a tap does not replace it.
                 null -> if (infos.any { !it.state.isFinished }) ManualCheck.Running else ManualCheck.Idle
 
-                // Just requested, and not yet listed by WorkManager.
-                else -> infos.firstOrNull { it.id == id }?.toManualCheck() ?: ManualCheck.Running
+                // Not listed (yet, or no more): Idle, so that the button is never stuck.
+                else -> infos.firstOrNull { it.id == id }?.toManualCheck() ?: ManualCheck.Idle
             }
         }
 

@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Receives the package installer's result for an update and hands it to [InstallResults] (design D5). */
 class InstallResultReceiver : BroadcastReceiver() {
@@ -40,10 +42,12 @@ class InstallResultReceiver : BroadcastReceiver() {
 class InstallResults(
     private val preferences: UpdatePreferences,
     private val notifications: UpdateNotifications,
+    /** The lock of the ready update, shared with [UpdateCheck]. */
+    private val lock: Mutex = Mutex(),
     private val openNow: (Intent) -> Unit = {},
 ) {
     /** Handles [status], with Android's [confirmation] when it needs one. */
-    suspend fun handle(status: Int, confirmation: Intent?) {
+    suspend fun handle(status: Int, confirmation: Intent?): Unit = lock.withLock {
         val ready = preferences.ready.first()
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
@@ -55,20 +59,21 @@ class InstallResults(
 
             PackageInstaller.STATUS_SUCCESS -> {
                 notifications.cancel()
-                ready?.file?.delete()
                 preferences.clearReady()
+                ready?.file?.delete()
             }
 
             in REFUSED -> {
                 notifications.cancel()
                 ready?.let {
-                    it.file.delete()
                     preferences.reject(it.version)
+                    it.file.delete()
                 }
             }
 
-            // Aborted (also a dismissed confirmation), blocked or out of storage: offered again at the next check.
-            else -> Unit
+            // Aborted (also a dismissed confirmation), blocked or out of storage: offered again at the next check. The
+            // confirmation's notification would only open the ended session.
+            else -> notifications.cancel()
         }
     }
 

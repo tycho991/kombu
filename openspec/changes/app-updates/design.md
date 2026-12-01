@@ -143,8 +143,8 @@ It holds:
 **`UpdateScheduler`**
 - **Unique periodic work `app-update`:** every 12 hours, with the constraints unmetered network and battery not low. It is enqueued with `KEEP` at app start when `automatic` is on, and cancelled when it is turned off.
 - **One-time work `app-update-start`:** at app start, with the same constraints, `KEEP`.
-- **One-time work `app-update-manual`:** for "Check for updates", without a network constraint, so mobile data is allowed and a missing network fails at once with "No network" instead of waiting. The UI follows the `WorkInfo` of the request made since the app started, so a result kept by WorkManager from an earlier run is not shown again (a check of an earlier run that still runs shows as running), and reads the outcome from the output data: up to date, ready <version>, or failed <reason>.
-- **One check at a time:** the periodic, the start and the manual check may overlap, for example on the first start. `UpdateCheck` runs them one after another behind a mutex, so they never write the same download or delete each other's files.
+- **One-time work `app-update-manual`:** for "Check for updates", without a network constraint, so mobile data is allowed and a missing network fails at once with "No network" instead of waiting. The UI follows the `WorkInfo` of the request made since the app started, so a result kept by WorkManager from an earlier run is not shown again (a check of an earlier run that still runs shows as running; a request that WorkManager does not list shows as idle, so the button never sticks), and reads the outcome from the output data: up to date, ready <version>, or failed <reason>.
+- **One lock for the ready update:** the periodic, the start and the manual check may overlap, for example on the first start, and installs, install results and cleanups change `ready` too. All of them run behind one mutex, owned by `UpdateCheck` and shared with `UpdateInstaller`, `InstallResults` and `AppUpdates`. So checks run one after another, never write the same download, and no cleanup drops an update that a check has just stored. A cleanup forgets `ready` before it deletes the file, so an interruption leaves no entry without a file.
 
 **`UpdateWorker`**
 1. Ask `ReleaseClient.latest(channel)`. When the release's code is not higher than `BuildConfig.VERSION_CODE` (so switching from Dev back to Stable simply waits), or it is the rejected version (except on a manual check), delete any stale ready file and stop.
@@ -167,7 +167,7 @@ Automatic runs never post a notification for a network or server failure (spec "
 - The install work checks again whether the app is in use, and then calls `install()`.
 
 **`install()`**
-0. A ready update that is gone, or whose code is not higher than the installed one, is deleted and nothing is installed. This covers an update whose success was never reported. Cleanups outside a check clear `ready` only if it still holds the update they read, so they cannot drop one a check has just stored.
+0. A ready update that is gone, or whose code is not higher than the installed one, is deleted and nothing is installed. This covers an update whose success was never reported.
 1. When `packageManager.canRequestPackageInstalls()` is false, post the update notification with the text "not allowed". Its action opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for Kombu. The account screen shows the same. Stop.
 2. Open a `PackageInstaller` session (`MODE_FULL_INSTALL`, `setAppPackageName`). On API 31+ it uses `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`. Update ownership (API 34+) is not requested: it would need the extra permission `ENFORCE_UPDATE_OWNERSHIP`, and being the installer of record already lets Kombu update itself without a confirmation.
 3. Write the APK and commit with a `PendingIntent` to `InstallResultReceiver`. When writing or committing fails (an `IOException`, or a `SecurityException` or state error from the framework), the session is abandoned and the attempt counts as failed; the ready update stays.
@@ -177,8 +177,12 @@ Automatic runs never post a notification for a network or server failure (spec "
 - `STATUS_PENDING_USER_ACTION`: Android needs a confirmation (Android 10/11, or Kombu is not yet the installer of record). Post the update notification "ready, tap to install" with the `EXTRA_INTENT` that Android supplied. While a screen of Kombu is shown, for example after "Install now", also start that intent at once: this works without the notification permission. The notification stays as a fallback, because Android may drop an activity start without an error. The ready update stays.
 - `STATUS_SUCCESS`: the process is usually killed before this arrives. When it does arrive, it clears `ready` and deletes the file.
 - `STATUS_FAILURE_INCOMPATIBLE`, `_CONFLICT` and `_INVALID`: delete the file, clear `ready`, and store the version as `rejected`, so automatic runs do not download it again every 12 hours. A newer release or a manual check tries again.
-- Other failures (`_ABORTED`, `_STORAGE`, `_BLOCKED`): keep `ready`. The next periodic run or start tries again. When the user dismisses the confirmation, the result is `_ABORTED`, and the update is offered again (spec "Confirmation dismissed").
+- Other failures (`_ABORTED`, `_STORAGE`, `_BLOCKED`): keep `ready`, and remove the notification, which would only open the ended session. The next periodic run or start tries again. When the user dismisses the confirmation, the result is `_ABORTED`, and the update is offered again (spec "Confirmation dismissed").
 - After the first confirmed self-update, Kombu is the installer of record. From then on, Android 12+ installs without asking, as the spec says.
+
+**Switching to Stable**
+
+A ready dev update is dropped under the lock, after a running check has finished. Its notification is removed, Kombu's sessions that wait for a confirmation are abandoned, and a pending install attempt is cancelled, so confirming later does not install it anyway.
 
 **Install at once**
 

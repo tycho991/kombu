@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -76,9 +78,8 @@ class AppUpdates(
 
     /** Deletes a ready update that is not newer than the running version, for example after it was installed. */
     private suspend fun discardInstalled() {
-        preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let {
-            it.file.delete()
-            preferences.clearReady(it)
+        check.lock.withLock {
+            preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let { drop(it) }
         }
     }
 
@@ -87,12 +88,22 @@ class AppUpdates(
      * dropped, so that Kombu does not install it after the user chose Stable.
      */
     suspend fun choose(channel: ReleaseChannel) {
-        preferences.setChannel(channel)
-        if (channel != ReleaseChannel.STABLE) return
-        preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
-            it.file.delete()
-            preferences.clearReady(it)
+        // Under the lock, so that a check that is still downloading for the old channel finishes first.
+        check.lock.withLock {
+            preferences.setChannel(channel)
+            if (channel != ReleaseChannel.STABLE) return@withLock
+            preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
+                drop(it)
+                control.cancelPendingInstall()
+            }
         }
+    }
+
+    /** Forgets [ready] before deleting its file, so that an interruption leaves no entry without a file. */
+    private suspend fun drop(ready: ReadyUpdate) {
+        preferences.clearReady()
+        ready.file.delete()
+        installer.withdraw()
     }
 
     /** Creates the app's updater. */
@@ -116,6 +127,7 @@ class AppUpdates(
             )
             val control = UpdateScheduler(WorkManager.getInstance(context))
             val installedCode = BuildConfig.VERSION_CODE.toLong()
+            val lock = Mutex()
             val notifications = UpdateNotifications(context)
             return AppUpdates(
                 enabled = BuildConfig.UPDATER,
@@ -123,7 +135,7 @@ class AppUpdates(
                 installedCode = installedCode,
                 preferences = preferences,
                 control = control,
-                installer = UpdateInstaller(context, preferences, notifications, control, installedCode) {
+                installer = UpdateInstaller(context, preferences, notifications, control, installedCode, lock) {
                     use.screenShown || timers.timers.first().isNotEmpty()
                 },
                 check = UpdateCheck(
@@ -131,8 +143,9 @@ class AppUpdates(
                     preferences = preferences,
                     directory = File(context.noBackupFilesDir, DOWNLOAD_DIRECTORY),
                     installedCode = installedCode,
+                    lock = lock,
                 ),
-                results = InstallResults(preferences, notifications) { confirmation ->
+                results = InstallResults(preferences, notifications, lock) { confirmation ->
                     if (use.screenShown) openConfirmation(context, confirmation)
                 },
             )
