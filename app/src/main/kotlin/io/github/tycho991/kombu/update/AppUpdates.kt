@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.IOException
 
 /**
  * The updater of release builds (spec app-updates): its settings, scheduling, checks and installs. With [enabled]
@@ -45,15 +46,15 @@ class AppUpdates(
      */
     fun start(scope: CoroutineScope, use: AppUse) {
         if (!enabled) return
-        scope.launch { discardInstalled() }
-        scope.launch {
+        scope.launchSafely { discardInstalled() }
+        scope.launchSafely {
             preferences.automatic.distinctUntilChanged().collect { on ->
                 if (on) control.startAutomatic() else control.stopAutomatic()
             }
         }
         use.listener = object : AppUse.Listener {
             override fun onLeft() {
-                scope.launch {
+                scope.launchSafely {
                     if (!use.screenShown && installAfterLeaving()) {
                         control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
                         // The user may have come back meanwhile, and onReturned found nothing to cancel yet.
@@ -83,9 +84,21 @@ class AppUpdates(
      * The version Kombu now runs, if it was updated since it ran last, so that the app says so once (spec "After an
      * update"). Also deletes a ready update that is not newer than the running version.
      */
-    suspend fun takeUpdatedVersion(): String? {
+    suspend fun takeUpdatedVersion(): String? = try {
         discardInstalled()
-        return preferences.takeVersionChange(versionName)
+        preferences.takeVersionChange(versionName)
+    } catch (ignored: IOException) {
+        // The updater's state cannot be read; no message rather than a crash.
+        null
+    }
+
+    /** Launches [block]; a storage error of the updater's state is not worth a crash, the next run tries again. */
+    private fun CoroutineScope.launchSafely(block: suspend () -> Unit) = launch {
+        try {
+            block()
+        } catch (ignored: IOException) {
+            // The next start, leave or check tries again.
+        }
     }
 
     /** Deletes a ready update that is not newer than the running version, for example after it was installed. */

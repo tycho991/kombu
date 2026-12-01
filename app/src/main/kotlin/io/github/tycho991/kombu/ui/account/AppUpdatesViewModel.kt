@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 /** What the account screen's section "App" shows (spec app-updates, "Version and update controls"). */
 data class AppUpdatesUiState(
@@ -62,12 +63,12 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
 
     /** Follows [channel] from the next check on (spec "Update channel"). */
     fun choose(channel: ReleaseChannel) {
-        viewModelScope.launch { updates.choose(channel) }
+        viewModelScope.launch { ignoringStorageErrors { updates.choose(channel) } }
     }
 
     /** Turns automatic updates on or off; the updater starts or stops its checks. */
     fun setAutomatic(on: Boolean) {
-        viewModelScope.launch { updates.preferences.setAutomatic(on) }
+        viewModelScope.launch { ignoringStorageErrors { updates.preferences.setAutomatic(on) } }
     }
 
     /** Looks for an update now, also over mobile data. */
@@ -79,7 +80,11 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Installs the ready update at once, as the user asked (spec "Installing at once"). */
     fun installNow() {
         viewModelScope.launch {
-            val start = updates.installer.install(byUser = true)
+            val start = try {
+                updates.installer.install(byUser = true)
+            } catch (ignored: IOException) {
+                InstallStart.FAILED
+            }
             installFailed.value = start == InstallStart.FAILED
             if (start == InstallStart.NOT_ALLOWED) canInstall.value = false
         }
@@ -88,6 +93,15 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Reads again whether Kombu may install apps, for example after the user came back from the setting. */
     fun refresh() {
         canInstall.value = allowed()
+    }
+
+    /** Runs [block]; a storage error of the updater's state leaves the screen as it is instead of crashing. */
+    private suspend fun ignoringStorageErrors(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (ignored: IOException) {
+            // The state flows still show what is stored.
+        }
     }
 
     // Builds without the updater do not declare the install permission, and Android throws when they ask.

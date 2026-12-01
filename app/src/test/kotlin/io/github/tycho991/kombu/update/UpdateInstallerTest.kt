@@ -330,6 +330,22 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `after a few minutes, install now starts over while the background still waits`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        val minutesAgo = System.currentTimeMillis() - (UpdateInstaller.USER_UNDER_WAY_MINUTES + 1) * 60_000
+        preferences.setSession(first, made = minutesAgo)
+
+        installer.installWhenIdle()
+        assertEquals(listOf(first), sessions.map { it.sessionId })
+
+        installer.install(byUser = true)
+        assertTrue(sessions.single().sessionId != first)
+    }
+
+    @Test
     fun `moments after leaving, an attempt waits a minute as after leaving`() = runBlocking {
         ready()
         val left = UpdateInstaller(
@@ -344,7 +360,7 @@ class UpdateInstallerTest {
 
         left.installWhenIdle()
 
-        assertEquals(listOf("installLater(1)"), control.calls)
+        assertEquals(listOf("installLater(1)", "retryInstall(15)"), control.calls)
         assertTrue(sessions.isEmpty())
     }
 

@@ -38,14 +38,18 @@ class MainDispatcherRule(val dispatcher: TestDispatcher = UnconfinedTestDispatch
     override fun finished(description: Description) {
         // Joined, not only cancelled: a flow that emits on another thread may still be resuming on Dispatchers.Main,
         // and resetting it meanwhile fails the test.
-        runBlocking {
-            // A view model that does not stop fails the test instead of leaving it flaky.
-            withTimeout(JOIN_TIMEOUT_MILLIS) {
-                viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+        try {
+            runBlocking {
+                // A view model that does not stop fails the test instead of leaving it flaky.
+                withTimeout(JOIN_TIMEOUT_MILLIS) {
+                    viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+                }
             }
+        } finally {
+            // Also after a timeout, so that the next test starts clean.
+            viewModels.clear()
+            Dispatchers.resetMain()
         }
-        viewModels.clear()
-        Dispatchers.resetMain()
     }
 
     private companion object {

@@ -220,7 +220,11 @@ class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : Corout
 /** A delayed attempt to install the ready update (design D5). */
 class InstallWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        (applicationContext as UpdateComponentsProvider).updateComponents.installer.installWhenIdle()
+        try {
+            (applicationContext as UpdateComponentsProvider).updateComponents.installer.installWhenIdle()
+        } catch (ignored: IOException) {
+            // The updater's state cannot be read; the next check or leave tries again.
+        }
         return Result.success()
     }
 }
