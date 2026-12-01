@@ -38,11 +38,13 @@
 ## 4. Verification
 
 - [ ] 4.1 Run `./gradlew build` and `openspec validate shopping-suggestions --strict`, push, and confirm that CI is green.
-- [ ] 4.2 Check against a throwaway Nextcloud 31 with the Tasks app in Docker (design Test strategy):
+- [x] 4.2 Check against a throwaway Nextcloud 31 with the Tasks app in Docker (design Test strategy):
   - write a done task with a category as Kombu writes it, then reopen it the way `TaskEdit.Reuse` does and upload it with Kombu's CalDAV client;
   - check in the Tasks web app that it shows as open with its category, and over CalDAV that its other properties are unchanged.
 
   Record the result without server details, and remove the container and its data.
+  - Result (Nextcloud 31 with Tasks 0.18.1 in Docker, reached on localhost only; one throwaway account): a done task as another app writes it, with `CATEGORIES:Kühlregal`, `X-KOMBU-QUANTITY:2`, `PRIORITY:1` and `X-OTHER-APP`, was read with Kombu's CalDAV client, reopened as `TaskEdit.Reuse` does without a typed quantity, and written back with `If-Match`. Read back, it had `STATUS:NEEDS-ACTION`, `PERCENT-COMPLETE:0`, no `COMPLETED` and no `X-KOMBU-QUANTITY`, and the summary, the category, `PRIORITY` and `X-OTHER-APP` unchanged. The Tasks web app showed `Milch` as open with the tag `Kühlregal`.
+  - The container, its volume, the image, the password file, the browser script and the temporary test were removed afterwards.
 - [ ] 4.3 Show the German catalog to the user for review, and apply their corrections.
 - [ ] 4.4 Install the debug build on the user's phone (only on their request) for a week of real shopping with suggestions.
 
