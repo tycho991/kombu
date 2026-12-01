@@ -88,10 +88,10 @@ class AppUpdates(
      * dropped, so that Kombu does not install it after the user chose Stable.
      */
     suspend fun choose(channel: ReleaseChannel) {
-        // Under the lock, so that a check that is still downloading for the old channel finishes first.
+        preferences.setChannel(channel)
+        if (channel != ReleaseChannel.STABLE) return
+        // A check that is still downloading a dev version reads the channel again before it stores the download.
         check.lock.withLock {
-            preferences.setChannel(channel)
-            if (channel != ReleaseChannel.STABLE) return@withLock
             preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
                 drop(it)
                 control.cancelPendingInstall()
@@ -109,12 +109,11 @@ class AppUpdates(
     /** Creates the app's updater. */
     companion object {
         /** Opens Android's [confirmation] of an install at once, while a screen of Kombu is shown. */
-        private fun openConfirmation(context: Context, confirmation: Intent) {
-            try {
-                context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (ignored: ActivityNotFoundException) {
-                // The notification still offers the confirmation.
-            }
+        private fun openConfirmation(context: Context, confirmation: Intent): Boolean = try {
+            context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (ignored: ActivityNotFoundException) {
+            false
         }
 
         private const val DATASTORE_NAME = "updates"
@@ -129,24 +128,26 @@ class AppUpdates(
             val installedCode = BuildConfig.VERSION_CODE.toLong()
             val lock = Mutex()
             val notifications = UpdateNotifications(context)
+            val installer = UpdateInstaller(context, preferences, notifications, control, installedCode, lock) {
+                use.screenShown || timers.timers.first().isNotEmpty()
+            }
             return AppUpdates(
                 enabled = BuildConfig.UPDATER,
                 versionName = BuildConfig.VERSION_NAME,
                 installedCode = installedCode,
                 preferences = preferences,
                 control = control,
-                installer = UpdateInstaller(context, preferences, notifications, control, installedCode, lock) {
-                    use.screenShown || timers.timers.first().isNotEmpty()
-                },
+                installer = installer,
                 check = UpdateCheck(
                     releases = GitHubReleases(ReleaseClient(http, BuildConfig.UPDATE_REPOSITORY)),
                     preferences = preferences,
                     directory = File(context.noBackupFilesDir, DOWNLOAD_DIRECTORY),
                     installedCode = installedCode,
                     lock = lock,
+                    withdraw = installer::withdraw,
                 ),
                 results = InstallResults(preferences, notifications, lock) { confirmation ->
-                    if (use.screenShown) openConfirmation(context, confirmation)
+                    use.screenShown && openConfirmation(context, confirmation)
                 },
             )
         }

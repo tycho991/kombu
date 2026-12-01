@@ -21,15 +21,18 @@ import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 class UpdateNotifications(private val context: Context) {
     private val notifications = NotificationManagerCompat.from(context)
 
-    /** [version] is ready, and tapping opens Android's [confirmation] (spec "Installing in the background"). */
-    fun confirm(version: ReleaseVersion, confirmation: Intent) {
+    /**
+     * [version] is ready, and tapping opens Android's [confirmation] (spec "Installing in the background"); [silent]
+     * while the confirmation is already open on screen.
+     */
+    fun confirm(version: ReleaseVersion, confirmation: Intent, silent: Boolean = false) {
         val open = PendingIntent.getActivity(
             context,
             0,
             Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PENDING_FLAGS,
         )
-        post(version, context.getString(R.string.update_notification_confirm), open)
+        post(version, context.getString(R.string.update_notification_confirm), open, silent)
     }
 
     /** [version] is ready, but Kombu may not install apps; tapping opens the setting (spec "Permission to install"). */
@@ -45,10 +48,10 @@ class UpdateNotifications(private val context: Context) {
 
     /** Removes the notification, once the update is installed or gone. */
     fun cancel() {
-        notifications.cancel(TAG, ID)
+        cancel(context)
     }
 
-    private fun post(version: ReleaseVersion, text: String, open: PendingIntent) {
+    private fun post(version: ReleaseVersion, text: String, open: PendingIntent, silent: Boolean = false) {
         if (!canNotify()) return
         notifications.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -63,6 +66,7 @@ class UpdateNotifications(private val context: Context) {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
+            .setSilent(silent)
             .build()
         try {
             notifications.notify(TAG, ID, notification)
@@ -90,5 +94,10 @@ class UpdateNotifications(private val context: Context) {
         const val ID = 1
 
         private const val PENDING_FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
+        /** Removes the update notification of [context]'s app. */
+        fun cancel(context: Context) {
+            NotificationManagerCompat.from(context).cancel(TAG, ID)
+        }
     }
 }

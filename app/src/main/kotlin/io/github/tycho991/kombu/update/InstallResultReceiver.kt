@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,42 +20,51 @@ class InstallResultReceiver : BroadcastReceiver() {
         val provider = context.applicationContext as? UpdateComponentsProvider ?: return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+        val version = intent.getStringExtra(EXTRA_VERSION)?.let(ReleaseVersion::parse)
         val pending = goAsync()
         scope.launch {
             try {
-                provider.updateComponents.results.handle(status, confirmation)
+                provider.updateComponents.results.handle(status, confirmation, version)
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private companion object {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** The extra with the version a result belongs to. */
+    companion object {
+        /** The version of the session whose result this is. */
+        const val EXTRA_VERSION = "io.github.tycho991.kombu.update.VERSION"
+
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }
 
 /**
- * What the installer's result means for the ready update (design D5): a confirmation is offered through a
- * notification and also handed to [openNow], which opens it at once while Kombu is on screen; a success clears the
- * update, a refusal rejects its version, and anything else keeps it for the next attempt.
+ * What the installer's result means for the ready update (design D5): a confirmation is handed to [openNow], which
+ * opens it at once while Kombu is on screen and returns whether it did, and is also offered through a notification,
+ * silent when it opened; a success clears the update, a refusal rejects its version, and anything else keeps it for
+ * the next attempt. A result of another version than the ready one is ignored.
  */
 class InstallResults(
     private val preferences: UpdatePreferences,
     private val notifications: UpdateNotifications,
     /** The lock of the ready update, shared with [UpdateCheck]. */
     private val lock: Mutex = Mutex(),
-    private val openNow: (Intent) -> Unit = {},
+    private val openNow: (Intent) -> Boolean = { false },
 ) {
-    /** Handles [status], with Android's [confirmation] when it needs one. */
-    suspend fun handle(status: Int, confirmation: Intent?): Unit = lock.withLock {
+    /** Handles [status] of the session for [version], with Android's [confirmation] when it needs one. */
+    suspend fun handle(status: Int, confirmation: Intent?, version: ReleaseVersion?): Unit = lock.withLock {
         val ready = preferences.ready.first()
+        // A late result of an older session must not touch a newer ready update.
+        if (version != null && ready?.version != version) return@withLock
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 if (ready != null && confirmation != null) {
-                    // Also posted when the confirmation opens at once: Android may drop that start without a sign.
-                    notifications.confirm(ready.version, confirmation)
-                    openNow(confirmation)
+                    // Also posted when the confirmation opens at once, because Android may drop that start without
+                    // a sign; then silently.
+                    val opened = openNow(confirmation)
+                    notifications.confirm(ready.version, confirmation, silent = opened)
                 }
 
             PackageInstaller.STATUS_SUCCESS -> {

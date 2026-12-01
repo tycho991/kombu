@@ -66,6 +66,38 @@ class UpdateCheckTest {
     }
 
     @Test
+    fun `choosing Stable during a dev download drops the download`() = runBlocking {
+        preferences.setChannel(ReleaseChannel.DEV)
+        releases.latest[ReleaseChannel.DEV] = available("0.3.0-dev.1")
+        val switching = object : Releases by releases {
+            override suspend fun download(apk: ReleaseApk, target: File): DownloadResult {
+                preferences.setChannel(ReleaseChannel.STABLE)
+                return releases.download(apk, target)
+            }
+        }
+
+        val outcome = UpdateCheck(switching, preferences, downloads, ReleaseVersion(0, 2, 0).code).run(manual = false)
+
+        assertEquals(CheckOutcome.UpToDate, outcome)
+        assertNull(preferences.ready.first())
+        assertEquals(emptyList<String>(), downloads.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `replacing a ready update takes back what is under way for it`() = runBlocking {
+        var withdrawn = 0
+        val check = UpdateCheck(releases, preferences, downloads, ReleaseVersion(0, 2, 0).code) { withdrawn++ }
+        releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
+        check.run(manual = false)
+        assertEquals(0, withdrawn)
+
+        releases.latest[ReleaseChannel.STABLE] = available("0.3.1")
+        check.run(manual = false)
+
+        assertEquals(1, withdrawn)
+    }
+
+    @Test
     fun `a newer stable release is downloaded and ready`() = runBlocking {
         releases.latest[ReleaseChannel.STABLE] = available("0.3.0")
 

@@ -7,6 +7,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.provider.Settings
 import androidx.core.net.toUri
+import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -50,22 +51,32 @@ class UpdateInstaller(
     }
 
     /** Starts installing the ready update now, without asking whether the app is in use. */
-    suspend fun install(): InstallStart = lock.withLock {
-        val ready = preferences.ready.first() ?: return@withLock InstallStart.NOTHING_READY
+    suspend fun install(): InstallStart {
+        val ready = installable() ?: return InstallStart.NOTHING_READY
+        return if (canInstall()) {
+            // Outside the lock: writing the session takes a while, and an open file stays readable if a check
+            // deletes it meanwhile.
+            withContext(Dispatchers.IO) { commit(ready) }
+        } else {
+            notifications.notAllowed(ready.version, allowSetting())
+            InstallStart.NOT_ALLOWED
+        }
+    }
+
+    /** The ready update, unless it is gone or already installed; such an entry is dropped. */
+    private suspend fun installable(): ReadyUpdate? = lock.withLock {
+        val ready = preferences.ready.first()
         when {
+            ready == null -> null
+
+            // An update whose success went unreported must not install again.
             !ready.file.isFile || ready.version.code <= installedCode -> {
-                // Gone, or already installed: an update whose success went unreported must not install again.
                 preferences.clearReady()
                 ready.file.delete()
-                InstallStart.NOTHING_READY
+                null
             }
 
-            !canInstall() -> {
-                notifications.notAllowed(ready.version, allowSetting())
-                InstallStart.NOT_ALLOWED
-            }
-
-            else -> withContext(Dispatchers.IO) { commit(ready) }
+            else -> ready
         }
     }
 
@@ -97,7 +108,7 @@ class UpdateInstaller(
                     ready.file.inputStream().use { it.copyTo(output) }
                     session.fsync(output)
                 }
-                session.commit(resultSender())
+                session.commit(resultSender(ready.version))
             }
             InstallStart.STARTED
         } catch (ignored: IOException) {
@@ -120,15 +131,20 @@ class UpdateInstaller(
                 installer.abandonSession(session)
             } catch (ignored: SecurityException) {
                 // The session is already gone.
+            } catch (ignored: IllegalStateException) {
+                // The session is committed and can no longer be abandoned.
             }
         }
         return InstallStart.FAILED
     }
 
-    private fun resultSender() = PendingIntent.getBroadcast(
+    /** One result intent per version, so that a late result of an older session is told apart. */
+    private fun resultSender(version: ReleaseVersion) = PendingIntent.getBroadcast(
         context,
-        0,
-        Intent(context, InstallResultReceiver::class.java).setPackage(context.packageName),
+        version.code.toInt(),
+        Intent(context, InstallResultReceiver::class.java)
+            .setPackage(context.packageName)
+            .putExtra(InstallResultReceiver.EXTRA_VERSION, version.toString()),
         // Mutable: the package installer adds the status and, if needed, the confirmation to this intent.
         PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     ).intentSender

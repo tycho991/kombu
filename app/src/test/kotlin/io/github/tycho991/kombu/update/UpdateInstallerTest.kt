@@ -45,7 +45,7 @@ class UpdateInstallerTest {
     private val opened = mutableListOf<Intent>()
     private var onScreen = false
     private val results = InstallResults(preferences, notifications) { confirmation ->
-        if (onScreen) opened += confirmation
+        onScreen.also { if (it) opened += confirmation }
     }
     private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
     private val version = ReleaseVersion(0, 3, 0)
@@ -139,7 +139,7 @@ class UpdateInstallerTest {
     fun `withdrawing removes the notification and the waiting session`() = runBlocking {
         ready()
         installer.install()
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
 
         installer.withdraw()
 
@@ -168,7 +168,7 @@ class UpdateInstallerTest {
         ready()
         val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
 
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation)
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version)
 
         val notification = shown.single()
         assertEquals("Tap to install the update.", shadowOf(notification).contentText)
@@ -186,7 +186,7 @@ class UpdateInstallerTest {
             onScreen = true
             val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
 
-            results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation)
+            results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation, version)
 
             assertEquals(listOf(confirmation), opened)
             assertEquals(1, shown.size)
@@ -198,7 +198,7 @@ class UpdateInstallerTest {
         ready()
         shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
 
         assertTrue(shown.isEmpty())
     }
@@ -206,9 +206,9 @@ class UpdateInstallerTest {
     @Test
     fun `success clears the update`() = runBlocking {
         ready()
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
 
-        results.handle(PackageInstaller.STATUS_SUCCESS, null)
+        results.handle(PackageInstaller.STATUS_SUCCESS, null, version)
 
         assertNull(preferences.ready.first())
         assertFalse(apk.exists())
@@ -225,7 +225,7 @@ class UpdateInstallerTest {
             apk.writeText("apk")
             ready()
 
-            results.handle(status, null)
+            results.handle(status, null, version)
 
             assertNull(preferences.ready.first())
             assertEquals(version, preferences.rejected.first())
@@ -234,13 +234,35 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a late result of an older version leaves the ready update alone`() = runBlocking {
+        ready()
+
+        results.handle(PackageInstaller.STATUS_FAILURE_CONFLICT, null, ReleaseVersion(0, 2, 5))
+        results.handle(PackageInstaller.STATUS_SUCCESS, null, ReleaseVersion(0, 2, 5))
+
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+        assertNull(preferences.rejected.first())
+        assertTrue(apk.exists())
+    }
+
+    @Test
+    fun `the notification goes once Kombu was replaced by the update`() = runBlocking {
+        ready()
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
+
+        UpdatedReceiver().onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+
+        assertTrue(shown.isEmpty())
+    }
+
+    @Test
     fun `an aborted install keeps the update for the next attempt`() = runBlocking {
         ready()
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"))
+        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version)
 
-        results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null)
+        results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version)
         assertTrue(shown.isEmpty())
-        results.handle(PackageInstaller.STATUS_FAILURE_STORAGE, null)
+        results.handle(PackageInstaller.STATUS_FAILURE_STORAGE, null, version)
 
         assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
         assertNull(preferences.rejected.first())

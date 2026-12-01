@@ -58,19 +58,26 @@ sealed interface CheckOutcome {
 /**
  * One look for an update (design D4 of app-updates, steps 1–3): asks [releases] for the latest release of the
  * chosen channel, and downloads it into [directory] when its code is higher than [installedCode]. A version Android
- * refused is skipped on automatic checks. Files of other versions in [directory] are deleted. Checks run one at a
- * time under [lock], because the periodic, the start and the manual check may overlap and share [directory].
+ * refused is skipped on automatic checks. Files of other versions in [directory] are deleted.
+ *
+ * Checks run one at a time, because the periodic, the start and the manual check may overlap and share [directory].
+ * Changes of the ready update happen under [lock], which the installer, its results and the updater's cleanups
+ * share; it is held only briefly, never across a network call.
  */
 class UpdateCheck(
     private val releases: Releases,
     private val preferences: UpdatePreferences,
     private val directory: File,
     private val installedCode: Long,
-    /** Held while the ready update changes; the installer, its results and the updater's cleanups share it. */
+    /** Held while the ready update changes. */
     val lock: Mutex = Mutex(),
+    /** Takes back what is under way for a dropped update: [UpdateInstaller.withdraw] in the app. */
+    private val withdraw: () -> Unit = {},
 ) {
+    private val checks = Mutex()
+
     /** Looks once; [manual] for the user's "Check for updates", which also retries a rejected version. */
-    suspend fun run(manual: Boolean): CheckOutcome = lock.withLock { look(manual) }
+    suspend fun run(manual: Boolean): CheckOutcome = checks.withLock { look(manual) }
 
     private suspend fun look(manual: Boolean): CheckOutcome {
         val latest = releases.latest(preferences.channel.first())
@@ -78,37 +85,46 @@ class UpdateCheck(
         val release = (latest as? LatestRelease.Available)?.takeIf {
             it.version.code > installedCode && (manual || preferences.rejected.first() != it.version)
         }
-        val ready = preferences.ready.first()
-        return when {
-            release == null -> {
-                discardReady()
-                CheckOutcome.UpToDate
+        val kept = lock.withLock {
+            val ready = preferences.ready.first()
+            (release != null && ready?.version == release.version && ready.file.isFile).also { same ->
+                if (!same) discardReady()
             }
-
-            ready?.version == release.version && ready.file.isFile -> CheckOutcome.Ready(release.version)
-
+        }
+        return when {
+            release == null -> CheckOutcome.UpToDate
+            kept -> CheckOutcome.Ready(release.version)
             else -> download(release)
         }
     }
 
     private suspend fun download(release: LatestRelease.Available): CheckOutcome {
-        discardReady()
         directory.mkdirs()
         val target = File(directory, release.apk.name)
         return when (val result = releases.download(release.apk, target)) {
-            DownloadResult.Downloaded -> {
-                preferences.setReady(ReadyUpdate(release.version, target))
-                CheckOutcome.Ready(release.version)
-            }
-
+            DownloadResult.Downloaded -> store(release.version, target)
             DownloadResult.Mismatch -> CheckOutcome.Failed(CheckFailure.DAMAGED)
-
             is DownloadResult.Failed -> CheckOutcome.Failed(result.reason.toCheckFailure())
         }
     }
 
+    /** Stores the download as ready, unless the user chose Stable for a dev version while it downloaded. */
+    private suspend fun store(version: ReleaseVersion, file: File): CheckOutcome = lock.withLock {
+        if (!version.isStable && preferences.channel.first() == ReleaseChannel.STABLE) {
+            file.delete()
+            CheckOutcome.UpToDate
+        } else {
+            preferences.setReady(ReadyUpdate(version, file))
+            CheckOutcome.Ready(version)
+        }
+    }
+
+    /** Under [lock]: forgets the ready update, takes back what is under way for it, and deletes the downloads. */
     private suspend fun discardReady() {
-        preferences.clearReady()
+        if (preferences.ready.first() != null) {
+            preferences.clearReady()
+            withdraw()
+        }
         directory.listFiles()?.forEach(File::delete)
     }
 }
