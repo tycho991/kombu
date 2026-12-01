@@ -84,7 +84,13 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
 
     override val manual: Flow<ManualCheck> =
         combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested) { infos, id ->
-            infos.firstOrNull { it.id == id }?.toManualCheck() ?: ManualCheck.Idle
+            when (id) {
+                // A check from an earlier run counts only while it still runs, so that a tap does not replace it.
+                null -> if (infos.any { !it.state.isFinished }) ManualCheck.Running else ManualCheck.Idle
+
+                // Just requested, and not yet listed by WorkManager.
+                else -> infos.firstOrNull { it.id == id }?.toManualCheck() ?: ManualCheck.Running
+            }
         }
 
     private fun WorkInfo.toManualCheck(): ManualCheck = when (state) {
@@ -113,8 +119,8 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
         val request = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
             .setInputData(workDataOf(KEY_MANUAL to true))
             .build()
-        requested.value = request.id
         workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, request)
+        requested.value = request.id
     }
 
     override fun installLater(minutes: Long) {

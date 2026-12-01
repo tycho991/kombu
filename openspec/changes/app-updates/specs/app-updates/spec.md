@@ -22,7 +22,7 @@ Release builds SHALL look for the latest release of their channel in the project
 - **THEN** it never contacts the release server
 
 ### Requirement: Update channel
-Release builds SHALL follow the channel Stable or Dev, Stable by default. Stable SHALL consider only stable releases, and Dev SHALL consider stable releases and pre-releases. Switching the channel SHALL take effect at the next check, and SHALL never install a version older than the installed one.
+Release builds SHALL follow the channel Stable or Dev, Stable by default. Stable SHALL consider only stable releases, and Dev SHALL consider stable releases and pre-releases. Switching the channel SHALL take effect at the next check, and SHALL never install a version older than the installed one. Switching to Stable SHALL drop a dev update that is ready but not yet installed.
 
 #### Scenario: Dev channel
 - **WHEN** version 0.1.0 is installed on the Dev channel and the releases are `v0.1.0` and the pre-release `v0.2.0-dev.2`
@@ -52,7 +52,7 @@ Kombu SHALL download an update's APK only over an unmetered network, except on a
 - **THEN** Kombu treats it as no update
 
 ### Requirement: Installing in the background
-Kombu SHALL install a verified update without user action where Android allows it. Where Android asks for confirmation, Kombu SHALL open the confirmation at once while one of its screens is shown, and otherwise SHALL show a notification that opens it. It SHALL keep the downloaded update until it is installed or a newer release replaces it. Android's check that the update carries the same signing certificate SHALL never be bypassed.
+Kombu SHALL install a verified update without user action where Android allows it. Where Android asks for confirmation, Kombu SHALL show a notification that opens the confirmation, and SHALL also open the confirmation at once while one of its screens is shown. It SHALL keep the downloaded update until it is installed or a newer release replaces it. Android's check that the update carries the same signing certificate SHALL never be bypassed.
 
 #### Scenario: Android 12 or later after a first self-update
 - **WHEN** Kombu has installed an update of itself before and a new verified update is ready on Android 12 or later
@@ -64,7 +64,7 @@ Kombu SHALL install a verified update without user action where Android allows i
 
 #### Scenario: Confirmation while Kombu is open
 - **WHEN** Android asks for a confirmation while one of Kombu's screens is shown, for example after "Install now"
-- **THEN** Android's confirmation opens at once, also without the notification permission
+- **THEN** Android's confirmation opens at once, also without the notification permission, and the notification stays as a fallback until the install ends
 
 #### Scenario: Confirmation dismissed
 - **WHEN** the user dismisses Android's confirmation

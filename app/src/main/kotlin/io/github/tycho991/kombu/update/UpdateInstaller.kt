@@ -52,7 +52,7 @@ class UpdateInstaller(
             !ready.file.isFile || ready.version.code <= installedCode -> {
                 // Gone, or already installed: an update whose success went unreported must not install again.
                 ready.file.delete()
-                preferences.clearReady()
+                preferences.clearReady(ready)
                 InstallStart.NOTHING_READY
             }
 

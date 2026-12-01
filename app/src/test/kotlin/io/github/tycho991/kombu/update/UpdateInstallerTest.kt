@@ -45,7 +45,7 @@ class UpdateInstallerTest {
     private val opened = mutableListOf<Intent>()
     private var onScreen = false
     private val results = InstallResults(preferences, notifications) { confirmation ->
-        onScreen.also { if (it) opened += confirmation }
+        if (onScreen) opened += confirmation
     }
     private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
     private val version = ReleaseVersion(0, 3, 0)
@@ -168,17 +168,18 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `while Kombu is on screen, the confirmation opens at once`() = runBlocking {
-        ready()
-        onScreen = true
-        val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
+    fun `while Kombu is on screen, the confirmation opens at once and the notification stays as a fallback`() =
+        runBlocking {
+            ready()
+            onScreen = true
+            val confirmation = Intent("android.content.pm.action.CONFIRM_INSTALL")
 
-        results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation)
+            results.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, confirmation)
 
-        assertEquals(listOf(confirmation), opened)
-        assertTrue(shown.isEmpty())
-        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
-    }
+            assertEquals(listOf(confirmation), opened)
+            assertEquals(1, shown.size)
+            assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
+        }
 
     @Test
     fun `no notification without the permission`() = runBlocking {

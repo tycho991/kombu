@@ -62,7 +62,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
 
     /** Follows [channel] from the next check on (spec "Update channel"). */
     fun choose(channel: ReleaseChannel) {
-        viewModelScope.launch { updates.preferences.setChannel(channel) }
+        viewModelScope.launch { updates.choose(channel) }
     }
 
     /** Turns automatic updates on or off; the updater starts or stops its checks. */

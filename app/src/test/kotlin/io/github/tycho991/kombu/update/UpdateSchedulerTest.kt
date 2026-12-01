@@ -82,8 +82,11 @@ class UpdateSchedulerTest {
     }
 
     @Test
-    fun `a manual check from before the app started is not shown`() = runBlocking {
+    fun `a manual check from before the app started counts only while it runs`() = runBlocking {
         scheduler.checkNow()
+        assertEquals(ManualCheck.Running, UpdateScheduler(workManager).manual.first())
+
+        workManager.cancelUniqueWork(UpdateScheduler.MANUAL).result.get()
 
         assertEquals(ManualCheck.Idle, UpdateScheduler(workManager).manual.first())
     }

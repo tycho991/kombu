@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
 import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseClient
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
@@ -50,9 +51,10 @@ class AppUpdates(
         use.listener = object : AppUse.Listener {
             override fun onLeft() {
                 scope.launch {
-                    // The user may be back before the ready update is read; then onReturned has already run.
                     if (preferences.ready.first() != null && !use.screenShown) {
                         control.installLater(UpdateInstaller.AFTER_LEAVING_MINUTES)
+                        // The user may have come back meanwhile, and onReturned found nothing to cancel yet.
+                        if (use.screenShown) control.cancelPendingInstall()
                     }
                 }
             }
@@ -76,18 +78,32 @@ class AppUpdates(
     private suspend fun discardInstalled() {
         preferences.ready.first()?.takeIf { it.version.code <= installedCode }?.let {
             it.file.delete()
-            preferences.clearReady()
+            preferences.clearReady(it)
+        }
+    }
+
+    /**
+     * Follows [channel] from the next check on (spec "Update channel"). On Stable, a dev update that is ready is
+     * dropped, so that Kombu does not install it after the user chose Stable.
+     */
+    suspend fun choose(channel: ReleaseChannel) {
+        preferences.setChannel(channel)
+        if (channel != ReleaseChannel.STABLE) return
+        preferences.ready.first()?.takeIf { !it.version.isStable }?.let {
+            it.file.delete()
+            preferences.clearReady(it)
         }
     }
 
     /** Creates the app's updater. */
     companion object {
-        /** Opens Android's [confirmation] of an install at once; false if no activity takes it. */
-        private fun openConfirmation(context: Context, confirmation: Intent): Boolean = try {
-            context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (ignored: ActivityNotFoundException) {
-            false
+        /** Opens Android's [confirmation] of an install at once, while a screen of Kombu is shown. */
+        private fun openConfirmation(context: Context, confirmation: Intent) {
+            try {
+                context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (ignored: ActivityNotFoundException) {
+                // The notification still offers the confirmation.
+            }
         }
 
         private const val DATASTORE_NAME = "updates"
@@ -117,7 +133,7 @@ class AppUpdates(
                     installedCode = installedCode,
                 ),
                 results = InstallResults(preferences, notifications) { confirmation ->
-                    use.screenShown && openConfirmation(context, confirmation)
+                    if (use.screenShown) openConfirmation(context, confirmation)
                 },
             )
         }

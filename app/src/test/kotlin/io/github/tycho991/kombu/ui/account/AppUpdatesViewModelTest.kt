@@ -90,6 +90,20 @@ class AppUpdatesViewModelTest {
     }
 
     @Test
+    fun `choosing Stable drops a ready dev update`() = runBlocking {
+        val apk = File(directory, "kombu-0.3.0-dev.2.apk").apply { writeText("apk") }
+        preferences.setReady(ReadyUpdate(ReleaseVersion(0, 3, 0, 2), apk))
+        preferences.setChannel(ReleaseChannel.DEV)
+        val model = viewModel("0.3.0-dev.1")
+
+        model.choose(ReleaseChannel.STABLE)
+
+        eventually { model.state.value.channel == ReleaseChannel.STABLE && model.state.value.ready == null }
+        assertFalse(apk.exists())
+        assertTrue(model.state.value.waitingForStable)
+    }
+
+    @Test
     fun `a build without the updater does not ask Android about installing`() {
         // Android throws when an app without the install permission asks; such a build must not ask at all.
         shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
