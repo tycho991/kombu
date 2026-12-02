@@ -7,11 +7,11 @@ Gives Kombu its own look on the home screen and at start: the launcher icon with
 ## ADDED Requirements
 
 ### Requirement: Launcher icon
-The launcher icon SHALL be an adaptive icon showing two kelp fronds, pointed at both ends, above two translucent waves, in light greens on deep green. The motif SHALL lie within the safe zone of the adaptive icon, so that no launcher mask cuts it. A monochrome layer SHALL show the same motif in one color for themed icons.
+The launcher icon SHALL be an adaptive icon showing two kelp fronds, pointed at both ends, above two translucent waves, in light greens on deep green. The fronds SHALL lie within the safe zone of the adaptive icon, so that no launcher mask cuts them; the waves SHALL reach across the whole icon, like the surface of the sea, so that every mask cuts them alike. A monochrome layer SHALL show the same motif in one color for themed icons.
 
 #### Scenario: Round mask
 - **WHEN** a launcher shows Kombu's icon in a circle
-- **THEN** both fronds and both waves are fully visible, with their tips inside the circle
+- **THEN** both fronds are fully visible, with their tips inside the circle, and both waves run from edge to edge
 
 #### Scenario: Themed icons
 - **WHEN** the user turns on themed icons on Android 13 or later

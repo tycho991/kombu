@@ -36,13 +36,15 @@ The motif on the 108 grid (the visible area of an adaptive icon is the middle 72
 |---|---|---|
 | large frond | `M58,24 C66,32 70,44 65,55 C61,63 63,72 64,84 C58,74 54,65 57,56 C61,46 61,35 58,24 Z` | `#E6F2EA` |
 | small frond | `M42,38 C49,45 51,54 47,61 C44,67 46,73 47,82 C42,74 39,67 42,61 C45,55 46,47 42,38 Z` | `#9CCBB0` |
-| back wave | `M18,70 C30,64 40,76 54,70 C68,64 78,76 90,70 V90 H18 Z` | `#9CCBB0` at 40 % |
-| front wave | `M18,77 C30,72 40,82 54,77 C68,72 78,82 90,77 V90 H18 Z` | `#9CCBB0` at 75 % |
+| back wave | `M-18,70 C-6,64 4,76 18,70 C30,64 40,76 54,70 C68,64 78,76 90,70 C102,64 112,76 126,70 V108 H-18 Z` | `#9CCBB0` at 40 % |
+| front wave | `M-18,77 C-6,72 4,82 18,77 C30,72 40,82 54,77 C68,72 78,82 90,77 C102,72 112,82 126,77 V108 H-18 Z` | `#9CCBB0` at 75 % |
+
+The fronds lie inside the 66 × 66 safe zone. The waves run one wave period (36 units) beyond the 108 grid on each side and down to its bottom: the viewport cuts them, a launcher's parallax never shows their end, and the moving motif can shift them by a whole period without an edge showing.
 
 The curves may be refined during implementation, for example to make the fronds a little wider at 48 dp. The table is then updated with them.
 
-- **XML:** the paths live in the drawables (`ic_launcher_foreground`, `ic_launcher_monochrome`, `splash_icon`, `splash_icon_animated`).
-- **Compose:** `KelpGeometry`, an internal Kotlin object in the app, holds the same strings, the colors and the wave period (36 units). The waves of the moving motif are longer versions of the same curve, repeated by that period, so that they can move without an edge showing.
+- **XML:** the paths live in the drawables (`ic_launcher_foreground`, `ic_launcher_monochrome`, `splash_icon_animated`).
+- **Compose:** `KelpGeometry`, an internal Kotlin object in the app, holds the same strings, the colors and the wave period (36 units). The moving motif uses the same wave paths as the drawables.
 - **Guard:** a JVM test (`KelpGeometryTest`) reads the drawable XML files and checks that every `pathData` equals the matching `KelpGeometry` string. The icon and the motif therefore cannot drift apart.
 - **Monochrome layer:** it uses the same paths. The waves keep their alpha, so a themed icon still shows them lighter than the fronds.
 
@@ -55,9 +57,9 @@ Alternatives considered:
 
 `androidx.core:core-splashscreen` (Apache-2.0) gives Android 10 and 11 the start-screen API of Android 12. It needs these pieces:
 
-- **Theme:** a new `Theme.Kombu.Starting` with parent `Theme.SplashScreen`. It sets `windowSplashScreenBackground` to `@color/ic_launcher_background`, `windowSplashScreenAnimatedIcon` to `@drawable/splash_icon`, `windowSplashScreenAnimationDuration` to 1000, and `postSplashScreenTheme` to `@style/Theme.Kombu`. The manifest gives it to `MainActivity`.
+- **Theme:** a new `Theme.Kombu.Starting` with parent `Theme.SplashScreen`. It sets `windowSplashScreenBackground` to `@color/ic_launcher_background`, `windowSplashScreenAnimatedIcon` to `@drawable/ic_launcher_foreground` (`@drawable/splash_icon_animated` from Android 12), `windowSplashScreenAnimationDuration` to 1000, and `postSplashScreenTheme` to `@style/Theme.Kombu`. The manifest gives it to `MainActivity`.
 - **Activity:** `MainActivity.onCreate` calls `installSplashScreen()` before `super.onCreate`. How long the start screen stays is decided in D8.
-- **Icon per Android version:** `drawable/splash_icon.xml` is the still motif. `drawable-v31/splash_icon.xml` is an `animated-vector` with the start animation. Android 10 and 11 would otherwise draw the animation's first frame, in which the fronds have no height yet.
+- **Icon per Android version:** `values/themes.xml` gives the start screen the launcher foreground, the still motif. `values-v31/themes.xml` gives it `splash_icon_animated.xml`, an `animated-vector` with the start animation. Android 10 and 11 would otherwise draw the animation's first frame, in which the fronds have no height yet.
 - **Size:** the start screen draws an icon without its own background at 288 dp and shows the middle 192 dp. That is the same two thirds as the adaptive icon, so the 108 viewport fits unchanged. Because the background is the icon's green, the round cut is invisible.
 
 The start animation (design canvas "E4 animiert", variant 1, with one bubble of variant 5):
@@ -118,7 +120,7 @@ The motif is not shown on read-only empty lists. Their text says that nothing ca
 
 ### D5 Reduced motion
 
-`KelpMotif` reads `Settings.Global.ANIMATOR_DURATION_SCALE`. At 0 it draws `kelpFrame(0)` once and starts no frame loop: the still motif, fronds upright, no bubbles. On the start screen, the system runs the animated icon with the animator scale. At 0 it is expected to end the animation at once and show its end state, which is the full motif. The check by hand (D6) confirms this on Android 14. If a device shows the first frame instead, in which the fronds have no height yet, `drawable-v31/splash_icon.xml` is changed so that its static state is the full motif: the fronds stand at scale 1, and the animation shrinks them to 0 at 0 ms before it grows them.
+`KelpMotif` reads `Settings.Global.ANIMATOR_DURATION_SCALE`. At 0 it draws `kelpFrame(0)` once and starts no frame loop: the still motif, fronds upright, no bubbles. On the start screen, the system runs the animated icon with the animator scale. At 0 it is expected to end the animation at once and show its end state, which is the full motif. The animated drawable's own state, before any animation runs, is the full motif: the fronds stand at scale 1 and the animation starts them from 0. A device that does not run it therefore shows the full motif as well. The check by hand (D6) confirms this on Android 14.
 
 Alternatives considered:
 
@@ -144,7 +146,7 @@ Alternatives considered:
 - a list with items, and a read-only empty list, do not contain it;
 - the motif has no semantics for screen readers;
 - with an animator scale of 0 it requests no frames;
-- the theme `Theme.Kombu.Starting` resolves its start-screen attributes on SDK 29 and 34.
+- the theme `Theme.Kombu.Starting` resolves its start-screen attributes on Android 12+ (Robolectric runs SDK 36 here), and its still variant for Android 10 and 11 names the launcher foreground;
 - the wordmark is shown below the motif on the login screen and in the app section, and a screen reader reads it as "Kombu";
 
 **By hand, on an emulator with Android 14 and Android 10** (the start screen is drawn by the system and cannot be checked in Robolectric):
@@ -161,7 +163,7 @@ The coverage threshold of the app module stays as it is. The pure `kelpFrame` an
 
 Nothing here talks to a server; the change works offline as everything else.
 
-- An animated drawable that a device cannot load would fail the start. The still `drawable/splash_icon.xml` is the fallback below Android 12, and on Android 12+ the AVD uses only `scaleY`, `translateY`, `alpha` and path data, which every Android 12 device supports.
+- An animated drawable that a device cannot load would fail the start. The still launcher foreground is the start-screen icon below Android 12, and on Android 12+ the AVD uses only `scaleY`, `translateY`, `alpha` and path data, which every Android 12 device supports.
 - A slow device that drops frames in `KelpMotif` only shows a less smooth motion. The motion depends on the time, not on a frame count, so it never runs too fast or falls behind.
 
 ### D8 The full animation on a cold start only
@@ -184,8 +186,8 @@ Alternatives considered:
 
 The wordmark is `kom·bu` in Gentium Book Plus Bold, with `/ˈkɔm.bu/` in Gentium Book Plus Regular below it, centered. It comes from sketch E on the design canvas.
 
-- **A picture, not text:** the two lines are converted to outlines once, with FontTools or Inkscape from the font files of Google Fonts, and stored as a vector drawable, `wordmark.xml`, with `fillColor` `?attr/colorControlNormal` replaced at use by a tint. A comment in the file names the font, its version and the SIL Open Font License 1.1. The README's list of third-party material names the font too. The app ships no font file, and the wordmark looks the same on every device, also where no font with IPA characters is installed.
-- **Size and use:** `Wordmark(modifier, tint)` is a Compose `Image` of the drawable, with its height a third of the motif's diameter above it and 8 dp space between them. Its semantics are `contentDescription = stringResource(R.string.app_name)`. The tint is `#1F4D3A` on light surfaces, and `#E6F2EA` on dark surfaces and on the start screen (`isSystemInDarkTheme()`).
+- **A picture, not text:** the two lines are converted to outlines once, with FontTools from the font files of Google Fonts (version 6.101), and stored as a vector drawable, `wordmark.xml`, in black that is tinted where it is used. A comment in the file names the font, its version and the SIL Open Font License 1.1. The README's list of third-party material names the font too. The app ships no font file, and the wordmark looks the same on every device, also where no font with IPA characters is installed.
+- **Size and use:** `Wordmark(modifier, tint)` is a Compose `Image` of the drawable, with its height a third of the motif's diameter above it and 8 dp space between them. Its semantics are `contentDescription = stringResource(R.string.app_name)`. The tint is `#1F4D3A` on light surfaces and `#E6F2EA` on dark ones, decided by the luminance of the theme's surface colour (`wordmarkTint`), so that it also fits a dynamic theme.
 - **Start screen:** on Android 12 and later, `values-v31/themes.xml` sets `android:windowSplashScreenBrandingImage` to `@drawable/wordmark_start`, the same paths in `#9CCBB0`, at 200 × 80 dp, the size Android allows for it. Android 10 and 11 have no branding image, and `core-splashscreen` does not add one there; the start screen stays without the wordmark (proposal).
 - **One language:** the pronunciation is the German one. It is close to the English one (`/ˈkɒm.buː/`), and the maintainer wants one wordmark for every language.
 

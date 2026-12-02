@@ -1,5 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.data.tasks.Area
@@ -39,6 +42,13 @@ abstract class ShoppingTestBase {
     protected lateinit var app: TestApp
 
     protected fun start(prepare: TestApp.() -> Unit = {}) {
+        // The motif on an empty list would draw a frame for every step of the test clock; these tests check the
+        // list, not the motion, so animations are off as with "Remove animations" (design D5 of app-icon).
+        Settings.Global.putFloat(
+            ApplicationProvider.getApplicationContext<Context>().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            0f,
+        )
         app = apps.create()
         runBlocking { app.shopping.setLastArea(Area.SHOPPING) }
         app.prepare()

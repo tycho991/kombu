@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
+import io.github.tycho991.kombu.ui.brand.KelpMotif
 
 /** The open items by group and the "Done" section, or the empty list's text. */
 @Composable
@@ -47,11 +49,14 @@ internal fun Items(state: ShoppingUiState, actions: ShoppingActions, onOpen: (Sh
         }
     }
     if (state.groups.isEmpty() && state.done.isEmpty()) {
-        Text(
-            stringResource(if (state.editable) R.string.shopping_empty else R.string.shopping_empty_read_only),
-            modifier = Modifier.padding(24.dp),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Only a list that can be changed gets the motif (spec app-icon, "Where the motif moves").
+            if (state.editable) KelpMotif(96.dp, Modifier.align(Alignment.CenterHorizontally))
+            Text(
+                stringResource(if (state.editable) R.string.shopping_empty else R.string.shopping_empty_read_only),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         return
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {

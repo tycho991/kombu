@@ -20,6 +20,9 @@ class KombuApplication :
     /** Counts the shown screens from the start, so that the updater never installs while the app is in use. */
     private val use = AppUse()
 
+    /** Tells the first activity of this process, a cold start, from later ones (design D8 of app-icon). */
+    internal val starts = ProcessStarts()
+
     /** Created on first use, so that tests and the system can start the app cheaply. */
     val container: AppContainer by lazy { AppContainer(this, use) }
 

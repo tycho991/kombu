@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,12 @@ class MainActivityTest {
             composeRule.onAllNodesWithText("Nextcloud address").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Nextcloud address").assertIsDisplayed()
+    }
+
+    @Test
+    fun theFirstActivityOfTheProcessCountsAsTheColdStart() {
+        // The activity has already used the process's cold start (design D8 of app-icon); a second one would not.
+        assertFalse((composeRule.activity.application as KombuApplication).starts.firstActivity())
     }
 
     private companion object {

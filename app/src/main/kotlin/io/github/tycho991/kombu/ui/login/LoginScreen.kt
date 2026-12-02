@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -35,6 +36,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.brand.KelpBrand
+import io.github.tycho991.kombu.ui.brand.motifSize
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 
 private val ContentPadding = 24.dp
@@ -108,6 +111,8 @@ fun LoginScreen(
             verticalArrangement = Arrangement.spacedBy(ItemSpacing),
         ) {
             Text(text = stringResource(R.string.login_title), style = MaterialTheme.typography.headlineMedium)
+            // The moving motif and the wordmark above the form (spec app-icon, "Where the motif moves").
+            KelpBrand(motifSize(large = 120.dp, small = 80.dp), Modifier.align(Alignment.CenterHorizontally))
             if (offlineLogoutNotice) OfflineLogoutNotice(actions.onDismissNotice)
             when (state.step) {
                 LoginStep.ENTER_ADDRESS -> AddressForm(state, actions)

@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
+import io.github.tycho991.kombu.ui.brand.KelpBrand
 import io.github.tycho991.kombu.update.CheckFailure
 import io.github.tycho991.kombu.update.CheckOutcome
 import io.github.tycho991.kombu.update.ManualCheck
@@ -31,6 +32,7 @@ import io.github.tycho991.kombu.update.ManualCheck
 fun AppSection(state: AppUpdatesUiState, actions: AppUpdatesActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.account_app_section), style = MaterialTheme.typography.titleMedium)
+        KelpBrand(72.dp, Modifier.align(Alignment.CenterHorizontally))
         Text(stringResource(R.string.update_version, state.versionName), style = MaterialTheme.typography.bodyLarge)
         if (!state.enabled) return@Column
         Channel(state, actions.onChoose)

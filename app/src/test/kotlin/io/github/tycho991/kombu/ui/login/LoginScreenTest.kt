@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import io.github.tycho991.kombu.nextcloudauth.AddressError
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
@@ -132,8 +133,9 @@ class LoginScreenTest {
 
         composeRule.onNodeWithText("Kombu continues automatically", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("No app was found", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Open login page again").performClick()
-        composeRule.onNodeWithText("Cancel").performClick()
+        // The motif and the wordmark above the form push the actions down; on a small screen the user scrolls.
+        composeRule.onNodeWithText("Open login page again").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cancel").performScrollTo().performClick()
 
         assertEquals(listOf("reopen", "cancel"), events)
     }

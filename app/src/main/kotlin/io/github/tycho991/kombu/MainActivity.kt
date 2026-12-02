@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.KombuDependencies
@@ -19,7 +20,11 @@ class MainActivity : ComponentActivity() {
     private val link = MutableStateFlow<AppLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The first activity of a process is a cold start, on which the start screen plays to its end (design D8).
+        val coldStart = (application as KombuApplication).starts.firstActivity()
+        val startScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        startScreen.setOnExitAnimationListener { provider -> exitStartScreen(provider, coldStart) }
         enableEdgeToEdge()
         // A recreated activity has already handled its intent; its back stack is restored instead.
         if (savedInstanceState == null) link.value = intent.appLink()

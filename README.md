@@ -186,4 +186,6 @@ Kombu is free software, licensed under the [GNU General Public License v3.0 or l
 
 The ingredient parser contains a Kotlin port of [parse-ingredients](https://github.com/magrinj/parse-ingredients) by Jérémy Magrin, used under the MIT License; see [ingredient-parser/NOTICE](ingredient-parser/NOTICE).
 
+The wordmark is set in [Gentium Book Plus](https://software.sil.org/gentium/) by SIL International, used under the SIL Open Font License 1.1 and stored as outlines; the app contains no font file.
+
 Kombu is an independent project and is not affiliated with or endorsed by Nextcloud GmbH. Nextcloud is a registered trademark of Nextcloud GmbH.
