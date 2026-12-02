@@ -1,8 +1,13 @@
 package io.github.tycho991.kombu
 
+import android.content.Intent
 import android.provider.Settings
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.TestListenableWorkerBuilder
+import io.github.tycho991.kombu.timers.TimerAlarmReceiver
+import io.github.tycho991.kombu.update.UpdateCheckWorker
+import io.github.tycho991.kombu.update.UpdatedReceiver
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -25,9 +30,29 @@ class MainActivityColdStartTest {
 
     @Test
     fun theFirstActivityAsksForTheColdStart() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             assertTrue(application.starts.activityFirst)
+            // Robolectric's clocks put the launch inside the window of a cold start.
+            scenario.onActivity { activity -> assertTrue(activity.coldStart) }
         }
+    }
+
+    @Test
+    fun receiversMarkTheProcessAlsoForIntentsTheyIgnore() {
+        TimerAlarmReceiver().onReceive(application, Intent())
+        UpdatedReceiver().onReceive(application, Intent("io.github.tycho991.kombu.OTHER"))
+
+        assertFalse(application.starts.coldStart(nowMillis = 10_100, processStartMillis = 10_000))
+    }
+
+    @Test
+    fun creatingAWorkerMarksTheProcess() {
+        // WorkManager asks the factory first and falls back to its default, so the worker is still created.
+        TestListenableWorkerBuilder<UpdateCheckWorker>(application)
+            .setWorkerFactory(BackgroundStartWorkerFactory(application.starts))
+            .build()
+
+        assertFalse(application.starts.coldStart(nowMillis = 10_100, processStartMillis = 10_000))
     }
 
     @Test

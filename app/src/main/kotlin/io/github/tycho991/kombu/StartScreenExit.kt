@@ -1,11 +1,16 @@
 package io.github.tycho991.kombu
 
+import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.annotation.VisibleForTesting
 import androidx.core.splashscreen.SplashScreenViewProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.work.ListenableWorker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import io.github.tycho991.kombu.ui.brand.animationsOff
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -51,14 +56,15 @@ internal class ProcessStarts {
     private val first = AtomicInteger(NOBODY)
 
     /**
-     * Called by the receivers first thing and by the workers before the app container is built: the process did not
-     * start to show an activity. After the first activity it changes nothing.
+     * Called by the receivers first thing and by WorkManager's worker factory when it creates a worker: if no activity
+     * reached Kombu yet, the process did not start to show one. After the first activity it changes nothing.
      */
     fun ranInBackground() {
         first.compareAndSet(NOBODY, BACKGROUND)
     }
 
-    /** Whether an activity reached Kombu before any receiver or worker; tests use it. */
+    /** Whether an activity reached Kombu before any receiver or worker. */
+    @get:VisibleForTesting
     val activityFirst: Boolean get() = first.get() == ACTIVITY
 
     /**
@@ -74,6 +80,21 @@ internal class ProcessStarts {
         const val NOBODY = 0
         const val BACKGROUND = 1
         const val ACTIVITY = 2
+    }
+}
+
+/**
+ * Marks the process as started in the background whenever WorkManager creates a worker, before the worker runs
+ * (design D8 of app-icon), and leaves the creation itself to WorkManager's default.
+ */
+internal class BackgroundStartWorkerFactory(private val starts: ProcessStarts) : WorkerFactory() {
+    override fun createWorker(
+        appContext: Context,
+        workerClassName: String,
+        workerParameters: WorkerParameters,
+    ): ListenableWorker? {
+        starts.ranInBackground()
+        return null
     }
 }
 

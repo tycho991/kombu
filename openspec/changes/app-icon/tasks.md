@@ -22,6 +22,7 @@
   - "Android 14" and "Android 10" (spec app-icon);
   - "Cold start, ready early" after `adb shell am force-stop`, and "Process still running" after leaving with back and after closing the activity from the recents screen;
   - "Cold start on Android 10";
+  - "After an update": that the update broadcast reaches Kombu before the installer's "Open" creates the activity;
   - with "Remove animations" on, the full still motif. If Android 14 shows the first frame instead, change the AVD as design D5 describes.
 
 ## 3. Motif in motion (`app`)
