@@ -24,23 +24,32 @@ data class ReadyUpdate(val version: ReleaseVersion, val file: File)
 /**
  * When an install session was made: on the [wall] clock, in [elapsed] time since boot, and in which [boot]. Within the
  * same boot the age comes from the elapsed time, which a change of the clock does not move. A [boot] of [UNKNOWN_BOOT]
- * never counts as the same boot.
+ * is never taken for the same boot while the clock goes forward; once the clock went back, it may be the same boot.
  */
 data class SessionTime(val wall: Long, val elapsed: Long, val boot: Int) {
     /**
-     * The age at [now]: the time since boot within the same boot, else the wall clock. When the clock went back, the
-     * age is the time that surely passed: since the session within what may be the same boot, else since this boot. The
-     * age is then never too high, so a waiting confirmation is not ended early, and it still grows, so a stuck session
-     * is replaced in time.
+     * The age at [now]. Within the same boot it is the time since boot that passed. After a restart it is the wall
+     * clock, but at least the time since this boot, which surely passed. Otherwise it is the wall clock, or, when the
+     * clock went back, the time since boot that passed, as it may be the same boot. When the clock went back the age is
+     * never too high, so a waiting confirmation is not ended early, and it still grows, so a stuck session is replaced
+     * in time.
      */
-    fun age(now: SessionTime): Long = when {
-        boot != UNKNOWN_BOOT && boot == now.boot && now.elapsed >= elapsed -> now.elapsed - elapsed
-        now.wall >= wall -> now.wall - wall
-        maybeSameBoot(now) && now.elapsed >= elapsed -> now.elapsed - elapsed
-        else -> now.elapsed
+    fun age(now: SessionTime): Long {
+        val byClock = now.wall - wall
+        return when {
+            sameBoot(now) -> now.elapsed - elapsed
+            otherBoot(now) -> maxOf(byClock, now.elapsed)
+            byClock >= 0 -> byClock
+            else -> now.elapsed - elapsed
+        }
     }
 
-    private fun maybeSameBoot(now: SessionTime) = boot == UNKNOWN_BOOT || now.boot == UNKNOWN_BOOT
+    private fun sameBoot(now: SessionTime) = boot != UNKNOWN_BOOT && boot == now.boot && now.elapsed >= elapsed
+
+    private fun otherBoot(now: SessionTime): Boolean {
+        val bothKnown = boot != UNKNOWN_BOOT && now.boot != UNKNOWN_BOOT
+        return now.elapsed < elapsed || (bothKnown && boot != now.boot)
+    }
 
     companion object {
         /** The boot of a time whose boot count could not be read. */

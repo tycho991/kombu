@@ -51,6 +51,8 @@ class UpdatePreferencesTest {
         assertEquals(10_000L, made.age(SessionTime(wall = 1_010_000, elapsed = 1, boot = 4)))
         // The clock went back after a restart: the time since this boot surely passed.
         assertEquals(1L, made.age(SessionTime(wall = 900_000, elapsed = 1, boot = 4)))
+        // The clock went back after a restart, but not behind the session: still the time since this boot.
+        assertEquals(7_200_000L, made.age(SessionTime(wall = 1_000_010, elapsed = 7_200_000, boot = 4)))
     }
 
     @Test

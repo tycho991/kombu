@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui
 
+import android.os.Looper
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -12,10 +13,10 @@ import io.github.tycho991.kombu.update.updatePreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.file.Files
@@ -73,8 +75,21 @@ class UpdateMessageTest {
         }
     }
 
-    /** Reads from the store with a time limit, so that a read that never answers fails the test. */
-    private fun <T> read(block: suspend () -> T): T = runBlocking { withTimeout(5_000) { block() } }
+    /**
+     * Uses the store off the main thread and lets the main thread run meanwhile, with a time limit. The app writes
+     * from the main thread, and DataStore runs a write's transform on its caller's thread: blocking the main thread
+     * while such a write holds the store's lock would never end.
+     */
+    private fun <T> read(block: suspend () -> T): T {
+        val result = scope.async { block() }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!result.isCompleted) {
+            check(System.currentTimeMillis() < deadline) { "The store did not answer" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        return runBlocking { result.await() }
+    }
 
     @Test
     fun `after an update the new version is named`() {
