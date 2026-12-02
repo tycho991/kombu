@@ -89,12 +89,15 @@ abstract class ShoppingTestBase {
         copy(href = "${list.href}$uid.ics", base = todo.toIcs())
     }
 
-    /** The texts of the suggestion chips on the screen, from left to right. */
+    /**
+     * The texts of the suggestion chips on the screen, from left to right. A chip without text still counts, as
+     * "<no text>", so that a check for no suggestions cannot miss it.
+     */
     protected fun chips(): List<String> = composeRule
         .onAllNodes(hasClickAction() and hasAnyAncestor(hasContentDescription(suggestionsLabel)))
         .fetchSemanticsNodes()
         .sortedBy { it.positionInRoot.x }
-        .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+        .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: "<no text>" }
 
     /** The content description of the suggestion row in the test's language. */
     protected open val suggestionsLabel: String = "Suggestions"
