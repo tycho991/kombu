@@ -189,10 +189,22 @@ class AppUpdates(
                     sessionExists = { id ->
                         context.packageManager.packageInstaller.mySessions.any { it.sessionId == id }
                     },
+                    abandonSession = { id -> abandonQuietly(context, id) },
                 ) { confirmation ->
                     if (use.screenShown) openConfirmation(context, confirmation)
                 },
             )
         }
+    }
+}
+
+/** Abandons Kombu's install session [id]; one that is gone or committed is left as it is. */
+private fun abandonQuietly(context: Context, id: Int) {
+    try {
+        context.packageManager.packageInstaller.abandonSession(id)
+    } catch (ignored: SecurityException) {
+        // Already gone.
+    } catch (ignored: IllegalStateException) {
+        // Already handed to the installer.
     }
 }

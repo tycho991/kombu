@@ -61,6 +61,8 @@ class InstallResults(
     private val lock: Mutex,
     /** Whether an install session still exists; a "needs confirmation" of an ended one is ignored. */
     private val sessionExists: (Int) -> Boolean = { true },
+    /** Abandons an install session whose confirmation could not be kept, so that the next attempt starts over. */
+    private val abandonSession: (Int) -> Unit = {},
     private val openNow: (Intent) -> Unit = {},
 ) {
     /** Handles [status] of [session] for [version], with Android's [confirmation] when it needs one. */
@@ -88,8 +90,9 @@ class InstallResults(
                     notifications.confirm(ready.version, confirmation)
                     // Last, so that a storage error cannot keep the confirmation from the user.
                     session?.let {
-                        val uri = confirmation.toUri(Intent.URI_INTENT_SCHEME)
-                        preferences.setConfirmation(KeptConfirmation(it, ready.version, uri))
+                        keep(
+                            KeptConfirmation(it, ready.version, confirmation.toUri(Intent.URI_INTENT_SCHEME)),
+                        )
                     }
                 }
 
@@ -110,6 +113,18 @@ class InstallResults(
             // Aborted (also a dismissed confirmation), blocked or out of storage: offered again at the next
             // check. The confirmation's notification would only open the ended session.
             else -> notifications.cancel()
+        }
+    }
+
+    /**
+     * Keeps [confirmation] for "Install now" and the checks. If it cannot be stored, its session is abandoned, so that
+     * it does not count as installing and the next attempt starts over.
+     */
+    private suspend fun keep(confirmation: KeptConfirmation) {
+        try {
+            preferences.setConfirmation(confirmation)
+        } catch (ignored: IOException) {
+            abandonSession(confirmation.session)
         }
     }
 

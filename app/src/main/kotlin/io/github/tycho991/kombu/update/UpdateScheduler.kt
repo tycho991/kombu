@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.update
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -90,17 +91,24 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     @Volatile
     private var listed: UUID? = null
 
+    /** When the latest manual check was requested, in time since boot. */
+    @Volatile
+    private var requestedAt = 0L
+
+    private fun justRequested() = SystemClock.elapsedRealtime() - requestedAt < JUST_REQUESTED_MILLIS
+
     override val manual: Flow<ManualCheck> =
         combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested) { infos, id ->
             when (id) {
                 // A check from an earlier run counts only while it still runs, so that a tap does not replace it.
                 null -> if (infos.any { !it.state.isFinished }) ManualCheck.Running else ManualCheck.Idle
 
-                // Just requested and not listed yet: running. Listed once and gone: idle, so the button never sticks.
+                // Just requested and not listed yet: running, for a few seconds. Listed once and gone, or never
+                // listed: idle, so the button never sticks.
                 else -> infos.firstOrNull { it.id == id }
                     ?.also { listed = id }
                     ?.toManualCheck()
-                    ?: if (id == listed) ManualCheck.Idle else ManualCheck.Running
+                    ?: if (id != listed && justRequested()) ManualCheck.Running else ManualCheck.Idle
             }
         }
 
@@ -130,6 +138,7 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
             .setInputData(workDataOf(KEY_MANUAL to true))
             .build()
         // First, so that the new request shows as running until WorkManager lists it.
+        requestedAt = SystemClock.elapsedRealtime()
         requested.value = request.id
         workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, request)
     }
@@ -164,6 +173,9 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
 
         /** A later install attempt, because the app was in use. */
         const val RETRY = "app-update-retry"
+
+        /** How long a manual request that WorkManager has not listed yet shows as running. */
+        private const val JUST_REQUESTED_MILLIS = 10_000L
 
         /** Hours between automatic checks. */
         const val PERIOD_HOURS = 12L
