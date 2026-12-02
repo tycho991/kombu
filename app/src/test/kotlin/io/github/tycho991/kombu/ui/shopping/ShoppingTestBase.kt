@@ -21,6 +21,7 @@ import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import java.time.Clock
 import java.time.Instant
@@ -121,11 +122,24 @@ abstract class ShoppingTestBase {
 
     /** Waits until [done] holds for what [read] returns; on a timeout, the failure names [what] and the last value. */
     protected fun <T> waitUntilRead(what: String, read: () -> T, done: (T) -> Boolean) {
-        var last: T? = null
+        var last: Any? = null
         try {
-            composeRule.waitUntil(what, WAIT) { read().also { last = it }.let(done) }
+            composeRule.waitUntil(what, WAIT) {
+                // A read that fails for a moment, such as single() between two writes, is retried like a wrong value.
+                runCatching(read).onFailure { last = it }.onSuccess { last = it }.map(done).getOrDefault(false)
+            }
         } catch (timeout: ComposeTimeoutException) {
             throw AssertionError("Timed out waiting for $what; last read: $last", timeout)
+        }
+    }
+
+    /** Checks [condition] again and again for [millis], so that work started by the last action has had time to run. */
+    protected fun assertHoldsFor(what: String, millis: Long = 500, condition: () -> Boolean) {
+        val until = System.currentTimeMillis() + millis
+        while (System.currentTimeMillis() < until) {
+            composeRule.waitForIdle()
+            assertTrue("No longer true: $what", condition())
+            Thread.sleep(20)
         }
     }
 
@@ -136,7 +150,7 @@ abstract class ShoppingTestBase {
 
     /** Opens "Manage lists" from the empty state or from the title menu. */
     protected fun openManageLists() {
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil("\"Manage lists\" or \"Switch list\" shown", WAIT) {
             count(hasText("Manage lists")) > 0 || count(hasContentDescription("Switch list")) > 0
         }
         if (count(hasText("Manage lists")) == 0) composeRule.onNode(hasContentDescription("Switch list")).performClick()

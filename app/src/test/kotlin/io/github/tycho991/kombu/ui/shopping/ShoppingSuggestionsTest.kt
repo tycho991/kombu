@@ -38,8 +38,9 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         composeRule.waitForIdle()
     }
 
-    private fun waitForChips(vararg first: String) = composeRule.waitUntil(5_000) {
-        chips().take(first.size) == first.toList()
+    private fun waitForChips(vararg first: String) {
+        val wanted = first.toList()
+        waitUntilRead("suggestions starting with $wanted", ::chips) { it.take(wanted.size) == wanted }
     }
 
     // 3.1 Groups in store order
@@ -122,7 +123,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         add("milk")
 
-        composeRule.waitUntil(5_000) { items(list).single().let { !it.completed } }
+        waitUntilRead("the item reopened", { items(list).single() }) { !it.completed }
         val milk = items(list).single()
         assertEquals("Milk", milk.summary)
         assertEquals(listOf("Cold shelf"), milk.categories)
@@ -144,7 +145,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         add("1 kg Flour")
 
-        composeRule.waitUntil(5_000) { items(list).any { !it.completed } }
+        waitUntilRead("an open item", { items(list) }) { items -> items.any { !it.completed } }
         val reopened = items(list).single { !it.completed }
         assertEquals("1 kg", reopened.quantity)
         assertTrue(reopened.localId == items(list).maxOf { it.localId })
@@ -187,11 +188,11 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         waitFor("Add an item")
 
         type("2 mi")
-        composeRule.waitUntil(5_000) { "Milk" in chips() }
+        waitUntilRead("Milk suggested", ::chips) { "Milk" in it }
         composeRule.onNodeWithText("Milk").performClick()
         composeRule.waitForIdle()
 
-        composeRule.waitUntil(5_000) { items(list).isNotEmpty() }
+        waitUntilRead("an item stored", { items(list) }) { it.isNotEmpty() }
         val milk = items(list).single()
         assertEquals("Milk", milk.summary)
         assertEquals("2", milk.quantity)
@@ -214,7 +215,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         waitForChips("Bread", "Butter")
         composeRule.onAllNodes(isToggleable())[0].requestFocus()
-        composeRule.waitUntil(5_000) { chips().isEmpty() }
+        waitUntilRead("no suggestions", ::chips) { it.isEmpty() }
     }
 
     private companion object {

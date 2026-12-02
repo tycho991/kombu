@@ -108,7 +108,13 @@ class UpdateMessageTest {
 
         // Read without writing: the app itself has to store the running version.
         eventually { read { preferences.lastRun.first() } == "0.3.0" }
-        assertFalse(shown("Kombu was updated to 0.3.0."))
+        // The message would follow the write: look for it a while longer.
+        val until = System.currentTimeMillis() + 500
+        while (System.currentTimeMillis() < until) {
+            assertFalse(shown("Kombu was updated to 0.3.0."))
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(20)
+        }
     }
 
     @Test

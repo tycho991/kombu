@@ -30,7 +30,7 @@ class ManageListsTest : ShoppingTestBase() {
         waitFor("Einkauf (bob)")
         composeRule.onNodeWithText("Shared by another account").assertIsDisplayed()
         composeRule.onAllNodes(isToggleable())[0].performClick()
-        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
+        composeRule.waitUntil("a list chosen", 5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
         goBack()
 
         waitFor("Nothing on the list", substring = true)
@@ -49,7 +49,7 @@ class ManageListsTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Name").performTextInput("Drogerie")
         composeRule.onNodeWithText("Create").performClick()
 
-        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
+        composeRule.waitUntil("a list chosen", 5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
         assertEquals(listOf("Drogerie"), app.lists.created)
         assertEquals(listOf("Drogerie"), runBlocking { app.taskLists.lists().first() }.map { it.name })
     }
@@ -99,6 +99,6 @@ class ManageListsTest : ShoppingTestBase() {
         composeRule.onAllNodes(isToggleable())[0].performClick()
         waitFor("Stop using")
         composeRule.onNodeWithText("Stop using").performClick()
-        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isEmpty() }
+        composeRule.waitUntil("no list chosen", 5_000) { runBlocking { app.taskLists.lists().first() }.isEmpty() }
     }
 }

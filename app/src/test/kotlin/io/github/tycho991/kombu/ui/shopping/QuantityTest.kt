@@ -127,9 +127,12 @@ class QuantityTest : ShoppingTestBase() {
         open("Mehl")
         composeRule.onNodeWithText("Done").performClick()
 
+        waitUntilGone("Done")
         waitFor("2 cups")
-        assertEquals("2 cups", items(list).single().quantity)
-        assertEquals(0, app.sync.calls.count { it == "afterLocalChange" })
+        // Nothing is stored and no sync is asked for, also a moment after the details closed.
+        assertHoldsFor("no sync call and the value unchanged") {
+            app.sync.calls.none { it == "afterLocalChange" } && items(list).single().quantity == "2 cups"
+        }
     }
 
     private fun add(text: String) {

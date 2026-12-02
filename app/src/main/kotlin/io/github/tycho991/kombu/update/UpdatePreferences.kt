@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.update
 
+import androidx.annotation.VisibleForTesting
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -181,7 +182,11 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         }
     }
 
-    /** The version that ran last, as [takeVersionChange] stored it; `null` before the first start. */
+    /**
+     * The version that ran last, as [takeVersionChange] stored it; `null` before the first start. Only for tests, which
+     * must read it without storing it: the app learns of an update through [takeVersionChange] alone.
+     */
+    @VisibleForTesting
     val lastRun: Flow<String?> = data.map { it[LAST_RUN] }
 
     /**
