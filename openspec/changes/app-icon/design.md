@@ -207,3 +207,24 @@ Alternatives considered:
 ## Migration Plan
 
 Nothing is stored or migrated. Installed copies get the new icon with the update; launchers may need a moment to refresh their icon cache. Going back is reverting the commits.
+
+## Sketches
+
+The motif, its motion and the wordmark were chosen from sketches on a design canvas outside the repository. In order:
+
+1. **Five icon ideas** next to today's icon, all on the deep green: three fronds; one large frond with air bubbles; fronds growing from a bowl; a monogram K whose arms are leaves; and today's fronds above a wave ("E"). E was chosen. Three palettes were tried: deep green as today (kept), sea (`#0F4C5C`, `#E3F4F4`, `#8FC9C9`) and light (`#EAF3EC`, `#1F4D3A`, `#4F8A6B`).
+2. **Five variants of E with pointed tips:** pointed, three fronds, leaning, two waves ("E4") and a wave line.
+3. **The same five, pointed at both ends** ("·S"). E4·S was chosen: the motif of D1.
+4. **Six start animations of E4:** growing; swaying; waves running; rising bubbles; growing and bubbles; and all of it together (1.6 s). The start animation of D2 is growing, with one bubble of the fifth.
+5. **E4·S in the current:** the slow loop of D3, on a start screen in the icon's green and as an icon with its own area, in two tempos. "slow" gives the periods of D3; "calm" makes all of them 1.5 times as long and was not chosen.
+6. **Six wordmarks:**
+   - 昆布 in a Mincho type;
+   - コンブ in a rounded type;
+   - こんぶ handwritten;
+   - "kombu" with a small seal, above the motif;
+   - `kom·bu /ˈkɔm.bu/` like a dictionary entry;
+   - `[kombɯ]`, the Japanese pronunciation in IPA.
+
+   The dictionary entry was chosen: D9.
+
+The sketches drew the motif with CSS and SVG in a browser. The app draws it with vector drawables and a Compose `Canvas` (D1–D3), so motion and curves may differ slightly.
