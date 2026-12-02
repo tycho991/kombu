@@ -221,8 +221,8 @@ class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : Corout
         } catch (ignored: IOException) {
             CheckOutcome.Failed(CheckFailure.STORAGE)
         }
-        // Also after a manual check, so that a confirmation Android needs is offered by notification; the installer
-        // does nothing on its own while automatic updates are off.
+        // Also after a manual check: once the user has left the app, a confirmation Android needs is offered by
+        // notification. The installer does nothing on its own while automatic updates are off.
         try {
             if (outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
         } catch (ignored: IOException) {

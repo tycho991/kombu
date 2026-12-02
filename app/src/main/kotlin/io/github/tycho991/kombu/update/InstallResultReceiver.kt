@@ -73,8 +73,24 @@ class InstallResults(
         session: Int? = null,
         byUser: Boolean = false,
     ): Unit = lock.withLock {
+        try {
+            apply(status, confirmation, version, session, byUser)
+        } catch (failure: IOException) {
+            // A confirmation that could be neither kept nor shown must not leave its session counting as installing.
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && session != null) abandonSession(session)
+            throw failure
+        }
+    }
+
+    private suspend fun apply(
+        status: Int,
+        confirmation: Intent?,
+        version: ReleaseVersion?,
+        session: Int?,
+        byUser: Boolean,
+    ) {
         val ready = preferences.ready.first()
-        if (older(ready, version, session)) return@withLock
+        if (older(ready, version, session)) return
         // Any other result ends the wait for the confirmation of this session.
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION && session != null) {
             preferences.clearConfirmation(session)
@@ -83,16 +99,16 @@ class InstallResults(
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 // Results arrive in any order: after the session ended, its confirmation is no longer wanted.
                 if (ready != null && confirmation != null && session?.let(sessionExists) != false) {
-                    // Kept for this session: "Install now" opens it again and a check brings the notification
-                    // back. It opens at once only when the user asked; the notification is posted all the same,
-                    // because Android may drop that start without a sign.
-                    if (byUser) openNow(confirmation)
-                    notifications.confirm(ready.version, confirmation)
-                    // Last, so that a storage error cannot keep the confirmation from the user.
-                    session?.let {
-                        keep(
-                            KeptConfirmation(it, ready.version, confirmation.toUri(Intent.URI_INTENT_SCHEME)),
-                        )
+                    // Kept for this session first: "Install now" opens it again and a check brings the notification
+                    // back. If it cannot be kept, its session is abandoned and nothing dead is shown. It opens at once
+                    // only when the user asked; the notification is posted all the same, because Android may drop
+                    // that start without a sign.
+                    val kept = session?.let {
+                        keep(KeptConfirmation(it, ready.version, confirmation.toUri(Intent.URI_INTENT_SCHEME)))
+                    } != false
+                    if (kept) {
+                        if (byUser) openNow(confirmation)
+                        notifications.confirm(ready.version, confirmation)
                     }
                 }
 
@@ -117,15 +133,15 @@ class InstallResults(
     }
 
     /**
-     * Keeps [confirmation] for "Install now" and the checks. If it cannot be stored, its session is abandoned, so that
-     * it does not count as installing and the next attempt starts over.
+     * Keeps [confirmation] for "Install now" and the checks, and returns whether it could. If it cannot be stored, its
+     * session is abandoned, so that it does not count as installing and the next attempt starts over.
      */
-    private suspend fun keep(confirmation: KeptConfirmation) {
-        try {
-            preferences.setConfirmation(confirmation)
-        } catch (ignored: IOException) {
-            abandonSession(confirmation.session)
-        }
+    private suspend fun keep(confirmation: KeptConfirmation): Boolean = try {
+        preferences.setConfirmation(confirmation)
+        true
+    } catch (ignored: IOException) {
+        abandonSession(confirmation.session)
+        false
     }
 
     /**
