@@ -70,7 +70,7 @@ See proposal.md for the motivation. What exists today:
 - It does not check out or run project code. It only:
   - downloads the artifact;
   - decodes the secret `RELEASE_KEYSTORE` (base64) into `$RUNNER_TEMP`;
-  - runs `zipalign -P 16 -f 4` (4-byte alignment, 16 KB pages) and `apksigner sign` from the Android build-tools pinned in the workflow (`BUILD_TOOLS`), which must ship with the runner image: nothing is downloaded in this job, and a release fails when the image lacks that version, with `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` passed through environment variables, never on the command line;
+  - runs `zipalign -P 16 -f 4` (4-byte alignment, 16 KB pages) and `apksigner sign`, with `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` passed through environment variables, never on the command line. Both come from the Android build-tools pinned in the workflow (`BUILD_TOOLS`), which must ship with the runner image: nothing is downloaded in this job, and a release fails when the image lacks that version;
   - runs `apksigner verify --print-certs`; its SHA-256 certificate digests, matched whatever prefix the version of apksigner puts before them, must be exactly one and equal `config/release-certificate.sha256`. The output goes to the log, so a failure shows its reason. The job reads that one file through the GitHub API at the tag, not through a checkout.
 - It then publishes `kombu-<version>.apk`:
   - stable: `gh release create "$TAG" … --verify-tag --title "Kombu <version>" --generate-notes`;

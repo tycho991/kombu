@@ -20,7 +20,7 @@ fun ComposeTestRule.assertHoldsFor(what: String, millis: Long = 500, condition: 
         waitForIdle()
         assertTrue("No longer true: $what", condition())
         if (waited >= millis) return
-        mainClock.advanceTimeBy(STEP_MILLIS)
+        mainClock.advanceTimeBy(STEP_MILLIS, ignoreFrameDuration = true)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(STEP_MILLIS))
         Thread.sleep(STEP_MILLIS)
         waited += STEP_MILLIS

@@ -40,7 +40,7 @@
   - **Job `build`:** no secrets and `contents: read`. The pinned actions of `ci.yml` with the Gradle cache disabled, `build :app:assembleRelease -Pkombu.version`, the `aapt2` version check, and the unsigned APK uploaded as an artifact.
   - **Job `sign`:**
     - the environment `release` or `dev-release`, with no checkout;
-    - `zipalign -c`, `apksigner sign` with secrets only in environment variables, and `apksigner verify --print-certs` against `config/release-certificate.sha256` read through the API at the tag;
+    - `zipalign -P 16 -f 4` and `apksigner sign` from the pinned build tools of the runner image, with secrets only in environment variables, and `apksigner verify --print-certs` against `config/release-certificate.sha256` read through the API at the tag;
     - `gh release create`, with `--prerelease` and the tag annotation as notes for dev;
     - the keystore deleted in an `always()` step.
 
