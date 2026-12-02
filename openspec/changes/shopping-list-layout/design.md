@@ -61,24 +61,24 @@ Alternatives considered:
 
 Each group gets a Material Icons symbol, copied as a vector drawable like the existing icons, and a fixed color:
 
-| Group | Symbol (Material Icons) | Color |
-|---|---|---|
-| PRODUCE | `eco` | green |
-| BAKERY | `bakery_dining` | brown |
-| MEAT_FISH | `set_meal` | red |
-| COLD_SHELF | `kitchen` | light blue |
-| STAPLES | `rice_bowl` | amber |
-| CANS_JARS | `inventory_2` | blue grey |
-| SPICES_SAUCES | `soup_kitchen` | deep orange |
-| BREAKFAST | `free_breakfast` | orange brown |
-| SWEETS_SNACKS | `cake` | pink |
-| DRINKS | `local_drink` | blue |
-| FROZEN | `ac_unit` | cyan |
-| PERSONAL_CARE | `spa` | purple |
-| HOUSEHOLD | `cleaning_services` | teal |
-| no category | `label` | neutral grey |
+| Group | Symbol (Material Icons) | Color | Contrast of the white symbol |
+|---|---|---|---|
+| PRODUCE | `eco` | `#2E7D32` (green) | 5.1:1 |
+| BAKERY | `bakery_dining` | `#A0522D` (brown) | 5.6:1 |
+| MEAT_FISH | `set_meal` | `#C62828` (red) | 5.6:1 |
+| COLD_SHELF | `kitchen` | `#0277BD` (light blue) | 4.8:1 |
+| STAPLES | `rice_bowl` | `#9E7B00` (amber) | 4.0:1 |
+| CANS_JARS | `inventory_2` | `#546E7A` (blue grey) | 5.4:1 |
+| SPICES_SAUCES | `soup_kitchen` | `#E64A19` (deep orange) | 3.9:1 |
+| BREAKFAST | `free_breakfast` | `#6D4C41` (orange brown) | 7.6:1 |
+| SWEETS_SNACKS | `cake` | `#C2185B` (pink) | 5.9:1 |
+| DRINKS | `local_drink` | `#283593` (blue) | 10.4:1 |
+| FROZEN | `ac_unit` | `#00838F` (cyan) | 4.5:1 |
+| PERSONAL_CARE | `spa` | `#7B1FA2` (purple) | 8.2:1 |
+| HOUSEHOLD | `cleaning_services` | `#00695C` (teal) | 6.6:1 |
+| no category | `label` | `#E6E0E9` with a `#49454F` symbol | 7.2:1 |
 
-The colors are mid-tone shades chosen so that the white symbol has a contrast of at least 3:1 (WCAG 1.4.11 for graphical objects) and they work on light and dark surfaces alike. They live as constants in one file of the app (`CategoryColors.kt`); colors are not user-visible text, so R5 does not ask for resources. The letter palette reuses the thirteen group colors; the letter instead of a symbol tells household categories apart from catalog groups.
+The colors are the ones of the mockups (see "Sketches" below). They are mid-tone shades, so that the white symbol has a contrast of at least 3:1 (WCAG 1.4.11 for graphical objects) and they work on light and dark surfaces alike. They live as constants in one file of the app (`CategoryColors.kt`); colors are not user-visible text, so R5 does not ask for resources. The letter palette reuses the thirteen group colors; the letter instead of a symbol tells household categories apart from catalog groups.
 
 The categories are fixed colors, not taken from the dynamic theme, because members compare the list on different phones and should see the same color for the same group. A symbol that does not exist in Material Icons baseline, or reads badly at 20 dp, may be replaced by another Material Icons symbol during implementation; the table is updated with it.
 
@@ -124,8 +124,8 @@ A pure function in the app, `syncLight(running, problem, pending, attention): Sy
 
 | State | Color | Sign (Material Icons) |
 |---|---|---|
-| GREEN | green | `check` |
-| YELLOW | amber, with a dark sign | `arrow_upward` |
+| GREEN | `#2E7D32` | `check` |
+| YELLOW | `#F9A825`, with a `#1D1B20` sign (8.7:1) | `arrow_upward` |
 | RED | the theme's `error` | `priority_high` |
 | running | the color of the state before | `sync`, rotating |
 
@@ -173,3 +173,19 @@ Alternatives considered:
 ## Migration Plan
 
 Nothing is stored or migrated. The change ships with the next dev release; going back is reverting the commits.
+
+## Sketches
+
+The layout was agreed on mockups on a design canvas outside the repository. They show, for the record:
+
+- **The list today**, for comparison.
+- **The new list, light:** the field at the top, symbols, quantities at the end, the "Done" section, and the status light in green. Two levers were tried there: a badge size of 32–40 dp (36 dp kept) and a small gap between groups (left out, D5).
+- **Typing "b":** the suggestion chips below the field.
+- **Dark theme:** the remaining groups, a household category (`Kasse` → `K`), an item without category, an item in conflict, and the light in red.
+- **Pulling down:** the indicator, and the light with turning arrows.
+- **The status sheet:** offline with three changes waiting.
+- **The light's states:** green with a check mark, yellow with an upward arrow, red with an exclamation mark, and turning arrows.
+- **The category symbols and colors:** the table of D3.
+
+The mockups used simplified line drawings for the symbols; the app uses the Material Icons of D3 and D7. They used Material 3's baseline colors, while the app follows the dynamic colors except for the category and light colors, which are fixed.
+
