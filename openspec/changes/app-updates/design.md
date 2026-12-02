@@ -71,7 +71,7 @@ See proposal.md for the motivation. What exists today:
   - downloads the artifact;
   - decodes the secret `RELEASE_KEYSTORE` (base64) into `$RUNNER_TEMP`;
   - runs `zipalign -c` and `apksigner sign` from the runner's newest Android build-tools, with `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` passed through environment variables, never on the command line;
-  - runs `apksigner verify --print-certs`, whose SHA-256 certificate digest must equal `config/release-certificate.sha256`. The job reads that one file through the GitHub API at the tag, not through a checkout.
+  - runs `apksigner verify --print-certs`; its SHA-256 certificate digests, matched whatever prefix the version of apksigner puts before them, must be exactly one and equal `config/release-certificate.sha256`. The output goes to the log, so a failure shows its reason. The job reads that one file through the GitHub API at the tag, not through a checkout.
 - It then publishes `kombu-<version>.apk`:
   - stable: `gh release create "$TAG" … --verify-tag --title "Kombu <version>" --generate-notes`;
   - dev: the same with `--prerelease`, and the notes taken from the tag's annotation, which holds the review summary (D8).

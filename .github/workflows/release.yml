@@ -134,11 +134,17 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           expected=$(gh api "repos/$GITHUB_REPOSITORY/contents/config/release-certificate.sha256?ref=$TAG" \
             -H "Accept: application/vnd.github.raw" | tr -d '[:space:]')
-          certs=$("$tools/apksigner" verify --print-certs "kombu-$VERSION.apk")
-          signers=$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' <<< "$certs")
-          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certs")
-          if [[ "$signers" != 1 || -z "$expected" || "$actual" != "$expected" ]]; then
-            echo "::error::The APK's certificate ($actual) does not match config/release-certificate.sha256."
+          if ! certs=$("$tools/apksigner" verify --print-certs "kombu-$VERSION.apk" 2>&1); then
+            printf '%s\n' "$certs"
+            echo "::error::The signed APK does not verify."
+            exit 1
+          fi
+          # Certificates are public; the log shows them. The prefix of a line differs between versions of apksigner
+          # ("Signer #1 certificate" up to 36, "V3.0 Signer: certificate" from 37), so only the digest is matched.
+          printf '%s\n' "$certs" | grep -v '^WARNING' || true
+          actual=$(sed -n 's/^.*certificate SHA-256 digest: //p' <<< "$certs" | sort -u)
+          if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+            echo "::error::The APK's certificates ($(tr '\n' ' ' <<< "$actual")) do not match config/release-certificate.sha256."
             exit 1
           fi
 
