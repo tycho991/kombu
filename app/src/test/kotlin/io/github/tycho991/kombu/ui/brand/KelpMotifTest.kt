@@ -1,6 +1,12 @@
 package io.github.tycho991.kombu.ui.brand
 
 import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,6 +57,24 @@ class KelpMotifTest {
         animatorScale(0f)
 
         assertEquals(emptyList<Long>(), frames())
+    }
+
+    @Test
+    fun theMotifDoesNotMoveWhileItIsScrolledAway() {
+        animatorScale(1f)
+        val frames = mutableListOf<Long>()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            KombuTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Spacer(Modifier.height(4_000.dp))
+                    KelpMotif(96.dp, frameObserver = { frames += it })
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(ONE_SECOND)
+
+        assertEquals(emptyList<Long>(), frames)
     }
 
     @Test

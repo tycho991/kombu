@@ -28,9 +28,9 @@ class MainActivityTest {
     }
 
     @Test
-    fun theFirstActivityOfTheProcessCountsAsTheColdStart() {
-        // The activity has already used the process's cold start (design D8 of app-icon); a second one would not.
-        assertFalse((composeRule.activity.application as KombuApplication).starts.firstActivity())
+    fun aSecondActivityOfTheProcessIsNoColdStart() {
+        // The activity has already used the process's only possible cold start (design D8 of app-icon).
+        assertFalse((composeRule.activity.application as KombuApplication).starts.coldStart())
     }
 
     private companion object {

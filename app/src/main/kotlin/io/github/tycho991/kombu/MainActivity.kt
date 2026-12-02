@@ -20,8 +20,8 @@ class MainActivity : ComponentActivity() {
     private val link = MutableStateFlow<AppLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The first activity of a process is a cold start, on which the start screen plays to its end (design D8).
-        val coldStart = (application as KombuApplication).starts.firstActivity()
+        // On a cold start the start screen plays to its end (design D8).
+        val coldStart = (application as KombuApplication).starts.coldStart()
         val startScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         startScreen.setOnExitAnimationListener { provider -> exitStartScreen(provider, coldStart) }

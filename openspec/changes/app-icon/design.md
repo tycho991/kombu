@@ -99,7 +99,7 @@ The frond sway uses an ease-in-out curve (a cosine), which makes it feel like a 
 
 `KelpMotif(modifier)` is a Compose `Canvas`:
 
-- it reads the time from `withInfiniteAnimationFrameMillis` inside a `LaunchedEffect`, so it only gets frames while it is composed and its window is shown; this is the spec's "moves only while visible";
+- it reads the time from `withInfiniteAnimationFrameMillis` inside a `LaunchedEffect`, so it only gets frames while it is composed and its window is shown. The effect also stops while the motif is scrolled out of view (`onGloballyPositioned` with empty bounds in the window), and the motion goes on where it stopped when it comes back; this is the spec's "moves only while visible";
 - it draws the fronds and waves clipped to a circle in the icon's green;
 - it draws each bubble twice: inside the circle in the light green, clipped to the circle, and outside it in the deep green, clipped to the outside. A bubble leaving the motif therefore stays visible on the light screen and fades above it, as the spec's "Bubbles leave the motif" asks;
 - the composable reserves 45 % of its circle's height above the circle for the bubbles and draws nothing else there;
@@ -120,7 +120,7 @@ The motif is not shown on read-only empty lists. Their text says that nothing ca
 
 ### D5 Reduced motion
 
-`KelpMotif` reads `Settings.Global.ANIMATOR_DURATION_SCALE`. At 0 it draws `kelpFrame(0)` once and starts no frame loop: the still motif, fronds upright, no bubbles. On the start screen, the system runs the animated icon with the animator scale. At 0 it is expected to end the animation at once and show its end state, which is the full motif. The animated drawable's own state, before any animation runs, is the full motif: the fronds stand at scale 1 and the animation starts them from 0. A device that does not run it therefore shows the full motif as well. The check by hand (D6) confirms this on Android 14.
+`KelpMotif` reads `Settings.Global.ANIMATOR_DURATION_SCALE`, and again whenever its screen is resumed, so a change in the settings takes effect on return. At 0 it draws `stillFrame()` and starts no frame loop: the still motif, fronds upright, no bubbles. On the start screen, the system runs the animated icon with the animator scale. At 0 it is expected to end the animation at once and show its end state, which is the full motif. The animated drawable's own state, before any animation runs, is the full motif: the fronds stand at scale 1 and the animation starts them from 0. A device that does not run it therefore shows the full motif as well. The check by hand (D6) confirms this on Android 14.
 
 Alternatives considered:
 
@@ -170,12 +170,12 @@ Nothing here talks to a server; the change works offline as everything else.
 
 Android shows the start screen on a cold start (no process) and on a warm start (the process runs, the activity is created anew). It does not show it on a hot start (the activity still exists). The maintainer wants the animation to play fully on a cold start, and not to hold up a start while Kombu is still in memory.
 
-- **Telling the starts apart:** `KombuApplication` holds a process-wide flag `firstActivityCreated`, false when the process starts. `MainActivity.onCreate` reads it before setting it: false means a cold start. A process that Android killed and now restores, with a `savedInstanceState`, also counts as cold, because the process was not running; the user sees the same long start.
-- **Cold start on Android 12+ with animations on:** `splashScreen.setOnExitAnimationListener` receives the `SplashScreenViewProvider`. Its `iconAnimationStartMillis` and `iconAnimationDurationMillis` say when the animation ends. The listener waits for the rest of that time, if any, with a coroutine on the activity's lifecycle scope, then fades the start screen out over 200 ms and removes it. Kombu's first screen is composed behind it meanwhile, so nothing else waits.
+- **Telling the starts apart:** `KombuApplication.onCreate` asks Android how important the new process is (`ActivityManager.getMyMemoryState`). A process started to show an activity is in the foreground at that moment; one started for the update worker, a timer alarm or another broadcast is not. `ProcessStarts` combines this with a process-wide flag: only the first activity of a process started for it is a cold start. A process that a worker started at night is still running when the user opens Kombu in the morning, so that start does not wait. A process that Android killed and now restores to show Kombu again counts as cold, because the user sees the same long start.
+- **Cold start on Android 12+ with animations on:** `splashScreen.setOnExitAnimationListener` receives the `SplashScreenViewProvider`. Its `iconAnimationStartMillis`, wall-clock time (`Instant.toEpochMilli()` of the platform's start), and `iconAnimationDurationMillis` say when the animation ends; the wait compares them with `System.currentTimeMillis()`. The listener waits for the rest of that time, if any, with a coroutine on the activity's lifecycle scope, then fades the start screen out over 200 ms and removes it. Kombu's first screen is composed behind it meanwhile, so nothing else waits.
 - **Any other start, Android 10 and 11, or animator scale 0:** the listener removes the start screen at once. With no animation, there is nothing to wait for.
 - **Upper bound:** the wait is never longer than the animation's own duration from its start (1000 ms, D2), and a coroutine cancelled with the activity never leaves the start screen on top.
 
-The decision is a small pure function, `startScreenWait(coldStart, animated, animationEndMillis, nowMillis): Long`, tested on the JVM: no wait for a warm start, for no animation and for an animation already over, and the remaining time otherwise, never more than 1000 ms.
+The decision is a small pure function, `startScreenWait(coldStart, animated, animationStartMillis, animationDurationMillis, nowMillis): Long`, tested on the JVM: no wait for a warm start, for no animation, for an unknown start and for an animation already over, and the remaining time otherwise, never more than 1000 ms.
 
 Alternatives considered:
 

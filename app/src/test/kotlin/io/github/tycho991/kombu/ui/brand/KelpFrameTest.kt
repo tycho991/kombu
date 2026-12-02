@@ -25,6 +25,15 @@ class KelpFrameTest {
     }
 
     @Test
+    fun theStillMotifHasUprightFrondsAndNoBubbles() {
+        val still = stillFrame()
+
+        assertEquals(0f, still.large.skewDegrees, EPSILON)
+        assertEquals(0f, still.small.skewDegrees, EPSILON)
+        assertTrue(still.bubbles.isEmpty())
+    }
+
+    @Test
     fun theMotionRepeats() {
         val period = SWAY_PERIOD_MILLIS * BACK_WAVE_PERIOD_MILLIS * FRONT_WAVE_PERIOD_MILLIS
         val later = SWAY_RAMP_MILLIS + 1_234

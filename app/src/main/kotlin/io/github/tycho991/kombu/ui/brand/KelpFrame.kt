@@ -124,6 +124,9 @@ internal fun kelpFrame(timeMillis: Long, calm: Boolean = false): KelpFrame {
     )
 }
 
+/** The motif standing still, with the fronds upright and no bubbles (design D5 of app-icon). */
+internal fun stillFrame(): KelpFrame = kelpFrame(0).copy(bubbles = emptyList())
+
 /** The sway between -1 and 1 at [t], an ease in and out like a current, scaled by the start-up [ramp]. */
 private fun sway(t: Double, ramp: Double): Double = ramp * sin(2 * PI * t / SWAY_PERIOD_MILLIS)
 

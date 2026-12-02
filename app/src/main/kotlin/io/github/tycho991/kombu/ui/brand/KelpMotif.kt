@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,10 +26,13 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /** The test tag of [KelpMotif]; the motif has no other semantics. */
 internal const val KELP_MOTIF_TAG = "kelp_motif"
@@ -57,23 +62,30 @@ private class KelpPaths {
 /**
  * The kelp motif in a slow, seamless loop (spec app-icon, "Motif in motion"; design D3): a circle of [diameter] in
  * the icon's green with the swaying fronds and the moving waves, and above it room for the bubbles that rise out of
- * it. Screen readers skip it. With animations turned off it stands still (design D5). [frameObserver] sees the time
+ * it. It moves only while it is on screen. Screen readers skip it. With animations turned off it stands still, without
+ * bubbles, and it reads that setting again whenever the screen comes back (design D5). [frameObserver] sees the time
  * of every frame; tests use it.
  */
 @Composable
 internal fun KelpMotif(diameter: Dp, modifier: Modifier = Modifier, frameObserver: ((Long) -> Unit)? = null) {
     val context = LocalContext.current
-    val still = remember(context) { animationsOff(context) }
+    var still by remember(context) { mutableStateOf(animationsOff(context)) }
+    LifecycleResumeEffect(context) {
+        still = animationsOff(context)
+        onPauseOrDispose { }
+    }
+    var visible by remember { mutableStateOf(false) }
+    val observer by rememberUpdatedState(frameObserver)
     val paths = remember { KelpPaths() }
     var time by remember { mutableLongStateOf(0L) }
-    if (!still) {
-        LaunchedEffect(Unit) {
-            val start = withInfiniteAnimationFrameMillis { it }
-            while (true) {
-                withInfiniteAnimationFrameMillis { now ->
-                    time = now - start
-                    frameObserver?.invoke(time)
-                }
+    LaunchedEffect(still, visible) {
+        if (still || !visible) return@LaunchedEffect
+        // Continue where the motion stopped when the motif comes back on screen.
+        val start = withInfiniteAnimationFrameMillis { it } - time
+        while (true) {
+            withInfiniteAnimationFrameMillis { now ->
+                time = now - start
+                observer?.invoke(time)
             }
         }
     }
@@ -82,13 +94,15 @@ internal fun KelpMotif(diameter: Dp, modifier: Modifier = Modifier, frameObserve
     Canvas(
         modifier
             .size(width = diameter, height = diameter * (1 + BUBBLE_SPACE))
+            .onGloballyPositioned { visible = it.boundsInWindow().run { width > 0 && height > 0 } }
             .clearAndSetSemantics { testTag = KELP_MOTIF_TAG },
     ) {
+        val frame = if (still) stillFrame() else kelpFrame(time)
         val unit = size.width / KelpGeometry.VISIBLE_SIZE
         translate(top = size.width * BUBBLE_SPACE) {
             scale(unit, pivot = Offset.Zero) {
                 translate(-KelpGeometry.VISIBLE_START, -KelpGeometry.VISIBLE_START) {
-                    drawMotif(paths, kelpFrame(time), outside)
+                    drawMotif(paths, frame, outside)
                 }
             }
         }
