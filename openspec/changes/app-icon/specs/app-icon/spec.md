@@ -48,7 +48,7 @@ On a cold start, when Kombu's process was not running, the start screen SHALL st
 - **THEN** the still start screen ends as soon as Kombu is ready
 
 ### Requirement: Starts after a start in the background
-A start after a receiver or worker of Kombu started its process SHALL NOT count as a cold start. A start a few seconds after Android started the process for another reason MAY count as one; it SHALL then wait at most the rest of the one-second animation.
+A start after a receiver or worker of Kombu started its process SHALL NOT count as a cold start. A start a few seconds after Android started the process for another reason MAY count as one; it SHALL then wait at most the rest of the one-second animation. A cold start in the same moment as a receiver or worker that runs before Kombu's first screen MAY count as a start in the background; its start screen then ends as soon as Kombu is ready.
 
 #### Scenario: Timer notification
 - **WHEN** a cooking timer ends while Kombu's process is not running, its alarm starts the process, and the user taps the timer's notification
