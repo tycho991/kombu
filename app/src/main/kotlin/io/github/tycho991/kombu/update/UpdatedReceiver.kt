@@ -18,10 +18,10 @@ import java.io.IOException
  */
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         // A process this broadcast started is not started to show an activity; mark it before anything else runs
         // (design D8 of app-icon).
         (context.applicationContext as? KombuApplication)?.starts?.ranInBackground()
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val provider = context.applicationContext as? UpdateComponentsProvider ?: return
         val pending = goAsync()
         scope.launch {

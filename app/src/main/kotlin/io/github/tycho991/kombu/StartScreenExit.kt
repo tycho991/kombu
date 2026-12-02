@@ -50,10 +50,16 @@ internal class ProcessStarts {
     /** Who reached Kombu first in this process: nobody yet, a receiver or worker, or an activity. */
     private val first = AtomicInteger(NOBODY)
 
-    /** Called by the receivers and workers before anything else: the process did not start to show an activity. */
+    /**
+     * Called by the receivers first thing and by the workers before the app container is built: the process did not
+     * start to show an activity. After the first activity it changes nothing.
+     */
     fun ranInBackground() {
         first.compareAndSet(NOBODY, BACKGROUND)
     }
+
+    /** Whether an activity reached Kombu before any receiver or worker; tests use it. */
+    val activityFirst: Boolean get() = first.get() == ACTIVITY
 
     /**
      * `true` once at most: for the first activity of a process that started at [processStartMillis], seen at
