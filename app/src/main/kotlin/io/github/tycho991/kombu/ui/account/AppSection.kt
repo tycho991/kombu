@@ -44,6 +44,7 @@ fun AppSection(state: AppUpdatesUiState, actions: AppUpdatesActions) {
             Button(onClick = actions.onInstall) { Text(stringResource(R.string.update_install_now)) }
         }
         if (state.installFailed) Hint(stringResource(R.string.update_install_failed))
+        if (state.installing) Hint(stringResource(R.string.update_installing))
         OutlinedButton(onClick = actions.onCheck, enabled = state.manual != ManualCheck.Running) {
             Text(stringResource(R.string.update_check))
         }
@@ -109,6 +110,7 @@ private fun manualText(manual: ManualCheck): String? = when (manual) {
                 CheckFailure.LIMITED -> R.string.update_failed_limited
                 CheckFailure.SERVER -> R.string.update_failed_server
                 CheckFailure.DAMAGED -> R.string.update_failed_damaged
+                CheckFailure.STORAGE -> R.string.update_failed_storage
             },
         )
     }

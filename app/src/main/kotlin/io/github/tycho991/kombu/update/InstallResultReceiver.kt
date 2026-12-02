@@ -81,12 +81,13 @@ class InstallResults(
                     // Kept for this session: "Install now" opens it again and a check brings the notification
                     // back. It opens at once only when the user asked; the notification is posted all the same,
                     // because Android may drop that start without a sign.
+                    if (byUser) openNow(confirmation)
+                    notifications.confirm(ready.version, confirmation)
+                    // Last, so that a storage error cannot keep the confirmation from the user.
                     session?.let {
                         val uri = confirmation.toUri(Intent.URI_INTENT_SCHEME)
                         preferences.setConfirmation(KeptConfirmation(it, ready.version, uri))
                     }
-                    if (byUser) openNow(confirmation)
-                    notifications.confirm(ready.version, confirmation)
                 }
 
             PackageInstaller.STATUS_SUCCESS -> {

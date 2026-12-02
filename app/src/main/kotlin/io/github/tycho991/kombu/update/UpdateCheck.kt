@@ -43,6 +43,9 @@ enum class CheckFailure {
 
     /** The download did not match the published digest. */
     DAMAGED,
+
+    /** Kombu could not store the update's state on the phone. */
+    STORAGE,
 }
 
 /** The outcome of one check (spec "Version and update controls"). */

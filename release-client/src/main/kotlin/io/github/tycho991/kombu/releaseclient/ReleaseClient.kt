@@ -95,11 +95,12 @@ public class ReleaseClient(
                 ReleaseChannel.STABLE ->
                     json.decodeFromString<GitHubRelease>(body).takeIf { it.isStable() }?.toLatest()
 
-                // Only releases with a usable APK compete, so that one without its asset does not hide older ones.
+                // The newest release counts; while its APK is missing, for example still uploading, there is no
+                // usable release, and the app keeps an update it has already downloaded.
                 ReleaseChannel.DEV -> json.decodeFromString<List<GitHubRelease>>(body)
-                    .filter { !it.draft }
-                    .mapNotNull { it.toLatest() }
-                    .maxByOrNull { it.version }
+                    .filter { !it.draft && it.version != null }
+                    .maxByOrNull { it.version!! }
+                    ?.toLatest()
             } ?: LatestRelease.NoRelease
         } catch (_: SerializationException) {
             failed(ReleaseFailure.SERVER)

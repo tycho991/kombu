@@ -35,6 +35,9 @@ enum class InstallStart {
 
     /** Android could not take the APK, for example because the storage is full. */
     FAILED,
+
+    /** An earlier session of the update is still being installed; no second one is made. */
+    UNDER_WAY,
 }
 
 /**
@@ -103,7 +106,7 @@ class UpdateInstaller(
             // Committed and under way without a confirmation, for example installing: no second install. A session
             // that was never committed, for example because the process died, is replaced, and so is one whose
             // confirmation got lost after a while.
-            sessions.underWay(latest, if (byUser) USER_UNDER_WAY_MINUTES else UNDER_WAY_MINUTES) -> InstallStart.STARTED
+            sessions.underWay(latest) -> if (byUser) InstallStart.UNDER_WAY else InstallStart.STARTED
 
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
             // lock is held while the APK is copied into the session, a local write.
@@ -213,12 +216,6 @@ class UpdateInstaller(
         /** Minutes a committed session without a confirmation counts as installing, before it is replaced. */
         const val UNDER_WAY_MINUTES = 30L
 
-        /**
-         * The same for "Install now": long enough against a second tap during an install, short enough that a
-         * session whose confirmation got lost does not leave the button without effect for long.
-         */
-        const val USER_UNDER_WAY_MINUTES = 2L
-
         /** Minutes to wait after the user left the app, so that a short switch to another app does not install. */
         const val AFTER_LEAVING_MINUTES = 1L
 
@@ -237,6 +234,9 @@ class UpdateInstaller(
     }
 }
 
+/** How far the clock may step back before a session's age counts as unknown. */
+private val CLOCK_SLACK_MILLIS = TimeUnit.MINUTES.toMillis(5)
+
 /** Kombu's own sessions in Android's package installer. */
 private class OwnSessions(private val installer: PackageInstaller, private val preferences: UpdatePreferences) {
     /** The confirmation of [version] Android asked for, while Kombu's [latest] session still waits for it. */
@@ -248,17 +248,21 @@ private class OwnSessions(private val installer: PackageInstaller, private val p
         return if (waiting) confirmationIntent(kept.uri) else null
     }
 
-    /** Whether [latest] is committed without a confirmation and was made less than [minutes] ago. */
-    suspend fun underWay(latest: Int?, minutes: Long): Boolean {
+    /** Whether [latest] is committed without a confirmation and was made less than the under-way time ago. */
+    suspend fun underWay(latest: Int?): Boolean {
         // A session with a kept confirmation waits for the user, possibly for another version; it is not installing.
         val confirming = preferences.confirmation.first()?.session == latest
-        return !confirming && madeWithin(TimeUnit.MINUTES.toMillis(minutes)) && committed(latest)
+        return !confirming && madeWithin(TimeUnit.MINUTES.toMillis(UpdateInstaller.UNDER_WAY_MINUTES)) &&
+            committed(latest)
     }
 
-    /** Whether the latest session was made less than [millis] ago; a clock set back counts as stale. */
+    /**
+     * Whether the latest session was made less than [millis] ago. A small step back of the clock, as from a time
+     * sync, still counts as recent; a large one as stale.
+     */
     private suspend fun madeWithin(millis: Long): Boolean {
         val made = preferences.sessionMade.first() ?: return false
-        return System.currentTimeMillis() - made in 0 until millis
+        return System.currentTimeMillis() - made in -CLOCK_SLACK_MILLIS until millis
     }
 
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */

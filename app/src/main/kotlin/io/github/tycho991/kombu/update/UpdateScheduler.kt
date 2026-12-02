@@ -204,7 +204,11 @@ class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val components = (applicationContext as UpdateComponentsProvider).updateComponents
         val manual = inputData.getBoolean(UpdateScheduler.KEY_MANUAL, false)
-        val outcome = components.check.run(manual)
+        val outcome = try {
+            components.check.run(manual)
+        } catch (ignored: IOException) {
+            CheckOutcome.Failed(CheckFailure.STORAGE)
+        }
         // Also after a manual check, so that a confirmation Android needs is offered by notification; the installer
         // does nothing on its own while automatic updates are off.
         try {

@@ -9,10 +9,13 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import java.io.File
+import java.io.IOException
 
 /** A downloaded and verified update, waiting to be installed. */
 data class ReadyUpdate(val version: ReleaseVersion, val file: File)
@@ -22,23 +25,32 @@ data class KeptConfirmation(val session: Int, val version: ReleaseVersion, val u
 
 /** The updater's settings and state (design D4 of app-updates), in the DataStore `updates`. */
 class UpdatePreferences(private val store: DataStore<Preferences>) {
+    /**
+     * The stored values; a read error is retried after a while instead of ending the flow, so that observers such as
+     * the switch for automatic updates keep working. No default is emitted meanwhile: "on" by default must not stand
+     * in for an "off" that cannot be read.
+     */
+    private val data: Flow<Preferences> = store.data.retryWhen { cause, _ ->
+        (cause is IOException).also { if (it) delay(READ_RETRY_MILLIS) }
+    }
+
     /** Whether Kombu looks for updates by itself; on by default (spec "Version and update controls"). */
-    val automatic: Flow<Boolean> = store.data.map { it[AUTOMATIC] ?: true }
+    val automatic: Flow<Boolean> = data.map { it[AUTOMATIC] ?: true }
 
     /** The channel Kombu follows; Stable by default (spec "Update channel"). */
-    val channel: Flow<ReleaseChannel> = store.data.map { preferences ->
+    val channel: Flow<ReleaseChannel> = data.map { preferences ->
         ReleaseChannel.entries.firstOrNull { it.name == preferences[CHANNEL] } ?: ReleaseChannel.STABLE
     }
 
     /** The update that is ready to install, if any. */
-    val ready: Flow<ReadyUpdate?> = store.data.map { preferences ->
+    val ready: Flow<ReadyUpdate?> = data.map { preferences ->
         val version = preferences[READY_VERSION]?.let(ReleaseVersion::parse)
         val file = preferences[READY_FILE]
         if (version != null && file != null) ReadyUpdate(version, File(file)) else null
     }
 
     /** The version Android refused to install, which automatic checks skip (design D5). */
-    val rejected: Flow<ReleaseVersion?> = store.data.map { it[REJECTED]?.let(ReleaseVersion::parse) }
+    val rejected: Flow<ReleaseVersion?> = data.map { it[REJECTED]?.let(ReleaseVersion::parse) }
 
     /** Turns automatic updates on or off. */
     suspend fun setAutomatic(on: Boolean) {
@@ -68,10 +80,10 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
     }
 
     /** The latest install session Kombu committed; results of other sessions are ignored. */
-    val session: Flow<Int?> = store.data.map { it[SESSION] }
+    val session: Flow<Int?> = data.map { it[SESSION] }
 
     /** The confirmation Android asked for, as an intent URI, with the session it belongs to. */
-    val confirmation: Flow<KeptConfirmation?> = store.data.map { preferences ->
+    val confirmation: Flow<KeptConfirmation?> = data.map { preferences ->
         val session = preferences[CONFIRMATION_SESSION]
         val version = preferences[CONFIRMATION_VERSION]?.let(ReleaseVersion::parse)
         val uri = preferences[CONFIRMATION]
@@ -88,7 +100,7 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
     }
 
     /** When the latest install session was made, in milliseconds since the epoch. */
-    val sessionMade: Flow<Long?> = store.data.map { it[SESSION_MADE] }
+    val sessionMade: Flow<Long?> = data.map { it[SESSION_MADE] }
 
     /** Remembers [id] as the latest install session, made at [made]. */
     suspend fun setSession(id: Int, made: Long = System.currentTimeMillis()) {
@@ -123,12 +135,14 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
      * Kombu says once that it was updated (spec "After an update"). Returns `null` on a first start.
      */
     suspend fun takeVersionChange(current: String): String? {
-        val before = store.data.first()[LAST_RUN]
+        val before = data.first()[LAST_RUN]
         if (before != current) store.edit { it[LAST_RUN] = current }
         return current.takeIf { before != null && before != current }
     }
 
     private companion object {
+        const val READ_RETRY_MILLIS = 1_000L
+
         val AUTOMATIC = booleanPreferencesKey("automatic")
         val CHANNEL = stringPreferencesKey("channel")
         val READY_VERSION = stringPreferencesKey("ready_version")

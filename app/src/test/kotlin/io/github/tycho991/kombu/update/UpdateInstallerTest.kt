@@ -305,7 +305,7 @@ class UpdateInstallerTest {
         val first = sessions.single().sessionId
 
         installer.installWhenIdle()
-        assertEquals(InstallStart.STARTED, installer.install(byUser = true))
+        assertEquals(InstallStart.UNDER_WAY, installer.install(byUser = true))
 
         // No second install of the same APK while the first one runs.
         assertEquals(listOf(first), sessions.map { it.sessionId })
@@ -327,22 +327,6 @@ class UpdateInstallerTest {
         assertEquals(latest, preferences.session.first())
         results.handle(PackageInstaller.STATUS_FAILURE_ABORTED, null, version, first)
         assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
-    }
-
-    @Test
-    fun `after a few minutes, install now starts over while the background still waits`() = runBlocking {
-        ready()
-        installer.installWhenIdle()
-        markCommitted()
-        val first = sessions.single().sessionId
-        val minutesAgo = System.currentTimeMillis() - (UpdateInstaller.USER_UNDER_WAY_MINUTES + 1) * 60_000
-        preferences.setSession(first, made = minutesAgo)
-
-        installer.installWhenIdle()
-        assertEquals(listOf(first), sessions.map { it.sessionId })
-
-        installer.install(byUser = true)
-        assertTrue(sessions.single().sessionId != first)
     }
 
     @Test

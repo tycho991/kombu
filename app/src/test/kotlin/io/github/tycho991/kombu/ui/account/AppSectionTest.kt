@@ -122,6 +122,8 @@ class AppSectionTest {
             CheckOutcome.Failed(
                 CheckFailure.DAMAGED,
             ) to "The download was damaged. Kombu tries again at the next check.",
+            CheckOutcome.Failed(CheckFailure.STORAGE) to
+                "Kombu could not store the update on this phone. It tries again at the next check.",
         )
         var state by mutableStateOf(AppUpdatesUiState("0.2.0", enabled = true))
         composeRule.setContent {
@@ -137,5 +139,8 @@ class AppSectionTest {
         state = state.copy(manual = ManualCheck.Done(CheckOutcome.Ready(ReleaseVersion(0, 3, 0))), installFailed = true)
         composeRule.waitForIdle()
         see("The update could not be handed to Android. Kombu tries again later.")
+        state = state.copy(installFailed = false, installing = true)
+        composeRule.waitForIdle()
+        see("The update is being installed.")
     }
 }

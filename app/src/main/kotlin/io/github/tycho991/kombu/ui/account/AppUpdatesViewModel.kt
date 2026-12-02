@@ -32,6 +32,8 @@ data class AppUpdatesUiState(
     val manual: ManualCheck = ManualCheck.Idle,
     /** Whether the last "Install now" could not hand the update to Android. */
     val installFailed: Boolean = false,
+    /** Whether the last "Install now" found the update already being installed. */
+    val installing: Boolean = false,
 )
 
 /** The section "App" of the account screen: the version, the channel, the switch and the update actions. */
@@ -39,6 +41,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     private val installedIsDev = ReleaseVersion.parse(updates.versionName)?.isStable == false
     private val canInstall = MutableStateFlow(allowed())
     private val installFailed = MutableStateFlow(false)
+    private val installing = MutableStateFlow(false)
 
     /** The state of the section. */
     val state: StateFlow<AppUpdatesUiState> = combine(
@@ -46,8 +49,8 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
         updates.preferences.ready,
         updates.control.manual,
         canInstall,
-        installFailed,
-    ) { (channel, automatic), ready, manual, allowed, failed ->
+        combine(installFailed, installing, ::Pair),
+    ) { (channel, automatic), ready, manual, allowed, (failed, underWay) ->
         AppUpdatesUiState(
             versionName = updates.versionName,
             enabled = updates.enabled,
@@ -58,6 +61,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
             ready = ready?.version,
             manual = manual,
             installFailed = failed,
+            installing = underWay,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUpdatesUiState(updates.versionName, updates.enabled))
 
@@ -74,6 +78,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Looks for an update now, also over mobile data. */
     fun checkNow() {
         installFailed.value = false
+        installing.value = false
         updates.control.checkNow()
     }
 
@@ -86,6 +91,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
                 InstallStart.FAILED
             }
             installFailed.value = start == InstallStart.FAILED
+            installing.value = start == InstallStart.UNDER_WAY
             if (start == InstallStart.NOT_ALLOWED) canInstall.value = false
         }
     }

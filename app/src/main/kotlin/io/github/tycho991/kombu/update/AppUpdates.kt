@@ -1,7 +1,9 @@
 package io.github.tycho991.kombu.update
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
 import io.github.tycho991.kombu.BuildConfig
@@ -144,7 +146,11 @@ class AppUpdates(
         /** The updater of this build, looking in its configured repository with [http]. */
         fun create(context: Context, http: OkHttpClient, timers: CookingTimers, use: AppUse): AppUpdates {
             val preferences = UpdatePreferences(
-                PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile(DATASTORE_NAME) }),
+                PreferenceDataStoreFactory.create(
+                    // A damaged file starts over empty: the updater's state is a cache that the next check rebuilds.
+                    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                    produceFile = { context.preferencesDataStoreFile(DATASTORE_NAME) },
+                ),
             )
             val control = UpdateScheduler(WorkManager.getInstance(context))
             val installedCode = BuildConfig.VERSION_CODE.toLong()
