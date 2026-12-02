@@ -59,6 +59,8 @@ class InstallResults(
     private val notifications: UpdateNotifications,
     /** The lock of the ready update, shared with [UpdateCheck]. */
     private val lock: Mutex,
+    /** Whether an install session still exists; a "needs confirmation" of an ended one is ignored. */
+    private val sessionExists: (Int) -> Boolean = { true },
     private val openNow: (Intent) -> Unit = {},
 ) {
     /** Handles [status] of [session] for [version], with Android's [confirmation] when it needs one. */
@@ -77,7 +79,8 @@ class InstallResults(
         }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                if (ready != null && confirmation != null) {
+                // Results arrive in any order: after the session ended, its confirmation is no longer wanted.
+                if (ready != null && confirmation != null && session?.let(sessionExists) != false) {
                     // Kept for this session: "Install now" opens it again and a check brings the notification
                     // back. It opens at once only when the user asked; the notification is posted all the same,
                     // because Android may drop that start without a sign.

@@ -60,19 +60,30 @@ class UpdateInstaller(
     private val sessions = OwnSessions(context.packageManager.packageInstaller, preferences)
 
     override suspend fun installWhenIdle() {
+        install(byUser = false)
+    }
+
+    /**
+     * Under the lock, for a background attempt: why it does not install now, after planning a later try. All its
+     * conditions are read under the lock, because the user may change them while the attempt waits for it.
+     */
+    private suspend fun held(): InstallStart? = when {
         // With automatic updates off, Kombu installs only when the user taps "Install now".
-        if (preferences.ready.first() == null || !preferences.automatic.first()) return
-        when {
-            inUse() -> control.retryInstall(IN_USE_RETRY_MINUTES)
+        preferences.ready.first() == null || !preferences.automatic.first() -> InstallStart.NOTHING_READY
 
-            // As after leaving; the retry stays too, because coming back cancels the attempt after leaving.
-            justLeft() -> {
-                control.installLater(AFTER_LEAVING_MINUTES)
-                control.retryInstall(IN_USE_RETRY_MINUTES)
-            }
-
-            else -> install(byUser = false)
+        inUse() -> {
+            control.retryInstall(IN_USE_RETRY_MINUTES)
+            InstallStart.STARTED
         }
+
+        // As after leaving; the retry stays too, because coming back cancels the attempt after leaving.
+        justLeft() -> {
+            control.installLater(AFTER_LEAVING_MINUTES)
+            control.retryInstall(IN_USE_RETRY_MINUTES)
+            InstallStart.STARTED
+        }
+
+        else -> null
     }
 
     /**
@@ -86,6 +97,7 @@ class UpdateInstaller(
         withContext(Dispatchers.IO + NonCancellable) { lock.withLock { installLocked(byUser) } }
 
     private suspend fun installLocked(byUser: Boolean): InstallStart {
+        if (!byUser) held()?.let { return it }
         val ready = installable()
         val latest = preferences.session.first()
         val confirmation = ready?.let { sessions.waitingConfirmation(latest, it.version) }
@@ -107,12 +119,6 @@ class UpdateInstaller(
             // that was never committed, for example because the process died, is replaced, and so is one whose
             // confirmation got lost after a while.
             sessions.underWay(latest) -> if (byUser) InstallStart.UNDER_WAY else InstallStart.STARTED
-
-            // Asked again under the lock: the user may have come back while this attempt waited for it.
-            !byUser && inUse() -> {
-                control.retryInstall(IN_USE_RETRY_MINUTES)
-                InstallStart.STARTED
-            }
 
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
             // lock is held while the APK is copied into the session, a local write.
@@ -195,21 +201,15 @@ class UpdateInstaller(
             throw cancelled
         } catch (ignored: IOException) {
             // The session could not be written, for example on a full storage; the next attempt tries again.
-            failed(id)
+            sessions.failed(id)
         } catch (ignored: SecurityException) {
             // A policy forbids installing; the ready update stays.
-            failed(id)
+            sessions.failed(id)
         } catch (ignored: IllegalStateException) {
-            failed(id)
+            sessions.failed(id)
         } catch (ignored: IllegalArgumentException) {
-            failed(id)
+            sessions.failed(id)
         }
-    }
-
-    /** Drops the session [id] of a failed attempt, if one was created, so that it leaves nothing behind. */
-    private fun failed(id: Int?): InstallStart {
-        id?.let(sessions::abandon)
-        return InstallStart.FAILED
     }
 
     /** The session's name for the APK, the delay while the app is in use, and the session parameters. */
@@ -274,6 +274,12 @@ private class OwnSessions(private val installer: PackageInstaller, private val p
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */
     fun committed(id: Int?): Boolean = id != null && installer.mySessions.any { it.sessionId == id && it.isCommitted }
 
+    /** Drops the session [id] of a failed attempt, if one was created, so that it leaves nothing behind. */
+    fun failed(id: Int?): InstallStart {
+        id?.let(::abandon)
+        return InstallStart.FAILED
+    }
+
     /** Abandons all of Kombu's sessions. */
     fun abandonAll() {
         installer.mySessions.forEach { abandon(it.sessionId) }
@@ -312,6 +318,8 @@ internal fun openConfirmation(context: Context, confirmation: Intent) {
         context.startActivity(Intent(confirmation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (ignored: ActivityNotFoundException) {
         // The notification still offers the confirmation.
+    } catch (ignored: SecurityException) {
+        // The installer refused the start; the notification still offers the confirmation.
     }
 }
 

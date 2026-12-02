@@ -182,7 +182,14 @@ class AppUpdates(
                     lock = lock,
                     withdraw = installer::withdraw,
                 ),
-                results = InstallResults(preferences, notifications, lock) { confirmation ->
+                results = InstallResults(
+                    preferences,
+                    notifications,
+                    lock,
+                    sessionExists = { id ->
+                        context.packageManager.packageInstaller.mySessions.any { it.sessionId == id }
+                    },
+                ) { confirmation ->
                     if (use.screenShown) openConfirmation(context, confirmation)
                 },
             )

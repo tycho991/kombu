@@ -401,6 +401,17 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a late confirmation of an ended session is ignored`() = runBlocking {
+        ready()
+        val ended = InstallResults(preferences, notifications, lock, sessionExists = { false })
+
+        ended.handle(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("confirm"), version, 7)
+
+        assertTrue(shown.isEmpty())
+        assertNull(preferences.confirmation.first())
+    }
+
+    @Test
     fun `only the confirmation of install now opens at once`() = runBlocking {
         ready()
         onScreen = true

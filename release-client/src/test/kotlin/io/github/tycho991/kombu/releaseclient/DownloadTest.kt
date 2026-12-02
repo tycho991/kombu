@@ -39,6 +39,23 @@ class DownloadTest {
     }
 
     @Test
+    fun `no room for the download is a storage failure, without asking the server`() = runTest {
+        val tooBig = apk(size = dir.usableSpace + 1)
+
+        assertEquals(DownloadResult.Failed(ReleaseFailure.STORAGE), client.download(tooBig, target))
+
+        assertEquals(0, server.requestCount)
+        assertNothingLeft()
+    }
+
+    @Test
+    fun `a missing directory has no room`() = runTest {
+        val missing = File(dir, "missing/kombu-0.3.0.apk")
+
+        assertEquals(DownloadResult.Failed(ReleaseFailure.STORAGE), client.download(apk(), missing))
+    }
+
+    @Test
     fun `a matching download`() = runTest {
         server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
 
