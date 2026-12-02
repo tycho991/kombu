@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu
 
 import android.os.Build
+import android.os.Process
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreenViewProvider
 import androidx.lifecycle.lifecycleScope
@@ -34,24 +36,24 @@ internal fun startScreenWait(
 }
 
 /**
- * Tells a cold start from the other starts (design D8 of app-icon). When Android starts the process to show an
- * activity, it queues that activity's creation right after the application's; a message the application posts to
- * the main thread therefore runs only after the activity was created. When a worker, an alarm or a broadcast started
- * the process, the message runs first, and a later activity is no cold start.
+ * How soon after its process started the first activity must be created to count as a cold start (design D8 of
+ * app-icon). A launch from scratch creates it within this time even on a slow device; a process that a worker or an
+ * alarm started earlier has usually been running for minutes when the user opens Kombu.
+ */
+internal const val COLD_START_WINDOW_MILLIS = 5_000L
+
+/**
+ * Tells a cold start from the other starts (design D8 of app-icon): the first activity of a process, created within
+ * [COLD_START_WINDOW_MILLIS] after the process started. The times are on the uptime clock.
  */
 internal class ProcessStarts {
     private val created = AtomicBoolean(false)
 
-    @Volatile
-    private var firstPostRan = false
-
-    /** Called by the message the application posts to the main thread when it is created. */
-    fun onFirstPost() {
-        firstPostRan = true
-    }
-
-    /** `true` for the first activity of a process, if it was created before the application's first post ran. */
-    fun coldStart(): Boolean = created.compareAndSet(false, true) && !firstPostRan
+    /** `true` once: for the first activity of a process that started at [processStartMillis], seen at [nowMillis]. */
+    fun coldStart(
+        nowMillis: Long = SystemClock.uptimeMillis(),
+        processStartMillis: Long = Process.getStartUptimeMillis(),
+    ): Boolean = created.compareAndSet(false, true) && nowMillis - processStartMillis in 0..COLD_START_WINDOW_MILLIS
 }
 
 /**

@@ -49,19 +49,23 @@ class StartScreenWaitTest {
     }
 
     @Test
-    fun theFirstActivityBeforeTheFirstPostIsAColdStart() {
+    fun theFirstActivitySoonAfterTheProcessStartedIsAColdStart() {
         val starts = ProcessStarts()
 
-        assertTrue(starts.coldStart())
-        starts.onFirstPost()
-        assertFalse(starts.coldStart())
+        assertTrue(starts.coldStart(nowMillis = 10_800, processStartMillis = 10_000))
+        assertFalse(starts.coldStart(nowMillis = 11_000, processStartMillis = 10_000))
     }
 
     @Test
-    fun aProcessStartedForAWorkerHasNoColdStart() {
+    fun aProcessStartedEarlierForAWorkerHasNoColdStart() {
         val starts = ProcessStarts()
-        starts.onFirstPost()
 
-        assertFalse(starts.coldStart())
+        assertFalse(starts.coldStart(nowMillis = 600_000, processStartMillis = 10_000))
+    }
+
+    @Test
+    fun theWindowOfAColdStartEndsAfterFiveSeconds() {
+        assertTrue(ProcessStarts().coldStart(nowMillis = 15_000, processStartMillis = 10_000))
+        assertFalse(ProcessStarts().coldStart(nowMillis = 15_001, processStartMillis = 10_000))
     }
 }

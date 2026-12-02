@@ -11,12 +11,12 @@
 
 - [x] 2.1 Add `androidx.core:core-splashscreen` to `libs.versions.toml` at its latest stable version, and confirm Apache-2.0 and that `checkForbiddenDependencies` passes. Name it in the README's or CONTRIBUTING.md's list of dependencies if there is one.
 - [x] 2.2 Add `Theme.Kombu.Starting` with the still icon, its Android 12+ variant with `splash_icon_animated.xml` (design D2). Give the theme to `MainActivity` in the manifest, and call `installSplashScreen()` before `super.onCreate`, without a keep-on-screen condition. Verify that `MainActivity` starts with it, that the Android 12+ theme resolves its start-screen attributes in Robolectric (which runs SDK 36 here), and that the still theme for Android 10 and 11 names the launcher foreground in its resource file.
-- [x] 2.3 Add the cold-start flag in `KombuApplication`, `startScreenWait` and the exit listener of design D8. Verify with a JVM test of `startScreenWait`:
-  - no wait for a warm start, without animation, and for an animation already over;
-  - the remaining time otherwise, never more than 1000 ms.
+- [x] 2.3 Add the cold-start check in `ProcessStarts`, `startScreenWait` and the exit listener of design D8. Verify with a JVM test of `startScreenWait`:
+  - no wait for a warm start, without animation, for an unknown start and for an animation already over;
+  - the remaining time otherwise, never more than 1000 ms, also when Android reports a duration of 0;
+  - a cold start only for the first activity within 5 s of the process's start.
 
-  Verify with Robolectric that a first `MainActivity` in a process counts as a cold start and a second one does not.
-- [ ] 2.4 Check by hand on Android 14 and Android 10 emulators:
+- [ ] 2.4 Check by hand on Android 10, Android 14 and Android 15 or later emulators:
   - "Android 14" and "Android 10" (spec app-icon);
   - "Cold start, ready early" after `adb shell am force-stop`, and "Process still running" after leaving with back and after closing the activity from the recents screen;
   - "Cold start on Android 10";

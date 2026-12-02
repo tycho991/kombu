@@ -1,8 +1,6 @@
 package io.github.tycho991.kombu
 
 import android.app.Application
-import android.os.Handler
-import android.os.Looper
 import androidx.work.Configuration
 import io.github.tycho991.kombu.sync.SyncEngineProvider
 import io.github.tycho991.kombu.sync.SyncRunner
@@ -36,8 +34,6 @@ class KombuApplication :
 
     override fun onCreate() {
         super.onCreate()
-        // Runs after the first activity only when the process was started to show it (design D8 of app-icon).
-        Handler(Looper.getMainLooper()).post(starts::onFirstPost)
         registerActivityLifecycleCallbacks(use)
     }
 }
