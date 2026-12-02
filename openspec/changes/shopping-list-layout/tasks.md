@@ -35,6 +35,8 @@
   - "Below the field": the suggestions are between the field and the items;
   - "Several items in a row" and the suggestion tests still pass;
   - "Shared read-only" shows no field.
+
+  Reword `shopping_empty` in English and German, which still says to add the first item "below" ("unten"), so that it fits the field at the top.
 - [ ] 3.3 Check the list in German and English, in light and dark theme, with a Robolectric screenshot or on an emulator, and that the colors read in both themes. Check that lint finds no hard-coded text; add English and German resources for any new text. Update the README's feature list if it describes the list's look.
 
 ## 4. Sync status light and pulling down (`app`)
