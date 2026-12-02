@@ -99,17 +99,7 @@ class InstallResults(
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 // Results arrive in any order: after the session ended, its confirmation is no longer wanted.
                 if (ready != null && confirmation != null && session?.let(sessionExists) != false) {
-                    // Kept for this session first: "Install now" opens it again and a check brings the notification
-                    // back. If it cannot be kept, its session is abandoned and nothing dead is shown. It opens at once
-                    // only when the user asked; the notification is posted all the same, because Android may drop
-                    // that start without a sign.
-                    val kept = session?.let {
-                        keep(KeptConfirmation(it, ready.version, confirmation.toUri(Intent.URI_INTENT_SCHEME)))
-                    } != false
-                    if (kept) {
-                        if (byUser) openNow(confirmation)
-                        notifications.confirm(ready.version, confirmation)
-                    }
+                    confirm(ready.version, confirmation, session, byUser)
                 }
 
             PackageInstaller.STATUS_SUCCESS -> {
@@ -129,6 +119,20 @@ class InstallResults(
             // Aborted (also a dismissed confirmation), blocked or out of storage: offered again at the next
             // check. The confirmation's notification would only open the ended session.
             else -> notifications.cancel()
+        }
+    }
+
+    /**
+     * Offers Android's [confirmation] of [version]. It is kept for [session] first: "Install now" opens it again and a
+     * check brings the notification back. If it cannot be kept, its session is abandoned and nothing dead is shown. It
+     * opens at once only when the user asked; the notification is posted all the same, because Android may drop that
+     * start without a sign.
+     */
+    private suspend fun confirm(version: ReleaseVersion, confirmation: Intent, session: Int?, byUser: Boolean) {
+        val kept = session?.let { keep(KeptConfirmation(it, version, confirmation.toUri(Intent.URI_INTENT_SCHEME))) }
+        if (kept != false) {
+            if (byUser) openNow(confirmation)
+            notifications.confirm(version, confirmation)
         }
     }
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -42,7 +43,9 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     private val installedIsDev = ReleaseVersion.parse(updates.versionName)?.isStable == false
     private val canInstall = MutableStateFlow(allowed())
     private val installFailed = MutableStateFlow(false)
-    private val installing = MutableStateFlow(false)
+
+    /** The version "Install now" found already being installed; the hint holds only while it is still ready. */
+    private val installing = MutableStateFlow<ReleaseVersion?>(null)
 
     /** The state of the section. */
     val state: StateFlow<AppUpdatesUiState> = combine(
@@ -62,7 +65,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
             ready = ready?.version,
             manual = manual,
             installFailed = failed,
-            installing = underWay,
+            installing = underWay != null && underWay == ready?.version,
         )
     }.keepObserving()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppUpdatesUiState(updates.versionName, updates.enabled))
@@ -80,7 +83,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Looks for an update now, also over mobile data. */
     fun checkNow() {
         installFailed.value = false
-        installing.value = false
+        installing.value = null
         updates.control.checkNow()
     }
 
@@ -93,7 +96,7 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
                 InstallStart.FAILED
             }
             installFailed.value = start == InstallStart.FAILED
-            installing.value = start == InstallStart.UNDER_WAY
+            installing.value = if (start == InstallStart.UNDER_WAY) updates.preferences.ready.first()?.version else null
             if (start == InstallStart.NOT_ALLOWED) canInstall.value = false
         }
     }

@@ -6,7 +6,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,7 +48,8 @@ class UpdatePreferencesTest {
         first.setAutomatic(false)
         first.setChannel(ReleaseChannel.DEV)
         first.setReady(ReadyUpdate(ReleaseVersion(0, 2, 0, 1), File("/x/kombu-0.2.0-dev.1.apk")))
-        scopes.removeFirst().cancel()
+        // Joined, not only cancelled: DataStore allows a second instance for the file once the first has stopped.
+        scopes.removeFirst().coroutineContext.job.cancelAndJoin()
 
         val second = open()
 

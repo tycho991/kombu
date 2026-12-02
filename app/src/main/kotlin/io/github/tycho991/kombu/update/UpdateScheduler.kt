@@ -15,9 +15,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.transformLatest
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -91,6 +94,16 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     @Volatile
     private var listed: UUID? = null
 
+    /** Emits again once a new request is no longer "just requested", so that its state is read again then. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val timeout: Flow<Unit> = requested.transformLatest {
+        emit(Unit)
+        if (it != null) {
+            delay(JUST_REQUESTED_MILLIS)
+            emit(Unit)
+        }
+    }
+
     /** When the latest manual check was requested, in time since boot. */
     @Volatile
     private var requestedAt = 0L
@@ -98,7 +111,7 @@ class UpdateScheduler(private val workManager: WorkManager) : UpdateControl {
     private fun justRequested() = SystemClock.elapsedRealtime() - requestedAt < JUST_REQUESTED_MILLIS
 
     override val manual: Flow<ManualCheck> =
-        combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested) { infos, id ->
+        combine(workManager.getWorkInfosForUniqueWorkFlow(MANUAL), requested, timeout) { infos, id, _ ->
             when (id) {
                 // A check from an earlier run counts only while it still runs, so that a tap does not replace it.
                 null -> if (infos.any { !it.state.isFinished }) ManualCheck.Running else ManualCheck.Idle
