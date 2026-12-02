@@ -180,4 +180,5 @@ private fun ReleaseFailure.toCheckFailure(): CheckFailure = when (this) {
     ReleaseFailure.NETWORK -> CheckFailure.NETWORK
     ReleaseFailure.LIMITED -> CheckFailure.LIMITED
     ReleaseFailure.SERVER -> CheckFailure.SERVER
+    ReleaseFailure.STORAGE -> CheckFailure.STORAGE
 }

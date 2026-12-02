@@ -50,7 +50,7 @@ class AppUpdates(
         if (!enabled) return
         scope.launchSafely { discardInstalled() }
         scope.launchSafely {
-            preferences.automatic.distinctUntilChanged().collect { on ->
+            preferences.automatic.keepObserving().distinctUntilChanged().collect { on ->
                 if (on) control.startAutomatic() else control.stopAutomatic()
             }
         }

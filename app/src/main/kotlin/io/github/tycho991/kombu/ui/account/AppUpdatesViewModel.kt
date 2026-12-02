@@ -7,6 +7,7 @@ import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import io.github.tycho991.kombu.update.AppUpdates
 import io.github.tycho991.kombu.update.InstallStart
 import io.github.tycho991.kombu.update.ManualCheck
+import io.github.tycho991.kombu.update.keepObserving
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +64,8 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
             installFailed = failed,
             installing = underWay,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUpdatesUiState(updates.versionName, updates.enabled))
+    }.keepObserving()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppUpdatesUiState(updates.versionName, updates.enabled))
 
     /** Follows [channel] from the next check on (spec "Update channel"). */
     fun choose(channel: ReleaseChannel) {

@@ -106,6 +106,17 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a background attempt asks again under the lock whether the app is in use`() = runBlocking {
+        ready()
+        inUse = true
+
+        assertEquals(InstallStart.STARTED, installer.install(byUser = false))
+
+        assertTrue(sessions.isEmpty())
+        assertEquals(listOf("retryInstall(15)"), control.calls)
+    }
+
+    @Test
     fun `install now does not wait`() = runBlocking {
         ready()
         inUse = true

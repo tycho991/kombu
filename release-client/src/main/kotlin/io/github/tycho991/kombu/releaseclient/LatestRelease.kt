@@ -31,6 +31,9 @@ public enum class ReleaseFailure {
 
     /** The server answered with an error or with something that is not a release. */
     SERVER,
+
+    /** The phone has no room for the download. */
+    STORAGE,
 }
 
 /** The answer to "what is the latest release of this channel?" (spec app-updates, "Looking for updates"). */

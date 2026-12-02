@@ -108,6 +108,12 @@ class UpdateInstaller(
             // confirmation got lost after a while.
             sessions.underWay(latest) -> if (byUser) InstallStart.UNDER_WAY else InstallStart.STARTED
 
+            // Asked again under the lock: the user may have come back while this attempt waited for it.
+            !byUser && inUse() -> {
+                control.retryInstall(IN_USE_RETRY_MINUTES)
+                InstallStart.STARTED
+            }
+
             // Under the lock, so that dropping the update cannot withdraw in between and miss the new session. The
             // lock is held while the APK is copied into the session, a local write.
             else -> {

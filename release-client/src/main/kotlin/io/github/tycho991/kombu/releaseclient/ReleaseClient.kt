@@ -57,6 +57,9 @@ public class ReleaseClient(
      */
     public suspend fun download(apk: ReleaseApk, target: File): DownloadResult = withContext(Dispatchers.IO) {
         val partial = File(target.path + PARTIAL_SUFFIX)
+        // A full storage would otherwise show as a broken connection.
+        val room = target.absoluteFile.parentFile?.usableSpace ?: 0L
+        if (room < apk.size) return@withContext failedDownload(ReleaseFailure.STORAGE)
         val result = try {
             val request = Request.Builder().url(apk.url).header("User-Agent", USER_AGENT).build()
             http.newCall(request).executeAsync().use { response ->

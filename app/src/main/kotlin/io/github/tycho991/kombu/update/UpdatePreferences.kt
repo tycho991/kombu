@@ -26,12 +26,12 @@ data class KeptConfirmation(val session: Int, val version: ReleaseVersion, val u
 /** The updater's settings and state (design D4 of app-updates), in the DataStore `updates`. */
 class UpdatePreferences(private val store: DataStore<Preferences>) {
     /**
-     * The stored values; a read error is retried after a while instead of ending the flow, so that observers such as
-     * the switch for automatic updates keep working. No default is emitted meanwhile: "on" by default must not stand
-     * in for an "off" that cannot be read.
+     * The stored values; a read error is retried a few times, then thrown, so that a read under the update lock
+     * never hangs. No default is emitted meanwhile: "on" by default must not stand in for an "off" that cannot be
+     * read. Lasting observers use [keepObserving].
      */
-    private val data: Flow<Preferences> = store.data.retryWhen { cause, _ ->
-        (cause is IOException).also { if (it) delay(READ_RETRY_MILLIS) }
+    private val data: Flow<Preferences> = store.data.retryWhen { cause, attempt ->
+        (cause is IOException && attempt < READ_RETRIES).also { if (it) delay(READ_RETRY_MILLIS) }
     }
 
     /** Whether Kombu looks for updates by itself; on by default (spec "Version and update controls"). */
@@ -141,7 +141,8 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
     }
 
     private companion object {
-        const val READ_RETRY_MILLIS = 1_000L
+        const val READ_RETRY_MILLIS = 200L
+        const val READ_RETRIES = 3L
 
         val AUTOMATIC = booleanPreferencesKey("automatic")
         val CHANNEL = stringPreferencesKey("channel")
@@ -156,3 +157,13 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         val CONFIRMATION_VERSION = stringPreferencesKey("confirmation_version")
     }
 }
+
+/**
+ * This flow, resumed after a storage error instead of ending, for observers that must keep working, such as the
+ * switch for automatic updates and the account screen.
+ */
+fun <T> Flow<T>.keepObserving(): Flow<T> = retryWhen { cause, _ ->
+    (cause is IOException).also { if (it) delay(OBSERVE_RETRY_MILLIS) }
+}
+
+private const val OBSERVE_RETRY_MILLIS = 1_000L
