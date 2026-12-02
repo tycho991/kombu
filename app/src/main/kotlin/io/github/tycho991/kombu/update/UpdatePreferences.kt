@@ -27,12 +27,20 @@ data class ReadyUpdate(val version: ReleaseVersion, val file: File)
  * never counts as the same boot.
  */
 data class SessionTime(val wall: Long, val elapsed: Long, val boot: Int) {
-    /** The age at [now], or null when it is unknown: not the same boot, and the clock was set back meanwhile. */
-    fun age(now: SessionTime): Long? = when {
+    /**
+     * The age at [now]: the time since boot within the same boot, else the wall clock. When the clock went back, the
+     * age is the time that surely passed: since the session within what may be the same boot, else since this boot. The
+     * age is then never too high, so a waiting confirmation is not ended early, and it still grows, so a stuck session
+     * is replaced in time.
+     */
+    fun age(now: SessionTime): Long = when {
         boot != UNKNOWN_BOOT && boot == now.boot && now.elapsed >= elapsed -> now.elapsed - elapsed
         now.wall >= wall -> now.wall - wall
-        else -> null
+        maybeSameBoot(now) && now.elapsed >= elapsed -> now.elapsed - elapsed
+        else -> now.elapsed
     }
+
+    private fun maybeSameBoot(now: SessionTime) = boot == UNKNOWN_BOOT || now.boot == UNKNOWN_BOOT
 
     companion object {
         /** The boot of a time whose boot count could not be read. */
@@ -125,10 +133,11 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
      */
     val sessionMade: Flow<SessionTime?> = data.map { preferences ->
         preferences[SESSION_MADE]?.let { wall ->
+            val elapsed = preferences[SESSION_MADE_ELAPSED]
             SessionTime(
                 wall = wall,
-                elapsed = preferences[SESSION_MADE_ELAPSED] ?: 0,
-                boot = preferences[SESSION_BOOT] ?: SessionTime.UNKNOWN_BOOT,
+                elapsed = elapsed ?: 0,
+                boot = elapsed?.let { preferences[SESSION_BOOT] } ?: SessionTime.UNKNOWN_BOOT,
             )
         }
     }

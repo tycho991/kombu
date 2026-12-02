@@ -49,7 +49,8 @@ class UpdatePreferencesTest {
 
         assertEquals(2_000L, made.age(SessionTime(wall = 0, elapsed = 7_000, boot = 3)))
         assertEquals(10_000L, made.age(SessionTime(wall = 1_010_000, elapsed = 1, boot = 4)))
-        assertEquals(null, made.age(SessionTime(wall = 900_000, elapsed = 1, boot = 4)))
+        // The clock went back after a restart: the time since this boot surely passed.
+        assertEquals(1L, made.age(SessionTime(wall = 900_000, elapsed = 1, boot = 4)))
     }
 
     @Test
@@ -59,6 +60,16 @@ class UpdatePreferencesTest {
 
         assertEquals(10_000L, made.age(SessionTime(wall = 1_010_000, elapsed = 7_000, boot = unknown)))
         assertEquals(10_000L, SessionTime(1_000_000, 5_000, 3).age(SessionTime(1_010_000, 1_000, 3)))
+    }
+
+    @Test
+    fun `when the clock went back without a boot count, the age is the time that surely passed`() {
+        val made = SessionTime(wall = 1_000_000, elapsed = 5_000, boot = SessionTime.UNKNOWN_BOOT)
+
+        // Maybe the same boot: the time since the session.
+        assertEquals(2_000L, made.age(SessionTime(wall = 0, elapsed = 7_000, boot = SessionTime.UNKNOWN_BOOT)))
+        // Less time since boot than when it was made: another boot, so the time since this boot.
+        assertEquals(3_000L, made.age(SessionTime(wall = 0, elapsed = 3_000, boot = SessionTime.UNKNOWN_BOOT)))
     }
 
     @Test

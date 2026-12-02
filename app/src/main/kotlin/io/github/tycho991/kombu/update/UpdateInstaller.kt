@@ -265,13 +265,10 @@ private class OwnSessions(
             committed(latest)
     }
 
-    /**
-     * Whether the latest session was made less than [millis] ago, measured in time since boot within the same boot.
-     * An unknown age, after a reboot and a clock set back, counts as recent.
-     */
+    /** Whether the latest session was made less than [millis] ago, by [SessionTime.age]. */
     private suspend fun madeWithin(millis: Long): Boolean {
         val made = preferences.sessionMade.first() ?: return false
-        return made.age(now())?.let { it < millis } ?: true
+        return made.age(now()) < millis
     }
 
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */

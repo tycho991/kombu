@@ -29,8 +29,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
 import java.nio.file.Files
+import java.time.Duration
 
 /** Tasks 5.1–5.3 of app-updates: waiting while in use, starting the install, its results and the notification. */
 @RunWith(RobolectricTestRunner::class)
@@ -408,18 +410,22 @@ class UpdateInstallerTest {
     }
 
     @Test
-    fun `a session from before a restart and the clock set back since counts as recent`() = runBlocking {
-        ready()
-        installer.installWhenIdle()
-        markCommitted()
-        val first = sessions.single().sessionId
-        val made = now(context).let { it.copy(wall = it.wall + 24 * 60 * 60_000L, boot = BOOT - 1) }
-        preferences.setSession(first, made)
+    fun `a session from before a restart and the clock set back since is aged by the time since this boot`() =
+        runBlocking {
+            ready()
+            installer.installWhenIdle()
+            markCommitted()
+            val first = sessions.single().sessionId
+            val made = now(context).let { it.copy(wall = it.wall + 24 * 60 * 60_000L, boot = BOOT - 1) }
+            preferences.setSession(first, made)
 
-        installer.installWhenIdle()
+            installer.installWhenIdle()
+            assertEquals(listOf(first), sessions.map { it.sessionId })
 
-        assertEquals(listOf(first), sessions.map { it.sessionId })
-    }
+            ShadowSystemClock.advanceBy(Duration.ofMinutes(UpdateInstaller.UNDER_WAY_MINUTES + 1))
+            installer.installWhenIdle()
+            assertTrue(sessions.single().sessionId != first)
+        }
 
     @Test
     fun `without a boot count a session is aged by the clock`() = runBlocking {
