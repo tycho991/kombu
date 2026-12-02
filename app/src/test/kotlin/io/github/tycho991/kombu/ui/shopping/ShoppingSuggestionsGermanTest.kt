@@ -61,8 +61,9 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
         waitFor("Eintrag hinzufügen")
 
         type("m")
-        waitUntilRead("Milch and Mehl suggested first", ::chips) { it.take(2) == listOf("Milch", "Mehl") }
-        assertEquals("Magerquark", chips()[2])
+        waitUntilRead("Milch and Mehl suggested first, then Magerquark", ::chips) {
+            it.take(3) == listOf("Milch", "Mehl", "Magerquark")
+        }
 
         composeRule.onNode(hasSetTextAction()).performTextClearance()
         type("jo")

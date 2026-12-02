@@ -209,7 +209,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
             item(list, "Eggs")
         }
         waitFor("Eggs")
-        assertEquals(emptyList<String>(), chips())
+        assertHoldsFor("no suggestions before the field has focus") { chips().isEmpty() }
 
         composeRule.onNode(hasSetTextAction()).requestFocus()
 

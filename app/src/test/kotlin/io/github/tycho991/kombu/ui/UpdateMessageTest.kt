@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,13 +108,7 @@ class UpdateMessageTest {
         // Read without writing: the app itself has to store the running version.
         eventually { read { preferences.lastRun.first() } == "0.3.0" }
         // The message would follow the write: look for it a while longer.
-        val until = System.currentTimeMillis() + 500
-        while (true) {
-            shadowOf(Looper.getMainLooper()).idle()
-            assertFalse("Update message on a first install", shown("Kombu was updated to 0.3.0."))
-            if (System.currentTimeMillis() >= until) break
-            Thread.sleep(20)
-        }
+        composeRule.assertHoldsFor("no update message on a first install") { !shown("Kombu was updated to 0.3.0.") }
     }
 
     @Test

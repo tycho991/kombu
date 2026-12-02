@@ -19,10 +19,10 @@ import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
+import io.github.tycho991.kombu.ui.assertHoldsFor
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import java.time.Clock
 import java.time.Instant
@@ -90,14 +90,16 @@ abstract class ShoppingTestBase {
     }
 
     /**
-     * The texts of the suggestion chips on the screen, from left to right. A chip without text still counts, as
-     * "<no text>", so that a check for no suggestions cannot miss it.
+     * The texts of the suggestion chips the row has composed, from left to right: the visible ones, so a check of the
+     * first few is safe, and a row with any suggestion composes at least its first. A chip without text, or with an
+     * empty one, still counts, as "<no text>", so that a check for no suggestions cannot miss it.
      */
     protected fun chips(): List<String> = composeRule
         .onAllNodes(hasClickAction() and hasAnyAncestor(hasContentDescription(suggestionsLabel)))
         .fetchSemanticsNodes()
         .sortedBy { it.positionInRoot.x }
-        .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: "<no text>" }
+        .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty() }
+        .map { text -> text.ifEmpty { "<no text>" } }
 
     /** The content description of the suggestion row in the test's language. */
     protected open val suggestionsLabel: String = "Suggestions"
@@ -156,16 +158,9 @@ abstract class ShoppingTestBase {
         }
     }
 
-    /** Checks [condition] again and again for [millis], so that work started by the last action has had time to run. */
-    protected fun assertHoldsFor(what: String, millis: Long = 500, condition: () -> Boolean) {
-        val until = System.currentTimeMillis() + millis
-        while (true) {
-            composeRule.waitForIdle()
-            assertTrue("No longer true: $what", condition())
-            if (System.currentTimeMillis() >= until) return
-            Thread.sleep(20)
-        }
-    }
+    /** Checks [condition] over a window; see [io.github.tycho991.kombu.ui.assertHoldsFor]. */
+    protected fun assertHoldsFor(what: String, millis: Long = 500, condition: () -> Boolean) =
+        composeRule.assertHoldsFor(what, millis, condition)
 
     /** Waits until local changes asked for a sync at least [count] times. */
     protected fun waitForSyncCalls(count: Int = 1) = waitUntilRead("$count sync calls after local changes", {
