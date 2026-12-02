@@ -19,9 +19,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity() {
     private val link = MutableStateFlow<AppLink?>(null)
 
+    /** Whether this activity was a cold start of Kombu, on which the start screen plays to its end (design D8). */
+    internal var coldStart = false
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // On a cold start the start screen plays to its end (design D8).
-        val coldStart = (application as KombuApplication).starts.coldStart()
+        coldStart = (application as KombuApplication).starts.coldStart()
         val startScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         startScreen.setOnExitAnimationListener { provider -> exitStartScreen(provider, coldStart) }

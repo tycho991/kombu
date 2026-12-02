@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.KombuApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,9 @@ import java.io.IOException
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // A process this broadcast started is not started to show an activity; mark it before anything else runs
+        // (design D8 of app-icon).
+        (context.applicationContext as? KombuApplication)?.starts?.ranInBackground()
         val provider = context.applicationContext as? UpdateComponentsProvider ?: return
         val pending = goAsync()
         scope.launch {

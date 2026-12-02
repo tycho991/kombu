@@ -9,7 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.tycho991.kombu.ui.brand.animationsOff
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The longest the start screen waits for its animation; the animated icon plays for this long (design D2). */
 internal const val START_ANIMATION_MILLIS = 1_000L
@@ -47,26 +47,28 @@ internal const val COLD_START_WINDOW_MILLIS = 5_000L
  * the elapsed-realtime clock, which also counts deep sleep.
  */
 internal class ProcessStarts {
-    private val created = AtomicBoolean(false)
+    /** Who reached Kombu first in this process: nobody yet, a receiver or worker, or an activity. */
+    private val first = AtomicInteger(NOBODY)
 
-    @Volatile
-    private var backgroundFirst = false
-
-    /** Whether an activity of this process was created, cold or not. */
-    val activityCreated: Boolean get() = created.get()
-
-    /** Called by the receivers and workers: if no activity was created yet, the process did not start to show one. */
+    /** Called by the receivers and workers before anything else: the process did not start to show an activity. */
     fun ranInBackground() {
-        if (!created.get()) backgroundFirst = true
+        first.compareAndSet(NOBODY, BACKGROUND)
     }
 
-    /** `true` once: for the first activity of a process that started at [processStartMillis], seen at [nowMillis]. */
+    /**
+     * `true` once at most: for the first activity of a process that started at [processStartMillis], seen at
+     * [nowMillis], if no receiver or worker reached Kombu before it.
+     */
     fun coldStart(
         nowMillis: Long = SystemClock.elapsedRealtime(),
         processStartMillis: Long = Process.getStartElapsedRealtime(),
-    ): Boolean = created.compareAndSet(false, true) &&
-        !backgroundFirst &&
-        nowMillis - processStartMillis in 0..COLD_START_WINDOW_MILLIS
+    ): Boolean = first.compareAndSet(NOBODY, ACTIVITY) && nowMillis - processStartMillis in 0..COLD_START_WINDOW_MILLIS
+
+    private companion object {
+        const val NOBODY = 0
+        const val BACKGROUND = 1
+        const val ACTIVITY = 2
+    }
 }
 
 /**

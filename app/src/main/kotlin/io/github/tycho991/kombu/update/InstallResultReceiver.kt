@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
+import io.github.tycho991.kombu.KombuApplication
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,9 @@ import java.io.IOException
 /** Receives the package installer's result for an update and hands it to [InstallResults] (design D5). */
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // A process this broadcast started is not started to show an activity; mark it before anything else runs
+        // (design D8 of app-icon).
+        (context.applicationContext as? KombuApplication)?.starts?.ranInBackground()
         val provider = context.applicationContext as? UpdateComponentsProvider ?: return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
