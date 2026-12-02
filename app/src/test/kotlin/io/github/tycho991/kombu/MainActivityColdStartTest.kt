@@ -38,18 +38,24 @@ class MainActivityColdStartTest {
     }
 
     @Test
-    fun receiversMarkTheProcessAlsoForIntentsTheyIgnore() {
+    fun theTimerReceiverMarksTheProcessAlsoForAnIntentItIgnores() {
         TimerAlarmReceiver().onReceive(application, Intent())
+
+        assertFalse(application.starts.coldStart(nowMillis = 10_100, processStartMillis = 10_000))
+    }
+
+    @Test
+    fun theUpdateReceiverMarksTheProcessAlsoForAnIntentItIgnores() {
         UpdatedReceiver().onReceive(application, Intent("io.github.tycho991.kombu.OTHER"))
 
         assertFalse(application.starts.coldStart(nowMillis = 10_100, processStartMillis = 10_000))
     }
 
     @Test
-    fun creatingAWorkerMarksTheProcess() {
+    fun creatingAWorkerWithKombusConfigurationMarksTheProcess() {
         // WorkManager asks the factory first and falls back to its default, so the worker is still created.
         TestListenableWorkerBuilder<UpdateCheckWorker>(application)
-            .setWorkerFactory(BackgroundStartWorkerFactory(application.starts))
+            .setWorkerFactory(application.workManagerConfiguration.workerFactory)
             .build()
 
         assertFalse(application.starts.coldStart(nowMillis = 10_100, processStartMillis = 10_000))
