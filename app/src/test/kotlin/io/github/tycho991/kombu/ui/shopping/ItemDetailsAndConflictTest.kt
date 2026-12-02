@@ -206,6 +206,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         waitFor("Freiland-Eier")
         composeRule.onNodeWithText("Keep mine").performClick()
         waitFor("Bio-Eier")
-        assertEquals(TaskState.CHANGED, items(list).single().state)
+        // "Bio-Eier" can show before the decision is stored; wait for the store, not only the screen.
+        composeRule.waitUntil(5_000) { items(list).single().state == TaskState.CHANGED }
     }
 }
