@@ -55,7 +55,7 @@
 
 ## 6. Verification
 
-- [ ] 6.1 Run `./gradlew build` and `openspec validate app-icon --strict`, push, and confirm that CI is green.
+- [x] 6.1 Run `./gradlew build` and `openspec validate app-icon --strict`, push, and confirm that CI is green.
 - [ ] 6.2 Install the debug build on the maintainer's phone (only on their request) and check the icon on the home screen, the start screen and the wordmark.
 
 ## Workflow follow-up
