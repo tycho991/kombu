@@ -61,12 +61,12 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
         waitFor("Eintrag hinzufügen")
 
         type("m")
-        composeRule.waitUntil(5_000) { chips().take(2) == listOf("Milch", "Mehl") }
+        waitUntilRead("Milch and Mehl suggested first", ::chips) { it.take(2) == listOf("Milch", "Mehl") }
         assertEquals("Magerquark", chips()[2])
 
         composeRule.onNode(hasSetTextAction()).performTextClearance()
         type("jo")
-        composeRule.waitUntil(5_000) { chips().firstOrNull() == "Griechischer Joghurt" }
+        waitUntilRead("Griechischer Joghurt suggested first", ::chips) { it.firstOrNull() == "Griechischer Joghurt" }
     }
 
     @Test
@@ -80,7 +80,7 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
         waitFor("Obst & Gemüse")
 
         type("2 mi")
-        composeRule.waitUntil(5_000) { "Milch" in chips() }
+        waitUntilRead("Milch suggested", ::chips) { "Milch" in it }
         composeRule.onNodeWithText("Milch").performClick()
 
         waitFor("Kühlregal")

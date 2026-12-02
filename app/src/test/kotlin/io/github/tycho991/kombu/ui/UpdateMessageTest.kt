@@ -110,9 +110,10 @@ class UpdateMessageTest {
         eventually { read { preferences.lastRun.first() } == "0.3.0" }
         // The message would follow the write: look for it a while longer.
         val until = System.currentTimeMillis() + 500
-        while (System.currentTimeMillis() < until) {
-            assertFalse(shown("Kombu was updated to 0.3.0."))
+        while (true) {
             shadowOf(Looper.getMainLooper()).idle()
+            assertFalse("Update message on a first install", shown("Kombu was updated to 0.3.0."))
+            if (System.currentTimeMillis() >= until) break
             Thread.sleep(20)
         }
     }

@@ -120,25 +120,39 @@ abstract class ShoppingTestBase {
         composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
 
-    /** Waits until [done] holds for what [read] returns; on a timeout, the failure names [what] and the last value. */
+    /**
+     * Waits until [done] holds for what [read] returns; on a timeout, the failure names [what] and the last value. A
+     * read that finds no single match, as single() does while the store holds no item or two, counts as not yet done.
+     */
     protected fun <T> waitUntilRead(what: String, read: () -> T, done: (T) -> Boolean) {
         var last: Any? = null
+        var failure: RuntimeException? = null
         try {
             composeRule.waitUntil(what, WAIT) {
-                // A read that fails for a moment, such as single() between two writes, is retried like a wrong value.
-                runCatching(read).onFailure { last = it }.onSuccess { last = it }.map(done).getOrDefault(false)
+                try {
+                    read().also { last = it }.let(done)
+                } catch (e: NoSuchElementException) {
+                    failure = e
+                    false
+                } catch (e: IllegalArgumentException) {
+                    failure = e
+                    false
+                }
             }
         } catch (timeout: ComposeTimeoutException) {
-            throw AssertionError("Timed out waiting for $what; last read: $last", timeout)
+            throw AssertionError("Timed out waiting for $what; last read: $last", failure ?: timeout).apply {
+                if (failure != null) addSuppressed(timeout)
+            }
         }
     }
 
     /** Checks [condition] again and again for [millis], so that work started by the last action has had time to run. */
     protected fun assertHoldsFor(what: String, millis: Long = 500, condition: () -> Boolean) {
         val until = System.currentTimeMillis() + millis
-        while (System.currentTimeMillis() < until) {
+        while (true) {
             composeRule.waitForIdle()
             assertTrue("No longer true: $what", condition())
+            if (System.currentTimeMillis() >= until) return
             Thread.sleep(20)
         }
     }
