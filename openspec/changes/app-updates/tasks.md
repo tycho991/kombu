@@ -157,6 +157,7 @@
   - local unsynced changes survive;
   - while Android's confirmation is open, Kombu's screen only pauses, and no second install attempt starts (review of 0.1.0-dev.1);
   - after dismissing the confirmation notification, "Install now" opens the kept confirmation again, and the next check brings the notification back (review of 0.1.0-dev.1).
+  - Progress on 2026-12-02: `v0.2.0-dev.1` (bd0321c) and `v0.2.0-dev.2` (cc9470a) are pre-releases, published without an approval, with versionCodes 20001 and 20002, the committed certificate and matching digests; the latest release stays `v0.1.0`. `dev.1` installed on the Dev phone after the confirmation. `dev.2` installed without a confirmation from Android, but Google Play Protect, which rates the APK as harmful, interrupted it with its own warning. Kombu cannot prevent that warning; the README says it may also appear on updates. Still open: the Stable phone, the hold-back by an open app or a cooking timer, the message once, unsynced changes, and the two confirmation checks.
 
 - [ ] 7.5 Run the deferred checks before the first distribution:
   - the open points of `nextcloud-login` 6.2: the browser login, the app password "Kombu" in the security settings, staying signed in after an offline restart, logout removing the app password, and the errors for a wrong address and for an address without Cookbook, in English and German;
