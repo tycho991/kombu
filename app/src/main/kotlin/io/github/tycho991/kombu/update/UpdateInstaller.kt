@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.net.toUri
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
@@ -57,7 +58,7 @@ class UpdateInstaller(
     private val justLeft: () -> Boolean = { false },
     private val inUse: suspend () -> Boolean,
 ) : IdleInstaller {
-    private val sessions = OwnSessions(context.packageManager.packageInstaller, preferences)
+    private val sessions = OwnSessions(context.packageManager.packageInstaller, preferences) { now(context) }
 
     override suspend fun installWhenIdle() {
         install(byUser = false)
@@ -188,7 +189,7 @@ class UpdateInstaller(
         return try {
             id = installer.createSession(sessionParams(context.packageName, size))
             // Earlier sessions are abandoned, so only this session's results count (InstallResults).
-            preferences.setSession(id)
+            preferences.setSession(id, now(context))
             installer.openSession(id).use { session ->
                 session.openWrite(APK_NAME, 0, size).use { output ->
                     ready.file.inputStream().use { it.copyTo(output) }
@@ -242,7 +243,11 @@ class UpdateInstaller(
 }
 
 /** Kombu's own sessions in Android's package installer. */
-private class OwnSessions(private val installer: PackageInstaller, private val preferences: UpdatePreferences) {
+private class OwnSessions(
+    private val installer: PackageInstaller,
+    private val preferences: UpdatePreferences,
+    private val now: () -> SessionTime,
+) {
     /** The confirmation of [version] Android asked for, while Kombu's [latest] session still waits for it. */
     suspend fun waitingConfirmation(latest: Int?, version: ReleaseVersion): Intent? {
         val kept = preferences.confirmation.first() ?: return null
@@ -261,12 +266,12 @@ private class OwnSessions(private val installer: PackageInstaller, private val p
     }
 
     /**
-     * Whether the latest session was made less than [millis] ago. After the clock was set back, the age is unknown
-     * and counts as recent, so that a waiting confirmation is never ended because of the clock.
+     * Whether the latest session was made less than [millis] ago, measured in time since boot within the same boot.
+     * An unknown age, after a reboot and a clock set back, counts as recent.
      */
     private suspend fun madeWithin(millis: Long): Boolean {
         val made = preferences.sessionMade.first() ?: return false
-        return System.currentTimeMillis() - made < millis
+        return made.age(now())?.let { it < millis } ?: true
     }
 
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */
@@ -327,3 +332,10 @@ internal fun confirmationIntent(uri: String): Intent? = try {
 } catch (ignored: URISyntaxException) {
     null
 }
+
+/** The time now, as a session records it; the boot is told apart by Android's boot count. */
+internal fun now(context: Context): SessionTime = SessionTime(
+    wall = System.currentTimeMillis(),
+    elapsed = SystemClock.elapsedRealtime(),
+    boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
+)

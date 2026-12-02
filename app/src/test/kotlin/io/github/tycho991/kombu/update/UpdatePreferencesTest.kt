@@ -44,6 +44,15 @@ class UpdatePreferencesTest {
     }
 
     @Test
+    fun `a session's age comes from the time since boot within a boot, else from the clock`() {
+        val made = SessionTime(wall = 1_000_000, elapsed = 5_000, boot = 3)
+
+        assertEquals(2_000L, made.age(SessionTime(wall = 0, elapsed = 7_000, boot = 3)))
+        assertEquals(10_000L, made.age(SessionTime(wall = 1_010_000, elapsed = 1, boot = 4)))
+        assertEquals(null, made.age(SessionTime(wall = 900_000, elapsed = 1, boot = 4)))
+    }
+
+    @Test
     fun `a damaged store starts over with automatic updates off`() {
         assertEquals(false, UpdatePreferences.AFTER_DAMAGE[booleanPreferencesKey("automatic")])
     }

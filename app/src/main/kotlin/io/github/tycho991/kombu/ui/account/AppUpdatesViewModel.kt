@@ -90,14 +90,13 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Installs the ready update at once, as the user asked (spec "Installing at once"). */
     fun installNow() {
         viewModelScope.launch {
-            val (start, underWay) = try {
-                val start = updates.installer.install(byUser = true)
-                start to if (start == InstallStart.UNDER_WAY) updates.preferences.ready.first()?.version else null
+            val start = try {
+                updates.installer.install(byUser = true)
             } catch (ignored: IOException) {
-                InstallStart.FAILED to null
+                InstallStart.FAILED
             }
             installFailed.value = start == InstallStart.FAILED
-            installing.value = underWay
+            installing.value = if (start == InstallStart.UNDER_WAY) readyVersion() else null
             if (start == InstallStart.NOT_ALLOWED) canInstall.value = false
         }
     }
@@ -105,6 +104,13 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     /** Reads again whether Kombu may install apps, for example after the user came back from the setting. */
     fun refresh() {
         canInstall.value = allowed()
+    }
+
+    /** The ready version, or null if it cannot be read. */
+    private suspend fun readyVersion(): ReleaseVersion? = try {
+        updates.preferences.ready.first()?.version
+    } catch (ignored: IOException) {
+        null
     }
 
     /** Runs [block]; a storage error of the updater's state leaves the screen as it is instead of crashing. */

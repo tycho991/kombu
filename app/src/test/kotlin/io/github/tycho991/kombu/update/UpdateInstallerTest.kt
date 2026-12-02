@@ -70,6 +70,12 @@ class UpdateInstallerTest {
 
     private val sessions get() = context.packageManager.packageInstaller.allSessions
 
+    /** The time [minutes] ago in this boot. */
+    private fun madeAgo(minutes: Long): SessionTime {
+        val now = now(context)
+        return now.copy(wall = now.wall - minutes * 60_000, elapsed = now.elapsed - minutes * 60_000)
+    }
+
     /** Robolectric does not mark a committed session as Android does; this test helper does. */
     private fun markCommitted() {
         sessions.forEach { PackageInstaller.SessionInfo::class.java.getField("isCommitted").setBoolean(it, true) }
@@ -328,8 +334,7 @@ class UpdateInstallerTest {
         installer.installWhenIdle()
         markCommitted()
         val first = sessions.single().sessionId
-        val longAgo = System.currentTimeMillis() - (UpdateInstaller.UNDER_WAY_MINUTES + 1) * 60_000
-        preferences.setSession(first, made = longAgo)
+        preferences.setSession(first, made = madeAgo(UpdateInstaller.UNDER_WAY_MINUTES + 1))
 
         installer.install(byUser = true)
 
@@ -365,8 +370,7 @@ class UpdateInstallerTest {
         installer.installWhenIdle()
         markCommitted()
         val first = sessions.single().sessionId
-        val longAgo = System.currentTimeMillis() - (UpdateInstaller.UNDER_WAY_MINUTES + 1) * 60_000
-        preferences.setSession(first, made = longAgo)
+        preferences.setSession(first, made = madeAgo(UpdateInstaller.UNDER_WAY_MINUTES + 1))
 
         installer.installWhenIdle()
 
@@ -387,11 +391,26 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a change of the clock does not change a session's age within a boot`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        // The wall clock says a day ago, but the time since boot says now: the session is still under way.
+        val made = now(context).let { it.copy(wall = it.wall - 24 * 60 * 60_000L) }
+        preferences.setSession(first, made)
+
+        installer.installWhenIdle()
+
+        assertEquals(listOf(first), sessions.map { it.sessionId })
+    }
+
+    @Test
     fun `a session that was never committed is replaced in the background`() = runBlocking {
         ready()
         val params = UpdateInstaller.sessionParams(context.packageName, 3)
         val leftover = context.packageManager.packageInstaller.createSession(params)
-        preferences.setSession(leftover)
+        preferences.setSession(leftover, now(context))
 
         installer.installWhenIdle()
 

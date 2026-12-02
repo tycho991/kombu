@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -72,33 +73,36 @@ class UpdateMessageTest {
         }
     }
 
+    /** Reads from the store with a time limit, so that a read that never answers fails the test. */
+    private fun <T> read(block: suspend () -> T): T = runBlocking { withTimeout(5_000) { block() } }
+
     @Test
     fun `after an update the new version is named`() {
-        runBlocking { preferences.takeVersionChange("0.2.0") }
+        read { preferences.takeVersionChange("0.2.0") }
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
         eventually { shown("Kombu was updated to 0.3.0.") }
-        assertNull(runBlocking { preferences.takeVersionChange("0.3.0") })
+        assertNull(read { preferences.takeVersionChange("0.3.0") })
     }
 
     @Test
     fun `no message on a first install`() {
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
-        eventually { runBlocking { preferences.takeVersionChange("0.3.0") } == null }
+        eventually { read { preferences.takeVersionChange("0.3.0") } == null }
         assertFalse(shown("Kombu was updated to 0.3.0."))
     }
 
     @Test
     fun `a ready update that is not newer is cleaned up at start`() {
         val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk") }
-        runBlocking { preferences.setReady(ReadyUpdate(ReleaseVersion(0, 3, 0), apk)) }
+        read { preferences.setReady(ReadyUpdate(ReleaseVersion(0, 3, 0), apk)) }
 
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
         // The entry is forgotten first, then the file is deleted.
-        eventually { runBlocking { preferences.ready.first() } == null && !apk.exists() }
+        eventually { read { preferences.ready.first() } == null && !apk.exists() }
         // Then the running version is stored; wait for it, so that the test does not delete the store mid-write.
-        eventually { runBlocking { preferences.takeVersionChange("0.3.0") } == null }
+        eventually { read { preferences.takeVersionChange("0.3.0") } == null }
     }
 }

@@ -21,6 +21,19 @@ import java.io.IOException
 /** A downloaded and verified update, waiting to be installed. */
 data class ReadyUpdate(val version: ReleaseVersion, val file: File)
 
+/**
+ * When an install session was made: on the [wall] clock, in [elapsed] time since boot, and in which [boot]. Within the
+ * same boot the age comes from the elapsed time, which a change of the clock does not move.
+ */
+data class SessionTime(val wall: Long, val elapsed: Long, val boot: Int) {
+    /** The age at [now], or null when it is unknown: another boot, and the clock was set back meanwhile. */
+    fun age(now: SessionTime): Long? = when {
+        boot == now.boot -> now.elapsed - elapsed
+        now.wall >= wall -> now.wall - wall
+        else -> null
+    }
+}
+
 /** The confirmation Android asked for in [session], an install of [version], kept as an intent [uri]. */
 data class KeptConfirmation(val session: Int, val version: ReleaseVersion, val uri: String)
 
@@ -101,13 +114,20 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
     }
 
     /** When the latest install session was made, in milliseconds since the epoch. */
-    val sessionMade: Flow<Long?> = data.map { it[SESSION_MADE] }
+    val sessionMade: Flow<SessionTime?> = data.map { preferences ->
+        val wall = preferences[SESSION_MADE]
+        val elapsed = preferences[SESSION_MADE_ELAPSED]
+        val boot = preferences[SESSION_BOOT]
+        if (wall != null && elapsed != null && boot != null) SessionTime(wall, elapsed, boot) else null
+    }
 
     /** Remembers [id] as the latest install session, made at [made]. */
-    suspend fun setSession(id: Int, made: Long = System.currentTimeMillis()) {
+    suspend fun setSession(id: Int, made: SessionTime) {
         store.edit {
             it[SESSION] = id
-            it[SESSION_MADE] = made
+            it[SESSION_MADE] = made.wall
+            it[SESSION_MADE_ELAPSED] = made.elapsed
+            it[SESSION_BOOT] = made.boot
         }
     }
 
@@ -157,6 +177,8 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         private val LAST_RUN = stringPreferencesKey("last_run_version")
         private val SESSION = intPreferencesKey("session")
         private val SESSION_MADE = longPreferencesKey("session_made")
+        private val SESSION_MADE_ELAPSED = longPreferencesKey("session_made_elapsed")
+        private val SESSION_BOOT = intPreferencesKey("session_boot")
         private val CONFIRMATION_SESSION = intPreferencesKey("confirmation_session")
         private val CONFIRMATION = stringPreferencesKey("confirmation")
         private val CONFIRMATION_VERSION = stringPreferencesKey("confirmation_version")

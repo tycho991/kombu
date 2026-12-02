@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("kombu.android.application")
     id("kombu.android.compose")
@@ -40,4 +42,9 @@ dependencies {
     testImplementation(libs.androidx.room.runtime)
     // The end-to-end conflict test (A3) syncs against a Cookbook in memory.
     testImplementation(project(":test-cookbook-server"))
+}
+
+// A hanging test fails the build instead of blocking it for hours.
+tasks.withType<Test>().configureEach {
+    timeout.set(Duration.ofMinutes(20))
 }
