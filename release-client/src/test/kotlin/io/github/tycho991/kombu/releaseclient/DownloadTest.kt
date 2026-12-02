@@ -40,7 +40,8 @@ class DownloadTest {
 
     @Test
     fun `no room for the download is a storage failure, without asking the server`() = runTest {
-        val tooBig = apk(size = dir.usableSpace + 1)
+        // Larger than any disk: free space read here could grow before the client reads it, as on a busy runner.
+        val tooBig = apk(size = Long.MAX_VALUE)
 
         assertEquals(DownloadResult.Failed(ReleaseFailure.STORAGE), client.download(tooBig, target))
 
