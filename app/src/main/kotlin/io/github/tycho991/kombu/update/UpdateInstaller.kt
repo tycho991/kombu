@@ -241,9 +241,6 @@ class UpdateInstaller(
     }
 }
 
-/** How far the clock may step back before a session's age counts as unknown. */
-private val CLOCK_SLACK_MILLIS = TimeUnit.MINUTES.toMillis(5)
-
 /** Kombu's own sessions in Android's package installer. */
 private class OwnSessions(private val installer: PackageInstaller, private val preferences: UpdatePreferences) {
     /** The confirmation of [version] Android asked for, while Kombu's [latest] session still waits for it. */
@@ -264,12 +261,12 @@ private class OwnSessions(private val installer: PackageInstaller, private val p
     }
 
     /**
-     * Whether the latest session was made less than [millis] ago. A small step back of the clock, as from a time
-     * sync, still counts as recent; a large one as stale.
+     * Whether the latest session was made less than [millis] ago. After the clock was set back, the age is unknown
+     * and counts as recent, so that a waiting confirmation is never ended because of the clock.
      */
     private suspend fun madeWithin(millis: Long): Boolean {
         val made = preferences.sessionMade.first() ?: return false
-        return System.currentTimeMillis() - made in -CLOCK_SLACK_MILLIS until millis
+        return System.currentTimeMillis() - made < millis
     }
 
     /** Whether the session [id] is committed and not finished, for example because it waits for a confirmation. */

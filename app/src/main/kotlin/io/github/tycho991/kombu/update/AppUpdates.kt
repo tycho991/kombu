@@ -3,7 +3,6 @@ package io.github.tycho991.kombu.update
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
 import io.github.tycho991.kombu.BuildConfig
@@ -147,8 +146,9 @@ class AppUpdates(
         fun create(context: Context, http: OkHttpClient, timers: CookingTimers, use: AppUse): AppUpdates {
             val preferences = UpdatePreferences(
                 PreferenceDataStoreFactory.create(
-                    // A damaged file starts over empty: the updater's state is a cache that the next check rebuilds.
-                    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                    // A damaged file starts over: the updater's state is a cache that the next check rebuilds, and the
+                    // user's switch is unknown, so automatic updates start off rather than turning on unasked.
+                    corruptionHandler = ReplaceFileCorruptionHandler { UpdatePreferences.AFTER_DAMAGE },
                     produceFile = { context.preferencesDataStoreFile(DATASTORE_NAME) },
                 ),
             )

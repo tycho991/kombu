@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
@@ -140,21 +141,25 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         return current.takeIf { before != null && before != current }
     }
 
-    private companion object {
-        const val READ_RETRY_MILLIS = 200L
-        const val READ_RETRIES = 3L
+    /** What a damaged store starts over with. */
+    companion object {
+        /** Automatic updates off: the user's choice cannot be read, and "on" must not stand in for an "off". */
+        val AFTER_DAMAGE: Preferences get() = preferencesOf(AUTOMATIC to false)
 
-        val AUTOMATIC = booleanPreferencesKey("automatic")
-        val CHANNEL = stringPreferencesKey("channel")
-        val READY_VERSION = stringPreferencesKey("ready_version")
-        val READY_FILE = stringPreferencesKey("ready_file")
-        val REJECTED = stringPreferencesKey("rejected")
-        val LAST_RUN = stringPreferencesKey("last_run_version")
-        val SESSION = intPreferencesKey("session")
-        val SESSION_MADE = longPreferencesKey("session_made")
-        val CONFIRMATION_SESSION = intPreferencesKey("confirmation_session")
-        val CONFIRMATION = stringPreferencesKey("confirmation")
-        val CONFIRMATION_VERSION = stringPreferencesKey("confirmation_version")
+        private const val READ_RETRY_MILLIS = 200L
+        private const val READ_RETRIES = 3L
+
+        private val AUTOMATIC = booleanPreferencesKey("automatic")
+        private val CHANNEL = stringPreferencesKey("channel")
+        private val READY_VERSION = stringPreferencesKey("ready_version")
+        private val READY_FILE = stringPreferencesKey("ready_file")
+        private val REJECTED = stringPreferencesKey("rejected")
+        private val LAST_RUN = stringPreferencesKey("last_run_version")
+        private val SESSION = intPreferencesKey("session")
+        private val SESSION_MADE = longPreferencesKey("session_made")
+        private val CONFIRMATION_SESSION = intPreferencesKey("confirmation_session")
+        private val CONFIRMATION = stringPreferencesKey("confirmation")
+        private val CONFIRMATION_VERSION = stringPreferencesKey("confirmation_version")
     }
 }
 

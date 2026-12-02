@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.update
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,11 @@ class UpdatePreferencesTest {
         assertEquals(ReleaseChannel.STABLE, preferences.channel.first())
         assertNull(preferences.ready.first())
         assertNull(preferences.rejected.first())
+    }
+
+    @Test
+    fun `a damaged store starts over with automatic updates off`() {
+        assertEquals(false, UpdatePreferences.AFTER_DAMAGE[booleanPreferencesKey("automatic")])
     }
 
     @Test
