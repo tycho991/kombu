@@ -90,8 +90,9 @@ abstract class ShoppingTestBase {
     }
 
     /**
-     * The texts of the suggestion chips the row has composed, from left to right: the visible ones, so a check of the
-     * first few is safe, and a row with any suggestion composes at least its first. A chip without text, or with an
+     * The texts of the suggestion chips the row has composed, from left to right: at least the visible ones, perhaps
+     * one more just past the edge. So a check of the first few is safe, and a row with any suggestion composes its
+     * first. A chip without text, or with an
      * empty one, still counts, as "<no text>", so that a check for no suggestions cannot miss it.
      */
     protected fun chips(): List<String> = composeRule

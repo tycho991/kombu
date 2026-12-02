@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The Android build tools for aapt2, zipalign and apksigner, pinned so that a new runner image cannot change them.
+  # The Android build tools for aapt2, zipalign and apksigner, pinned so that a new runner image cannot change them
+  # unnoticed. The image must ship this version: when it drops it, the release fails and this line is updated.
   BUILD_TOOLS: "37.0.0"
 
 jobs:
@@ -78,12 +79,16 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: ./gradlew build :app:assembleRelease -Pkombu.version="$VERSION"
 
-      - name: Set up the pinned build tools
+      # The same step is in both jobs; keep the two copies alike. Nothing is downloaded, least of all next to the key.
+      - name: Use the pinned build tools
         run: |
           tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
-          if [[ ! -x "$tools/apksigner" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" > /dev/null
-          fi
+          for tool in aapt2 zipalign apksigner; do
+            if [[ ! -x "$tools/$tool" ]]; then
+              echo "::error::The runner image has no build tools $BUILD_TOOLS ($tool missing); update BUILD_TOOLS."
+              exit 1
+            fi
+          done
           echo "TOOLS=$tools" >> "$GITHUB_ENV"
 
       - name: Check the version in the APK
@@ -126,12 +131,16 @@ jobs:
         with:
           name: unsigned-apk
 
-      - name: Set up the pinned build tools
+      # The same step is in both jobs; keep the two copies alike. Nothing is downloaded, least of all next to the key.
+      - name: Use the pinned build tools
         run: |
           tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
-          if [[ ! -x "$tools/apksigner" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" > /dev/null
-          fi
+          for tool in aapt2 zipalign apksigner; do
+            if [[ ! -x "$tools/$tool" ]]; then
+              echo "::error::The runner image has no build tools $BUILD_TOOLS ($tool missing); update BUILD_TOOLS."
+              exit 1
+            fi
+          done
           echo "TOOLS=$tools" >> "$GITHUB_ENV"
 
       - name: Sign
