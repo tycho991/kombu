@@ -53,6 +53,15 @@ class UpdatePreferencesTest {
     }
 
     @Test
+    fun `without a readable boot count, or with time since boot going back, the age comes from the clock`() {
+        val unknown = SessionTime.UNKNOWN_BOOT
+        val made = SessionTime(wall = 1_000_000, elapsed = 5_000, boot = unknown)
+
+        assertEquals(10_000L, made.age(SessionTime(wall = 1_010_000, elapsed = 7_000, boot = unknown)))
+        assertEquals(10_000L, SessionTime(1_000_000, 5_000, 3).age(SessionTime(1_010_000, 1_000, 3)))
+    }
+
+    @Test
     fun `a damaged store starts over with automatic updates off`() {
         assertEquals(false, UpdatePreferences.AFTER_DAMAGE[booleanPreferencesKey("automatic")])
     }

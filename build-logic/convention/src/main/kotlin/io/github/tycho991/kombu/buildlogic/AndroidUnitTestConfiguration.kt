@@ -6,6 +6,7 @@ import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
+import java.time.Duration
 
 /**
  * JVM flags Robolectric needs on JDK 17+ to emulate the file descriptors of current Android
@@ -17,6 +18,9 @@ private val ROBOLECTRIC_JVM_ARGS =
         "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
         "--add-opens=java.base/java.io=ALL-UNNAMED",
     )
+
+/** How long a module's tests may run, so that a hanging test fails the build instead of blocking it for hours. */
+internal val TEST_TIMEOUT: Duration = Duration.ofMinutes(20)
 
 /** The Android runtime jars of the SDK levels the tests run on, from the version catalog. */
 private val ROBOLECTRIC_RUNTIME = listOf("robolectric-android-all-36", "robolectric-android-all-37")
@@ -48,6 +52,7 @@ internal fun Project.configureAndroidUnitTests() {
     val path = directory.get().asFile.absolutePath
     tasks.withType<Test>().configureEach {
         jvmArgs(ROBOLECTRIC_JVM_ARGS)
+        timeout.set(TEST_TIMEOUT)
         dependsOn(prepare)
         inputs.files(prepare).withPropertyName("robolectricRuntime").withNormalizer(ClasspathNormalizer::class.java)
         systemProperty("robolectric.offline", "true")

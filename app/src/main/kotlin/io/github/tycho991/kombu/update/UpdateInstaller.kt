@@ -333,9 +333,9 @@ internal fun confirmationIntent(uri: String): Intent? = try {
     null
 }
 
-/** The time now, as a session records it; the boot is told apart by Android's boot count. */
+/** The time now, as a session records it; the boot is told apart by Android's boot count, when it can be read. */
 internal fun now(context: Context): SessionTime = SessionTime(
     wall = System.currentTimeMillis(),
     elapsed = SystemClock.elapsedRealtime(),
-    boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
+    boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, SessionTime.UNKNOWN_BOOT),
 )

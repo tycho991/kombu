@@ -58,6 +58,8 @@ class UpdateInstallerTest {
     fun setUp() {
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+        // Robolectric has no boot count; Android has one since API 24.
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, BOOT)
     }
 
     @After
@@ -391,6 +393,52 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `a session from before a restart is aged by the clock`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        // Made just now by the time since boot of an earlier boot, but more than 30 minutes ago by the clock.
+        val made = madeAgo(UpdateInstaller.UNDER_WAY_MINUTES + 1).copy(elapsed = now(context).elapsed, boot = BOOT - 1)
+        preferences.setSession(first, made)
+
+        installer.installWhenIdle()
+
+        assertTrue(sessions.single().sessionId != first)
+    }
+
+    @Test
+    fun `a session from before a restart and the clock set back since counts as recent`() = runBlocking {
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        val made = now(context).let { it.copy(wall = it.wall + 24 * 60 * 60_000L, boot = BOOT - 1) }
+        preferences.setSession(first, made)
+
+        installer.installWhenIdle()
+
+        assertEquals(listOf(first), sessions.map { it.sessionId })
+    }
+
+    @Test
+    fun `without a boot count a session is aged by the clock`() = runBlocking {
+        Settings.Global.putString(context.contentResolver, Settings.Global.BOOT_COUNT, null)
+        ready()
+        installer.installWhenIdle()
+        markCommitted()
+        val first = sessions.single().sessionId
+        // The time since boot alone would say just now; without a boot count it cannot tell one boot from another.
+        val made = madeAgo(UpdateInstaller.UNDER_WAY_MINUTES + 1).copy(elapsed = now(context).elapsed)
+        preferences.setSession(first, made)
+
+        installer.installWhenIdle()
+
+        assertEquals(SessionTime.UNKNOWN_BOOT, made.boot)
+        assertTrue(sessions.single().sessionId != first)
+    }
+
+    @Test
     fun `a change of the clock does not change a session's age within a boot`() = runBlocking {
         ready()
         installer.installWhenIdle()
@@ -478,6 +526,9 @@ class UpdateInstallerTest {
     }
 
     private companion object {
+        /** The boot count the tests run in. */
+        const val BOOT = 7
+
         /** `PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED`. */
         const val USER_ACTION_NOT_REQUIRED = 2
 

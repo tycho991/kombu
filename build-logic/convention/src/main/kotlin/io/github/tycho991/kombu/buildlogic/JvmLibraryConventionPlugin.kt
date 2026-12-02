@@ -30,6 +30,7 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         }
         tasks.withType<Test>().configureEach {
             useJUnitPlatform()
+            timeout.set(TEST_TIMEOUT)
         }
     }
 }

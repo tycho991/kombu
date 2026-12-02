@@ -23,14 +23,20 @@ data class ReadyUpdate(val version: ReleaseVersion, val file: File)
 
 /**
  * When an install session was made: on the [wall] clock, in [elapsed] time since boot, and in which [boot]. Within the
- * same boot the age comes from the elapsed time, which a change of the clock does not move.
+ * same boot the age comes from the elapsed time, which a change of the clock does not move. A [boot] of [UNKNOWN_BOOT]
+ * never counts as the same boot.
  */
 data class SessionTime(val wall: Long, val elapsed: Long, val boot: Int) {
-    /** The age at [now], or null when it is unknown: another boot, and the clock was set back meanwhile. */
+    /** The age at [now], or null when it is unknown: not the same boot, and the clock was set back meanwhile. */
     fun age(now: SessionTime): Long? = when {
-        boot == now.boot -> now.elapsed - elapsed
+        boot != UNKNOWN_BOOT && boot == now.boot && now.elapsed >= elapsed -> now.elapsed - elapsed
         now.wall >= wall -> now.wall - wall
         else -> null
+    }
+
+    companion object {
+        /** The boot of a time whose boot count could not be read. */
+        const val UNKNOWN_BOOT = -1
     }
 }
 
@@ -113,12 +119,18 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         }
     }
 
-    /** When the latest install session was made, in milliseconds since the epoch. */
+    /**
+     * When the latest install session was made, or null when none was recorded. A time stored with the wall clock alone
+     * has an unknown boot, so its age comes from the wall clock.
+     */
     val sessionMade: Flow<SessionTime?> = data.map { preferences ->
-        val wall = preferences[SESSION_MADE]
-        val elapsed = preferences[SESSION_MADE_ELAPSED]
-        val boot = preferences[SESSION_BOOT]
-        if (wall != null && elapsed != null && boot != null) SessionTime(wall, elapsed, boot) else null
+        preferences[SESSION_MADE]?.let { wall ->
+            SessionTime(
+                wall = wall,
+                elapsed = preferences[SESSION_MADE_ELAPSED] ?: 0,
+                boot = preferences[SESSION_BOOT] ?: SessionTime.UNKNOWN_BOOT,
+            )
+        }
     }
 
     /** Remembers [id] as the latest install session, made at [made]. */
