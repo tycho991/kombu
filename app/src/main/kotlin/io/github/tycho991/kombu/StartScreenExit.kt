@@ -1,6 +1,5 @@
 package io.github.tycho991.kombu
 
-import android.app.ActivityManager
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreenViewProvider
@@ -19,7 +18,8 @@ private const val FADE_OUT_MILLIS = 200L
 /**
  * How long the start screen stays after Kombu is ready (spec app-icon, "The animation on a cold start"): on a cold
  * start with an animation, the rest of the animation, at most [START_ANIMATION_MILLIS]; otherwise nothing. The times
- * are wall-clock milliseconds, as core-splashscreen reports the animation's start; a start of 0 means unknown.
+ * are wall-clock milliseconds, as core-splashscreen reports the animation's start; a start of 0 means unknown. A
+ * duration of 0, which Android 13 and later may report, means the length the animated icon is built for.
  */
 internal fun startScreenWait(
     coldStart: Boolean,
@@ -27,35 +27,31 @@ internal fun startScreenWait(
     animationStartMillis: Long,
     animationDurationMillis: Long,
     nowMillis: Long,
-): Long = if (coldStart && animated && animationStartMillis > 0) {
-    (animationStartMillis + animationDurationMillis - nowMillis).coerceIn(0L, START_ANIMATION_MILLIS)
-} else {
-    0L
+): Long {
+    if (!coldStart || !animated || animationStartMillis <= 0) return 0L
+    val duration = if (animationDurationMillis > 0) animationDurationMillis else START_ANIMATION_MILLIS
+    return (animationStartMillis + duration - nowMillis).coerceIn(0L, START_ANIMATION_MILLIS)
 }
 
 /**
- * Tells a cold start from the other starts (design D8 of app-icon): the first activity of a process that Android
- * started to show it, [startedForLaunch]. A process that a worker or an alarm started earlier is already running when
- * the user opens Kombu, so its first activity is no cold start.
+ * Tells a cold start from the other starts (design D8 of app-icon). When Android starts the process to show an
+ * activity, it queues that activity's creation right after the application's; a message the application posts to
+ * the main thread therefore runs only after the activity was created. When a worker, an alarm or a broadcast started
+ * the process, the message runs first, and a later activity is no cold start.
  */
-internal class ProcessStarts(private val startedForLaunch: Boolean) {
+internal class ProcessStarts {
     private val created = AtomicBoolean(false)
 
-    /** `true` for the first activity of a process started to show it, and only once. */
-    fun coldStart(): Boolean = created.compareAndSet(false, true) && startedForLaunch
+    @Volatile
+    private var firstPostRan = false
 
-    /** Reading the process's start. */
-    companion object {
-        /**
-         * Whether Android started this process to show an activity: while the application is created, such a
-         * process is in the foreground, one started for a worker, an alarm or a broadcast is not.
-         */
-        fun startedForLaunch(): Boolean {
-            val info = ActivityManager.RunningAppProcessInfo()
-            ActivityManager.getMyMemoryState(info)
-            return info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-        }
+    /** Called by the message the application posts to the main thread when it is created. */
+    fun onFirstPost() {
+        firstPostRan = true
     }
+
+    /** `true` for the first activity of a process, if it was created before the application's first post ran. */
+    fun coldStart(): Boolean = created.compareAndSet(false, true) && !firstPostRan
 }
 
 /**

@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu
 
 import android.app.Application
+import android.os.Handler
+import android.os.Looper
 import androidx.work.Configuration
 import io.github.tycho991.kombu.sync.SyncEngineProvider
 import io.github.tycho991.kombu.sync.SyncRunner
@@ -20,9 +22,8 @@ class KombuApplication :
     /** Counts the shown screens from the start, so that the updater never installs while the app is in use. */
     private val use = AppUse()
 
-    /** Tells a cold start from the other starts (design D8 of app-icon); set when the process starts. */
-    internal var starts = ProcessStarts(startedForLaunch = false)
-        private set
+    /** Tells a cold start from the other starts (design D8 of app-icon). */
+    internal val starts = ProcessStarts()
 
     /** Created on first use, so that tests and the system can start the app cheaply. */
     val container: AppContainer by lazy { AppContainer(this, use) }
@@ -35,7 +36,8 @@ class KombuApplication :
 
     override fun onCreate() {
         super.onCreate()
-        starts = ProcessStarts(ProcessStarts.startedForLaunch())
+        // Runs after the first activity only when the process was started to show it (design D8 of app-icon).
+        Handler(Looper.getMainLooper()).post(starts::onFirstPost)
         registerActivityLifecycleCallbacks(use)
     }
 }

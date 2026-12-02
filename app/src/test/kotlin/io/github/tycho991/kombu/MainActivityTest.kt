@@ -29,7 +29,9 @@ class MainActivityTest {
 
     @Test
     fun aSecondActivityOfTheProcessIsNoColdStart() {
-        // The activity has already used the process's only possible cold start (design D8 of app-icon).
+        // The activity has already used the process's only possible cold start (design D8 of app-icon). Robolectric
+        // runs the application's first post before it creates the activity, so the order of a real cold start is
+        // checked by StartScreenWaitTest and on a device (task 2.4).
         assertFalse((composeRule.activity.application as KombuApplication).starts.coldStart())
     }
 
