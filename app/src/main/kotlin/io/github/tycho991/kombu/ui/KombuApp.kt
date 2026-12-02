@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,8 +31,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.Area
-import io.github.tycho991.kombu.ui.account.AccountScreen
 import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
 import io.github.tycho991.kombu.ui.login.LoginRoute
@@ -110,8 +114,17 @@ private fun SignedIn(
     val open: (Area) -> Unit = { target ->
         if (target != area) backStack.showArea(target, scope, dependencies)
     }
+    val snackbars = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    // Says once which version runs after an update (spec app-updates, "After an update").
+    LaunchedEffect(Unit) {
+        dependencies.updates?.takeUpdatedVersion()?.let {
+            snackbars.showSnackbar(resources.getString(R.string.update_updated, it))
+        }
+    }
     Scaffold(
         bottomBar = { if (area != null) AreaBar(selected = area, onSelect = open) },
+        snackbarHost = { SnackbarHost(snackbars) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         SignedInScreens(
@@ -180,15 +193,7 @@ private fun SignedInScreens(
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
             entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
             entry<Route.SyncStatus> { SyncStatusEntry(dependencies, backStack) }
-            entry<Route.Account> {
-                AccountScreen(
-                    server = current.server,
-                    loginName = current.loginName,
-                    onBack = back,
-                    onLogout = main::logout,
-                    unsyncedChanges = current.unsyncedChanges,
-                )
-            }
+            entry<Route.Account> { AccountEntry(current, main, dependencies, back) }
             entry<Route.SignInAgain> {
                 val signInAgain = viewModelFactory {
                     initializer {

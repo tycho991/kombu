@@ -45,6 +45,20 @@
             android:name=".timers.TimerAlarmReceiver"
             android:exported="false" />
 
+        <!-- Receives the package installer's result for an update (spec app-updates, design D5). -->
+        <receiver
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- Removes the update notification once Kombu was updated (spec app-updates, design D5). -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- WorkManager initialises on demand through KombuApplication (Configuration.Provider). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

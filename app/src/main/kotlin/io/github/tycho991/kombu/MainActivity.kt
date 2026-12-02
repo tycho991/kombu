@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
             container.taskLists,
             container.shopping,
             container.catalogs,
+            updates = container.updates,
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

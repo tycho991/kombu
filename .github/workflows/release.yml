@@ -1,0 +1,169 @@
+# Stable and dev releases from tags (spec continuous-integration, design D2 of the app-updates change).
+# Stable: v<major>.<minor>.<patch> on main, published after the maintainer approves the environment `release`.
+# Dev: v<major>.<minor>.<patch>-dev.<n> on dev, published as a pre-release through the environment `dev-release`.
+# The build job runs all checks without any secret; the sign job runs no project code and is the only one with the key.
+# Third-party actions are pinned to full commit SHAs; the comment names the release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      kind: ${{ steps.tag.outputs.kind }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify the tag and check its branch
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            kind=stable branch=main
+          elif [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-dev\.([1-9]|[1-8][0-9]|9[0-8])$ ]]; then
+            kind=dev branch=dev
+          else
+            echo "::error::$TAG is neither a stable nor a dev release tag."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch"; then
+            echo "::error::A $kind tag must be on $branch, but $GITHUB_SHA is not."
+            exit 1
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # No cache: a release build never reads what another run wrote.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+
+      - name: Build, check and assemble the unsigned release APK
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: ./gradlew build :app:assembleRelease -Pkombu.version="$VERSION"
+
+      - name: Check the version in the APK
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          name=$("$tools/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk \
+            | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          if [[ "$name" != "$VERSION" ]]; then
+            echo "::error::The APK has version $name, the tag says $VERSION."
+            exit 1
+          fi
+
+      - name: Upload the unsigned APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Stable runs wait here for the maintainer's approval; each environment admits only its own tags.
+    environment: ${{ needs.build.outputs.kind == 'stable' && 'release' || 'dev-release' }}
+    permissions:
+      contents: write # creates the GitHub release and uploads the signed APK
+    env:
+      TAG: ${{ github.ref_name }}
+      KIND: ${{ needs.build.outputs.kind }}
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # No checkout: this job runs no project code.
+      - name: Download the unsigned APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+
+      - name: Sign
+        env:
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          printf '%s' "$RELEASE_KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
+            --ks-pass env:RELEASE_KEYSTORE_PASSWORD --ks-key-alias "$RELEASE_KEY_ALIAS" \
+            --key-pass env:RELEASE_KEY_PASSWORD --out "kombu-$VERSION.apk" aligned.apk
+
+      - name: Check the certificate
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          expected=$(gh api "repos/$GITHUB_REPOSITORY/contents/config/release-certificate.sha256?ref=$TAG" \
+            -H "Accept: application/vnd.github.raw" | tr -d '[:space:]')
+          if ! certs=$("$tools/apksigner" verify --print-certs "kombu-$VERSION.apk" 2>&1); then
+            printf '%s\n' "$certs"
+            echo "::error::The signed APK does not verify."
+            exit 1
+          fi
+          # Certificates are public; the log shows them. The prefix of a line differs between versions of apksigner
+          # ("Signer #1 certificate" up to 36, "V3.0 Signer: certificate" from 37), so only the digest is matched.
+          printf '%s\n' "$certs" | grep -v '^WARNING' || true
+          actual=$(sed -n 's/^.*certificate SHA-256 digest: //p' <<< "$certs" | sort -u)
+          if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+            echo "::error::The APK's certificates ($(tr '\n' ' ' <<< "$actual")) do not match config/release-certificate.sha256."
+            exit 1
+          fi
+
+      - name: Publish
+        run: |
+          if [[ "$KIND" == stable ]]; then
+            gh release create "$TAG" "kombu-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Kombu $VERSION" --generate-notes
+          else
+            ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+            if [[ $(jq -r .object.type <<< "$ref") != tag ]]; then
+              echo "::error::A dev tag must be annotated with the review summary."
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")" --jq .message > notes.md
+            gh release create "$TAG" "kombu-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Kombu $VERSION" --prerelease --notes-file notes.md
+          fi
+
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

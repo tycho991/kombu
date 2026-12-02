@@ -25,9 +25,73 @@ The [README](README.md#building) describes the setup.
 | `./gradlew detektFormat` | Fixes formatting findings that can be corrected automatically (run per module, e.g. `./gradlew :app:detektFormat`, or `./gradlew detektFormat` for all). |
 | `./gradlew :dokkaGenerate` | Generates the HTML API documentation of the pure Kotlin modules into `build/dokka/html/`. |
 | `./gradlew :sync:connectedDebugAndroidTest` | Runs the task sync smoke test on a running emulator or device (ical4j, dav4jvm and Room on Android's runtime). CI does not run it; run it when the CalDAV or iCalendar libraries change. |
-| `./gradlew :app:assembleRelease` | Builds the release APK, signed if `keystore.properties` exists (see the README). |
+| `./gradlew :app:assembleRelease` | Builds the release APK, signed if `keystore.properties` exists (see the README). `-Pkombu.version=<version>` sets the version (see [Releases](#releases)). |
 
 Reports are written to each module's `build/reports/` directory (`tests/`, `kover/`, `detekt/`, `lint-results-*.html`).
+
+## Branches and releases
+
+### Branches
+
+- Work happens on `dev`. CI runs on every push and pull request.
+- `main` holds reviewed states, the candidates for stable releases. It changes only by a pull request from `dev` with green CI, merged with a merge commit, and only at a commit that carries a dev tag.
+- Neither commits nor merges need the maintainer's approval. Stable releases do.
+
+AI agents follow the same rules; [AGENTS.md](AGENTS.md#branches-and-releases) states them for them.
+
+### Releases
+
+A release is a tag. The workflow [`release.yml`](.github/workflows/release.yml) builds and publishes it, and Kombu's updater picks it up on the phones that follow its channel.
+
+| Kind | Tag | Branch | Published as | Approval |
+|---|---|---|---|---|
+| Stable | `v<major>.<minor>.<patch>`, e.g. `v0.2.0` | `main` | release | the maintainer, in the environment `release` |
+| Dev | `v<major>.<minor>.<patch>-dev.<n>`, e.g. `v0.2.0-dev.3` | `dev` | pre-release | none |
+
+- **Version numbers.** Dev versions are pre-releases of the *next* stable version: `0.2.0-dev.1 < 0.2.0-dev.2 < 0.2.0`. Minor and patch stay below 100, and n runs from 1 to 98. The version code is `(10000·major + 100·minor + patch)·100 + s`, with s the dev number or 99 for stable.
+- **Before a dev tag:**
+  - CI is green on the commit.
+  - A code review at level high covers everything since the previous dev tag.
+  - Every important finding is fixed or rejected with a reason.
+  - The tag is annotated, and its message summarizes the review: its level, its findings and what became of them. It becomes the pre-release's notes.
+
+  ```sh
+  git tag -a v0.2.0-dev.3 -F review-summary.txt && git push origin v0.2.0-dev.3
+  ```
+- **Stable release:**
+  1. Merge the pull request `dev` → `main` at a dev-tagged commit.
+  2. Push `vX.Y.Z` on `main`.
+  3. The run builds the APK and then waits. Publishing happens only when the maintainer approves the `sign` job in GitHub (Actions → the run → "Review deployments").
+- **What the workflow does:**
+  - The `build` job runs all checks and builds an unsigned APK without any secret.
+  - The `sign` job runs no project code. It signs with `apksigner` and checks that the certificate matches [`config/release-certificate.sha256`](config/release-certificate.sha256).
+  - It publishes `kombu-<version>.apk`, whose SHA-256 digest GitHub shows on the release.
+
+### Setting up releases once
+
+1. **Create the release keystore** as described in the [README](README.md#signed-release-apk) and back it up outside this machine.
+2. **Commit the certificate fingerprint** (public information):
+
+   ```sh
+   keytool -list -v -keystore ~/keys/kombu-release.jks -alias kombu \
+     | sed -n 's/^.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f' > config/release-certificate.sha256
+   ```
+3. **Create the environments** `release` (required reviewer: the maintainer, deployment tags `v*.*.*`) and `dev-release` (no reviewer, deployment tags `v*.*.*-dev.*`).
+4. **Set the four secrets in both environments.** `gh secret set` reads each value from standard input, so nothing lands in the shell history:
+
+   ```sh
+   for env in release dev-release; do
+     base64 -w0 ~/keys/kombu-release.jks | gh secret set RELEASE_KEYSTORE --env "$env"
+     gh secret set RELEASE_KEYSTORE_PASSWORD --env "$env"
+     gh secret set RELEASE_KEY_ALIAS --env "$env"
+     gh secret set RELEASE_KEY_PASSWORD --env "$env"
+   done
+   ```
+5. **Repository settings:**
+   - a ruleset for `main`: pull request required, the check "Build and check" required, no force push, no deletion;
+   - **immutable releases** switched on, so that no published APK can be replaced.
+
+   `gh api repos/{owner}/{repo}/rulesets` and `gh api repos/{owner}/{repo}/environments` show what is set up.
 
 ## Quality gates
 

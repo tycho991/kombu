@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +31,8 @@ private val ItemSpacing = 16.dp
 
 /**
  * Shows the signed-in [server] and [loginName] and offers logout after a confirmation. The confirmation names the
- * [unsyncedChanges] that a logout would lose (spec nextcloud-account, "Logout revokes the app password").
+ * [unsyncedChanges] that a logout would lose (spec nextcloud-account, "Logout revokes the app password"). Below it,
+ * the section "App" shows the version and the updater.
  */
 @Composable
 fun AccountScreen(
@@ -39,11 +42,14 @@ fun AccountScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     unsyncedChanges: Int = 0,
+    /** The section "App" with the version and the updater (spec app-updates); left out when `null`. */
+    updates: AppUpdatesUiState? = null,
+    updateActions: AppUpdatesActions = AppUpdatesActions(),
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Column(
-            modifier = Modifier.padding(innerPadding).padding(ContentPadding),
+            modifier = Modifier.padding(innerPadding).verticalScroll(rememberScrollState()).padding(ContentPadding),
             verticalArrangement = Arrangement.spacedBy(ItemSpacing),
         ) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.account_back)) }
@@ -53,6 +59,7 @@ fun AccountScreen(
             Button(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.account_sign_out))
             }
+            updates?.let { AppSection(it, updateActions) }
         }
     }
     if (confirming) {

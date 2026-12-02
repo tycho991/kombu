@@ -379,4 +379,33 @@
         <item quantity="other">%1$d ingredients put on “%2$s”</item>
     </plurals>
     <string name="recipe_shopping_open">Open</string>
+    <!-- App updates (spec app-updates) -->
+    <string name="account_app_section">App</string>
+    <string name="update_version">Version %1$s</string>
+    <string name="update_channel">Channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_dev">Dev</string>
+    <string name="update_channel_hint">Stable gets only approved versions. Dev gets every reviewed state first and may contain errors.</string>
+    <string name="update_channel_waiting">Version %1$s is newer than the latest stable release. Kombu waits for the next one.</string>
+    <string name="update_automatic">Automatic updates</string>
+    <string name="update_automatic_hint">Looks for new versions about twice a day over Wi‑Fi and installs them while Kombu is not in use.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">Kombu is up to date.</string>
+    <string name="update_failed_network">The check failed: there is no network.</string>
+    <string name="update_failed_limited">The check failed: the release server asks to wait. Try again later.</string>
+    <string name="update_failed_server">The check failed: the release server did not answer properly.</string>
+    <string name="update_failed_damaged">The download was damaged. Kombu tries again at the next check.</string>
+    <string name="update_failed_storage">Kombu could not store the update on this phone. It tries again at the next check.</string>
+    <string name="update_ready">Version %1$s is ready.</string>
+    <string name="update_install_now">Install now</string>
+    <string name="update_not_allowed">Kombu may not install apps yet, so it cannot update itself.</string>
+    <string name="update_allow">Allow</string>
+    <string name="update_install_failed">The update could not be handed to Android. Kombu tries again later.</string>
+    <string name="update_installing">The update is being installed.</string>
+    <string name="update_updated">Kombu was updated to %1$s.</string>
+    <string name="update_channel_name">Updates</string>
+    <string name="update_notification_title">Kombu %1$s is ready</string>
+    <string name="update_notification_confirm">Tap to install the update.</string>
+    <string name="update_notification_not_allowed">Allow Kombu to install apps so that it can update itself.</string>
 </resources>

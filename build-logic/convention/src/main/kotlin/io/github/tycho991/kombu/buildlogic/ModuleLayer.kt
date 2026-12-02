@@ -24,6 +24,7 @@ internal val MODULE_LAYERS: Map<String, ModuleLayer> =
         "nextcloud-auth" to ModuleLayer.PURE,
         "caldav-client" to ModuleLayer.PURE,
         "shopping-catalog" to ModuleLayer.PURE,
+        "release-client" to ModuleLayer.PURE,
         // Test support: pure Kotlin, held to the pure thresholds, used only through test configurations.
         "test-cookbook-server" to ModuleLayer.PURE,
         "test-caldav-server" to ModuleLayer.PURE,
