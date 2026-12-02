@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -93,7 +94,7 @@ abstract class ShoppingTestBase {
         .onAllNodes(hasClickAction() and hasAnyAncestor(hasContentDescription(suggestionsLabel)))
         .fetchSemanticsNodes()
         .sortedBy { it.positionInRoot.x }
-        .map { node -> node.config[SemanticsProperties.Text].joinToString() }
+        .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
 
     /** The content description of the suggestion row in the test's language. */
     protected open val suggestionsLabel: String = "Suggestions"
@@ -129,15 +130,21 @@ abstract class ShoppingTestBase {
         var failure: RuntimeException? = null
         try {
             composeRule.waitUntil(what, WAIT) {
-                try {
-                    read().also { last = it }.let(done)
+                // Only the read is guarded: an error in [done] is the test's own and fails at once.
+                val value = try {
+                    read()
                 } catch (e: NoSuchElementException) {
                     failure = e
-                    false
+                    last = e
+                    return@waitUntil false
                 } catch (e: IllegalArgumentException) {
                     failure = e
-                    false
+                    last = e
+                    return@waitUntil false
                 }
+                failure = null
+                last = value
+                done(value)
             }
         } catch (timeout: ComposeTimeoutException) {
             throw AssertionError("Timed out waiting for $what; last read: $last", failure ?: timeout).apply {
