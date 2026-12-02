@@ -18,7 +18,6 @@ import io.github.tycho991.kombu.data.tasks.TaskUploadError
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,7 +53,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
 
         waitUntilGone("Without category")
         assertEquals(listOf("Drogerie"), items(list).single { it.summary == "Batterien" }.categories)
-        assertTrue("afterLocalChange" in app.sync.calls)
+        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
     }
 
     @Test
@@ -70,9 +69,12 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         composeRule.onNode(hasSetTextAction() and hasText("Kühlregal")).performTextClearance()
         composeRule.onNodeWithText("Done").performClick()
 
-        // The typed name shows before it is stored; wait for the store, then check what it holds.
+        // The typed name shows before it is stored, and name and category are stored one after the other: wait for
+        // both, then check what the store holds.
         waitUntilGone("Done")
-        composeRule.waitUntil(5_000) { items(list).single().summary == "Hafermilch" }
+        composeRule.waitUntil(5_000) {
+            items(list).single().let { it.summary == "Hafermilch" && it.categories.isEmpty() }
+        }
         val stored = items(list).single()
         assertEquals("Hafermilch", stored.summary)
         assertEquals(emptyList<String>(), stored.categories)
@@ -174,11 +176,10 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         composeRule.onNodeWithText("This device").assertIsDisplayed()
         composeRule.onNodeWithText("Take the server's").performClick()
 
-        // The decision closes the conflict view; the store is written apart from the screen, so wait for it too.
+        // The conflict view closes only once the decision is stored; "Hafermilch" alone shows already before.
         waitUntilGone("Take the server's")
         waitFor("Hafermilch")
         waitUntilGone("Changed on two devices – tap to decide")
-        composeRule.waitUntil(5_000) { items(list).single().state != TaskState.CONFLICT }
         val stored = items(list).single()
         assertEquals("Hafermilch" to TaskState.SYNCED, stored.summary to stored.state)
         assertNull(stored.conflict)
@@ -210,9 +211,8 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         waitFor("changed here and by someone else in different ways", substring = true)
         waitFor("Freiland-Eier")
         composeRule.onNodeWithText("Keep mine").performClick()
-        // The decision closes the conflict view; the store is written apart from the screen, so wait for it too.
+        // The conflict view closes only once the decision is stored; "Bio-Eier" alone shows already before.
         waitUntilGone("Keep mine")
-        composeRule.waitUntil(5_000) { items(list).single().state != TaskState.CONFLICT }
         assertEquals(TaskState.CHANGED, items(list).single().state)
     }
 }

@@ -10,7 +10,6 @@ import io.github.tycho991.kombu.data.tasks.TaskListState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,7 +35,8 @@ class ManageListsTest : ShoppingTestBase() {
 
         waitFor("Nothing on the list", substring = true)
         composeRule.onNodeWithText("Einkauf (bob)").assertIsDisplayed()
-        assertTrue("choosing triggers a sync", "afterLocalChange" in app.sync.calls)
+        // Choosing triggers a sync, after the choice is stored.
+        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
     }
 
     @Test

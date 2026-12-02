@@ -109,7 +109,7 @@ class ShoppingListTest : ShoppingTestBase() {
 
         assertEquals(setOf("Milch", "Brot"), items(list).map { it.summary }.toSet())
         assertTrue(items(list).all { it.state == TaskState.CREATED })
-        assertTrue("afterLocalChange" in app.sync.calls)
+        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
         add("   ")
         assertEquals(2, items(list).size)
     }

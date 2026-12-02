@@ -76,15 +76,17 @@ class UpdateMessageTest {
     }
 
     /**
-     * Uses the store off the main thread and lets the main thread run meanwhile, with a time limit. The app writes
-     * from the main thread, and DataStore runs a write's transform on its caller's thread: blocking the main thread
-     * while such a write holds the store's lock would never end.
+     * Uses the store off the main thread and lets the app's main-thread work run meanwhile, with a time limit. The
+     * app writes from a composition effect, and DataStore runs a write's transform on its caller's dispatcher:
+     * blocking that dispatcher while such a write holds the store's lock would never end.
      */
     private fun <T> read(block: suspend () -> T): T {
         val result = scope.async { block() }
         val deadline = System.currentTimeMillis() + 5_000
         while (!result.isCompleted) {
             check(System.currentTimeMillis() < deadline) { "The store did not answer" }
+            // Effects run on the compose rule's test dispatcher, other main-thread work on the main looper.
+            composeRule.waitForIdle()
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
