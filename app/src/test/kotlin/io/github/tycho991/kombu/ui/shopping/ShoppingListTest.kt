@@ -109,7 +109,9 @@ class ShoppingListTest : ShoppingTestBase() {
 
         assertEquals(setOf("Milch", "Brot"), items(list).map { it.summary }.toSet())
         assertTrue(items(list).all { it.state == TaskState.CREATED })
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        // Each item asks for a sync once it is stored.
+        waitForSyncCalls(2)
+        assertEquals(2, app.sync.calls.count { it == "afterLocalChange" })
         add("   ")
         assertEquals(2, items(list).size)
     }
@@ -200,6 +202,7 @@ class ShoppingListTest : ShoppingTestBase() {
         runBlocking { app.taskStore.recordProblem(SyncProblem.Offline) }
 
         waitFor("Offline · 3 changes waiting")
+        waitForSyncCalls(3)
         assertEquals(3, app.sync.calls.count { it == "afterLocalChange" })
         composeRule.onNodeWithText("Sync now").performClick()
         assertTrue("syncNow" in app.sync.calls)

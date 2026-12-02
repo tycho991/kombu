@@ -36,7 +36,7 @@ class ManageListsTest : ShoppingTestBase() {
         waitFor("Nothing on the list", substring = true)
         composeRule.onNodeWithText("Einkauf (bob)").assertIsDisplayed()
         // Choosing triggers a sync, after the choice is stored.
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        waitForSyncCalls()
     }
 
     @Test

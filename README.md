@@ -27,7 +27,7 @@ The first milestone (v1) covers recipes and the cooking mode. The shopping list 
 
 ## Installing and updates
 
-Kombu is not in an app store yet. Install it from the [releases page](https://github.com/tycho991/kombu/releases): download `kombu-<version>.apk` from the latest release on the phone and open it. Android asks once whether your browser may install apps.
+Kombu is not in an app store yet. Install it from the [releases page](https://github.com/tycho991/kombu/releases): download `kombu-<version>.apk` from the latest release on the phone and open it. Android asks once whether your browser may install apps. Google Play Protect may warn that the app is unknown or even harmful: Kombu is not from Play, is signed with its own key and can install its own updates, which is what the warning reacts to. Tap "More details" and then "Install anyway". When Play Protect offers to send the app for a scan, accept: that helps Google learn the app.
 
 After that, Kombu keeps itself up to date. On the account screen, under "App":
 

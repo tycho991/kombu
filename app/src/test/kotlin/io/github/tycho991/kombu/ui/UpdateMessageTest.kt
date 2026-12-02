@@ -18,8 +18,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,14 +99,15 @@ class UpdateMessageTest {
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
         eventually { shown("Kombu was updated to 0.3.0.") }
-        assertNull(read { preferences.takeVersionChange("0.3.0") })
+        assertEquals("0.3.0", read { preferences.lastRun.first() })
     }
 
     @Test
     fun `no message on a first install`() {
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
-        eventually { read { preferences.takeVersionChange("0.3.0") } == null }
+        // Read without writing: the app itself has to store the running version.
+        eventually { read { preferences.lastRun.first() } == "0.3.0" }
         assertFalse(shown("Kombu was updated to 0.3.0."))
     }
 
@@ -120,6 +121,6 @@ class UpdateMessageTest {
         // The entry is forgotten first, then the file is deleted.
         eventually { read { preferences.ready.first() } == null && !apk.exists() }
         // Then the running version is stored; wait for it, so that the test does not delete the store mid-write.
-        eventually { read { preferences.takeVersionChange("0.3.0") } == null }
+        eventually { read { preferences.lastRun.first() } == "0.3.0" }
     }
 }

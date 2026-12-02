@@ -53,7 +53,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
 
         waitUntilGone("Without category")
         assertEquals(listOf("Drogerie"), items(list).single { it.summary == "Batterien" }.categories)
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        waitForSyncCalls()
     }
 
     @Test
@@ -72,8 +72,8 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         // The typed name shows before it is stored, and name and category are stored one after the other: wait for
         // both, then check what the store holds.
         waitUntilGone("Done")
-        composeRule.waitUntil(5_000) {
-            items(list).single().let { it.summary == "Hafermilch" && it.categories.isEmpty() }
+        waitUntilRead("Hafermilch stored without category", { items(list).single() }) {
+            it.summary == "Hafermilch" && it.categories.isEmpty()
         }
         val stored = items(list).single()
         assertEquals("Hafermilch", stored.summary)

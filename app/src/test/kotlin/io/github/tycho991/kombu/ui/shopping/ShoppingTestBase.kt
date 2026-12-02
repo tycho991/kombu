@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -110,13 +111,28 @@ abstract class ShoppingTestBase {
         writable,
     )
 
-    protected fun waitFor(text: String, substring: Boolean = false) = composeRule.waitUntil(5_000) {
+    protected fun waitFor(text: String, substring: Boolean = false) = composeRule.waitUntil("\"$text\" shown", WAIT) {
         composeRule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    protected fun waitUntilGone(text: String) = composeRule.waitUntil(5_000) {
+    protected fun waitUntilGone(text: String) = composeRule.waitUntil("\"$text\" gone", WAIT) {
         composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
+
+    /** Waits until [done] holds for what [read] returns; on a timeout, the failure names [what] and the last value. */
+    protected fun <T> waitUntilRead(what: String, read: () -> T, done: (T) -> Boolean) {
+        var last: T? = null
+        try {
+            composeRule.waitUntil(what, WAIT) { read().also { last = it }.let(done) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Timed out waiting for $what; last read: $last", timeout)
+        }
+    }
+
+    /** Waits until local changes asked for a sync at least [count] times. */
+    protected fun waitForSyncCalls(count: Int = 1) = waitUntilRead("$count sync calls after local changes", {
+        app.sync.calls.toList()
+    }) { calls -> calls.count { it == "afterLocalChange" } >= count }
 
     /** Opens "Manage lists" from the empty state or from the title menu. */
     protected fun openManageLists() {
@@ -148,4 +164,8 @@ abstract class ShoppingTestBase {
         composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
 
     protected fun items(list: LocalTaskList) = runBlocking { app.tasks.items(list.localId).first() }
+
+    private companion object {
+        const val WAIT = 5_000L
+    }
 }

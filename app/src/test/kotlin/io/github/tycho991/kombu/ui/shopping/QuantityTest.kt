@@ -79,7 +79,7 @@ class QuantityTest : ShoppingTestBase() {
 
         waitFor(shown("2 packages"))
         assertEquals("2 package", items(list).single().quantity)
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        waitForSyncCalls()
     }
 
     @Test
@@ -184,7 +184,7 @@ class QuantityTest : ShoppingTestBase() {
 
         waitFor(shown("1.5 kg"))
         assertEquals(mapOf("Mehl" to "1.5 kg"), stored())
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        waitForSyncCalls()
     }
 
     @Test

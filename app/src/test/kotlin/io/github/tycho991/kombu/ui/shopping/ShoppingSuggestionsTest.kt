@@ -128,7 +128,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         assertEquals(listOf("Cold shelf"), milk.categories)
         assertNull(milk.quantity)
         assertEquals(TaskState.CHANGED, milk.state)
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        waitForSyncCalls()
         waitFor("Cold shelf")
     }
 

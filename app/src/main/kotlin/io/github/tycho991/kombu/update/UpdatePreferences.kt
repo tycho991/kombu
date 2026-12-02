@@ -181,6 +181,9 @@ class UpdatePreferences(private val store: DataStore<Preferences>) {
         }
     }
 
+    /** The version that ran last, as [takeVersionChange] stored it; `null` before the first start. */
+    val lastRun: Flow<String?> = data.map { it[LAST_RUN] }
+
     /**
      * Stores [current] as the version that ran last and returns it when a different version ran before, so that
      * Kombu says once that it was updated (spec "After an update"). Returns `null` on a first start.
