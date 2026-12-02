@@ -70,7 +70,7 @@ See proposal.md for the motivation. What exists today:
 - It does not check out or run project code. It only:
   - downloads the artifact;
   - decodes the secret `RELEASE_KEYSTORE` (base64) into `$RUNNER_TEMP`;
-  - runs `zipalign -c` and `apksigner sign` from the runner's newest Android build-tools, with `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` passed through environment variables, never on the command line;
+  - runs `zipalign -c` and `apksigner sign` from the Android build-tools pinned in the workflow (`BUILD_TOOLS`), taken from the runner image or installed with `sdkmanager` if the image lacks them, with `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` passed through environment variables, never on the command line;
   - runs `apksigner verify --print-certs`; its SHA-256 certificate digests, matched whatever prefix the version of apksigner puts before them, must be exactly one and equal `config/release-certificate.sha256`. The output goes to the log, so a failure shows its reason. The job reads that one file through the GitHub API at the tag, not through a checkout.
 - It then publishes `kombu-<version>.apk`:
   - stable: `gh release create "$TAG" … --verify-tag --title "Kombu <version>" --generate-notes`;
@@ -258,7 +258,7 @@ They are set up with `gh api` after the maintainer's OK, and listed in CONTRIBUT
 ## Risks / Trade-offs
 
 - **[Key loss]** Without the key, no installed copy can be updated, and every phone would need to uninstall, which loses local data. → The keystore is created once, with a backup kept outside the developer machine, and the README says so (task 1).
-- **[Secret exposure in CI]** → The key lives only in environment secrets limited to release tags. It is used only in the `sign` job, which runs no project code, with pinned actions and the build-tools of the runner image, and the files are deleted at the end. The workflow file itself sits on `dev` for dev tags, so a change to it could still reach the key; the rule and the review cover that, as decided. A compromised maintainer account could still publish. That is accepted for a household app and is the same trust as for the code itself.
+- **[Secret exposure in CI]** → The key lives only in environment secrets limited to release tags. It is used only in the `sign` job, which runs no project code, with pinned actions and pinned build-tools, and the files are deleted at the end. The workflow file itself sits on `dev` for dev tags, so a change to it could still reach the key; the rule and the review cover that, as decided. A compromised maintainer account could still publish. That is accepted for a household app and is the same trust as for the code itself.
 - **[The rule is only a rule]** → It is written down in AGENTS.md, CONTRIBUTING.md and the agent's memory. Every release is traceable through its tag, its run and the status doc. A separate agent identity remains possible later (D8).
 - **[A dev release breaks the app on the Dev phone]** → Only the maintainer's phone follows Dev. A fix ships as the next dev release. A schema migration released on `dev` is treated as final, so that a later stable release continues from it rather than from a different migration with the same number.
 - **[GitHub changes the API or drops `digest`]** → A release without a digest counts as no update, so Kombu fails closed. The manual check shows "No update found", and a client fix is published by hand.

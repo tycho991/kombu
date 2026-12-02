@@ -17,6 +17,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # The Android build tools for aapt2, zipalign and apksigner, pinned so that a new runner image cannot change them.
+  BUILD_TOOLS: "37.0.0"
+
 jobs:
   build:
     name: Build and check
@@ -74,12 +78,19 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: ./gradlew build :app:assembleRelease -Pkombu.version="$VERSION"
 
+      - name: Set up the pinned build tools
+        run: |
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" > /dev/null
+          fi
+          echo "TOOLS=$tools" >> "$GITHUB_ENV"
+
       - name: Check the version in the APK
         env:
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          name=$("$tools/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk \
+          name=$("$TOOLS/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk \
             | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           if [[ "$name" != "$VERSION" ]]; then
             echo "::error::The APK has version $name, the tag says $VERSION."
@@ -115,6 +126,14 @@ jobs:
         with:
           name: unsigned-apk
 
+      - name: Set up the pinned build tools
+        run: |
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" > /dev/null
+          fi
+          echo "TOOLS=$tools" >> "$GITHUB_ENV"
+
       - name: Sign
         env:
           RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
@@ -122,19 +141,17 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           printf '%s' "$RELEASE_KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
-          "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
-          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
+          "$TOOLS/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
             --ks-pass env:RELEASE_KEYSTORE_PASSWORD --ks-key-alias "$RELEASE_KEY_ALIAS" \
             --key-pass env:RELEASE_KEY_PASSWORD --out "kombu-$VERSION.apk" aligned.apk
 
       - name: Check the certificate
         run: |
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           expected=$(gh api "repos/$GITHUB_REPOSITORY/contents/config/release-certificate.sha256?ref=$TAG" \
             -H "Accept: application/vnd.github.raw" | tr -d '[:space:]')
-          if ! certs=$("$tools/apksigner" verify --print-certs "kombu-$VERSION.apk" 2>&1); then
+          if ! certs=$("$TOOLS/apksigner" verify --print-certs "kombu-$VERSION.apk" 2>&1); then
             printf '%s\n' "$certs"
             echo "::error::The signed APK does not verify."
             exit 1
