@@ -14,7 +14,9 @@
 - [x] 2.3 Add the cold-start check in `ProcessStarts`, `startScreenWait` and the exit listener of design D8. Verify with a JVM test of `startScreenWait`:
   - no wait for a warm start, without animation, for an unknown start and for an animation already over;
   - the remaining time otherwise, never more than 1000 ms, also when Android reports a duration of 0;
-  - a cold start only for the first activity within 5 s of the process's start.
+  - a cold start only for the first activity within 5 s of the process's start, with no receiver or worker before it.
+
+  Verify with Robolectric that `MainActivity` uses the process's cold-start answer.
 
 - [ ] 2.4 Check by hand on Android 10, Android 14 and Android 15 or later emulators:
   - "Android 14" and "Android 10" (spec app-icon);

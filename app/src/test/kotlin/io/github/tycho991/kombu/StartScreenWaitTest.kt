@@ -64,6 +64,23 @@ class StartScreenWaitTest {
     }
 
     @Test
+    fun anActivityAfterAReceiverOrWorkerIsNoColdStart() {
+        val starts = ProcessStarts()
+        starts.ranInBackground()
+
+        assertFalse(starts.coldStart(nowMillis = 10_800, processStartMillis = 10_000))
+    }
+
+    @Test
+    fun aReceiverAfterTheFirstActivityChangesNothing() {
+        val starts = ProcessStarts()
+
+        assertTrue(starts.coldStart(nowMillis = 10_800, processStartMillis = 10_000))
+        starts.ranInBackground()
+        assertTrue(starts.activityCreated)
+    }
+
+    @Test
     fun theWindowOfAColdStartEndsAfterFiveSeconds() {
         assertTrue(ProcessStarts().coldStart(nowMillis = 15_000, processStartMillis = 10_000))
         assertFalse(ProcessStarts().coldStart(nowMillis = 15_001, processStartMillis = 10_000))

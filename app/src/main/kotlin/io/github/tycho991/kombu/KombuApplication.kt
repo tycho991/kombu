@@ -26,9 +26,11 @@ class KombuApplication :
     /** Created on first use, so that tests and the system can start the app cheaply. */
     val container: AppContainer by lazy { AppContainer(this, use) }
 
-    override val syncRunner: SyncRunner get() = container.syncRunner
+    // The sync and update workers and the update receivers reach Kombu here; a process they started is not started
+    // to show an activity (design D8 of app-icon).
+    override val syncRunner: SyncRunner get() = container.syncRunner.also { starts.ranInBackground() }
 
-    override val updateComponents: UpdateComponents get() = container.updates
+    override val updateComponents: UpdateComponents get() = container.updates.also { starts.ranInBackground() }
 
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
 

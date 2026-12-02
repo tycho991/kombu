@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,13 @@ class MainActivityTest {
             composeRule.onAllNodesWithText("Nextcloud address").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Nextcloud address").assertIsDisplayed()
+    }
+
+    @Test
+    fun theActivityAsksWhetherItIsAColdStart() {
+        // MainActivity uses the process's one cold-start answer (design D8 of app-icon); whether that answer is
+        // "cold" depends on the real process start, which StartScreenWaitTest and the device check (task 2.4) cover.
+        assertTrue((composeRule.activity.application as KombuApplication).starts.activityCreated)
     }
 
     private companion object {

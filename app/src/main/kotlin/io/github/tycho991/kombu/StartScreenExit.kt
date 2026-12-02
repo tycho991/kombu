@@ -37,23 +37,36 @@ internal fun startScreenWait(
 
 /**
  * How soon after its process started the first activity must be created to count as a cold start (design D8 of
- * app-icon). A launch from scratch creates it within this time even on a slow device; a process that a worker or an
- * alarm started earlier has usually been running for minutes when the user opens Kombu.
+ * app-icon). A launch from scratch creates it within this time even on a slow device.
  */
 internal const val COLD_START_WINDOW_MILLIS = 5_000L
 
 /**
  * Tells a cold start from the other starts (design D8 of app-icon): the first activity of a process, created within
- * [COLD_START_WINDOW_MILLIS] after the process started. The times are on the uptime clock.
+ * [COLD_START_WINDOW_MILLIS] after the process started, with no receiver or worker run before it. The times are on
+ * the elapsed-realtime clock, which also counts deep sleep.
  */
 internal class ProcessStarts {
     private val created = AtomicBoolean(false)
 
+    @Volatile
+    private var backgroundFirst = false
+
+    /** Whether an activity of this process was created, cold or not. */
+    val activityCreated: Boolean get() = created.get()
+
+    /** Called by the receivers and workers: if no activity was created yet, the process did not start to show one. */
+    fun ranInBackground() {
+        if (!created.get()) backgroundFirst = true
+    }
+
     /** `true` once: for the first activity of a process that started at [processStartMillis], seen at [nowMillis]. */
     fun coldStart(
-        nowMillis: Long = SystemClock.uptimeMillis(),
-        processStartMillis: Long = Process.getStartUptimeMillis(),
-    ): Boolean = created.compareAndSet(false, true) && nowMillis - processStartMillis in 0..COLD_START_WINDOW_MILLIS
+        nowMillis: Long = SystemClock.elapsedRealtime(),
+        processStartMillis: Long = Process.getStartElapsedRealtime(),
+    ): Boolean = created.compareAndSet(false, true) &&
+        !backgroundFirst &&
+        nowMillis - processStartMillis in 0..COLD_START_WINDOW_MILLIS
 }
 
 /**
