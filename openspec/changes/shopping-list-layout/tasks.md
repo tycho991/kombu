@@ -37,7 +37,7 @@
   - "Shared read-only" shows no field.
 
   Reword `shopping_empty` in English and German, which still says to add the first item "below" ("unten"), so that it fits the field at the top.
-- [ ] 3.3 Check the list in German and English, in light and dark theme, with a Robolectric screenshot or on an emulator, and that the colors read in both themes. Check that lint finds no hard-coded text; add English and German resources for any new text. Update the README's feature list if it describes the list's look.
+- [x] 3.3 Check the list in German and English, in light and dark theme, with a Robolectric screenshot or on an emulator, and that the colors read in both themes. Check that lint finds no hard-coded text; add English and German resources for any new text. Update the README's feature list if it describes the list's look.
 
 ## 4. Sync status light and pulling down (`app`)
 
@@ -57,7 +57,7 @@
   - "Two conflicts" of "Attention filter";
   - "Status after a sync" and "Status with a problem" of recipe-sync "Sync status", now shown in the sheet;
   - that lint reports no unused resource after the removal.
-- [ ] 4.6 Check both lists with the light in each state in German and English, in light and dark theme, alongside 3.3. Update the README if it describes the sync bar.
+- [x] 4.6 Check both lists with the light in each state in German and English, in light and dark theme, alongside 3.3. Update the README if it describes the sync bar.
 
 ## 5. Verification
 

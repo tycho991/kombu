@@ -76,9 +76,9 @@ Each group gets a Material Icons symbol, copied as a vector drawable like the ex
 | FROZEN | `ac_unit` | `#00838F` (cyan) | 4.5:1 |
 | PERSONAL_CARE | `spa` | `#7B1FA2` (purple) | 8.2:1 |
 | HOUSEHOLD | `cleaning_services` | `#00695C` (teal) | 6.6:1 |
-| no category | `label` | `#E6E0E9` with a `#49454F` symbol | 7.2:1 |
+| no category | `label` | `#E6E0E9` with a `#49454F` symbol; swapped in the dark theme | 7.2:1 |
 
-The colors are the ones of the mockups (see "Sketches" below). They are mid-tone shades, so that the white symbol has a contrast of at least 3:1 (WCAG 1.4.11 for graphical objects) and they work on light and dark surfaces alike. They live as constants in one file of the app (`CategoryColors.kt`); colors are not user-visible text, so R5 does not ask for resources. The letter palette reuses the thirteen group colors; the letter instead of a symbol tells household categories apart from catalog groups.
+The colors are the ones of the mockups (see "Sketches" below). They are mid-tone shades, so that the white symbol has a contrast of at least 3:1 (WCAG 1.4.11 for graphical objects) and they work on light and dark surfaces alike. They live as constants in one file of the app (`CategoryColors.kt`); colors are not user-visible text, so R5 does not ask for resources. The letter palette reuses the thirteen group colors; the letter instead of a symbol tells household categories apart from catalog groups. As built, the neutral badge swaps its two colors in the dark theme, where the light circle glared next to the mid-tone ones (seen in the check of task 3.3).
 
 The categories are fixed colors, not taken from the dynamic theme, because members compare the list on different phones and should see the same color for the same group. A symbol that does not exist in Material Icons baseline, or reads badly at 20 dp, may be replaced by another Material Icons symbol during implementation; the table is updated with it.
 
