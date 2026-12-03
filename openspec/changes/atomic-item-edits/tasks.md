@@ -22,7 +22,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `./gradlew build` and `openspec validate atomic-item-edits --strict`, push to `dev`, and confirm that CI is green.
+- [x] 3.1 Run `./gradlew build` and `openspec validate atomic-item-edits --strict`, push to `dev`, and confirm that CI is green.
 
 ## Workflow follow-up
 
