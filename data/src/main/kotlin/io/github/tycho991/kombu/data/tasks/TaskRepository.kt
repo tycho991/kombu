@@ -120,22 +120,24 @@ class TaskRepository(
         EditResult.Done(localId)
     }
 
-    /** Applies [edit] to the task [localId]. */
-    suspend fun change(localId: Long, edit: TaskEdit): EditResult = database.withTransaction {
-        val task = tasks.byLocalId(localId)?.toModel()
-        check(task)?.let { return@withTransaction it }
-        val todo = task?.shown?.let { VTodo.parse(it, clock) } ?: return@withTransaction EditResult.NotFound
-        when (edit) {
-            is TaskEdit.Rename -> todo.summary = edit.summary
-            is TaskEdit.SetCategories -> todo.categories = edit.categories
-            is TaskEdit.SetQuantity -> todo.quantity = edit.quantity
-            TaskEdit.Complete -> todo.complete()
-            TaskEdit.Reopen -> todo.reopen()
-            is TaskEdit.Reuse -> todo.reuse(edit)
-        }
-        val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
-        save(task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis()))
+    /**
+     * Applies [edits] in order to the task [localId] and stores them as one pending change, in one transaction with
+     * one rise of the change counter, so a sync uploads all of them or none (design D1 of atomic-item-edits). The
+     * checks for conflict, read-only and gone run once, before any edit; a refusal stores nothing. A call without
+     * edits writes nothing and returns [EditResult.Done].
+     */
+    suspend fun change(localId: Long, vararg edits: TaskEdit): EditResult = if (edits.isEmpty()) {
         EditResult.Done(localId)
+    } else {
+        database.withTransaction {
+            val task = tasks.byLocalId(localId)?.toModel()
+            check(task)?.let { return@withTransaction it }
+            val todo = task?.shown?.let { VTodo.parse(it, clock) } ?: return@withTransaction EditResult.NotFound
+            edits.forEach(todo::applyEdit)
+            val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
+            save(task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis()))
+            EditResult.Done(localId)
+        }
     }
 
     /** Deletes the task [localId]: a task never uploaded is gone at once, others are deleted on the next sync. */
@@ -247,6 +249,18 @@ class TaskRepository(
                 }
             }
         }
+    }
+}
+
+/** Applies [edit] to this task. */
+private fun VTodo.applyEdit(edit: TaskEdit) {
+    when (edit) {
+        is TaskEdit.Rename -> summary = edit.summary
+        is TaskEdit.SetCategories -> categories = edit.categories
+        is TaskEdit.SetQuantity -> quantity = edit.quantity
+        TaskEdit.Complete -> complete()
+        TaskEdit.Reopen -> reopen()
+        is TaskEdit.Reuse -> reuse(edit)
     }
 }
 

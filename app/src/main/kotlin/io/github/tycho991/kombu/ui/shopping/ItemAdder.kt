@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import io.github.tycho991.kombu.data.tasks.EditResult
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskEdit
 import io.github.tycho991.kombu.data.tasks.TaskRepository
@@ -24,10 +25,10 @@ internal class ItemAdder(
     /**
      * Puts [name] with [quantity] on the list [listId], which must not hold it open; [bought] are the done items of
      * that list, the latest ticked off first. The items of every list are read only when a category must be found.
+     * Returns the result of storing it, so that the caller can point out a refusal (design D2 of atomic-item-edits).
      */
-    suspend fun add(listId: Long, name: String, quantity: ShoppingQuantity?, bought: List<ShoppingItem>) {
+    suspend fun add(listId: Long, name: String, quantity: ShoppingQuantity?, bought: List<ShoppingItem>): EditResult =
         put(listId, name, quantity, bought.firstOrNull { same(it, name) }) { tasks.items(null).first() }
-    }
 
     /**
      * Puts every one of [entries] on the list [listId] (spec recipe-shopping, "Ingredients already on the list",
@@ -56,11 +57,11 @@ internal class ItemAdder(
         quantity: ShoppingQuantity?,
         earlier: ShoppingItem?,
         everyList: suspend () -> List<ShoppingItem>,
-    ) {
+    ): EditResult {
         val stored = quantity?.toStored()
         val category = earlier?.category
             ?: newItemCategory(name, listId, everyList(), catalogs.catalog(language), collator)
-        if (earlier != null) {
+        return if (earlier != null) {
             tasks.change(earlier.localId, TaskEdit.Reuse(stored, category.takeIf { earlier.category == null }))
         } else {
             tasks.create(listId, name, listOfNotNull(category), stored)

@@ -5,11 +5,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskListState
@@ -23,7 +25,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Tasks 3.3 and 3.4 of shopping-list: item details, read-only and gone lists, and item conflicts. */
+/**
+ * Tasks 3.3 and 3.4 of shopping-list: item details, read-only and gone lists, and item conflicts; task 2.1 of
+ * atomic-item-edits: the details in one write.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w411dp-h1400dp")
 class ItemDetailsAndConflictTest : ShoppingTestBase() {
@@ -57,7 +62,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
     }
 
     @Test
-    fun renamingAndClearingTheCategoryAreStored() {
+    fun nameCategoryAndQuantityAreStoredAsOneChange() {
         start {
             list = chosen("einkauf", "Einkauf")
             item(list, "Milch", "Kühlregal")
@@ -67,17 +72,52 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         composeRule.onNode(hasSetTextAction() and hasText("Milch")).performTextClearance()
         composeRule.onNode(hasSetTextAction() and hasText("Name", substring = true)).performTextInput("Hafermilch")
         composeRule.onNode(hasSetTextAction() and hasText("Kühlregal")).performTextClearance()
+        composeRule.onNode(hasText("2") and isSelectable()).performClick()
         composeRule.onNodeWithText("Done").performClick()
 
-        // The typed name shows before it is stored, and name and category are stored one after the other: wait for
-        // both, then check what the store holds.
+        // The typed name shows before it is stored; wait for the stored item, then check that all three came in one
+        // write (spec "Name, category and quantity at once").
         waitUntilGone("Done")
-        waitUntilRead("Hafermilch stored without category", { items(list).single() }) {
-            it.summary == "Hafermilch" && it.categories.isEmpty()
-        }
+        waitUntilRead("Hafermilch stored", { items(list).single() }) { it.summary == "Hafermilch" }
         val stored = items(list).single()
         assertEquals("Hafermilch", stored.summary)
         assertEquals(emptyList<String>(), stored.categories)
+        assertEquals("2", stored.quantity)
+        assertEquals(1L, runBlocking { app.taskStore.localChangeSeq() })
+        waitForSyncCalls()
+    }
+
+    @Test
+    fun savingAnItemThatBecameAConflictIsPointedOutAndKeepsTheName() {
+        lateinit var milch: LocalTask
+        start {
+            list = chosen("einkauf", "Einkauf")
+            milch = item(list, "Milch")
+        }
+
+        renameAfterAConflict(milch, "Milch", done = "Done")
+
+        waitFor("Milch not saved: it has a conflict to resolve.")
+        assertKeptAfterTheRefusal(list, "Milch")
+    }
+
+    @Test
+    fun deletingAnItemASyncRemovedShowsNoNotice() {
+        lateinit var eier: LocalTask
+        start {
+            list = chosen("einkauf", "Einkauf")
+            eier = item(list, "Eier")
+        }
+
+        open("Eier")
+        composeRule.onNodeWithText("Delete").performClick()
+        waitFor("Eier deleted")
+        // Another member deleted it, and a sync removed it while the undo time runs.
+        runBlocking { app.taskStore.remove(eier) }
+        waitUntilGone("Eier deleted")
+
+        assertHoldsFor("no notice of a refused edit") { count(hasText("not saved", substring = true)) == 0 }
+        assertEquals(emptyList<LocalTask>(), runBlocking { app.taskStore.tasks(list.localId) })
     }
 
     @Test

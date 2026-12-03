@@ -9,15 +9,20 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.TestApp
@@ -26,6 +31,8 @@ import io.github.tycho991.kombu.ui.assertHoldsFor
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import java.time.Clock
 import java.time.Instant
@@ -84,6 +91,41 @@ abstract class ShoppingTestBase {
             state = TaskState.SYNCED,
         )
         checkNotNull(app.taskStore.insert(task.change()))
+    }
+
+    /** Turns the synced [task] into a conflict, as a sync that finds it changed on both sides does. */
+    protected fun turnIntoConflict(task: LocalTask): LocalTask = runBlocking {
+        val conflict = task.copy(
+            local = task.base,
+            state = TaskState.CONFLICT,
+            conflict = TaskConflict.BOTH_CHANGED,
+            server = task.base,
+            serverEtag = "\"2\"",
+        )
+        check(app.taskStore.replace(task, conflict)) { "${task.href} was not replaced" }
+        conflict
+    }
+
+    /**
+     * Opens the details of [task], named [name], turns it into a conflict as a sync would while they are open, and
+     * saves a new name with the details' [done] button (spec "Conflict while editing"). The caller checks the notice.
+     */
+    protected fun renameAfterAConflict(task: LocalTask, name: String, done: String) {
+        waitFor(name)
+        composeRule.onNodeWithText(name).performClick()
+        waitFor(done)
+        turnIntoConflict(task)
+        composeRule.onNode(hasSetTextAction() and hasText(name)).performTextClearance()
+        // The empty name field shows its label, "Name" in English and German.
+        composeRule.onNode(hasSetTextAction() and hasText("Name", substring = true)).performTextInput("Hafermilch")
+        composeRule.onNodeWithText(done).performClick()
+    }
+
+    /** Checks that the conflict item [name] kept its name and that nothing asked for a sync. */
+    protected fun assertKeptAfterTheRefusal(list: LocalTaskList, name: String) {
+        val stored = items(list).single()
+        assertEquals(name to TaskState.CONFLICT, stored.summary to stored.state)
+        assertFalse("a sync was asked for", "afterLocalChange" in app.sync.calls)
     }
 
     /** A synced item [summary] in [list] that was ticked off at [at], with its own [uid]. */

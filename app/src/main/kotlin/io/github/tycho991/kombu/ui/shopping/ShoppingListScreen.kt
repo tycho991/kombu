@@ -58,6 +58,7 @@ fun ShoppingListRoute(
             onDelete = viewModel::delete,
             onEndDeletion = viewModel::endDeletion,
             onEndDuplicate = viewModel::endDuplicate,
+            onEndRefusal = viewModel::endRefusal,
             onSyncNow = viewModel::syncNow,
             onStopUsing = viewModel::stopUsing,
             onAnswerStop = viewModel::answerStop,
@@ -82,6 +83,8 @@ data class ShoppingActions(
     val onEndDeletion: (Boolean) -> Unit = {},
     /** Ends pointing out an item already on the list: `true` adds the offered quantity to it. */
     val onEndDuplicate: (Boolean) -> Unit = {},
+    /** Ends pointing out a refused edit, once its notice was shown. */
+    val onEndRefusal: () -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onStopUsing: () -> Unit = {},
     /** Answers the confirmation to stop using a gone list. */
@@ -98,6 +101,7 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
     DeletionSnackbar(state, actions, snackbars)
     DuplicateSnackbar(state, actions, snackbars)
+    RefusalSnackbar(state, actions, snackbars)
     Scaffold(
         modifier = modifier,
         topBar = { ShoppingTopBar(state, actions) },
@@ -213,5 +217,27 @@ private fun DuplicateSnackbar(state: ShoppingUiState, actions: ShoppingActions, 
     LaunchedEffect(duplicate.localId, add) {
         val result = snackbars.showSnackbar(message, actionLabel = add, duration = SnackbarDuration.Short)
         actions.onEndDuplicate(result == SnackbarResult.ActionPerformed)
+    }
+}
+
+/**
+ * Points out an edit Kombu did not store, with its reason, and then clears it (design D3 of atomic-item-edits). It
+ * has no action: there is nothing to undo, and an item in conflict is already marked in the list.
+ */
+@Composable
+private fun RefusalSnackbar(state: ShoppingUiState, actions: ShoppingActions, snackbars: SnackbarHostState) {
+    val refused = state.refused ?: return
+    val message = stringResource(
+        when (refused.reason) {
+            RefusalReason.CONFLICT -> R.string.shopping_refused_conflict
+            RefusalReason.READ_ONLY -> R.string.shopping_refused_read_only
+            RefusalReason.LIST_GONE -> R.string.shopping_refused_list_gone
+            RefusalReason.NOT_FOUND -> R.string.shopping_refused_not_found
+        },
+        refused.name,
+    )
+    LaunchedEffect(refused) {
+        snackbars.showSnackbar(message, duration = SnackbarDuration.Short)
+        actions.onEndRefusal()
     }
 }

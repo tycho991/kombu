@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui.shopping
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tycho991.kombu.data.recipes.SyncProblem
+import io.github.tycho991.kombu.data.tasks.EditResult
 import io.github.tycho991.kombu.data.tasks.ListStatus
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
@@ -18,7 +19,6 @@ import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import io.github.tycho991.kombu.sync.SyncControl
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +34,12 @@ import java.util.Locale
 
 /** The quantity [typed] for an item already on the list, and the [sum] it would have with it (design D6). */
 data class Addition(val typed: ShoppingQuantity, val sum: ShoppingQuantity)
+
+/** Why Kombu could not store an edit (design D2 of atomic-item-edits). */
+enum class RefusalReason { CONFLICT, READ_ONLY, LIST_GONE, NOT_FOUND }
+
+/** An edit of the item [name] that Kombu did not store, for [reason] (spec "Refused edits are pointed out"). */
+data class Refused(val name: String, val reason: RefusalReason)
 
 /** The open items of one category; [category] is `null` for the items without one. */
 data class ItemGroup(val category: String?, val items: List<ShoppingItem>)
@@ -67,6 +73,8 @@ data class ShoppingUiState(
     val deleting: ShoppingItem? = null,
     /** A gone list with pending changes the user asked to stop using, waiting for confirmation. */
     val confirmStop: Int? = null,
+    /** The latest edit Kombu refused to store, to point out once. */
+    val refused: Refused? = null,
 ) {
     /** Whether the user may add, tick off and edit items. */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -79,6 +87,9 @@ data class ShoppingUiState(
  *
  * @param clock the current time in epoch milliseconds.
  */
+// Each public function is one action of the shopping screen, and the private ones keep every edit on one path;
+// splitting the view model would split the one screen state they all change.
+@Suppress("TooManyFunctions")
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShoppingListViewModel(
     private val tasks: TaskRepository,
@@ -142,6 +153,7 @@ class ShoppingListViewModel(
                 addition = current.addition,
                 deleting = current.deleting,
                 confirmStop = current.confirmStop,
+                refused = current.refused,
             ).let { shown ->
                 val typed = ShoppingQuantity.fromInput(current.input).second
                 val offered = current.focused && shown.editable
@@ -171,7 +183,7 @@ class ShoppingListViewModel(
         screen.value = screen.value.copy(duplicate = existing, addition = existing?.let { addition(it, typed) })
         val possible = name.isNotEmpty() && current.editable && existing == null
         if (!possible || list == null) return false
-        viewModelScope.edit(sync) { adder.add(list.localId, name, typed, current.bought) }
+        edit(name) { adder.add(list.localId, name, typed, current.bought) }
         return true
     }
 
@@ -183,22 +195,24 @@ class ShoppingListViewModel(
     /** Ticks [item] off, or opens it again when it is done. */
     fun toggle(item: ShoppingItem) {
         val edit = if (item.completed) TaskEdit.Reopen else TaskEdit.Complete
-        viewModelScope.edit(sync) { tasks.change(item.localId, edit) }
+        edit(item.summary) { tasks.change(item.localId, edit) }
     }
 
-    /** Stores the details of [item]: its new [name], its only [category] or none, and its stored [quantity] or none. */
+    /**
+     * Stores the details of [item]: its new [name], its only [category] or none, and its stored [quantity] or none,
+     * all in one change, so that they are stored together or not at all (design D1 of atomic-item-edits).
+     */
     fun save(item: ShoppingItem, name: String, category: String?, quantity: String? = item.quantity) {
         val newName = name.trim()
         val newCategory = category?.trim()?.takeIf { it.isNotEmpty() }
-        val renamed = newName.isNotEmpty() && newName != item.summary
         val recategorised = newCategory != item.category || (item.categories.size > 1 && newCategory != null)
-        val requantified = quantity != item.quantity
-        if (!renamed && !recategorised && !requantified) return
-        viewModelScope.edit(sync) {
-            if (renamed) tasks.change(item.localId, TaskEdit.Rename(newName))
-            if (recategorised) tasks.change(item.localId, TaskEdit.SetCategories(listOfNotNull(newCategory)))
-            if (requantified) tasks.change(item.localId, TaskEdit.SetQuantity(quantity))
-        }
+        val edits = listOfNotNull(
+            TaskEdit.Rename(newName).takeIf { newName.isNotEmpty() && newName != item.summary },
+            TaskEdit.SetCategories(listOfNotNull(newCategory)).takeIf { recategorised },
+            TaskEdit.SetQuantity(quantity).takeIf { quantity != item.quantity },
+        )
+        if (edits.isEmpty()) return
+        edit(item.summary) { tasks.change(item.localId, *edits.toTypedArray()) }
     }
 
     /** Hides [item] until the deletion is final or undone (design D3). */
@@ -211,7 +225,8 @@ class ShoppingListViewModel(
     fun endDeletion(undone: Boolean) {
         val item = screen.value.deleting ?: return
         screen.value = screen.value.copy(deleting = null)
-        if (!undone) viewModelScope.edit(sync) { tasks.delete(item.localId) }
+        // An item that no longer exists is gone either way: no notice (spec "Item deleted elsewhere").
+        if (!undone) edit(item.summary, notFoundIsDone = true) { tasks.delete(item.localId) }
     }
 
     /** Ends pointing out the item already on the list; [added] gives it the sum of the offered addition. */
@@ -220,8 +235,13 @@ class ShoppingListViewModel(
         val addition = screen.value.addition
         screen.value = screen.value.copy(duplicate = null, addition = null)
         if (added && item != null && addition != null) {
-            viewModelScope.edit(sync) { tasks.change(item.localId, TaskEdit.SetQuantity(addition.sum.toStored())) }
+            edit(item.summary) { tasks.change(item.localId, TaskEdit.SetQuantity(addition.sum.toStored())) }
         }
+    }
+
+    /** Ends pointing out the refused edit, once its notice was shown. */
+    fun endRefusal() {
+        screen.value = screen.value.copy(refused = null)
     }
 
     /** Syncs at once. */
@@ -252,7 +272,24 @@ class ShoppingListViewModel(
         val addition: Addition? = null,
         val deleting: ShoppingItem? = null,
         val confirmStop: Int? = null,
+        val refused: Refused? = null,
     )
+
+    /**
+     * Stores an edit of the item [name] with [block] (design D2 of atomic-item-edits): a stored edit lets the sync
+     * know, so that it is uploaded soon; a refused one becomes the notice [ShoppingUiState.refused], replacing an older
+     * one. With [notFoundIsDone], a missing item counts as done without a notice, and nothing is synced for it.
+     */
+    private fun edit(name: String, notFoundIsDone: Boolean = false, block: suspend () -> EditResult) {
+        viewModelScope.launch {
+            val result = block()
+            if (result is EditResult.Done) {
+                sync.afterLocalChange()
+            } else if (!(notFoundIsDone && result == EditResult.NotFound)) {
+                result.refusal()?.let { reason -> screen.value = screen.value.copy(refused = Refused(name, reason)) }
+            }
+        }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -273,10 +310,11 @@ private fun addition(existing: ShoppingItem, typed: ShoppingQuantity?): Addition
     return have?.plus(adding)?.let { Addition(adding, it) }
 }
 
-/** Stores an edit with [block] and lets [sync] know about the local change, so that it is uploaded soon. */
-private fun CoroutineScope.edit(sync: SyncControl, block: suspend () -> Unit) {
-    launch {
-        block()
-        sync.afterLocalChange()
-    }
+/** The reason of a refused edit, or `null` when it was stored. */
+private fun EditResult.refusal(): RefusalReason? = when (this) {
+    is EditResult.Done -> null
+    EditResult.InConflict -> RefusalReason.CONFLICT
+    EditResult.ReadOnly -> RefusalReason.READ_ONLY
+    EditResult.ListGone -> RefusalReason.LIST_GONE
+    EditResult.NotFound -> RefusalReason.NOT_FOUND
 }

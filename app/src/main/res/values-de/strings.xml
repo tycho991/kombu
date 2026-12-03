@@ -305,6 +305,10 @@
     <string name="shopping_deleted">%1$s gelöscht</string>
     <string name="shopping_undo">Rückgängig</string>
     <string name="shopping_already_listed">%1$s steht schon auf der Liste</string>
+    <string name="shopping_refused_conflict">%1$s nicht gespeichert: Es gibt einen Konflikt zu lösen.</string>
+    <string name="shopping_refused_read_only">%1$s nicht gespeichert: Diese Liste kann jetzt nur noch gelesen werden.</string>
+    <string name="shopping_refused_list_gone">%1$s nicht gespeichert: Diese Liste ist nicht mehr in deinem Konto.</string>
+    <string name="shopping_refused_not_found">%1$s nicht gespeichert: Den Eintrag gibt es nicht mehr.</string>
     <string name="shopping_item_name">Name</string>
     <string name="shopping_item_category">Kategorie</string>
     <string name="shopping_delete">Löschen</string>

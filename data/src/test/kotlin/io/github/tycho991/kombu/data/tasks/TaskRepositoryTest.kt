@@ -299,6 +299,63 @@ class TaskRepositoryTest {
         assertEquals(0L, store.localChangeSeq())
     }
 
+    // Several edits in one write (task 1.1 of atomic-item-edits)
+
+    @Test
+    fun severalEditsInOneCallAreStoredAsOneChange() = runTest {
+        val list = lists.choose(einkauf)
+        val milch = checkNotNull(store.insert(synced(list.localId, "m", "Milch")))
+
+        val result = repository.change(
+            milch.localId,
+            TaskEdit.Rename("Hafermilch"),
+            TaskEdit.SetCategories(emptyList()),
+            TaskEdit.SetQuantity("2"),
+        )
+
+        val stored = task(milch.localId)
+        val todo = checkNotNull(VTodo.parse(checkNotNull(stored.local)))
+        assertEquals(EditResult.Done(milch.localId), result)
+        assertEquals(TaskState.CHANGED, stored.state)
+        assertEquals("Hafermilch", todo.summary)
+        assertEquals(emptyList<String>(), todo.categories)
+        assertEquals("2", todo.quantity)
+        assertEquals(1L, store.localChangeSeq())
+    }
+
+    @Test
+    fun aRefusedCallWithSeveralEditsStoresNone() = runTest {
+        val readOnly = lists.choose(remote("geteilt", "Geteilt", writable = false))
+        val gone = lists.choose(todo).let { list ->
+            list.copy(state = TaskListState.GONE).also { store.replaceList(list, it) }
+        }
+        val list = lists.choose(einkauf)
+        val shared = checkNotNull(store.insert(synced(readOnly.localId, "s", "Spülmittel")))
+        val away = checkNotNull(store.insert(synced(gone.localId, "g", "Steuer")))
+        val conflict = checkNotNull(store.insert(conflict(list.localId, TaskConflict.BOTH_CHANGED)))
+        val edits = arrayOf(TaskEdit.Rename("Neu"), TaskEdit.SetCategories(listOf("X")), TaskEdit.SetQuantity("3"))
+
+        assertEquals(EditResult.ReadOnly, repository.change(shared.localId, *edits))
+        assertEquals(EditResult.ListGone, repository.change(away.localId, *edits))
+        assertEquals(EditResult.InConflict, repository.change(conflict.localId, *edits))
+
+        assertEquals(shared, task(shared.localId))
+        assertEquals(away, task(away.localId))
+        assertEquals(conflict, task(conflict.localId))
+        assertEquals(0L, store.localChangeSeq())
+    }
+
+    @Test
+    fun aCallWithoutEditsWritesNothing() = runTest {
+        val list = lists.choose(einkauf)
+        val milch = checkNotNull(store.insert(synced(list.localId, "m", "Milch")))
+
+        assertEquals(EditResult.Done(milch.localId), repository.change(milch.localId))
+
+        assertEquals(milch, task(milch.localId))
+        assertEquals(0L, store.localChangeSeq())
+    }
+
     // Conflicts
 
     private fun conflict(listId: Long, kind: TaskConflict, serverGone: Boolean = false): LocalTask {
