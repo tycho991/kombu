@@ -88,7 +88,8 @@ internal interface TaskViewDao {
         "SELECT listId, " +
             "SUM(CASE WHEN state != 'DELETED' AND readable = 1 AND completed = 0 THEN 1 ELSE 0 END) AS open, " +
             "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') THEN 1 ELSE 0 END) AS pending, " +
-            "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts " +
+            "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts, " +
+            "SUM(CASE WHEN uploadError IS NOT NULL AND state != 'CONFLICT' THEN 1 ELSE 0 END) AS refused " +
             "FROM tasks GROUP BY listId",
     )
     fun counts(): Flow<List<ListCounts>>

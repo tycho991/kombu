@@ -48,8 +48,17 @@ sealed interface StopResult {
     data class NeedsConfirmation(val count: Int) : StopResult
 }
 
-/** One chosen list with the counts the shopping list shows (design D10 of task-sync). */
-data class ListStatus(val list: LocalTaskList, val open: Int, val pending: Int, val conflicts: Int)
+/**
+ * One chosen list with the counts the shopping list shows (design D10 of task-sync): [refused] counts the changes the
+ * server refused, deletions included, which are not conflicts.
+ */
+data class ListStatus(
+    val list: LocalTaskList,
+    val open: Int,
+    val pending: Int,
+    val conflicts: Int,
+    val refused: Int = 0,
+)
 
 /** The state of the task sync. */
 data class TaskSyncStatus(val lastSuccessAt: Long?, val problem: SyncProblem?, val lists: List<ListStatus>)
@@ -124,7 +133,13 @@ class TaskListRepository(private val database: KombuDatabase, private val api: T
             problem = row?.problemOrNull(),
             lists = all.map { list ->
                 val count = byList[list.localId]
-                ListStatus(list.toModel(), count?.open ?: 0, count?.pending ?: 0, count?.conflicts ?: 0)
+                ListStatus(
+                    list.toModel(),
+                    count?.open ?: 0,
+                    count?.pending ?: 0,
+                    count?.conflicts ?: 0,
+                    count?.refused ?: 0,
+                )
             },
         )
     }

@@ -227,10 +227,25 @@ class ShoppingRefusalsTest {
             model.toggle(item("Milch"))
         }
 
-        model.endRefusal()
+        model.endRefusal(Refused("Milch", RefusalReason.READ_ONLY))
 
         // The state last showed the notice, so this waits for the state after it.
         assertNull(model.state.first { it.refused == null }.refused)
+    }
+
+    @Test
+    fun endingAnEarlierNoticeKeepsANewerOne() = runTest {
+        val model = case(RefusalReason.READ_ONLY, Refused("Milch", RefusalReason.READ_ONLY)) {
+            model.toggle(item("Milch"))
+        }
+
+        model.endRefusal(Refused("Brot", RefusalReason.READ_ONLY))
+
+        val notice = withContext(Dispatchers.Default) {
+            withTimeoutOrNull(HOLD_MILLIS) { model.state.first { it.refused == null } }
+        }
+        assertNull(notice)
+        assertEquals(Refused("Milch", RefusalReason.READ_ONLY), model.state.value.refused)
     }
 
     private companion object {

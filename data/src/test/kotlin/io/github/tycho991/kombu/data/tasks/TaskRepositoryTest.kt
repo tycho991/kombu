@@ -487,8 +487,24 @@ class TaskRepositoryTest {
         assertEquals(SyncProblem.Offline, status.problem)
         assertNull(status.lastSuccessAt)
         val counts = status.lists.single()
-        assertEquals(listOf(4, 4, 1), listOf(counts.open, counts.pending, counts.conflicts))
+        assertEquals(listOf(4, 4, 1, 1), listOf(counts.open, counts.pending, counts.conflicts, counts.refused))
         assertEquals(5, repository.unsyncedCount())
+    }
+
+    @Test
+    fun aRefusedDeletionCountsAsRefused() = runTest {
+        val list = lists.choose(einkauf)
+        store.insert(
+            synced(list.localId, "d", "Salz").copy(
+                state = TaskState.DELETED,
+                uploadError = TaskUploadError.READ_ONLY,
+                localChangeAt = 5,
+            ),
+        )
+
+        val counts = lists.status().first().lists.single()
+
+        assertEquals(listOf(0, 1, 0, 1), listOf(counts.open, counts.pending, counts.conflicts, counts.refused))
     }
 
     @Test

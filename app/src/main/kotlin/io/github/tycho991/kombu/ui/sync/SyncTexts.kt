@@ -31,19 +31,28 @@ fun SyncProblem.message(): String = when (this) {
 
 /**
  * The state of the light in a few words (design D7 of shopping-list-layout), for screen readers and as the heading
- * of the status sheet: what runs, what needs the user, or what waits.
+ * of the status sheet: what needs the user, or what waits. While a sync runs, a light that is not green keeps its
+ * state in the words, as it keeps its color (spec sync-indicator, "Sync in progress").
  */
 @Composable
-internal fun SyncLight.summary(): String {
+internal fun SyncLight.summary(): String = when {
+    !running -> stateSummary()
+    state == SyncLightState.GREEN -> stringResource(R.string.sync_running)
+    else -> stringResource(R.string.sync_light_running_with, stateSummary())
+}
+
+@Composable
+private fun SyncLight.stateSummary(): String {
     val waiting = pluralStringResource(R.plurals.bar_pending, pending, pending)
+    val offline = stringResource(R.string.bar_offline)
+    val offlineAndWaiting = stringResource(R.string.sync_light_offline_waiting, offline, waiting)
     return when {
-        running -> stringResource(R.string.sync_running)
         problem == SyncProblem.CredentialsRejected -> stringResource(R.string.bar_sign_in)
         attention > 0 -> pluralStringResource(R.plurals.bar_attention, attention, attention)
         problem is SyncProblem.ServerError -> stringResource(R.string.bar_failed)
         problem != null && problem != SyncProblem.Offline -> stringResource(R.string.bar_not_possible)
-        problem == SyncProblem.Offline && pending > 0 -> "${stringResource(R.string.bar_offline)} · $waiting"
-        problem == SyncProblem.Offline -> stringResource(R.string.bar_offline)
+        problem == SyncProblem.Offline && pending > 0 -> offlineAndWaiting
+        problem == SyncProblem.Offline -> offline
         pending > 0 -> waiting
         else -> stringResource(R.string.sync_light_synced)
     }

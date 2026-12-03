@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskState
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tasks 3.1 to 3.4 of shopping-quantities in English. */
 @RunWith(RobolectricTestRunner::class)
@@ -55,6 +58,23 @@ class QuantityTest : ShoppingTestBase() {
 
         waitFor("2 cups")
         composeRule.onNodeWithText("Mehl").assertExists()
+    }
+
+    // Robolectric's default graphics measure text at about a pixel per character; widths need the native ones.
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aLongQuantityIsCutShortAndLeavesTheNameItsRoom() {
+        val long = "2 packages of 500 g each, the organic one from the shelf at the back"
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            item(list, "Hafermilch", quantity = long)
+        }
+        waitFor(long)
+
+        val quantity = composeRule.onNodeWithText(long, useUnmergedTree = true).getBoundsInRoot()
+        val name = composeRule.onNodeWithText("Hafermilch", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("name ${name.right - name.left} wide", name.right - name.left >= 60.dp)
+        assertTrue(name.right <= quantity.left)
     }
 
     private lateinit var list: LocalTaskList

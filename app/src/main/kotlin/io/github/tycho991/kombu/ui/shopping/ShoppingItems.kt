@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
@@ -52,10 +54,11 @@ internal fun Items(state: ShoppingUiState, actions: ShoppingActions, onOpen: (Sh
         }
     }
     if (state.groups.isEmpty() && state.done.isEmpty()) {
-        // Full width, so the motif sits in the middle of the screen; scrolling, so a short screen with the keyboard
-        // open still reaches the text below the motif.
+        // The full screen, so the motif sits in the middle and pulling down works anywhere below the field (design D9
+        // of shopping-list-layout); scrolling, so a short screen with the keyboard open still reaches the text below
+        // the motif.
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Only a list that can be changed gets the motif (spec app-icon, "Where the motif moves").
@@ -175,7 +178,9 @@ private fun ItemRow(
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(start = 8.dp),
+                // A long quantity is cut short rather than squeezing the name; screen readers still hear all of it.
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp).widthIn(max = QuantityMaxWidth),
             )
         }
         if (item.conflict != null) {
@@ -188,3 +193,6 @@ private fun ItemRow(
         Checkbox(checked = item.completed, onCheckedChange = { onToggle(item) }, enabled = editable)
     }
 }
+
+/** The widest a quantity gets at the end of a row, so that the name keeps most of it. */
+private val QuantityMaxWidth = 120.dp

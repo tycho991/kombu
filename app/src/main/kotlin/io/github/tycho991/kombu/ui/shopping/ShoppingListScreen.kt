@@ -25,7 +25,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 
@@ -90,7 +90,7 @@ data class ShoppingActions(
     /** Ends pointing out an item already on the list: `true` adds the offered quantity to it. */
     val onEndDuplicate: (Boolean) -> Unit = {},
     /** Ends pointing out a refused edit, once its notice was shown. */
-    val onEndRefusal: () -> Unit = {},
+    val onEndRefusal: (Refused) -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onStopUsing: () -> Unit = {},
     /** Answers the confirmation to stop using a gone list. */
@@ -125,9 +125,9 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
                 state.list == null -> NoList(actions.onManageLists)
 
                 // Pulling the items down syncs, also on a read-only or empty list (design D9 of shopping-list-layout).
-                else -> PullToRefreshBox(
-                    isRefreshing = state.running,
-                    onRefresh = actions.onSyncNow,
+                else -> SyncPullBox(
+                    running = state.running,
+                    onSyncNow = actions.onSyncNow,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Items(state, actions, onOpen = { item ->
@@ -286,6 +286,6 @@ private fun RefusalSnackbar(state: ShoppingUiState, actions: ShoppingActions, sn
     )
     LaunchedEffect(refused) {
         snackbars.showSnackbar(message, duration = SnackbarDuration.Short)
-        actions.onEndRefusal()
+        actions.onEndRefusal(refused)
     }
 }

@@ -14,6 +14,7 @@ import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskState
+import io.github.tycho991.kombu.data.tasks.TaskUploadError
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -116,6 +117,19 @@ class ShoppingSyncLightTest : ShoppingTestBase() {
     }
 
     @Test
+    fun aDeletionTheServerRefusedTurnsTheLightRed() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            item(list, "Milch")
+            item(list, "Salz") { copy(state = TaskState.DELETED, uploadError = TaskUploadError.READ_ONLY) }
+            runBlocking { taskStore.recordSuccess(now) }
+        }
+        waitFor("Milch")
+
+        waitForLight("1 needs attention")
+    }
+
+    @Test
     fun aConflictTurnsTheLightRedAndTheSheetCountsIt() {
         start {
             val list = chosen("einkauf", "Einkauf")
@@ -184,7 +198,11 @@ class ShoppingSyncLightTest : ShoppingTestBase() {
         start { list = chosen("einkauf", "Einkauf") }
         waitFor("Nothing on the list", substring = true)
 
-        pullFrom("Nothing on the list. Add the first item above.")
+        // Well below the text, where nothing is drawn: the whole screen below the field can be pulled.
+        composeRule.onNodeWithText("Nothing on the list", substring = true).performTouchInput {
+            swipeDown(startY = bottom + BELOW, endY = bottom + BELOW + PULL)
+        }
+        composeRule.waitForIdle()
 
         waitForSyncNow()
         assertTrue(items(list).isEmpty())
@@ -193,5 +211,8 @@ class ShoppingSyncLightTest : ShoppingTestBase() {
     private companion object {
         /** Further than the pull's threshold, in pixels. */
         const val PULL = 900f
+
+        /** Distance below the empty list's text, in pixels. */
+        const val BELOW = 600f
     }
 }

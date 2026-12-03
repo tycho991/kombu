@@ -34,21 +34,23 @@ internal class ItemAdder(
      * Puts every one of [entries] on the list [listId] (spec recipe-shopping, "Ingredients already on the list",
      * "Ingredients new to the list"): an entry open on the list gives that item the sum of both quantities when both
      * have one and they add up, and leaves it unchanged otherwise; every other entry is put on the list as by [add].
-     * The entries must have different names. Returns how many entries went to the list.
+     * The entries must have different names. Returns how many entries went to the list: an entry the store refused,
+     * as on a list that became read-only or left the account, does not count.
      */
     suspend fun addAll(listId: Long, entries: List<ShoppingIngredient>): Int {
         val everyList = tasks.items(null).first()
-        entries.forEach { entry ->
+        return entries.count { entry ->
             val open = everyList.firstOrNull { it.listId == listId && !it.completed && same(it, entry.name) }
-            if (open == null) {
+            val result = if (open == null) {
                 put(listId, entry.name, entry.quantity, latestDone(everyList, listId, entry.name)) { everyList }
             } else {
                 val have = open.quantity?.let(ShoppingQuantity::parse)
                 val sum = entry.quantity?.let { adding -> have?.plus(adding) }
-                if (sum != null) tasks.change(open.localId, TaskEdit.SetQuantity(sum.toStored()))
+                if (sum != null) tasks.change(open.localId, TaskEdit.SetQuantity(sum.toStored())) else null
             }
+            // An open item left as it is was on the list already.
+            result == null || result is EditResult.Done
         }
-        return entries.size
     }
 
     private suspend fun put(

@@ -168,6 +168,28 @@ class RecipeSyncSheetTest {
 
     @Test
     @Config(qualifiers = "en")
+    fun aRedLightKeepsItsStateInTheWordsWhileASyncRuns() {
+        sync = RecipeSyncState(SyncStatus(recipeCount = 5, conflictCount = 2), running = true, attentionCount = 2)
+        show()
+
+        assertEquals(SyncLightState.RED, sync.light.state)
+        assertEquals("Sync: 2 need attention, syncing. Show details.", description())
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun aRedLightKeepsItsStateInTheWordsWhileASyncRunsInGerman() {
+        sync = RecipeSyncState(SyncStatus(problem = SyncProblem.CredentialsRejected), running = true)
+        show()
+
+        assertEquals(
+            "Abgleich: Erneut anmelden, um weiter abzugleichen, wird abgeglichen. Details zeigen.",
+            description(),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
     fun showsEveryProblemInEnglish() {
         show()
         open()

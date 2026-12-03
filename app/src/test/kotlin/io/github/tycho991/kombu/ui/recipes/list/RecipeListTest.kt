@@ -1,5 +1,8 @@
 package io.github.tycho991.kombu.ui.recipes.list
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
@@ -322,6 +325,26 @@ class RecipeListTest {
 
     @Test
     @Config(qualifiers = "+en")
+    fun theIndicatorStaysUntilTheQueuedSyncStartsAndGoesWithoutOne() {
+        household()
+        show()
+        shows("Dal")
+        val spinning = SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo,
+            ProgressBarRangeInfo.Indeterminate,
+        )
+
+        composeRule.onNodeWithText("Dal").performTouchInput { swipeDown(startY = centerY, endY = centerY + PULL) }
+
+        // The scheduler has only queued the sync: running is still false, and the indicator holds.
+        composeRule.waitUntil(TIMEOUT) { "syncNow" in events }
+        composeRule.onNode(spinning).assertExists()
+        // No sync starts, as without a network: the indicator goes after a moment.
+        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodes(spinning).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
     fun anEmptyListCanBePulledDownToo() {
         status.value = SyncStatus(problem = SyncProblem.Offline)
         show()
@@ -372,6 +395,12 @@ class RecipeListTest {
         show()
 
         shows("Your recipes are being downloaded…")
+        // Its own progress only, without the pull indicator above it.
+        val spinning = SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo,
+            ProgressBarRangeInfo.Indeterminate,
+        )
+        assertEquals(1, composeRule.onAllNodes(spinning).fetchSemanticsNodes().size)
     }
 
     @Test

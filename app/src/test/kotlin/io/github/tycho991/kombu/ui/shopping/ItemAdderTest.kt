@@ -115,6 +115,16 @@ class ItemAdderTest : ShoppingTestBase() {
         assertEquals(3, items(list).count { !it.completed })
     }
 
+    @Test
+    fun `entries the store refuses are not counted`() {
+        runBlocking { app.taskStore.replaceList(list, list.copy(writable = false)) }
+
+        val count = add("Mehl" to "200 g", "Zucker" to "100 g")
+
+        assertEquals(0, count)
+        assertEquals(0, items(list).size)
+    }
+
     private fun q(stored: String) = checkNotNull(ShoppingQuantity.parse(stored)) { stored }
 
     private companion object {

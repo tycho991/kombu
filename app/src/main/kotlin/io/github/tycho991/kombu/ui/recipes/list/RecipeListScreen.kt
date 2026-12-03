@@ -29,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
+import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 import io.github.tycho991.kombu.ui.sync.message
@@ -153,10 +153,12 @@ fun RecipeListScreen(
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             SearchField(search, actions.onSearch)
             FilterRow(state, actions)
-            PullToRefreshBox(
-                isRefreshing = state.sync.running,
-                onRefresh = actions.onSyncNow,
+            SyncPullBox(
+                running = state.sync.running,
+                onSyncNow = actions.onSyncNow,
                 modifier = Modifier.fillMaxSize(),
+                // The first download shows its own progress in the middle of the screen.
+                showIndicator = state.empty != EmptyList.Downloading,
             ) {
                 when {
                     state.loading -> Centered { CircularProgressIndicator() }

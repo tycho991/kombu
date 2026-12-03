@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
@@ -157,8 +158,8 @@ class ShoppingListViewModel(
                     running = running,
                     problem = synced.problem,
                     pending = counts?.pending ?: 0,
-                    // Conflicts, and changes the server refused, which are marked "not uploaded".
-                    attention = (counts?.conflicts ?: 0) + rows.count { it.uploadError != null && it.conflict == null },
+                    // Conflicts, and changes the server refused, deletions included, which the rows no longer show.
+                    attention = (counts?.conflicts ?: 0) + (counts?.refused ?: 0),
                 ),
                 lastSuccessAt = synced.lastSuccessAt,
                 problem = synced.problem,
@@ -254,9 +255,12 @@ class ShoppingListViewModel(
         }
     }
 
-    /** Ends pointing out the refused edit, once its notice was shown. */
-    fun endRefusal() {
-        screen.value = screen.value.copy(refused = null)
+    /**
+     * Ends pointing out the refused edit [shown], once its notice was shown. A newer refusal that arrived meanwhile
+     * stays, so its notice still shows.
+     */
+    fun endRefusal(shown: Refused) {
+        screen.update { if (it.refused == shown) it.copy(refused = null) else it }
     }
 
     /** Syncs at once. */

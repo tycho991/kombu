@@ -77,4 +77,4 @@ internal data class TaskSyncStatusEntity(
 }
 
 /** Counts of one list's tasks for the status (design D10). */
-internal data class ListCounts(val listId: Long, val open: Int, val pending: Int, val conflicts: Int)
+internal data class ListCounts(val listId: Long, val open: Int, val pending: Int, val conflicts: Int, val refused: Int)
