@@ -167,6 +167,12 @@
 
   Verify by noting the results without server details in this task and in the status doc, and fix or file anything found.
 
+  - Progress on 2026-12-03 (Pixel 8, Android 16, debug build next to the release, against the household server):
+    - Login through the browser worked, and the security settings listed the new app password as "Kombu". The first sync filled the recipe list.
+    - The address errors, in English and German: `example.com` reports that no Nextcloud was found, an unresolvable host that the server cannot be reached, and `http://…` asks for HTTPS.
+    - Logout showed the confirmation with the right text, returned to the login screen, and removed the app password from the security settings.
+    - Still open: a restart offline, the error for an address without Cookbook (no such account at hand; covered by unit tests), all of `recipe-sync` 7.2 (a web edit arriving, flight mode, a revoked app password), `recipe-sync` 2.4, and the main flows on Android 10 (the start screen there passed the app-icon check, the flows after login were not tried).
+
 ## Workflow follow-up
 
 - After the next stable release, approved by the maintainer, confirm the Stable update path on the second phone.
