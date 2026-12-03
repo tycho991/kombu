@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.joined
 
 /** "Manage lists" with its view model (spec shopping-list, "Managing lists"). */
 @Composable
@@ -170,7 +171,7 @@ private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
     )
     ListItem(
         headlineContent = { Text(row.name ?: stringResource(R.string.lists_unnamed)) },
-        supportingContent = if (details.isEmpty()) null else ({ Text(details.joinToString(" · ")) }),
+        supportingContent = if (details.isEmpty()) null else ({ Text(joined(details)) }),
         leadingContent = {
             Box(
                 Modifier

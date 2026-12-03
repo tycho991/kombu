@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.quantityText
 
 /**
@@ -105,7 +106,7 @@ private fun IngredientRow(row: RecipeRow, selected: Boolean, onList: ShoppingIte
             )
             if (hints.isNotEmpty()) {
                 Text(
-                    hints.joinToString(" · "),
+                    joined(hints),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

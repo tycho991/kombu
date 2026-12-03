@@ -40,6 +40,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
 import io.github.tycho991.kombu.ui.brand.KelpMotif
+import io.github.tycho991.kombu.ui.joined
 
 /** The open items by group and the "Done" section, or the empty list's text. */
 @Composable
@@ -164,7 +165,7 @@ private fun ItemRow(
             )
             if (markers.isNotEmpty()) {
                 Text(
-                    markers.joinToString(" · "),
+                    joined(markers),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

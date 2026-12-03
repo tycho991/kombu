@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.recipeimport.ImportNote
+import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.recipes.label
 
 private val ContentPadding = 16.dp
@@ -140,7 +141,7 @@ private fun EditorQuestions(dialog: EditorDialog?, actions: EditorActions) {
             title = stringResource(R.string.collision_title),
             text = stringResource(
                 R.string.collision_text,
-                dialog.fields.sorted().map { it.label() }.joinToString(", "),
+                joined(dialog.fields.sorted().map { it.label() }, R.string.list_separator_comma),
             ),
             confirm = stringResource(R.string.collision_keep_mine) to actions.onKeepMine,
             dismiss = stringResource(R.string.collision_take_theirs) to actions.onTakeTheirs,

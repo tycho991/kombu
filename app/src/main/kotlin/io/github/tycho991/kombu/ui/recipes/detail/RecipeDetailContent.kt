@@ -31,6 +31,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.ConflictKind
 import io.github.tycho991.kombu.data.recipes.UploadError
 import io.github.tycho991.kombu.ingredientparser.ScaledText
+import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
 import io.github.tycho991.kombu.ui.recipes.highlighted
 import io.github.tycho991.kombu.ui.recipes.recipeTimeText
@@ -58,7 +59,7 @@ internal fun RecipeContent(state: RecipeDetailUiState.Shown, actions: RecipeDeta
                 Text(values.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
                 values.category?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 if (values.keywords.isNotEmpty()) {
-                    Text(values.keywords.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                    Text(joined(values.keywords), style = MaterialTheme.typography.bodySmall)
                 }
             }
             recipe.banner?.let { Banner(it, actions) }
