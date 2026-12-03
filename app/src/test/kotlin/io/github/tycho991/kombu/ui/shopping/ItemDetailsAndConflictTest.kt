@@ -51,12 +51,13 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         open("Batterien")
         waitFor("Category")
         composeRule.onNode(hasSetTextAction() and hasText("Category", substring = true)).performTextInput("Drog")
-        // The group header and the offered category both read "Drogerie"; the offer is the last one.
+        // The offered category is the last node that reads "Drogerie".
         waitFor("Drogerie")
         composeRule.onAllNodes(hasText("Drogerie")).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
         composeRule.onNodeWithText("Done").performClick()
 
-        waitUntilGone("Without category")
+        // The badge, not a group header, names the category now (design D5 of shopping-list-layout).
+        waitForCategory("Batterien", "Drogerie")
         assertEquals(listOf("Drogerie"), items(list).single { it.summary == "Batterien" }.categories)
         waitForSyncCalls()
     }
