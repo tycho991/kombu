@@ -278,6 +278,11 @@ abstract class ShoppingTestBase {
     protected fun items(list: LocalTaskList) = runBlocking { app.tasks.items(list.localId).first() }
 
     private companion object {
-        const val WAIT = 5_000L
+        /**
+         * How long a wait may take before it fails. A wait ends as soon as its condition holds, so this costs time
+         * only on a failure; it is long because the release run builds without a cache while the tests run, and the
+         * main thread then took over 5 s to resume after a store write (dev.3 to dev.5).
+         */
+        const val WAIT = 15_000L
     }
 }
