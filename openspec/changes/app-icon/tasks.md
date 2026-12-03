@@ -20,7 +20,7 @@
 
   Verify with Robolectric that `MainActivity` uses the process's cold-start answer.
 
-- [ ] 2.4 Check by hand on Android 10, Android 14 and Android 15 or later emulators:
+- [x] 2.4 Check by hand on Android 10, Android 14 and Android 15 or later emulators:
   - "Android 14" and "Android 10" (spec app-icon);
   - "Cold start, ready early" after `adb shell am force-stop`, and "Process still running" after leaving with back and after closing the activity from the recents screen;
   - "Cold start on Android 10";
@@ -30,7 +30,7 @@
 
   Result (2026-12-03, Android 10, 14 and 16 emulators with software rendering, debug build with a temporary log of the wait's inputs; frames captured about every 0.1 s):
   - "Android 14" and "Start screen" of "Wordmark": the deep green screen with the waves rising, the fronds growing and the bubble, and the wordmark at the bottom in light green; the same on Android 16.
-  - "Android 10": the still motif on the deep green, without the wordmark (D9). The start screen cuts the motif to a circle, so the waves end in a bowl shape; on Android 12+ they end in a flat edge.
+  - "Android 10": the still motif on the deep green, without the wordmark (D9). The start screen cuts the motif to a circle, so the waves end in a bowl shape; on Android 12+ they end in a flat edge. Contrary to D2 the cut shows, because the light waves reach the edge; the maintainer accepted it (2026-12-03).
   - The animation plays to its end at scale 1 (about 1.6 s after the launch), 0.5 (about 0.85 s) and 2 (about 3.1 s) on Android 14 and 16. With "Remove animations" both show the full still motif from the first frame, so the AVD needs no change (D5).
   - Every cold start reported `cold=true`; on these emulators Kombu was ready only after the animation had ended, so the wait was always 0 and "Cold start, ready early" could not be reproduced. The wait itself is covered by `StartScreenWaitTest`. After the exit listener, the first frame takes up to 1.5 s on the software renderer, so the start screen without its icon stays that long; that is rendering time, not a wait.
   - "Process still running": after back, a warm start with `cold=false` and no wait on Android 10, 14 and 16. Closing the task from the recents screen ends the process on Android 14 and 16, so the next start is a real cold start and counts as one.
@@ -73,7 +73,12 @@
 ## 6. Verification
 
 - [x] 6.1 Run `./gradlew build` and `openspec validate app-icon --strict`, push, and confirm that CI is green.
-- [ ] 6.2 Install the debug build on the maintainer's phone (only on their request) and check the icon on the home screen, the start screen and the wordmark.
+- [x] 6.2 Install the debug build on the maintainer's phone (only on their request) and check the icon on the home screen, the start screen and the wordmark.
+
+  Result (2026-12-03, Pixel 8 with Android 16, release `0.2.0-dev.5` and then the debug build with the fix below, on the maintainer's request; recorded with `screenrecord`):
+  - The launcher shows the icon in its round mask, both fronds inside and the waves filling the lower edge.
+  - "Cold start, ready early": Kombu was ready after under 0.2 s (0.5 s for the debug build); the start screen played the whole animation with the wordmark at the bottom and faded out about 1.5 s after the launch, at animator scale 2 about 3 s after it, with no frame of Kombu's own screen in between.
+  - The fade left the motif opaque over the first screen until the start screen was removed, about 0.1 s at scale 1 and 0.3 s at scale 2: Android draws the animated icon in a `SurfaceView`, whose surface takes only its own alpha. `fadeOut` now fades every `SurfaceView` of the start screen along (`StartScreenFadeTest`); on the phone the motif then faded with the background at both scales.
 
 ## Workflow follow-up
 

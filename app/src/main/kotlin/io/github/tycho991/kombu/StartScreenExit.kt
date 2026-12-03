@@ -4,9 +4,13 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.annotation.VisibleForTesting
 import androidx.core.splashscreen.SplashScreenViewProvider
+import androidx.core.view.children
 import androidx.lifecycle.lifecycleScope
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
@@ -123,6 +127,23 @@ internal fun ComponentActivity.exitStartScreen(provider: SplashScreenViewProvide
     }
     lifecycleScope.launch {
         delay(wait)
-        provider.view.animate().alpha(0f).setDuration(FADE_OUT_MILLIS).withEndAction(provider::remove).start()
+        fadeOut(provider.view, provider::remove)
     }
+}
+
+/**
+ * Fades [view] out over [FADE_OUT_MILLIS], then calls [end]. On Android 12 and later the start screen draws its
+ * animated icon in a [SurfaceView], whose surface takes only its own view's alpha, not that of its parents; every
+ * [SurfaceView] inside [view] therefore fades along, or the motif would stay opaque until [end] removes it.
+ */
+@VisibleForTesting
+internal fun fadeOut(view: View, end: () -> Unit) {
+    view.surfaceViews().forEach { it.animate().alpha(0f).setDuration(FADE_OUT_MILLIS).start() }
+    view.animate().alpha(0f).setDuration(FADE_OUT_MILLIS).withEndAction(end).start()
+}
+
+/** The [SurfaceView]s in this view's tree, this view included. */
+private fun View.surfaceViews(): Sequence<SurfaceView> = sequence {
+    if (this@surfaceViews is SurfaceView) yield(this@surfaceViews)
+    if (this@surfaceViews is ViewGroup) children.forEach { yieldAll(it.surfaceViews()) }
 }
