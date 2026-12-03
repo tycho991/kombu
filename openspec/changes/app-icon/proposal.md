@@ -8,9 +8,9 @@ Kombu's launcher icon shows two blunt kelp fronds and nothing else, and the app 
 
 - **New launcher icon:** the adaptive icon shows the new motif, two fronds pointed at both ends above two translucent waves, on the existing deep green. The monochrome layer for themed icons (Android 13+) shows the same motif in one color.
 - **Start screen:** Kombu gets its own start screen in the icon's green with the motif.
-  - On Android 12 and later it is animated and finishes within one second: the waves rise, the fronds grow out of them, the small one slightly after the large one, and a first bubble rises.
+  - On Android 12 and later it is animated and finishes within one and a half seconds: the waves rise, the fronds grow out of them, the small one slightly after the large one, and a first bubble rises.
   - On Android 10 and 11 the start screen shows the motif without motion.
-  - On a cold start, when Kombu's process was not running, the animation plays to its end, even if Kombu is ready earlier. That adds at most the rest of one second to a cold start; most cold starts take about that long anyway.
+  - On a cold start, when Kombu's process was not running, the animation plays to its end, even if Kombu is ready earlier. That adds at most the rest of one and a half seconds to a cold start; many cold starts take about a second anyway.
   - When the process is still running, the start screen ends as soon as Kombu is ready, so returning to Kombu is never slower.
 - **The moving motif in the app:** a slow, seamless loop in which the fronds sway in a current (more at the tip than at the base, the small one slightly behind), the two waves move against each other, and air bubbles of different sizes rise at different speeds, out of the motif and above it, where they fade. It is shown in three places where the user lingers:
   - above the form on the login screen;

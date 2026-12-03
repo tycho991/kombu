@@ -19,7 +19,7 @@ See proposal.md for why. The state this design builds on:
 
 - One geometry for the motif, used by the launcher icon, the start screen and the moving motif, with a test that keeps them equal.
 - The motion is a pure function of time, so it can be tested on the JVM without frames or a device.
-- A start while Kombu's process is running is never slower than today; a cold start waits at most for the rest of the one-second animation.
+- A start while Kombu's process is running is never slower than today; a cold start waits at most for the rest of the animation of one and a half seconds.
 
 **Non-Goals:**
 
@@ -57,7 +57,7 @@ Alternatives considered:
 
 `androidx.core:core-splashscreen` (Apache-2.0) gives Android 10 and 11 the start-screen API of Android 12. It needs these pieces:
 
-- **Theme:** a new `Theme.Kombu.Starting` with parent `Theme.SplashScreen`. It sets `windowSplashScreenBackground` to `@color/ic_launcher_background`, `windowSplashScreenAnimatedIcon` to `@drawable/ic_launcher_foreground` (`@drawable/splash_icon_animated` from Android 12), `windowSplashScreenAnimationDuration` to 1000, and `postSplashScreenTheme` to `@style/Theme.Kombu`. The manifest gives it to `MainActivity`.
+- **Theme:** a new `Theme.Kombu.Starting` with parent `Theme.SplashScreen`. It sets `windowSplashScreenBackground` to `@color/ic_launcher_background`, `windowSplashScreenAnimatedIcon` to `@drawable/ic_launcher_foreground` (`@drawable/splash_icon_animated` from Android 12), `windowSplashScreenAnimationDuration` to 1500, and `postSplashScreenTheme` to `@style/Theme.Kombu`. The manifest gives it to `MainActivity`.
 - **Activity:** `MainActivity.onCreate` calls `installSplashScreen()` before `super.onCreate`. How long the start screen stays is decided in D8.
 - **Icon per Android version:** `values/themes.xml` gives the start screen the launcher foreground, the still motif. `values-v31/themes.xml` gives it `splash_icon_animated.xml`, an `animated-vector` with the start animation. Android 10 and 11 would otherwise draw the animation's first frame, in which the fronds have no height yet.
 - **Size:** the start screen draws an icon without its own background at 288 dp and shows the middle 192 dp. That is the same two thirds as the adaptive icon, so the 108 viewport fits unchanged. Because the background is the icon's green, the round cut is invisible.
@@ -66,19 +66,21 @@ The start animation (design canvas "E4 animiert", variant 1, with one bubble of 
 
 | Time | What moves |
 |---|---|
-| 0–550 ms | both waves rise by 14 units and fade in |
-| 0–800 ms | the large frond grows from its base (`scaleY` 0 → 1.05 → 1) |
-| 130–940 ms | the small frond does the same |
-| 350–1000 ms | one bubble rises 30 units from the front wave and fades out |
+| 0–825 ms | both waves rise by 14 units and fade in |
+| 0–1200 ms | the large frond grows from its base (`scaleY` 0 → 1.05 → 1) |
+| 195–1410 ms | the small frond does the same |
+| 525–1500 ms | one bubble rises 30 units from the front wave and fades out |
+
+The first version played all of this within 1000 ms. On the maintainer's wish it was stretched by 1.5 times, with every time and pause in the same proportion. Android recommends at most 1000 ms for an animated start-screen icon. That a device plays the longer animation to its end is checked by hand (task 2.4); the wait stays limited to cold starts (D8). `StartScreenThemeTest` checks that the theme's duration and the end of the last animator equal `START_ANIMATION_MILLIS`.
 
 Alternatives considered:
 
 - Only the Android 12 API, without the library. Android 10 and 11 would then show a white window before the first screen, which looks broken next to the green start screen.
-- `setKeepOnScreenCondition` for every start, to let the animation finish. It would make a return to a running Kombu up to one second slower; D8 waits on cold starts only.
+- `setKeepOnScreenCondition` for every start, to let the animation finish. It would make a return to a running Kombu up to one and a half seconds slower; D8 waits on cold starts only.
 
 ### D3 `KelpMotif`: motion as a pure function of time
 
-`kelpFrame(timeMillis: Long, calm: Boolean = false): KelpFrame` is an internal pure function. It returns:
+`kelpFrame(timeMillis: Long): KelpFrame` is an internal pure function. It returns:
 
 - the sway of each frond (skew and rotation about its base);
 - the offset of each wave (horizontal, plus a small vertical rise and fall);
@@ -170,12 +172,13 @@ Nothing here talks to a server; the change works offline as everything else.
 
 Android shows the start screen on a cold start (no process) and on a warm start (the process runs, the activity is created anew). It does not show it on a hot start (the activity still exists). The maintainer wants the animation to play fully on a cold start, and not to hold up a start while Kombu is still in memory.
 
-- **Telling the starts apart:** `ProcessStarts` holds a process-wide flag and two signals. First, the time of the first activity against the process's start, on the elapsed-realtime clock, which also counts deep sleep (`SystemClock.elapsedRealtime()`, `Process.getStartElapsedRealtime()`): only an activity within 5 s of the start can be a cold start. Second, the three receivers call `ranInBackground()` first thing in `onReceive`, before any early return, and WorkManager's worker factory (`BackgroundStartWorkerFactory`, set in `workManagerConfiguration`) does so whenever it creates a worker, before the worker runs; if that happens before any activity exists, the process did not start to show one. One atomic state records who came first, so a receiver and the first activity at the same moment cannot both win. So a tap on a timer notification that the alarm receiver posted a moment ago, or "Open" right after an update, is no cold start, nor is a launch in the morning of a process a worker started at night. A process that Android killed and now restores to show Kombu again counts as cold, because the user sees the same long start. What remains is a process that Android starts for another reason within 5 s before a launch, a job whose worker WorkManager has not created yet, or an update broadcast that Android delivers only after the installer's "Open" started Kombu (the order is checked on a device, task 2.4); that start waits for the rest of the animation, at most one second, as the spec allows. The other way round, a real cold start counts as a start in the background when a receiver or a due job's worker runs in the same moment as the launch, before the first activity; its animation then ends as soon as Kombu is ready, as the spec allows. This is accepted: such a start is not slower than without the feature. Two other signals were tried and dropped after review: the process's importance in `Application.onCreate` misses launches from the lock screen and on some devices, and the order of the first activity against a message posted in `Application.onCreate` is not guaranteed; Android 14 and later can hold the launch until the application has attached. The JVM tests check the rule with given times and calls; that real launches fall within the window is checked on devices with Android 10, 14 and 15 or later (task 2.4).
+- **Telling the starts apart:** `ProcessStarts` holds a process-wide flag and two signals. First, the time of the first activity against the process's start, on the elapsed-realtime clock, which also counts deep sleep (`SystemClock.elapsedRealtime()`, `Process.getStartElapsedRealtime()`): only an activity within 5 s of the start can be a cold start. Second, the three receivers call `ranInBackground()` first thing in `onReceive`, before any early return, and WorkManager's worker factory (`BackgroundStartWorkerFactory`, set in `workManagerConfiguration`) does so whenever it creates a worker, before the worker runs; if that happens before any activity exists, the process did not start to show one. One atomic state records who came first, so a receiver and the first activity at the same moment cannot both win. So a tap on a timer notification that the alarm receiver posted a moment ago, or "Open" right after an update, is no cold start, nor is a launch in the morning of a process a worker started at night. A process that Android killed and now restores to show Kombu again counts as cold, because the user sees the same long start. What remains is a process that Android starts for another reason within 5 s before a launch, a job whose worker WorkManager has not created yet, or an update broadcast that Android delivers only after the installer's "Open" started Kombu (the order is checked on a device, task 2.4); that start waits for the rest of the animation, at most one and a half seconds, as the spec allows. The other way round, a real cold start counts as a start in the background when a receiver or a due job's worker runs in the same moment as the launch, before the first activity; its animation then ends as soon as Kombu is ready, as the spec allows. This is accepted: such a start is not slower than without the feature. Two other signals were tried and dropped after review: the process's importance in `Application.onCreate` misses launches from the lock screen and on some devices, and the order of the first activity against a message posted in `Application.onCreate` is not guaranteed; Android 14 and later can hold the launch until the application has attached. The JVM tests check the rule with given times and calls; that real launches fall within the window is checked on devices with Android 10, 14 and 15 or later (task 2.4).
 - **Cold start on Android 12+ with animations on:** `splashScreen.setOnExitAnimationListener` receives the `SplashScreenViewProvider`. Its `iconAnimationStartMillis`, wall-clock time (`Instant.toEpochMilli()` of the platform's start), and `iconAnimationDurationMillis` say when the animation ends; the wait compares them with `System.currentTimeMillis()`. The listener waits for the rest of that time, if any, with a coroutine on the activity's lifecycle scope, then fades the start screen out over 200 ms and removes it. Kombu's first screen is composed behind it meanwhile, so nothing else waits.
 - **Any other start, Android 10 and 11, or animator scale 0:** the listener removes the start screen at once. With no animation, there is nothing to wait for.
-- **Upper bound:** the wait is never longer than the animation's own duration from its start (1000 ms, D2), and a coroutine cancelled with the activity never leaves the start screen on top. Android 13 and later may report a duration of 0, as they no longer read `windowSplashScreenAnimationDuration`; the wait then takes the 1000 ms the animated icon is built for.
+- **Animation speed:** Android plays the animated icon at the animator duration scale of its settings (developer options), and `iconAnimationDurationMillis` reports the unscaled length. The wait therefore multiplies the duration by `Settings.Global.ANIMATOR_DURATION_SCALE`: at 0.5 the animation ends after 750 ms, at 2 after 3000 ms.
+- **Upper bound:** the wait is never longer than the animation's own duration from its start (1500 ms at the normal speed, D2, times the scale), and a coroutine cancelled with the activity never leaves the start screen on top. Android 13 and later may report a duration of 0, as they no longer read `windowSplashScreenAnimationDuration`; the wait then takes the 1500 ms the animated icon is built for.
 
-The decision is a small pure function, `startScreenWait(coldStart, animated, animationStartMillis, animationDurationMillis, nowMillis): Long`, tested on the JVM: no wait for a warm start, for no animation, for an unknown start and for an animation already over, and the remaining time otherwise, never more than 1000 ms.
+The decision is a small pure function, `startScreenWait(coldStart, animated, animationStartMillis, animationDurationMillis, nowMillis, durationScale): Long`, tested on the JVM: no wait for a warm start, for no animation or a scale of 0, for an unknown start and for an animation already over, and the remaining time otherwise at the given scale, never more than 1500 ms times the scale.
 
 Alternatives considered:
 
@@ -198,8 +201,8 @@ Alternatives considered:
 
 ## Risks / Trade-offs
 
-- [A cold start becomes up to about half a second slower when Kombu is ready early] → The maintainer's decision. Warm and hot starts, the usual case while shopping, are not affected, and the wait is never longer than the animation.
-- [The animation on a warm start is cut short] → Accepted: the fronds already stand after 0.5 s, so even a cut-short animation reads as complete. The slow current lives in the app.
+- [A cold start becomes up to about a second slower when Kombu is ready early] → The maintainer's decision. Warm and hot starts, the usual case while shopping, are not affected, and the wait is never longer than the animation.
+- [The animation on a warm start is cut short] → Accepted: the large frond already stands after about 0.9 s, so even a cut-short animation reads as complete. The slow current lives in the app.
 - [Thin pointed fronds read weakly at 48 dp] → The curves may be widened during implementation (D1); the check by hand includes the launcher at its real size.
 - [The outlines of the wordmark are made by hand once and cannot follow a font update] → They do not need to: a logo stays as it is. The comment in `wordmark.xml` says how they were made, so they can be made again.
 - [A new dependency for the start screen] → It is a small AndroidX library from the same source as the existing AndroidX dependencies, and it carries no Play Services.

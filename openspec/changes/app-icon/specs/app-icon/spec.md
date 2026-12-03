@@ -18,7 +18,7 @@ The launcher icon SHALL be an adaptive icon showing two kelp fronds, pointed at 
 - **THEN** the launcher shows the motif in the theme's color, with the waves still telling apart from the fronds
 
 ### Requirement: Start screen
-When Kombu starts and its window is new, it SHALL show a start screen in the deep green of the icon with the motif. On Android 12 and later the motif SHALL be animated: the waves rise, the fronds grow out of them, the small one after the large one, and a bubble rises, all within one second. On Android 10 and 11 the start screen SHALL show the still motif.
+When Kombu starts and its window is new, it SHALL show a start screen in the deep green of the icon with the motif. On Android 12 and later the motif SHALL be animated: the waves rise, the fronds grow out of them, the small one after the large one, and a bubble rises, all within one and a half seconds at Android's normal animation speed. On Android 10 and 11 the start screen SHALL show the still motif.
 
 #### Scenario: Android 14
 - **WHEN** the user starts Kombu on Android 14
@@ -33,11 +33,15 @@ On a cold start, when Kombu's process was not running, the start screen SHALL st
 
 #### Scenario: Cold start, ready early
 - **WHEN** Kombu's process was not running, the user starts Kombu on Android 14, and Kombu is ready after 0.6 seconds
-- **THEN** the animation plays to its end, and the first screen appears after it, about one second after the start
+- **THEN** the animation plays to its end, and the first screen appears after it, about one and a half seconds after the start
 
 #### Scenario: Cold start, ready late
-- **WHEN** Kombu's process was not running and Kombu is ready only after 1.5 seconds
+- **WHEN** Kombu's process was not running and Kombu is ready only after 2 seconds
 - **THEN** the first screen appears as soon as Kombu is ready, with no further wait
+
+#### Scenario: Cold start at a slower animation speed
+- **WHEN** the animator duration scale in Android's developer options is 2, Kombu's process was not running, and Kombu is ready after 0.6 seconds
+- **THEN** the start screen stays until the animation, played at half speed, has finished, about three seconds after the start
 
 #### Scenario: Process still running
 - **WHEN** the user left Kombu with the back gesture, its process is still running, and the user starts it again

@@ -10,17 +10,22 @@ class StartScreenWaitTest {
     /** A wall-clock time, as core-splashscreen reports the animation's start. */
     private val started = 1_798_000_000_000L
 
-    private fun wait(coldStart: Boolean = true, animated: Boolean = true, start: Long = started, now: Long) =
-        startScreenWait(coldStart, animated, start, START_ANIMATION_MILLIS, now)
+    private fun wait(
+        coldStart: Boolean = true,
+        animated: Boolean = true,
+        start: Long = started,
+        now: Long,
+        scale: Float = 1f,
+    ) = startScreenWait(coldStart, animated, start, START_ANIMATION_MILLIS, now, scale)
 
     @Test
     fun aColdStartReadyEarlyWaitsForTheRestOfTheAnimation() {
-        assertEquals(400L, wait(now = started + 600))
+        assertEquals(900L, wait(now = started + 600))
     }
 
     @Test
     fun aColdStartReadyLateDoesNotWait() {
-        assertEquals(0L, wait(now = started + 1_500))
+        assertEquals(0L, wait(now = started + 2_000))
     }
 
     @Test
@@ -45,7 +50,23 @@ class StartScreenWaitTest {
 
     @Test
     fun aDurationOfZeroMeansTheLengthOfTheAnimatedIcon() {
-        assertEquals(400L, startScreenWait(true, true, started, animationDurationMillis = 0, nowMillis = started + 600))
+        assertEquals(900L, startScreenWait(true, true, started, animationDurationMillis = 0, nowMillis = started + 600))
+    }
+
+    @Test
+    fun aFasterAnimationSpeedShortensTheWait() {
+        assertEquals(150L, wait(now = started + 600, scale = 0.5f))
+    }
+
+    @Test
+    fun aSlowerAnimationSpeedLengthensTheWaitAndItsLimit() {
+        assertEquals(2_400L, wait(now = started + 600, scale = 2f))
+        assertEquals(3_000L, wait(now = started - 5_000, scale = 2f))
+    }
+
+    @Test
+    fun removedAnimationsDoNotWait() {
+        assertEquals(0L, wait(now = started + 200, scale = 0f))
     }
 
     @Test

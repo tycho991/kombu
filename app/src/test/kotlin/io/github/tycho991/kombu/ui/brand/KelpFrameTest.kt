@@ -3,7 +3,6 @@ package io.github.tycho991.kombu.ui.brand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 import kotlin.math.hypot
 
 /** The motion of the motif (spec app-icon, "Motif in motion"; design D3). */
@@ -107,15 +106,6 @@ class KelpFrameTest {
             .toSet()
 
         assertTrue("only ${left.size} bubbles left the motif", left.size >= 3)
-    }
-
-    @Test
-    fun theCalmTempoIsSlower() {
-        val time = SWAY_RAMP_MILLIS * 2
-        val brisk = abs(kelpFrame(time + 500).backWave.dx - kelpFrame(time).backWave.dx)
-        val calm = abs(kelpFrame(time + 500, calm = true).backWave.dx - kelpFrame(time, calm = true).backWave.dx)
-
-        assertEquals(brisk / 1.5f, calm, 0.01f)
     }
 
     private fun BubbleState.visibleAboveTheMotif() = y < KelpGeometry.VISIBLE_START && alpha > 0.3f

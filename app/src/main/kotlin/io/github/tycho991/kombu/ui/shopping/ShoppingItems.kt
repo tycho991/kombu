@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -49,7 +51,12 @@ internal fun Items(state: ShoppingUiState, actions: ShoppingActions, onOpen: (Sh
         }
     }
     if (state.groups.isEmpty() && state.done.isEmpty()) {
-        Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Full width, so the motif sits in the middle of the screen; scrolling, so a short screen with the keyboard
+        // open still reaches the text below the motif.
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             // Only a list that can be changed gets the motif (spec app-icon, "Where the motif moves").
             if (state.editable) KelpMotif(96.dp, Modifier.align(Alignment.CenterHorizontally))
             Text(

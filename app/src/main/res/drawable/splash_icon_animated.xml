@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The start-screen icon on Android 12 and later (design D2 of app-icon): the waves rise and fade in, the fronds grow
-  from their base, the small one 130 ms after the large one, and a bubble rises from the front wave, within 1000 ms.
+  from their base, the small one 195 ms after the large one, and a bubble rises from the front wave, within 1500 ms.
   The paths are KelpGeometry's; KelpGeometryTest keeps them equal. Without the animation, the drawable shows the full
   motif (design D5).
 -->
@@ -56,7 +56,7 @@
     <target android:name="waves">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="550"
+                android:duration="825"
                 android:interpolator="@android:interpolator/decelerate_cubic"
                 android:propertyName="translateY"
                 android:valueFrom="14"
@@ -67,7 +67,7 @@
     <target android:name="back_wave">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="550"
+                android:duration="825"
                 android:propertyName="fillAlpha"
                 android:valueFrom="0"
                 android:valueTo="0.4"
@@ -77,7 +77,7 @@
     <target android:name="front_wave">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="550"
+                android:duration="825"
                 android:propertyName="fillAlpha"
                 android:valueFrom="0"
                 android:valueTo="0.75"
@@ -88,14 +88,14 @@
         <aapt:attr name="android:animation">
             <set android:ordering="sequentially">
                 <objectAnimator
-                    android:duration="620"
+                    android:duration="930"
                     android:interpolator="@android:interpolator/decelerate_cubic"
                     android:propertyName="scaleY"
                     android:valueFrom="0"
                     android:valueTo="1.05"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="180"
+                    android:duration="270"
                     android:interpolator="@android:interpolator/accelerate_decelerate"
                     android:propertyName="scaleY"
                     android:valueFrom="1.05"
@@ -108,20 +108,20 @@
         <aapt:attr name="android:animation">
             <set android:ordering="sequentially">
                 <objectAnimator
-                    android:duration="130"
+                    android:duration="195"
                     android:propertyName="scaleY"
                     android:valueFrom="0"
                     android:valueTo="0"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="620"
+                    android:duration="930"
                     android:interpolator="@android:interpolator/decelerate_cubic"
                     android:propertyName="scaleY"
                     android:valueFrom="0"
                     android:valueTo="1.05"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="190"
+                    android:duration="285"
                     android:interpolator="@android:interpolator/accelerate_decelerate"
                     android:propertyName="scaleY"
                     android:valueFrom="1.05"
@@ -133,10 +133,10 @@
     <target android:name="bubble">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="650"
+                android:duration="975"
                 android:interpolator="@android:interpolator/accelerate_quad"
                 android:propertyName="translateY"
-                android:startOffset="350"
+                android:startOffset="525"
                 android:valueFrom="0"
                 android:valueTo="-30"
                 android:valueType="floatType" />
@@ -146,14 +146,14 @@
         <aapt:attr name="android:animation">
             <set android:ordering="sequentially">
                 <objectAnimator
-                    android:duration="100"
+                    android:duration="150"
                     android:propertyName="fillAlpha"
-                    android:startOffset="350"
+                    android:startOffset="525"
                     android:valueFrom="0"
                     android:valueTo="0.95"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="550"
+                    android:duration="825"
                     android:propertyName="fillAlpha"
                     android:valueFrom="0.95"
                     android:valueTo="0"

@@ -73,9 +73,6 @@ internal const val FRONT_WAVE_PERIOD_MILLIS = 7_000L
 /** How high a bubble rises: to above the top of the motif, into the space the composable leaves for it. */
 internal const val BUBBLE_END_Y = -12f
 
-/** How much slower everything moves in the calm tempo. */
-private const val CALM_FACTOR = 1.5
-
 private const val LARGE_SKEW = 7f
 private const val LARGE_TURN = 2.5f
 private const val SMALL_SKEW = 8f
@@ -101,12 +98,11 @@ private val BUBBLES = listOf(
 /**
  * The motif at [timeMillis] after it started to move (design D3 of app-icon): the fronds sway, slowly growing into
  * their sway over [SWAY_RAMP_MILLIS], the waves move in opposite directions and rise and fall, and five bubbles rise
- * from the waves to above the motif. All motions repeat; [calm] makes every one 1.5 times as long.
+ * from the waves to above the motif. All motions repeat.
  */
-internal fun kelpFrame(timeMillis: Long, calm: Boolean = false): KelpFrame {
-    val scale = if (calm) CALM_FACTOR else 1.0
-    val t = timeMillis / scale
-    val ramp = smoothStep((timeMillis.toDouble() / (SWAY_RAMP_MILLIS * scale)).coerceAtMost(1.0))
+internal fun kelpFrame(timeMillis: Long): KelpFrame {
+    val t = timeMillis.toDouble()
+    val ramp = smoothStep((t / SWAY_RAMP_MILLIS).coerceAtMost(1.0))
     val large = sway(t, ramp)
     val small = sway(t - SMALL_FROND_LAG_MILLIS, ramp)
     return KelpFrame(

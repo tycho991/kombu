@@ -11,22 +11,24 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
-import io.github.tycho991.kombu.ui.brand.animationsOff
+import io.github.tycho991.kombu.ui.brand.animatorDurationScale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
-/** The longest the start screen waits for its animation; the animated icon plays for this long (design D2). */
-internal const val START_ANIMATION_MILLIS = 1_000L
+/** How long the animated icon plays at the normal animation speed (design D2). */
+internal const val START_ANIMATION_MILLIS = 1_500L
 
 /** How long the start screen fades out after it has waited for its animation. */
 private const val FADE_OUT_MILLIS = 200L
 
 /**
  * How long the start screen stays after Kombu is ready (spec app-icon, "The animation on a cold start"): on a cold
- * start with an animation, the rest of the animation, at most [START_ANIMATION_MILLIS]; otherwise nothing. The times
- * are wall-clock milliseconds, as core-splashscreen reports the animation's start; a start of 0 means unknown. A
- * duration of 0, which Android 13 and later may report, means the length the animated icon is built for.
+ * start with an animation, the rest of the animation; otherwise nothing. The times are wall-clock milliseconds, as
+ * core-splashscreen reports the animation's start; a start of 0 means unknown. A duration of 0, which Android 13 and
+ * later may report, means the length the animated icon is built for. Android plays the icon at the animator duration
+ * scale of its settings, so the duration is multiplied by [durationScale], and the wait is never longer than
+ * [START_ANIMATION_MILLIS] at that scale.
  */
 internal fun startScreenWait(
     coldStart: Boolean,
@@ -34,10 +36,14 @@ internal fun startScreenWait(
     animationStartMillis: Long,
     animationDurationMillis: Long,
     nowMillis: Long,
+    durationScale: Float = 1f,
 ): Long {
     if (!coldStart || !animated || animationStartMillis <= 0) return 0L
+    // At a scale of 0 ("Remove animations") the limit is 0, so nothing waits.
+    val scale = durationScale.coerceAtLeast(0f)
     val duration = if (animationDurationMillis > 0) animationDurationMillis else START_ANIMATION_MILLIS
-    return (animationStartMillis + duration - nowMillis).coerceIn(0L, START_ANIMATION_MILLIS)
+    val longest = (START_ANIMATION_MILLIS * scale).toLong()
+    return (animationStartMillis + (duration * scale).toLong() - nowMillis).coerceIn(0L, longest)
 }
 
 /**
@@ -103,13 +109,13 @@ internal class BackgroundStartWorkerFactory(private val starts: ProcessStarts) :
  * otherwise at once (design D8 of app-icon).
  */
 internal fun ComponentActivity.exitStartScreen(provider: SplashScreenViewProvider, coldStart: Boolean) {
-    val animated = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !animationsOff(this)
     val wait = startScreenWait(
         coldStart = coldStart,
-        animated = animated,
+        animated = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
         animationStartMillis = provider.iconAnimationStartMillis,
         animationDurationMillis = provider.iconAnimationDurationMillis,
         nowMillis = System.currentTimeMillis(),
+        durationScale = animatorDurationScale(this),
     )
     if (wait == 0L) {
         provider.remove()

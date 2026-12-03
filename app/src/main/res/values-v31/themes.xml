@@ -2,12 +2,12 @@
 <resources>
     <!--
       The start screen on Android 12 and later (design D2 and D9 of app-icon): the animated icon, which plays for at
-      most 1000 ms, and the wordmark at the bottom, where Android places a branding image.
+      most 1500 ms, and the wordmark at the bottom, where Android places a branding image.
     -->
     <style name="Theme.Kombu.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
-        <item name="windowSplashScreenAnimationDuration">1000</item>
+        <item name="windowSplashScreenAnimationDuration">1500</item>
         <item name="android:windowSplashScreenBrandingImage">@drawable/wordmark_start</item>
         <item name="postSplashScreenTheme">@style/Theme.Kombu</item>
     </style>

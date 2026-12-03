@@ -45,6 +45,44 @@ class StartScreenThemeTest {
     }
 
     @Test
+    fun theThemeAndTheAnimatedIconLastAsLongAsTheStartScreenWaits() {
+        val values = context.obtainStyledAttributes(
+            R.style.Theme_Kombu_Starting,
+            intArrayOf(SplashR.attr.windowSplashScreenAnimationDuration),
+        )
+        val themeDuration = try {
+            values.getInt(0, 0).toLong()
+        } finally {
+            values.recycle()
+        }
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("src/main/res/drawable/splash_icon_animated.xml"))
+        val targets = document.getElementsByTagName("target")
+        val iconDuration = (0 until targets.length).maxOf { index ->
+            endOf(childElements(childElements(targets.item(index) as Element).single()).single())
+        }
+
+        assertEquals(START_ANIMATION_MILLIS, themeDuration)
+        assertEquals(START_ANIMATION_MILLIS, iconDuration)
+    }
+
+    /** When an animator or a set of animators in an animated vector ends, in milliseconds after its start. */
+    private fun endOf(animation: Element): Long {
+        val own = animation.getAttribute("android:startOffset").toLongOrNull() ?: 0L
+        return when (animation.tagName) {
+            "set" -> {
+                val ends = childElements(animation).map(::endOf)
+                own + if (animation.getAttribute("android:ordering") == "sequentially") ends.sum() else ends.max()
+            }
+
+            else -> own + animation.getAttribute("android:duration").toLong()
+        }
+    }
+
+    private fun childElements(element: Element): List<Element> =
+        (0 until element.childNodes.length).map { element.childNodes.item(it) }.filterIsInstance<Element>()
+
+    @Test
     fun onAndroid10And11TheStartScreenShowsTheStillIcon() {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(File("src/main/res/values/themes.xml"))

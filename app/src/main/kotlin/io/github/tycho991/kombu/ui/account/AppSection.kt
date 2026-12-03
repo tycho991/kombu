@@ -30,7 +30,7 @@ import io.github.tycho991.kombu.update.ManualCheck
  */
 @Composable
 fun AppSection(state: AppUpdatesUiState, actions: AppUpdatesActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.account_app_section), style = MaterialTheme.typography.titleMedium)
         KelpBrand(72.dp, Modifier.align(Alignment.CenterHorizontally))
         Text(stringResource(R.string.update_version, state.versionName), style = MaterialTheme.typography.bodyLarge)

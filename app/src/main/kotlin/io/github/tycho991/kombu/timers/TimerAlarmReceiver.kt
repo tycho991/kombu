@@ -16,11 +16,10 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 class TimerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val application = context.applicationContext as? KombuApplication ?: return
         // A process this alarm started is not started to show an activity (design D8 of app-icon).
-        application.starts.ranInBackground()
+        (context.applicationContext as? KombuApplication)?.starts?.ranInBackground()
         val id = intent.getStringExtra(EXTRA_ID) ?: return
-        val timers = application.container.timers
+        val timers = (context.applicationContext as KombuApplication).container.timers
         val pending = goAsync()
         scope.launch {
             try {
