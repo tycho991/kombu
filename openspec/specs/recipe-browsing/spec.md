@@ -94,7 +94,7 @@ The list SHALL offer filters by category and by keyword. The choices SHALL be th
 - **THEN** the new category appears among the filter choices
 
 ### Requirement: Attention filter
-The list SHALL offer a filter that shows only recipes that need the user: conflicts and refused uploads. The sync status bar SHALL open the list with this filter when it reports conflicts or refused uploads.
+The list SHALL offer a filter that shows only recipes that need the user: conflicts and refused uploads. The full sync status, opened from the status light, SHALL open the list with this filter when it reports conflicts or refused uploads.
 
 #### Scenario: Two conflicts
 - **WHEN** two recipes are in conflict and the user chooses the attention filter
@@ -110,21 +110,6 @@ The list SHALL be sorted by name in the alphabetical order of the app language b
 #### Scenario: Last change
 - **WHEN** the user sorts by last change
 - **THEN** the recipe changed most recently, here or on the server, comes first
-
-### Requirement: Sync status bar
-Above the list, Kombu SHALL show a compact sync status: the time of the last successful sync, whether a sync is running, the number of pending changes and conflicts, and the current problem. Tapping it SHALL open the full sync status, which offers to sync now and, when the server rejected the credentials, to sign in again.
-
-#### Scenario: Everything synced
-- **WHEN** the last sync completed and nothing is pending
-- **THEN** the bar shows the time of that sync and no counts
-
-#### Scenario: Offline with pending changes
-- **WHEN** the device is offline and two changes are pending
-- **THEN** the bar shows that Kombu is offline and that two changes are waiting
-
-#### Scenario: Credentials rejected
-- **WHEN** the server rejected the stored credentials
-- **THEN** the bar shows that the user must sign in again, and the full status offers the sign-in
 
 ### Requirement: Recipe view
 Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, category, keywords, description, servings, preparation, cooking and total time, the ingredient lines, the numbered steps and the source link. A field the recipe does not have SHALL be left out without a placeholder. The view SHALL offer to start cooking mode for the recipe.
@@ -204,3 +189,22 @@ The recipe view SHALL tell the user when the recipe has a change that is not upl
 #### Scenario: Name already taken
 - **WHEN** the user opens a recipe whose upload was refused because the name already exists on the server
 - **THEN** the view says so and offers to edit the name
+
+### Requirement: Sync status light
+The recipe list SHALL show the state of the sync as a status light in its title bar and SHALL sync when pulled down (spec sync-indicator). The sheet that opens on tap SHALL also show the number of local recipes, and SHALL offer to show the recipes that need attention when there are conflicts or refused uploads. Kombu SHALL show no separate sync status bar above the list.
+
+#### Scenario: Everything synced
+- **WHEN** the last sync completed and nothing is pending
+- **THEN** the light is green, and the sheet shows the time of that sync, the number of recipes, and no counts
+
+#### Scenario: Offline with pending changes
+- **WHEN** the device is offline and two changes are pending
+- **THEN** the light is yellow, and the sheet shows that Kombu is offline and that two changes are waiting
+
+#### Scenario: Credentials rejected
+- **WHEN** the server rejected the stored credentials
+- **THEN** the light is red, and the sheet offers the sign-in
+
+#### Scenario: Two conflicts
+- **WHEN** two recipes are in conflict and the user taps the light
+- **THEN** the light is red, and the sheet offers to show the two recipes, which opens the list with the attention filter

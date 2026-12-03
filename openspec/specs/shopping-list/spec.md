@@ -51,22 +51,22 @@ The title of the shopping list SHALL name the open list and open a menu with eve
 - **THEN** Kombu explains that no list is chosen and offers "Manage lists"
 
 ### Requirement: Items grouped by category
-The shopping list SHALL show the open items of the list, grouped by their first category, and alphabetically within a group, ignoring case. Groups of the catalog SHALL come first, in the catalog's order, followed by the other categories alphabetically, and items without a category SHALL form one group at the end. The list SHALL update as soon as the local copy changes, also through a sync.
+The shopping list SHALL show the open items of the list, grouped by their first category, and alphabetically within a group, ignoring case. Groups of the catalog SHALL come first, in the catalog's order, followed by the other categories alphabetically, and items without category SHALL form one group at the end. The groups SHALL have no header; they are recognized by the category symbols of their items. The list SHALL update as soon as the local copy changes, also through a sync.
 
 #### Scenario: Groups
 - **WHEN** the list holds `Milch` and `Joghurt` with the category `Kühlregal`, `Brot` with `Bäcker`, and `Batterien` without category
-- **THEN** the list shows the group `Kühlregal` with `Joghurt` and `Milch`, then `Bäcker` with `Brot`, then a group without category with `Batterien`
+- **THEN** the list shows `Joghurt` and `Milch` with the symbol of `Kühlregal`, then `Brot` with the letter `B` of `Bäcker`, then `Batterien` with the neutral symbol, and no group name is shown as a header
 
 #### Scenario: Store order
 - **WHEN** the list holds `Erbsen` in `Tiefkühl`, `Äpfel` in `Obst & Gemüse` and `Käse` in `Kühlregal`
-- **THEN** the groups are `Obst & Gemüse`, `Kühlregal`, `Tiefkühl`, in this order
+- **THEN** the items appear as `Äpfel`, `Käse`, `Erbsen`, in this order
 
 #### Scenario: Item added elsewhere
 - **WHEN** a sync downloads an item that another member added while the list is open
 - **THEN** the item appears in its group without any action by the user
 
 ### Requirement: Adding items
-The shopping list SHALL offer an input field to add an item by name. After adding, the field SHALL be empty and ready for the next item. Leading and trailing spaces SHALL be removed, and an empty name SHALL add nothing. A name that equals an open item of the list, ignoring case, SHALL NOT be added again; Kombu SHALL point out the existing item instead. Adding SHALL work without network.
+The shopping list SHALL offer an input field at the top, below the title, to add an item by name. After adding, the field SHALL be empty and ready for the next item. Leading and trailing spaces SHALL be removed, and an empty name SHALL add nothing. A name that equals an open item of the list, ignoring case, SHALL NOT be added again; Kombu SHALL point out the existing item instead. Adding SHALL work without network.
 
 #### Scenario: Several items in a row
 - **WHEN** the user types `Milch`, confirms, types `Brot` and confirms
@@ -75,6 +75,10 @@ The shopping list SHALL offer an input field to add an item by name. After addin
 #### Scenario: Already on the list
 - **WHEN** `Milch` is open in the list and the user adds `milch`
 - **THEN** no second item is added and Kombu points out `Milch`
+
+#### Scenario: Field at the top
+- **WHEN** the user opens a list they may change
+- **THEN** the input field is shown below the title and above the items
 
 ### Requirement: Typing a quantity with the name
 A count from 1 to 99 or an amount in a unit of the item quantities, typed in front of the name in the input field, SHALL become the quantity of the new item, and the rest of the text its name. Ranges, approximate quantities and any other text SHALL stay part of the name.
@@ -103,7 +107,7 @@ When the user adds a name that is already open in the list, Kombu SHALL, besides
 - **THEN** no second item is added, Kombu points out `Butter`, and it offers nothing to add
 
 ### Requirement: Suggestions while typing
-From the first letter in the input field, Kombu SHALL show up to eight suggestions above it: names whose start or the start of one of their words equals the typed name, ignoring case; for a catalog item, the first of its spellings that matches. Done items of the open list SHALL come first, the latest ticked off first, then catalog items of the app language, alphabetically. Names open in the list SHALL NOT be suggested, and each name SHALL appear once. Suggestions SHALL work without network.
+From the first letter in the input field, Kombu SHALL show up to eight suggestions below it: names whose start or the start of one of their words equals the typed name, ignoring case; for a catalog item, the first of its spellings that matches. Done items of the open list SHALL come first, the latest ticked off first, then catalog items of the app language, alphabetically. Names open in the list SHALL NOT be suggested, and each name SHALL appear once. Suggestions SHALL work without network.
 
 #### Scenario: History first
 - **WHEN** `Milch` was ticked off yesterday, `Mehl` last week, and the user types `m`
@@ -116,6 +120,10 @@ From the first letter in the input field, Kombu SHALL show up to eight suggestio
 #### Scenario: A word of the name
 - **WHEN** `Griechischer Joghurt` was ticked off and the user types `jo`
 - **THEN** `Griechischer Joghurt` is suggested
+
+#### Scenario: Below the field
+- **WHEN** the user types `m`
+- **THEN** the suggestions are shown between the input field and the items
 
 ### Requirement: Choosing a suggestion
 Tapping a suggestion SHALL add it as if its name had been typed, with a quantity typed in front of the name, and SHALL empty the field for the next item.
@@ -177,7 +185,7 @@ Tapping an item's checkbox SHALL tick it off at once, also without network, and 
 - **THEN** it is not shown in "Done"
 
 ### Requirement: Editing and deleting items
-Tapping an item SHALL open its details, where the user can rename it, set or clear its category and its quantity, and delete it. For the category, Kombu SHALL offer the categories used in the list and accept a new one. Deleting SHALL ask for no confirmation but offer to undo for a few seconds.
+Tapping an item SHALL open its details, where the user can rename it, set or clear its category and its quantity, and delete it. For the category, Kombu SHALL offer the categories used in the list and accept a new one. Saving the details SHALL store the name, the category and the quantity together: either all of the changes are stored or none of them, and a sync SHALL never upload the item with only part of them. Deleting SHALL ask for no confirmation but offer to undo for a few seconds.
 
 #### Scenario: Giving a category
 - **WHEN** the user opens `Batterien` and chooses the new category `Drogerie`
@@ -187,12 +195,16 @@ Tapping an item SHALL open its details, where the user can rename it, set or cle
 - **WHEN** the user deletes `Brot` and taps "Undo" right away
 - **THEN** `Brot` is in the list again and nothing is deleted on the server
 
+#### Scenario: Name, category and quantity at once
+- **WHEN** the user opens `Milch`, renames it to `Hafermilch`, clears its category and sets the quantity `2`
+- **THEN** `Hafermilch` with the quantity 2 and without a category is stored as one change, and the next sync uploads all three changes together
+
 ### Requirement: Quantities of items
-An item SHALL have no quantity, a count, or an amount in one of the units gram, kilogram, millilitre, litre, package, can and bunch. The quantity SHALL be stored apart from the name, as a language-neutral value: a number with `.` as decimal separator, followed by a space and the unit's code (`g`, `kg`, `ml`, `l`, `package`, `can`, `bunch`) unless it is a count. The list SHALL show the quantity in front of the name, with the unit name and the number format of the app language.
+An item SHALL have no quantity, a count, or an amount in one of the units gram, kilogram, millilitre, litre, package, can and bunch. The quantity SHALL be stored apart from the name, as a language-neutral value: a number with `.` as decimal separator, followed by a space and the unit's code (`g`, `kg`, `ml`, `l`, `package`, `can`, `bunch`) unless it is a count. The list SHALL show the quantity at the end of the item's row, with the unit name and the number format of the app language.
 
 #### Scenario: Shown in the app language
 - **WHEN** an item `Milch` has the stored quantity `1.5 l` and the app language is German
-- **THEN** the list shows `1,5 l` in front of `Milch`, and the item is sorted and grouped as `Milch`
+- **THEN** the list shows `1,5 l` at the end of the row of `Milch`, and the item is sorted and grouped as `Milch`
 
 #### Scenario: Same quantity in every language
 - **WHEN** one member sets `2 package` on `Butter` in German and another member uses Kombu in English
@@ -207,7 +219,7 @@ The item details SHALL offer the quantity as chips only: one chip per unit, with
 
 #### Scenario: Two packages
 - **WHEN** the user opens `Butter`, chooses the unit "package" and the value `2`
-- **THEN** after closing the details the list shows `2 packages` in front of `Butter`
+- **THEN** after closing the details the list shows `2 packages` in the row of `Butter`
 
 #### Scenario: A value without chip
 - **WHEN** the user opens `Mehl` with the quantity `300 g`
@@ -248,12 +260,72 @@ An item in conflict SHALL be marked in the list. Tapping it SHALL open a conflic
 - **THEN** the sync merges both: `Milch` is done with the quantity 2, and nothing is marked
 
 ### Requirement: Sync status of the shopping list
-The shopping list SHALL show when its lists were last synced, the current problem in the app language if there is one, and the number of pending changes and conflicts. It SHALL offer to sync now. Every change the user makes SHALL lead to a sync shortly after when a network is available.
+The shopping list SHALL show the state of the sync of its lists as a status light in its title bar, with the full status on tap, and SHALL sync when pulled down (spec sync-indicator). It SHALL show no separate status line above the items. Every change the user makes SHALL lead to a sync shortly after when a network is available.
 
 #### Scenario: Offline in the supermarket
 - **WHEN** the user ticked off three items without network
-- **THEN** the status says that the server cannot be reached and that three changes are pending
+- **THEN** the light is yellow, and tapping it shows that the server cannot be reached and that three changes are pending
 
 #### Scenario: Back online
 - **WHEN** the network returns after those changes
-- **THEN** a sync runs without action by the user and the pending count goes back to zero
+- **THEN** a sync runs without action by the user, the pending count goes back to zero, and the light turns green
+
+#### Scenario: No status line
+- **WHEN** the user opens the shopping list
+- **THEN** the input field follows the title bar directly, with no line about the last sync between them
+
+### Requirement: Refused edits are pointed out
+When Kombu cannot store an edit from the shopping list because the item is in conflict, the list can now only be read, the list is gone from the account, or the item no longer exists, the shopping list SHALL show a short notice that names the item and the reason. Nothing of the refused edit SHALL be stored, and the list SHALL show the item as it is stored. Deleting an item that no longer exists SHALL count as done, without a notice.
+
+#### Scenario: Conflict while editing
+- **WHEN** the user has the details of `Milch` open, a sync turns `Milch` into a conflict, and the user saves a new name
+- **THEN** a notice says that `Milch` was not saved because it has a conflict, the item keeps its name, and nothing is uploaded for this edit
+
+#### Scenario: List became read-only
+- **WHEN** a sync finds that the open list can now only be read, just before the user ticks off `Brot`
+- **THEN** a notice says that the change was not saved because the list can only be read, and `Brot` stays open
+
+#### Scenario: Item deleted elsewhere
+- **WHEN** another member deletes `Eier`, a sync removes it, and then the user's undo time for deleting `Eier` ends
+- **THEN** no notice of a refused edit is shown for an item that is gone in both places
+
+#### Scenario: Item gone while its details are open
+- **WHEN** a sync removes `Käse`, deleted by another member, while the user has its details open, and the user then saves a new quantity
+- **THEN** a notice says that `Käse` was not saved because it no longer exists
+
+### Requirement: Every shopping edit can be refused
+The notice for a refused edit SHALL appear for saving the details, ticking off, opening again, deleting once the undo time is over, adding an item, reusing an item bought before, and adding a quantity to an item already on the list.
+
+#### Scenario: Adding to a list that became read-only
+- **WHEN** a sync finds that the open list can now only be read, just as the user adds `Butter`
+- **THEN** a notice says that `Butter` was not saved because the list can only be read, and `Butter` is not on the list
+
+### Requirement: Category symbols
+Every item in the list SHALL start with a symbol for its first category. A category that counts as a catalog group in any catalog language SHALL show that group's symbol and color. Any other category SHALL show its first letter on a color that is the same for that category, ignoring case, on every device. An item without category SHALL show a neutral symbol. Screen readers SHALL announce the category, or that the item has none, with the item.
+
+#### Scenario: A catalog group
+- **WHEN** the list holds `Milch` and `Joghurt` with the category `Kühlregal`
+- **THEN** both rows start with the symbol and color of the group cold shelf
+
+#### Scenario: A group name in the other language
+- **WHEN** the app language is English and an item has the category `Kühlregal`, written by a member who uses Kombu in German
+- **THEN** the item shows the same symbol and color as an item with the category `Cold shelf`
+
+#### Scenario: A category of the household
+- **WHEN** one item has the category `Kasse` and another the category `kasse`
+- **THEN** both show the letter `K` on the same color, on this device and on the device of every other member
+
+#### Scenario: Without category
+- **WHEN** an item `Batterien` has no category
+- **THEN** it shows the neutral symbol, and a screen reader announces that it has no category
+
+### Requirement: Layout of an item
+Each row of the list SHALL show, from start to end, the category symbol, the name with any markers below it, the quantity, and the checkbox. The quantity SHALL be aligned at the end, next to the checkbox, so the quantities of all rows form one column. A done item SHALL show its symbol dimmed and its name struck through.
+
+#### Scenario: Name first
+- **WHEN** the list holds `Mehl` with the quantity 500 g and `Brot` without quantity
+- **THEN** both names start at the same position after their symbols, `500 g` stands at the end of the row of `Mehl` before its checkbox, and the row of `Brot` shows no quantity
+
+#### Scenario: A done item
+- **WHEN** the user ticks off `Milch` with the category `Kühlregal`
+- **THEN** `Milch` appears in "Done" with the dimmed symbol of the cold shelf and its name struck through
