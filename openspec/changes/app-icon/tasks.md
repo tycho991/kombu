@@ -5,7 +5,9 @@
 - [x] 1.1 Add `KelpGeometry` with the paths, colors and wave period of design D1. Replace `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` with the new motif; the background color stays. Add `KelpGeometryTest`. Verify:
   - every `pathData` of the drawables equals the geometry;
   - every point of the fronds lies inside the 66 × 66 safe zone, and the waves cover the whole icon ("Round mask").
-- [ ] 1.2 Check the icon by hand on an emulator: round and square masks at launcher size, and the themed icon on Android 13+ ("Themed icons"). If the fronds read too thin at 48 dp, widen the curves and update the table in design D1 with them.
+- [x] 1.2 Check the icon by hand on an emulator: round and square masks at launcher size, and the themed icon on Android 13+ ("Themed icons"). If the fronds read too thin at 48 dp, widen the curves and update the table in design D1 with them.
+
+  Result (2026-12-03, Android 16 emulator with Launcher3, debug build): with the stock square mask and with a circular mask (a fabricated `config_icon_mask` overlay), both fronds lie inside the mask and the waves fill its lower edge. At launcher size the fronds are thin but read clearly, so D1 stays as it is. With themed icons on, the home screen shows the monochrome layer in the launcher's colors, in light and dark mode, with the two wave tones apart. On Android 10 the square mask looks the same.
 
 ## 2. Start screen (`app`)
 
@@ -26,6 +28,15 @@
   - with "Remove animations" on, the full still motif. If Android 14 shows the first frame instead, change the AVD as design D5 describes.
   - that the animation of 1500 ms plays to its end, also at animator duration scale 0.5 and 2 (design D2 and D8).
 
+  Result (2026-12-03, Android 10, 14 and 16 emulators with software rendering, debug build with a temporary log of the wait's inputs; frames captured about every 0.1 s):
+  - "Android 14" and "Start screen" of "Wordmark": the deep green screen with the waves rising, the fronds growing and the bubble, and the wordmark at the bottom in light green; the same on Android 16.
+  - "Android 10": the still motif on the deep green, without the wordmark (D9). The start screen cuts the motif to a circle, so the waves end in a bowl shape; on Android 12+ they end in a flat edge.
+  - The animation plays to its end at scale 1 (about 1.6 s after the launch), 0.5 (about 0.85 s) and 2 (about 3.1 s) on Android 14 and 16. With "Remove animations" both show the full still motif from the first frame, so the AVD needs no change (D5).
+  - Every cold start reported `cold=true`; on these emulators Kombu was ready only after the animation had ended, so the wait was always 0 and "Cold start, ready early" could not be reproduced. The wait itself is covered by `StartScreenWaitTest`. After the exit listener, the first frame takes up to 1.5 s on the software renderer, so the start screen without its icon stays that long; that is rendering time, not a wait.
+  - "Process still running": after back, a warm start with `cold=false` and no wait on Android 10, 14 and 16. Closing the task from the recents screen ends the process on Android 14 and 16, so the next start is a real cold start and counts as one.
+  - "After an update": when a running Kombu is replaced, the update broadcast starts its process about 0.3 s after the install, before any "Open"; the next start reported `cold=false` on all three. After `am force-stop` Android delivers no update broadcast at all, so that start counts as cold.
+  - On Android 14 at scale 2 the app drew its first frame while the animation still ran; Kombu's loading screen then showed for about 0.6 s before the handed-over start screen, a gap from the slow renderer.
+
 ## 3. Motif in motion (`app`)
 
 - [x] 3.1 Add `kelpFrame(timeMillis)` and `KelpFrame` with the periods of design D3. Verify with `KelpFrameTest`:
@@ -45,7 +56,9 @@
   - no motif on a list with items.
 
   Lint finds no hard-coded text and no unused resource.
-- [ ] 4.2 Check the three screens in light and dark theme, in German and English, and on a small screen.
+- [x] 4.2 Check the three screens in light and dark theme, in German and English, and on a small screen.
+
+  Result (2026-12-03): the login screen, the empty shopping list and the app section, rendered with Robolectric's native graphics in English and German, light and dark, at 411 × 891 dp and 320 × 568 dp; the login screen also on the Android 16 emulator. The motif stands above the wordmark or the text, the wordmark is deep green on light and light green on dark surfaces, the German texts wrap cleanly, and on the small screen the login motif shrinks by the size rule without overlapping anything.
 
 ## 5. Wordmark (`app`)
 
