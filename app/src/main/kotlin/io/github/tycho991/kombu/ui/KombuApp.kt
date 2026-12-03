@@ -48,9 +48,6 @@ import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
-import io.github.tycho991.kombu.ui.start.StartActions
-import io.github.tycho991.kombu.ui.start.StartScreen
-import io.github.tycho991.kombu.ui.start.StartViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -192,7 +189,6 @@ private fun SignedInScreens(
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
             entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
-            entry<Route.SyncStatus> { SyncStatusEntry(dependencies, backStack) }
             entry<Route.Account> { AccountEntry(current, main, dependencies, back) }
             entry<Route.SignInAgain> {
                 val signInAgain = viewModelFactory {
@@ -238,7 +234,8 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         onOpenRecipe = { backStack.add(Route.RecipeDetail(it)) },
         onCreate = { backStack.add(Route.RecipeEditor()) },
         onOpenAccount = { backStack.add(Route.Account) },
-        onOpenSyncStatus = { backStack.add(Route.SyncStatus) },
+        onSyncNow = dependencies.sync::syncNow,
+        onSignInAgain = { backStack.add(Route.SignInAgain) },
     )
 }
 
@@ -333,22 +330,6 @@ private fun RecipeEditorEntry(
         },
     )
     RecipeEditorRoute(viewModel = editor, onDone = { backStack.remove(key) })
-}
-
-@Composable
-private fun SyncStatusEntry(dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
-    val start = viewModel<StartViewModel>(
-        factory = viewModelFactory { initializer { StartViewModel(dependencies.status, dependencies.sync) } },
-    )
-    val startState by start.state.collectAsStateWithLifecycle()
-    StartScreen(
-        state = startState,
-        actions = StartActions(
-            onBack = { backStack.removeLastOrNull() },
-            onSyncNow = start::syncNow,
-            onSignInAgain = { backStack.add(Route.SignInAgain) },
-        ),
-    )
 }
 
 /** A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode). */

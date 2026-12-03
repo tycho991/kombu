@@ -4,7 +4,7 @@ Kombu is an Android household app built around [Nextcloud Cookbook](https://gith
 
 - **Recipes and cooking mode** – browse and edit your Cookbook recipes, fully offline, with a step-by-step cooking mode, timers, ingredient check-off and serving scaling.
 - **Recipe import** – share a recipe as text from another app (for example an AI assistant) and review it in the editor before saving.
-- **Shopping lists** – the Nextcloud task lists you choose, shared with your household, grouped by category in the order of a typical walk through a supermarket, with a quantity per item set by a tap or typed with the name, suggestions from what the household bought before and from a built-in catalog of common items in German and English, a recipe's ingredients added in one go for the servings you cook, and usable offline.
+- **Shopping lists** – the Nextcloud task lists you choose, shared with your household, sorted by category in the order of a typical walk through a supermarket with each item marked by its category's symbol, with a quantity per item set by a tap or typed with the name, suggestions from what the household bought before and from a built-in catalog of common items in German and English, a recipe's ingredients added in one go for the servings you cook, and usable offline.
 - **Meal plan** *(planned)* – plan what to cook when, stored in a shared CalDAV calendar.
 - **Chores** *(planned)* – a needs-based chore planner per room, stored as CalDAV tasks.
 
@@ -50,7 +50,7 @@ Kombu never sees your Nextcloud password. Nextcloud creates an app password for 
 
 ## Recipes on the device
 
-After signing in, Kombu downloads every recipe of your Cookbook, including its image (full size and thumbnail), and keeps the copy up to date: when the app starts, shortly after a change in Kombu, when you tap "Sync now", and about every hour while a network is available. Reading a recipe never needs the network.
+After signing in, Kombu downloads every recipe of your Cookbook, including its image (full size and thumbnail), and keeps the copy up to date: when the app starts, shortly after a change in Kombu, when you pull a list down or tap "Sync now", and about every hour while a network is available. Reading a recipe never needs the network.
 
 - **What syncs:** every recipe with all its fields, also the ones Kombu does not show yet. Kombu changes only the fields you edit and keeps every other field as it is.
 - **Offline changes:** recipes created, changed or deleted in Kombu are stored at once and uploaded on the next sync.
@@ -60,13 +60,13 @@ After signing in, Kombu downloads every recipe of your Cookbook, including its i
 - **Not synced:** categories and keywords as separate objects (renaming a category), and anything outside the Cookbook app.
 - **Signing out** deletes the recipe copy on the device, after telling you how many changes are not uploaded yet. Your recipes stay in your Nextcloud.
 
-If Nextcloud stops accepting Kombu's app password (for example because you removed it in the security settings), the sync status bar above the recipe list asks you to sign in again. Signing in again to the same account keeps all recipes and changes on the device.
+If Nextcloud stops accepting Kombu's app password (for example because you removed it in the security settings), the status light in the title bar turns red, and tapping it offers to sign in again. Signing in again to the same account keeps all recipes and changes on the device.
 
 Kombu supports Cookbook 0.10.3 or newer. The recipe copy is stored in the app's private storage and is left out of backups and device transfers; after a restore, Kombu downloads the recipes again.
 
 ## Finding and reading recipes
 
-Kombu opens on the recipe list. A bar above it shows the last sync, a running sync, changes that are not uploaded yet and the current problem; tapping it opens the full sync status with "Sync now".
+Kombu opens on the recipe list. A status light in its title bar shows the state of the sync: green when everything is synced, yellow when changes wait or the server cannot be reached, red when something needs you, with turning arrows while a sync runs. Tapping it shows the last sync, the current problem, the waiting changes and the number of recipes, with "Sync now" and, when recipes need attention, a way to them. Pulling the list down syncs as well. The shopping list has the same light.
 
 - **Search** looks at the name, category, keywords and ingredient lines, ignoring case and accents: `creme brulee` finds `Crème brûlée`.
 - **Filters** narrow the list to one category or to recipes with all chosen keywords. "Needs attention" shows recipes in conflict and recipes the server refused.

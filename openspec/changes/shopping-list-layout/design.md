@@ -105,6 +105,8 @@ The `Scaffold`'s `topBar` becomes a column: the existing `ShoppingTopBar`, then 
 
 The hint stays "Add an item" / "Eintrag hinzufügen"; no text of the reference app is taken over (R6).
 
+As built, the trailing button is an upward arrow, as in a message field, and shows only while text is typed; with an empty field, the leading add icon is the only symbol.
+
 Alternatives considered:
 
 - The field inside the `TopAppBar` as its title. The title already opens the list menu, and putting both in one bar makes either harder to hit.
@@ -141,9 +143,9 @@ Alternatives considered:
 `SyncStatusSheet` is a `ModalBottomSheet` with the light's sign and state as its heading, the time of the last successful sync, the problem as `problem.message()` (the existing texts), the counts with the existing `sync_pending` and conflict plurals, and a progress indicator while a sync runs. Its action is "Sync now", or "Sign in again" when the credentials were rejected. The callers fill in extras:
 
 - the recipe list adds the recipe count and, when there are conflicts or refused uploads, a button "Show N recipes" that closes the sheet and selects the attention filter;
-- the shopping list adds nothing.
+- the shopping list adds its conflict count (as built: the sheet's own counts are the pending changes, so each list adds its conflicts).
 
-The recipe list's sheet reads `StartViewModel`, which already holds this state. `StartScreen`, `Route.SyncStatus` and its entry in `KombuApp` are removed; `SyncStatusBar` goes with them. `SyncSummary` and the other parts of `StartScreen` are reused in the sheet where they fit.
+The recipe list's sheet reads the sync state that `RecipeListViewModel` already combines for the list (status, running, attention count), so no second view model is needed; "Sync now" and pulling call the scheduler's `syncNow` passed in by `KombuApp`. `StartScreen`, `StartViewModel`, `Route.SyncStatus` and its entry in `KombuApp` are removed; `SyncStatusBar` goes with them. `formatTime` and `SyncProblem.message()` move to `ui/sync`. The sheet opens fully expanded and scrolls, so its action is never below the screen's edge.
 
 Alternatives considered:
 

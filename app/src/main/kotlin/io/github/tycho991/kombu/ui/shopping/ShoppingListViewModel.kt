@@ -19,6 +19,8 @@ import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import io.github.tycho991.kombu.sync.SyncControl
+import io.github.tycho991.kombu.ui.sync.SyncLight
+import io.github.tycho991.kombu.ui.sync.syncLight
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +77,10 @@ data class ShoppingUiState(
     val confirmStop: Int? = null,
     /** The latest edit Kombu refused to store, to point out once. */
     val refused: Refused? = null,
+    /** The status light of the open list's sync (design D7 of shopping-list-layout). */
+    val light: SyncLight = SyncLight(),
+    /** The catalog groups' order, for the category symbols; `null` while the catalogs load. */
+    val groupOrder: GroupOrder? = null,
 ) {
     /** Whether the user may add, tick off and edit items. */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -134,6 +140,7 @@ class ShoppingListViewModel(
         ) { (lists, list, rows), synced, running, current, (catalog, order) ->
             val visible = rows.filter { it.localId != current.deleting?.localId }
             val now = clock()
+            val counts = synced.lists.firstOrNull { it.list.localId == list?.localId }
             val (bought, openItems) = visible.partition { it.completed }
             val history = bought.sortedWith(compareBy(nullsLast(reverseOrder())) { it.completedAt })
             ShoppingUiState(
@@ -145,7 +152,14 @@ class ShoppingListViewModel(
                 bought = history,
                 categories = visible.flatMap { it.categories }.distinctBy { collator.getCollationKey(it) }
                     .sortedWith(collator),
-                counts = synced.lists.firstOrNull { it.list.localId == list?.localId },
+                counts = counts,
+                light = syncLight(
+                    running = running,
+                    problem = synced.problem,
+                    pending = counts?.pending ?: 0,
+                    // Conflicts, and changes the server refused, which are marked "not uploaded".
+                    attention = (counts?.conflicts ?: 0) + rows.count { it.uploadError != null && it.conflict == null },
+                ),
                 lastSuccessAt = synced.lastSuccessAt,
                 problem = synced.problem,
                 running = running,
@@ -154,6 +168,7 @@ class ShoppingListViewModel(
                 deleting = current.deleting,
                 confirmStop = current.confirmStop,
                 refused = current.refused,
+                groupOrder = order,
             ).let { shown ->
                 val typed = ShoppingQuantity.fromInput(current.input).second
                 val offered = current.focused && shown.editable

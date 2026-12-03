@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -56,9 +57,9 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         }
         waitFor("Stamps")
 
-        val order = listOf("Fruit & vegetables", "Apples", "Cold shelf", "Cheese", "Frozen", "Peas", "Post office")
-            .map(::top)
+        val order = listOf("Apples", "Cheese", "Peas", "Stamps").map(::top)
         assertEquals(order.sorted(), order)
+        assertNoGroupHeaders("Fruit & vegetables", "Cold shelf", "Frozen", "Post office")
     }
 
     // 3.2 Categories for new items
@@ -71,7 +72,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         add("Apples")
 
-        waitFor("Fruit & vegetables")
+        waitForCategory("Apples", "Fruit & vegetables")
         assertEquals(listOf("Fruit & vegetables"), items(list).single().categories)
     }
 
@@ -88,7 +89,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         add("batteries")
 
-        waitFor("Checkout")
+        waitForCategory("batteries", "Checkout")
         assertEquals(listOf("Checkout"), items(drugstore).single().categories)
     }
 
@@ -130,7 +131,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         assertNull(milk.quantity)
         assertEquals(TaskState.CHANGED, milk.state)
         waitForSyncCalls()
-        waitFor("Cold shelf")
+        waitForCategory("Milk", "Cold shelf")
     }
 
     @Test
@@ -169,6 +170,10 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         waitForChips("Mint", "Mustard")
         assertFalse("Milk" in chips())
         assertTrue(chips().size > 2)
+        // Below the field and above the items (spec "Below the field").
+        val row = composeRule.onNode(hasContentDescription(suggestionsLabel)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().positionInRoot.y < row)
+        assertTrue(row < top("Milk"))
     }
 
     @Test

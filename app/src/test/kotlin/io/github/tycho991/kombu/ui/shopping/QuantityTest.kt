@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "en-w411dp-h1400dp")
 class QuantityTest : ShoppingTestBase() {
     @Test
-    fun theQuantityIsShownInFrontOfTheNameInEnglish() {
+    fun theQuantityIsShownAtTheEndOfTheRowInEnglish() {
         start {
             val list = chosen("einkauf", "Einkauf")
             item(list, "Butter", quantity = "2 package")
@@ -40,7 +40,10 @@ class QuantityTest : ShoppingTestBase() {
         waitFor(shown("1 package"))
         waitFor(shown("1.5 l"))
         waitFor("10")
-        assertTrue(left(shown("2 packages")) < left("Butter"))
+        // Name first, the quantities at the end in one column (spec "Name first", design D4 of shopping-list-layout).
+        assertTrue(left(shown("2 packages")) > left("Butter"))
+        assertEquals(left("Butter"), left("Hefe"))
+        assertEquals(right(shown("2 packages")), right(shown("1 package")))
     }
 
     @Test

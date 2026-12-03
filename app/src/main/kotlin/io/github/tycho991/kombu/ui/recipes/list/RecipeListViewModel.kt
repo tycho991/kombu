@@ -18,6 +18,8 @@ import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.needsAttention
+import io.github.tycho991.kombu.ui.sync.SyncLight
+import io.github.tycho991.kombu.ui.sync.syncLight
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -68,13 +70,16 @@ sealed interface EmptyList {
     data object NothingFound : EmptyList
 }
 
-/** The compact sync status above the list (spec "Sync status bar"). */
-data class SyncBarState(
+/** The sync status behind the status light in the title bar (spec "Sync status light"). */
+data class RecipeSyncState(
     val status: SyncStatus = SyncStatus(),
     val running: Boolean = false,
     /** Recipes in conflict or with a refused upload. */
     val attentionCount: Int = 0,
-)
+) {
+    /** The status light for this state (design D7 of shopping-list-layout). */
+    val light: SyncLight = syncLight(running, status.problem, status.pendingCount, attentionCount)
+}
 
 /** The state of the recipe list screen. */
 data class RecipeListUiState(
@@ -84,7 +89,7 @@ data class RecipeListUiState(
     val categories: List<String> = emptyList(),
     val keywords: List<String> = emptyList(),
     val empty: EmptyList? = null,
-    val bar: SyncBarState = SyncBarState(),
+    val sync: RecipeSyncState = RecipeSyncState(),
 )
 
 /**
@@ -130,7 +135,7 @@ class RecipeListViewModel(
                 categories = query.categories(current.all),
                 keywords = query.keywords(current.all),
                 empty = emptyReason(current.all, visible, syncStatus, isRunning),
-                bar = SyncBarState(syncStatus, isRunning, current.all.count { it.needsAttention }),
+                sync = RecipeSyncState(syncStatus, isRunning, current.all.count { it.needsAttention }),
             )
         }.flowOn(computation)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeListUiState())

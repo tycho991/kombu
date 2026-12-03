@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
-import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.tasks.TaskState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -73,16 +72,13 @@ class ShoppingListTest : ShoppingTestBase() {
         }
         waitFor("Batterien")
 
-        val order = listOf(
-            "Kühlregal",
-            "joghurt",
-            "Milch",
-            "Bäcker",
-            "Brot",
-            "Without category",
-            "Batterien",
-        ).map(::top)
+        val order = listOf("joghurt", "Milch", "Brot", "Batterien").map(::top)
         assertEquals(order.sorted(), order)
+        assertEquals(
+            listOf("kühlregal", "Kühlregal", "Bäcker", "Without category"),
+            listOf("joghurt", "Milch", "Brot", "Batterien").map(::categoryOf),
+        )
+        assertNoGroupHeaders("Kühlregal", "Bäcker", "Without category")
     }
 
     @Test
@@ -129,6 +125,59 @@ class ShoppingListTest : ShoppingTestBase() {
 
         waitFor("Milch is already on the list")
         assertEquals(1, items(list).size)
+    }
+
+    @Test
+    fun theFieldFollowsTheTitleAboveTheItems() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            item(list, "Milch")
+        }
+        waitFor("Milch")
+
+        // The field shows its hint until something is typed (spec "Field at the top").
+        assertTrue(top("Einkauf") < top("Add an item"))
+        assertTrue(top("Add an item") < top("Milch"))
+    }
+
+    @Test
+    fun anItemFarDownTheListIsScrolledToWhenAddedAgain() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            // One group per item: an index that still counted a header per group would scroll far past Zucker.
+            (1..80).forEach { item(list, "Artikel %02d".format(it), "Kat %02d".format(it)) }
+            item(list, "Zucker", "Kat 50")
+        }
+        waitFor("Artikel 01")
+        assertEquals(0, count(hasText("Zucker")))
+
+        add("zucker")
+
+        waitFor("Zucker is already on the list")
+        waitFor("Zucker")
+        composeRule.onNodeWithText("Zucker").assertIsDisplayed()
+    }
+
+    @Test
+    fun everyRowAnnouncesItsCategoryAlsoWhenDone() {
+        start {
+            val list = chosen("einkauf", "Einkauf")
+            item(list, "Milch", "Kühlregal")
+            item(list, "Joghurt", "Kühlregal")
+            item(list, "Pfand", "Kasse")
+            item(list, "Batterien")
+        }
+        waitFor("Batterien")
+
+        assertEquals(
+            listOf("Kühlregal", "Kühlregal", "Kasse", "Without category"),
+            listOf("Milch", "Joghurt", "Pfand", "Batterien").map(::categoryOf),
+        )
+
+        tick("Milch")
+
+        waitFor("Done (1)")
+        assertEquals("Kühlregal", categoryOf("Milch"))
     }
 
     @Test
@@ -185,48 +234,6 @@ class ShoppingListTest : ShoppingTestBase() {
 
         assertEquals(0, count(hasText("Done", substring = true)))
         assertEquals(0, count(hasText("Milch")))
-    }
-
-    @Test
-    fun theStatusLineShowsTheOfflineProblemAndThePendingChanges() {
-        lateinit var list: io.github.tycho991.kombu.data.tasks.LocalTaskList
-        start {
-            list = chosen("einkauf", "Einkauf")
-            listOf("Milch", "Brot", "Eier").forEach { item(list, it) }
-        }
-        waitFor("Eier")
-        listOf("Milch", "Brot", "Eier").forEach { name ->
-            tick(name)
-        }
-        waitFor("Done (3)")
-        runBlocking { app.taskStore.recordProblem(SyncProblem.Offline) }
-
-        waitFor("Offline · 3 changes waiting")
-        waitForSyncCalls(3)
-        assertEquals(3, app.sync.calls.count { it == "afterLocalChange" })
-        composeRule.onNodeWithText("Sync now").performClick()
-        assertTrue("syncNow" in app.sync.calls)
-    }
-
-    @Test
-    fun theStatusLineShowsTheLastSyncAndConflicts() {
-        start {
-            val list = chosen("einkauf", "Einkauf")
-            item(
-                list,
-                "Milch",
-            ) {
-                copy(
-                    state = TaskState.CONFLICT,
-                    conflict = io.github.tycho991.kombu.data.tasks.TaskConflict.BOTH_CHANGED,
-                    server = base,
-                )
-            }
-            runBlocking { taskStore.recordSuccess(now) }
-        }
-
-        waitFor("Synced", substring = true)
-        waitFor("1 conflict", substring = true)
     }
 
     private companion object {

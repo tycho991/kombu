@@ -47,10 +47,6 @@ sealed interface Route : NavKey {
     @Serializable
     data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null) : Route
 
-    /** The full sync status with "sync now" and "sign in again". */
-    @Serializable
-    data object SyncStatus : Route
-
     /** The account screen with logout. */
     @Serializable
     data object Account : Route

@@ -35,7 +35,7 @@ internal fun FilterRow(state: RecipeListUiState, actions: RecipeListActions) {
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ChipPadding),
         horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
     ) {
-        if (state.bar.attentionCount > 0 || listState.attentionOnly) {
+        if (state.sync.attentionCount > 0 || listState.attentionOnly) {
             FilterChip(
                 selected = listState.attentionOnly,
                 onClick = { actions.onAttentionOnly(!listState.attentionOnly) },

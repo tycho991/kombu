@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -14,6 +16,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -22,6 +25,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.sync.SyncStatusLight
+import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 
 /** The shopping list with its view model (spec shopping-list). */
 @Composable
@@ -94,7 +100,8 @@ data class ShoppingActions(
     val onSignInAgain: () -> Unit = {},
 )
 
-/** The open list: groups by category, "Done", the input field, the status line and the notices. */
+/** The open list: the title with the status light, the input field, the notices, the items and "Done". */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifier: Modifier = Modifier) {
     val snackbars = remember { SnackbarHostState() }
@@ -104,12 +111,11 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     RefusalSnackbar(state, actions, snackbars)
     Scaffold(
         modifier = modifier,
-        topBar = { ShoppingTopBar(state, actions) },
-        bottomBar = { if (state.editable) AddItemBar(state.suggestions, actions.onAdd, actions.onInput) },
+        topBar = { TopArea(state, actions) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.list != null) StatusLine(state, actions)
+        // The end of the list and "Done" stay reachable above the keyboard.
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             Notices(state, actions)
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -118,9 +124,16 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
 
                 state.list == null -> NoList(actions.onManageLists)
 
-                else -> Items(state, actions, onOpen = { item ->
-                    if (item.conflict != null) actions.onOpenConflict(item.localId) else details = item.localId
-                })
+                // Pulling the items down syncs, also on a read-only or empty list (design D9 of shopping-list-layout).
+                else -> PullToRefreshBox(
+                    isRefreshing = state.running,
+                    onRefresh = actions.onSyncNow,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Items(state, actions, onOpen = { item ->
+                        if (item.conflict != null) actions.onOpenConflict(item.localId) else details = item.localId
+                    })
+                }
             }
         }
     }
@@ -138,6 +151,12 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
             onDismiss = { details = null },
         )
     }
+    StopDialog(state, actions)
+}
+
+/** Asks before a list with pending changes is stopped being used. */
+@Composable
+private fun StopDialog(state: ShoppingUiState, actions: ShoppingActions) {
     state.confirmStop?.let { count ->
         AlertDialog(
             onDismissRequest = { actions.onAnswerStop(false) },
@@ -157,11 +176,21 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     }
 }
 
+/** The title, then the field and the suggestions directly below it (design D6 of shopping-list-layout). */
+@Composable
+private fun TopArea(state: ShoppingUiState, actions: ShoppingActions) {
+    Column {
+        ShoppingTopBar(state, actions)
+        if (state.editable) AddItemBar(state.suggestions, actions.onAdd, actions.onInput)
+    }
+}
+
 /** The title with the menu of chosen lists and "Manage lists" (spec "Switching lists"). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShoppingTopBar(state: ShoppingUiState, actions: ShoppingActions) {
     var menu by remember { mutableStateOf(false) }
+    var status by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
         title = {
             Box {
@@ -193,7 +222,26 @@ private fun ShoppingTopBar(state: ShoppingUiState, actions: ShoppingActions) {
                 }
             }
         },
+        // The status light instead of a status line (design D7 of shopping-list-layout).
+        actions = { if (state.list != null) SyncStatusLight(state.light, onClick = { status = true }) },
     )
+    if (status && state.list != null) {
+        SyncStatusSheet(
+            light = state.light,
+            lastSuccessAt = state.lastSuccessAt,
+            onDismiss = { status = false },
+            onSyncNow = actions.onSyncNow,
+            onSignInAgain = actions.onSignInAgain,
+        ) {
+            val conflicts = state.counts?.conflicts ?: 0
+            if (conflicts > 0) {
+                Text(
+                    pluralStringResource(R.plurals.shopping_conflicts, conflicts, conflicts),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
 }
 
 /** Offers to undo a deletion for a few seconds (design D3). */

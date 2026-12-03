@@ -238,6 +238,26 @@ abstract class ShoppingTestBase {
 
     protected fun count(matcher: SemanticsMatcher): Int = composeRule.onAllNodes(matcher).fetchSemanticsNodes().size
 
+    /**
+     * The category the row of the item [name] announces through its badge (design D4 of shopping-list-layout): the
+     * category itself, or the text for no category. The row merges its badge and its texts into one node.
+     */
+    protected fun categoryOf(name: String): String? = composeRule.onAllNodes(hasText(name))
+        .fetchSemanticsNodes()
+        .firstOrNull { node -> node.config.getOrNull(SemanticsProperties.ContentDescription) != null }
+        ?.config
+        ?.getOrNull(SemanticsProperties.ContentDescription)
+        ?.firstOrNull()
+
+    /** Waits until the row of the item [name] announces [category]. */
+    protected fun waitForCategory(name: String, category: String) =
+        waitUntilRead("$name shown in $category", { categoryOf(name) }) { it == category }
+
+    /** Checks that none of [categories] is shown as text: the groups have no headers (spec "Groups"). */
+    protected fun assertNoGroupHeaders(vararg categories: String) = categories.forEach { category ->
+        assertEquals("a header $category", 0, count(hasText(category)))
+    }
+
     /** The top of the node with exactly [text], to compare positions on the screen. */
     protected fun top(text: String): Float =
         composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().first().positionInRoot.y
@@ -248,6 +268,12 @@ abstract class ShoppingTestBase {
     /** The left edge of the node with exactly [text], to compare positions in a row. */
     protected fun left(text: String): Float =
         composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
+
+    /** The right edge of the node with exactly [text], to compare the end of rows. */
+    protected fun right(text: String): Float = composeRule.onAllNodes(hasText(text), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .first()
+        .let { it.positionInRoot.x + it.size.width }
 
     protected fun items(list: LocalTaskList) = runBlocking { app.tasks.items(list.localId).first() }
 

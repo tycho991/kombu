@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
@@ -67,11 +68,12 @@ internal fun Items(state: ShoppingUiState, actions: ShoppingActions, onOpen: (Sh
         return
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        // No headers: the groups are told apart by the badges of their items (design D5 of shopping-list-layout).
         state.groups.forEach { group ->
-            item(key = "group-${group.category}") { GroupHeader(group.category) }
             items(group.items, key = { it.localId }) { item ->
                 ItemRow(
                     item,
+                    categoryLook(item.category, state.groupOrder),
                     state.editable,
                     highlighted = item == duplicate,
                     onToggle = actions.onToggle,
@@ -108,41 +110,30 @@ private fun LazyListScope.doneSection(
     }
     if (expanded) {
         items(state.done, key = { it.localId }) { item ->
-            ItemRow(item, state.editable, highlighted = false, onToggle = actions.onToggle, onOpen = onOpen)
+            ItemRow(
+                item,
+                categoryLook(item.category, state.groupOrder),
+                state.editable,
+                highlighted = false,
+                onToggle = actions.onToggle,
+                onOpen = onOpen,
+            )
         }
     }
 }
 
-/** The position of [item] in the lazy list, counting the group headers. */
-private fun indexOf(state: ShoppingUiState, item: ShoppingItem): Int {
-    var index = 0
-    state.groups.forEach { group ->
-        index++
-        val position = group.items.indexOf(item)
-        if (position >= 0) return index + position
-        index += group.items.size
-    }
-    return -1
-}
-
-@Composable
-private fun GroupHeader(category: String?) {
-    Text(
-        category ?: stringResource(R.string.shopping_no_category),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
-}
+/** The position of [item] in the lazy list, which holds only the open items before "Done". */
+private fun indexOf(state: ShoppingUiState, item: ShoppingItem): Int = state.groups.flatMap { it.items }.indexOf(item)
 
 /**
- * One item with its checkbox, its quantity in front of its name (design D5 of shopping-quantities), and its markers
- * for conflicts and refused changes. The row is a compact 48 dp, the
- * height of the checkbox's touch target, instead of the 56 dp of a list item, so more of the list fits the screen.
+ * One item (design D4 of shopping-list-layout): its category badge, its name with the markers for conflicts and
+ * refused changes below it, its quantity at the end, the conflict icon, and the checkbox. The row is a compact 48 dp,
+ * the height of the checkbox's touch target, instead of the 56 dp of a list item, so more of the list fits the screen.
  */
 @Composable
 private fun ItemRow(
     item: ShoppingItem,
+    look: CategoryLook,
     editable: Boolean,
     highlighted: Boolean,
     onToggle: (ShoppingItem) -> Unit,
@@ -159,25 +150,15 @@ private fun ItemRow(
             .fillMaxWidth()
             .background(background)
             .clickable { onOpen(item) }
-            .padding(start = 4.dp, end = 16.dp),
+            .padding(start = 16.dp, end = 4.dp),
     ) {
-        Checkbox(checked = item.completed, onCheckedChange = { onToggle(item) }, enabled = editable)
-        Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                item.quantity?.let { stored ->
-                    Text(
-                        quantityText(stored),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                }
-                Text(
-                    item.summary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textDecoration = if (item.completed) TextDecoration.LineThrough else null,
-                )
-            }
+        CategoryBadge(look, item.category, done = item.completed)
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(
+                item.summary,
+                style = MaterialTheme.typography.bodyLarge,
+                textDecoration = if (item.completed) TextDecoration.LineThrough else null,
+            )
             if (markers.isNotEmpty()) {
                 Text(
                     markers.joinToString(" · "),
@@ -186,6 +167,24 @@ private fun ItemRow(
                 )
             }
         }
-        if (item.conflict != null) Icon(painterResource(R.drawable.ic_warning), contentDescription = null)
+        item.quantity?.let { stored ->
+            Text(
+                quantityText(stored),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        if (item.conflict != null) {
+            Icon(
+                painterResource(R.drawable.ic_warning),
+                contentDescription = null,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Checkbox(checked = item.completed, onCheckedChange = { onToggle(item) }, enabled = editable)
     }
 }

@@ -33,7 +33,8 @@ class QuantityGermanTest : ShoppingTestBase() {
         waitFor(shown("1,5 l"))
         waitFor(shown("2 Packungen"))
         waitFor(shown("2 Bund"))
-        assertTrue(left(shown("1,5 l")) < left("Milch"))
+        assertTrue(left(shown("1,5 l")) > left("Milch"))
+        assertEquals(left("Milch"), left("Nudeln"))
         val order = listOf("Butter", "Milch", "Nudeln", "Petersilie").map(::top)
         assertEquals(order.sorted(), order)
     }

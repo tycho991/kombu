@@ -99,8 +99,6 @@
     <string name="recipes_clear_filters">Clear search and filters</string>
 
     <!-- Sync status bar above the recipe list and the full sync status -->
-    <string name="bar_synced_at">Synced %1$s</string>
-    <string name="bar_never">Not synced yet</string>
     <string name="bar_offline">Offline</string>
     <string name="bar_failed">Sync failed</string>
     <string name="bar_not_possible">Sync not possible</string>
@@ -113,7 +111,12 @@
         <item quantity="one">%d needs attention</item>
         <item quantity="other">%d need attention</item>
     </plurals>
-    <string name="sync_status_title">Sync</string>
+    <string name="sync_light_description">Sync: %1$s. Show details.</string>
+    <string name="sync_light_synced">All synced</string>
+    <plurals name="sync_show_attention">
+        <item quantity="one">Show %d recipe</item>
+        <item quantity="other">Show %d recipes</item>
+    </plurals>
 
     <!-- Recipe view -->
     <string name="detail_edit">Edit</string>
@@ -289,11 +292,9 @@
         <item quantity="other">This list has %1$d changes that are not uploaded yet. They will be lost on this device. The list in Nextcloud stays as it is.</item>
     </plurals>
     <string name="shopping_switch_list">Switch list</string>
-    <string name="shopping_sync_now">Sync now</string>
-    <string name="shopping_sign_in">Sign in</string>
     <string name="shopping_list_gone">This list is no longer in your Nextcloud, for example because it is no longer shared with you.</string>
     <string name="shopping_read_only">This list can only be read. You cannot add or tick off items here.</string>
-    <string name="shopping_empty">Nothing on the list. Add the first item below.</string>
+    <string name="shopping_empty">Nothing on the list. Add the first item above.</string>
     <string name="shopping_empty_read_only">Nothing on the list.</string>
     <string name="shopping_done_show">Show</string>
     <string name="shopping_done_hide">Hide</string>

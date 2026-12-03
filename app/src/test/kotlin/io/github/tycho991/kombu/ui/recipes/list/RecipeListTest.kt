@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.SavedStateHandle
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.recipes.ConflictKind
@@ -119,7 +121,7 @@ class RecipeListTest {
                     onOpenRecipe = { events += "open $it" },
                     onCreate = { events += "create" },
                     onOpenAccount = { events += "account" },
-                    onOpenSyncStatus = { events += "status" },
+                    onSyncNow = { events += "syncNow" },
                 )
             }
         }
@@ -291,6 +293,61 @@ class RecipeListTest {
 
     @Test
     @Config(qualifiers = "+en")
+    fun theStatusSheetLeadsToTheTwoRecipesThatNeedAttention() {
+        household()
+        attention()
+        show()
+        shows("Quiche")
+
+        composeRule.onNode(hasContentDescription("Sync: 2 need attention", substring = true)).performClick()
+        composeRule.onNodeWithText("Show 2 recipes").performClick()
+
+        waitUntilGone("Quiche")
+        shows("Gulasch", "Pizza")
+        composeRule.onNodeWithText("Dal").assertDoesNotExist()
+        composeRule.onNodeWithText("Show 2 recipes").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun pullingTheListDownSyncs() {
+        household()
+        show()
+        shows("Dal")
+
+        composeRule.onNodeWithText("Dal").performTouchInput { swipeDown(startY = centerY, endY = centerY + PULL) }
+
+        composeRule.waitUntil(TIMEOUT) { "syncNow" in events }
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun anEmptyListCanBePulledDownToo() {
+        status.value = SyncStatus(problem = SyncProblem.Offline)
+        show()
+        shows("No recipes are on this device yet.")
+
+        composeRule.onNodeWithText("No recipes are on this device yet.").performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + PULL)
+        }
+
+        composeRule.waitUntil(TIMEOUT) { "syncNow" in events }
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun noStatusBarIsAboveTheList() {
+        household()
+        show()
+        shows("Dal")
+
+        composeRule.onNodeWithText("Synced", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Sync now").assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("Sync: All synced. Show details.")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
     fun sortsByNameOrByLastChange() {
         household()
         show()
@@ -358,5 +415,8 @@ class RecipeListTest {
     private companion object {
         const val TIMEOUT = 5_000L
         const val POLL_MILLIS = 20L
+
+        /** Further than the refresh threshold of the pull-to-refresh box. */
+        const val PULL = 900f
     }
 }

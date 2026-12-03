@@ -97,8 +97,6 @@
     <string name="recipes_clear_filters">Suche und Filter zurücksetzen</string>
 
     <!-- Abgleich-Leiste über der Rezeptliste und der vollständige Abgleichstatus -->
-    <string name="bar_synced_at">Abgeglichen: %1$s</string>
-    <string name="bar_never">Noch nicht abgeglichen</string>
     <string name="bar_offline">Offline</string>
     <string name="bar_failed">Abgleich fehlgeschlagen</string>
     <string name="bar_not_possible">Abgleich nicht möglich</string>
@@ -111,7 +109,12 @@
         <item quantity="one">%d zu klären</item>
         <item quantity="other">%d zu klären</item>
     </plurals>
-    <string name="sync_status_title">Abgleich</string>
+    <string name="sync_light_description">Abgleich: %1$s. Details zeigen.</string>
+    <string name="sync_light_synced">Alles abgeglichen</string>
+    <plurals name="sync_show_attention">
+        <item quantity="one">%d Rezept zeigen</item>
+        <item quantity="other">%d Rezepte zeigen</item>
+    </plurals>
 
     <!-- Rezeptansicht -->
     <string name="detail_edit">Bearbeiten</string>
@@ -287,11 +290,9 @@
         <item quantity="other">Diese Liste hat %1$d Änderungen, die noch nicht hochgeladen sind. Sie gehen auf diesem Gerät verloren. Die Liste in Nextcloud bleibt, wie sie ist.</item>
     </plurals>
     <string name="shopping_switch_list">Liste wechseln</string>
-    <string name="shopping_sync_now">Jetzt abgleichen</string>
-    <string name="shopping_sign_in">Anmelden</string>
     <string name="shopping_list_gone">Diese Liste ist nicht mehr in deiner Nextcloud, zum Beispiel weil sie nicht mehr mit dir geteilt ist.</string>
     <string name="shopping_read_only">Diese Liste kann nur gelesen werden. Du kannst hier nichts hinzufügen oder abhaken.</string>
-    <string name="shopping_empty">Nichts auf der Liste. Füge unten den ersten Eintrag hinzu.</string>
+    <string name="shopping_empty">Nichts auf der Liste. Füge oben den ersten Eintrag hinzu.</string>
     <string name="shopping_empty_read_only">Nichts auf der Liste.</string>
     <string name="shopping_done_show">Anzeigen</string>
     <string name="shopping_done_hide">Ausblenden</string>

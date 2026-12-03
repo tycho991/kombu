@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,17 +27,21 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +51,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
-import io.github.tycho991.kombu.ui.start.message
+import io.github.tycho991.kombu.ui.sync.SyncStatusLight
+import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
+import io.github.tycho991.kombu.ui.sync.message
 
 private val ScreenPadding = 16.dp
 private val ItemSpacing = 8.dp
@@ -64,7 +72,8 @@ data class RecipeListActions(
     val onOpenRecipe: (Long) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onOpenAccount: () -> Unit = {},
-    val onOpenSyncStatus: () -> Unit = {},
+    val onSyncNow: () -> Unit = {},
+    val onSignInAgain: () -> Unit = {},
 )
 
 /** The recipe list with its [viewModel]; the callbacks lead to other screens. */
@@ -74,7 +83,8 @@ fun RecipeListRoute(
     onOpenRecipe: (Long) -> Unit = {},
     onCreate: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
-    onOpenSyncStatus: () -> Unit = {},
+    onSyncNow: () -> Unit = {},
+    onSignInAgain: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     RecipeListScreen(
@@ -91,14 +101,16 @@ fun RecipeListRoute(
             onOpenRecipe = onOpenRecipe,
             onCreate = onCreate,
             onOpenAccount = onOpenAccount,
-            onOpenSyncStatus = onOpenSyncStatus,
+            onSyncNow = onSyncNow,
+            onSignInAgain = onSignInAgain,
         ),
     )
 }
 
 /**
- * The start screen: every local recipe with search, filters, sort order and the sync status bar (spec
- * recipe-browsing, design D8 of recipe-browse-edit).
+ * The start screen: every local recipe with search, filters and sort order (spec recipe-browsing, design D8 of
+ * recipe-browse-edit), with the status light in the title bar and pulling down to sync (design D8, D9 of
+ * shopping-list-layout).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,12 +120,14 @@ fun RecipeListScreen(
     search: String = state.listState.search,
     actions: RecipeListActions = RecipeListActions(),
 ) {
+    var status by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.recipes_title)) },
                 actions = {
+                    SyncStatusLight(state.sync.light, onClick = { status = true })
                     SortMenu(state.listState.sort, actions.onSort)
                     IconButton(onClick = actions.onOpenAccount) {
                         Icon(
@@ -137,13 +151,51 @@ fun RecipeListScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            SyncStatusBar(state.bar, onOpen = actions.onOpenSyncStatus, onShowAttention = actions.onShowAttention)
             SearchField(search, actions.onSearch)
             FilterRow(state, actions)
-            when {
-                state.loading -> Centered { CircularProgressIndicator() }
-                state.empty != null -> EmptyState(state.empty, actions)
-                else -> RecipeItems(state.items, actions.onOpenRecipe)
+            PullToRefreshBox(
+                isRefreshing = state.sync.running,
+                onRefresh = actions.onSyncNow,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    state.loading -> Centered { CircularProgressIndicator() }
+                    state.empty != null -> EmptyState(state.empty, actions)
+                    else -> RecipeItems(state.items, actions.onOpenRecipe)
+                }
+            }
+        }
+    }
+    if (status) RecipeSyncSheet(state.sync, actions, onDismiss = { status = false })
+}
+
+/** The full sync status with the recipe count and the way to the recipes that need attention (design D8). */
+@Composable
+private fun RecipeSyncSheet(sync: RecipeSyncState, actions: RecipeListActions, onDismiss: () -> Unit) {
+    SyncStatusSheet(
+        light = sync.light,
+        lastSuccessAt = sync.status.lastSuccessAt,
+        onDismiss = onDismiss,
+        onSyncNow = actions.onSyncNow,
+        onSignInAgain = actions.onSignInAgain,
+    ) {
+        val counts = sync.status
+        Text(
+            pluralStringResource(R.plurals.sync_recipe_count, counts.recipeCount, counts.recipeCount),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (counts.conflictCount > 0) {
+            Text(
+                pluralStringResource(R.plurals.sync_conflicts, counts.conflictCount, counts.conflictCount),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (sync.attentionCount > 0) {
+            TextButton(onClick = {
+                onDismiss()
+                actions.onShowAttention()
+            }) {
+                Text(pluralStringResource(R.plurals.sync_show_attention, sync.attentionCount, sync.attentionCount))
             }
         }
     }
@@ -274,7 +326,8 @@ private fun EmptyState(empty: EmptyList, actions: RecipeListActions) {
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(ScreenPadding),
+        // Scrollable, so that an empty list can still be pulled down to sync (design D9 of shopping-list-layout).
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(ItemSpacing, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }

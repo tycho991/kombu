@@ -37,17 +37,10 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
         }
         waitFor("Batterien")
 
-        val order = listOf(
-            "Obst & Gemüse",
-            "Kühlregal",
-            "Joghurt",
-            "Milch",
-            "Tiefkühl",
-            "Bäcker",
-            "Brot",
-            "Ohne Kategorie",
-        ).map(::top)
+        val order = listOf("Äpfel", "Joghurt", "Milch", "Erbsen", "Brot", "Batterien").map(::top)
         assertEquals(order.sorted(), order)
+        assertEquals("Ohne Kategorie", categoryOf("Batterien"))
+        assertNoGroupHeaders("Obst & Gemüse", "Kühlregal", "Tiefkühl", "Bäcker", "Ohne Kategorie")
     }
 
     @Test
@@ -78,13 +71,13 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
 
         composeRule.onNode(hasSetTextAction()).performTextInput("Äpfel")
         composeRule.onNode(hasSetTextAction()).performImeAction()
-        waitFor("Obst & Gemüse")
+        waitForCategory("Äpfel", "Obst & Gemüse")
 
         type("2 mi")
         waitUntilRead("Milch suggested", ::chips) { "Milch" in it }
         composeRule.onNodeWithText("Milch").performClick()
 
-        waitFor("Kühlregal")
+        waitForCategory("Milch", "Kühlregal")
         val milch = items(list).single { it.summary == "Milch" }
         assertEquals("2", milch.quantity)
         assertEquals(listOf("Kühlregal"), milch.categories)

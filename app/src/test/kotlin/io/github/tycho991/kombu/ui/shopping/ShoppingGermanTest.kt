@@ -34,10 +34,12 @@ class ShoppingGermanTest : ShoppingTestBase() {
         }
 
         waitFor("Einkauf")
-        waitFor("Ohne Kategorie")
+        waitForCategory("Batterien", "Ohne Kategorie")
         waitFor("Erledigt (1)")
         waitFor("Eintrag hinzufügen")
-        waitFor("Noch nicht abgeglichen", substring = true)
+        waitUntilRead("the light in German", {
+            count(hasContentDescription("Abgleich: 1 zu klären. Details zeigen."))
+        }) { it == 1 }
         waitFor("Auf zwei Geräten geändert – zum Entscheiden antippen")
         composeRule.onNodeWithText("Bergkäse").performClick()
         waitFor("Meine behalten")
