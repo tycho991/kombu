@@ -62,7 +62,7 @@
 ## 5. Verification
 
 - [x] 5.1 Run `./gradlew build` and `openspec validate shopping-list-layout --strict`, push to `dev`, and confirm that CI is green.
-- [ ] 5.2 Install the debug build on the maintainer's phone (only on their request) and check the list and the status light during one real shopping trip.
+- [x] 5.2 Install the debug build on the maintainer's phone (only on their request) and check the list and the status light during one real shopping trip.
 
 ## Workflow follow-up
 
