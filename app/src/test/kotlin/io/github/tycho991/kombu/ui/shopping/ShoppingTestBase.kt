@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import android.content.Context
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -34,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
+import org.robolectric.Shadows.shadowOf
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -171,11 +173,21 @@ abstract class ShoppingTestBase {
         writable,
     )
 
-    protected fun waitFor(text: String, substring: Boolean = false) = composeRule.waitUntil("\"$text\" shown", WAIT) {
+    /**
+     * Waits until [condition] holds, and runs the main thread's queue before each check. Work that another thread
+     * posts there, as a view model resuming after a store write, otherwise runs only when the screen happens to
+     * change: `waitUntil` alone does not run it, and a check that waits for it, as for a sync call, times out.
+     */
+    private fun waitUntil(what: String, condition: () -> Boolean) = composeRule.waitUntil(what, WAIT) {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    protected fun waitFor(text: String, substring: Boolean = false) = waitUntil("\"$text\" shown") {
         composeRule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    protected fun waitUntilGone(text: String) = composeRule.waitUntil("\"$text\" gone", WAIT) {
+    protected fun waitUntilGone(text: String) = waitUntil("\"$text\" gone") {
         composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
 
@@ -187,7 +199,7 @@ abstract class ShoppingTestBase {
         var last: Any? = null
         var failure: RuntimeException? = null
         try {
-            composeRule.waitUntil(what, WAIT) {
+            waitUntil(what) {
                 // Only the read is guarded: an error in [done] is the test's own and fails at once.
                 val value = try {
                     read()
@@ -222,7 +234,7 @@ abstract class ShoppingTestBase {
 
     /** Opens "Manage lists" from the empty state or from the title menu. */
     protected fun openManageLists() {
-        composeRule.waitUntil("\"Manage lists\" or \"Switch list\" shown", WAIT) {
+        waitUntil("\"Manage lists\" or \"Switch list\" shown") {
             count(hasText("Manage lists")) > 0 || count(hasContentDescription("Switch list")) > 0
         }
         if (count(hasText("Manage lists")) == 0) composeRule.onNode(hasContentDescription("Switch list")).performClick()
@@ -278,11 +290,6 @@ abstract class ShoppingTestBase {
     protected fun items(list: LocalTaskList) = runBlocking { app.tasks.items(list.localId).first() }
 
     private companion object {
-        /**
-         * How long a wait may take before it fails. A wait ends as soon as its condition holds, so this costs time
-         * only on a failure; it is long because the release run builds without a cache while the tests run, and the
-         * main thread then took over 5 s to resume after a store write (dev.3 to dev.5).
-         */
-        const val WAIT = 15_000L
+        const val WAIT = 5_000L
     }
 }
