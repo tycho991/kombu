@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -116,7 +117,12 @@ private fun SignedIn(
     // Says once which version runs after an update (spec app-updates, "After an update").
     LaunchedEffect(Unit) {
         dependencies.updates?.takeUpdatedVersion()?.let {
-            snackbars.showSnackbar(resources.getString(R.string.update_updated, it))
+            // Long and with an action, so that it outlasts the start screen that covers its first moment.
+            snackbars.showSnackbar(
+                resources.getString(R.string.update_updated, it),
+                actionLabel = resources.getString(R.string.update_updated_ok),
+                duration = SnackbarDuration.Long,
+            )
         }
     }
     Scaffold(

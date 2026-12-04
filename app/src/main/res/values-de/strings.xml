@@ -411,6 +411,7 @@
     <string name="update_install_failed">Das Update konnte nicht an Android übergeben werden. Kombu versucht es später noch einmal.</string>
     <string name="update_installing">Das Update wird gerade installiert.</string>
     <string name="update_updated">Kombu wurde auf %1$s aktualisiert.</string>
+    <string name="update_updated_ok">OK</string>
     <string name="update_channel_name">Updates</string>
     <string name="update_notification_title">Kombu %1$s ist bereit</string>
     <string name="update_notification_confirm">Tippe, um das Update zu installieren.</string>

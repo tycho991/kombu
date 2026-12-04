@@ -413,6 +413,7 @@
     <string name="update_install_failed">The update could not be handed to Android. Kombu tries again later.</string>
     <string name="update_installing">The update is being installed.</string>
     <string name="update_updated">Kombu was updated to %1$s.</string>
+    <string name="update_updated_ok">OK</string>
     <string name="update_channel_name">Updates</string>
     <string name="update_notification_title">Kombu %1$s is ready</string>
     <string name="update_notification_confirm">Tap to install the update.</string>

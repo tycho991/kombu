@@ -3,6 +3,8 @@ package io.github.tycho991.kombu.ui
 import android.os.Looper
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import io.github.tycho991.kombu.ui.theme.KombuTheme
@@ -99,6 +101,12 @@ class UpdateMessageTest {
 
         eventually { shown("Kombu was updated to 0.3.0.") }
         assertEquals("0.3.0", read { preferences.lastRun.first() })
+
+        // It stays until dismissed or after a long while, not for the short time that the start screen may cover.
+        composeRule.mainClock.advanceTimeBy(SHORT_SNACKBAR_MILLIS)
+        eventually { shown("Kombu was updated to 0.3.0.") }
+        composeRule.onNodeWithText("OK").performClick()
+        eventually { !shown("Kombu was updated to 0.3.0.") }
     }
 
     @Test
@@ -122,5 +130,10 @@ class UpdateMessageTest {
         eventually { read { preferences.ready.first() } == null && !apk.exists() }
         // Then the running version is stored; wait for it, so that the test does not delete the store mid-write.
         eventually { read { preferences.lastRun.first() } == "0.3.0" }
+    }
+
+    private companion object {
+        /** A little longer than a short snackbar's 4 s. */
+        const val SHORT_SNACKBAR_MILLIS = 5_000L
     }
 }
