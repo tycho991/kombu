@@ -89,7 +89,7 @@
 
 - [x] 6.1 Update the README: the meal plan in the feature list, the shared plan calendar, the slot-time line in its description, and that `X-KOMBU-SERVINGS` wins over a hand-edited servings line. Verify that the README renders and names no server or account.
 - [ ] 6.2 Run the full quality gates (`./gradlew check` with coverage, detekt, ktlint, Android Lint, warnings as errors), with no new baseline or suppression. Verify that the command passes locally and that CI is green on `dev`.
-- [ ] 6.3 Run the manual real-server check against a throwaway Nextcloud in Docker with two accounts and a shared calendar (design, test strategy). Check:
+- [x] 6.3 Run the manual real-server check against a throwaway Nextcloud in Docker with two accounts and a shared calendar (design, test strategy). Check:
   - the description set by the owner is seen by the sharee;
   - `DAV:owner` tells owner from sharee;
   - recurring events are in the time-range listing;
@@ -97,6 +97,11 @@
   - the merge scenarios hold with the second account writing.
 
   Record the results here and remove the container. Commit nothing from it.
+  - Result (Nextcloud 31 with Calendar 5.5 in Docker, reached on localhost only; two throwaway accounts, the owner sharing the plan calendar read-write with the second): the owner created the calendar with Kombu's CalDAV client and set a description with a free first line and the line `Kombu meal times: 08:00, 12:30, 19:00`. The sharee saw the same description. `DAV:owner` gave owned and writable for the owner, and not owned but writable for the sharee.
+  - Kombu's sync engine planned three meals for the owner, and all rows came back synced. A time-range query of two minutes around 18:30 Berlin found the first one. It was stored with `DTSTART;TZID=Europe/Berlin`, a `VTIMEZONE`, `X-KOMBU-SERVINGS:4` and the line `4 Portionen` in `DESCRIPTION`. The sharee wrote a weekly event (`RRULE:FREQ=WEEKLY`) starting two weeks earlier. The listing of the next week included it, and the sync pulled it as synced.
+  - Merge: the owner changed the servings in Kombu while the sharee moved the event to the next day. After the sync the server had the new day and the new servings, and the row was synced. When both moved the same meal to different days, the row became a conflict "changed on both sides". When the sharee deleted a meal the owner had renamed, the row became a conflict "deleted on the server".
+  - Nextcloud Calendar in Chrome, opened as the sharee in the Berlin time zone, showed the merged meal on the new day at 18:30–19:00, the weekly event on its weekday at 19:00–20:00, and the sharee's version of the conflicting meal at 18:30–19:00.
+  - The container, its volume, the image, the password files, the browser script and the temporary test were removed afterwards.
 - [ ] 6.4 Check the main flows on a device with a real account, after asking the maintainer: choose or create the plan calendar, plan from the recipe view, move a meal, change servings offline and sync, shop for the week, and see the events in Nextcloud Calendar. Record the results here.
 
 ## Workflow follow-up
