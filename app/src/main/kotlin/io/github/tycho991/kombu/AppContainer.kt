@@ -13,6 +13,9 @@ import io.github.tycho991.kombu.data.account.AccountService
 import io.github.tycho991.kombu.data.account.AndroidKeystoreKeySource
 import io.github.tycho991.kombu.data.account.CredentialStore
 import io.github.tycho991.kombu.data.account.RemoteAccountApi
+import io.github.tycho991.kombu.data.meals.CalDavPlanCalendarsApi
+import io.github.tycho991.kombu.data.meals.MealRepository
+import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
 import io.github.tycho991.kombu.data.meals.RoomMealStore
 import io.github.tycho991.kombu.data.meals.RoomRecipeIds
 import io.github.tycho991.kombu.data.recipes.BROWSE_DATASTORE_NAME
@@ -118,6 +121,18 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** Which task lists Kombu uses on this device (design D3 of task-sync). */
     val taskLists: TaskListRepository =
         TaskListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
+
+    /** The meals of the plan (design D5 of meal-plan); servings are written in the app's language. */
+    val meals: MealRepository =
+        MealRepository(
+            database,
+            { context.resources.getQuantityString(R.plurals.meal_servings_event, it, it) },
+            { accounts.account.first()?.server?.url },
+        )
+
+    /** Which calendar holds the plan (design D8 of meal-plan). */
+    val planCalendars: PlanCalendarRepository =
+        PlanCalendarRepository(database, CalDavPlanCalendarsApi(calDav) { accounts.account.first() })
 
     /** The one sync runner of the process, for recipes, tasks and meals; the sync worker gets it through the app. */
     val syncRunner: SyncRunner =

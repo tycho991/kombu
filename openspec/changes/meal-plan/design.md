@@ -219,7 +219,7 @@ The conflict screen shows the four units side by side (spec meal-plan, "Conflict
   - The bar gets "Plan" between "Recipes" and "Shopping", and the stored last area accepts the new value.
 - **Week view.**
   - It shows a column of seven day cards. Each card shows the all-day events, then three slot rows with their meal chips (title, servings, markers for recurring, conflict and not uploaded).
-  - The week starts on the locale's first day of the week (`WeekFields.of(locale)`). Arrows and a horizontal swipe change the week, within the synced period, and a "Today" action goes back to the current week.
+  - The week starts on the locale's first day of the week, taken from ICU (`android.icu.util.Calendar`), which infers the region of a locale without one; `WeekFields.of(locale)` falls back to Sunday for German without a region. Arrows and a horizontal swipe change the week, within the synced period, and a "Today" action goes back to the current week.
   - The title bar has the status light of the meal sync, pull to sync, and a menu with "Choose plan calendar", "Meal times" and "Add to shopping list".
   - Dates and times are formatted with the locale (R5).
 - **Meal sheet.** One bottom sheet serves adding and editing:

@@ -29,11 +29,13 @@ fun AreaBar(selected: Area, onSelect: (Area) -> Unit, modifier: Modifier = Modif
 private val Area.icon: Int
     get() = when (this) {
         Area.RECIPES -> R.drawable.ic_restaurant
+        Area.PLAN -> R.drawable.ic_calendar_month
         Area.SHOPPING -> R.drawable.ic_shopping_cart
     }
 
 private val Area.label: Int
     get() = when (this) {
         Area.RECIPES -> R.string.area_recipes
+        Area.PLAN -> R.string.area_plan
         Area.SHOPPING -> R.string.area_shopping
     }

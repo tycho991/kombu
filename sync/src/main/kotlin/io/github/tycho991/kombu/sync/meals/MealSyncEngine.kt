@@ -6,6 +6,7 @@ import io.github.tycho991.kombu.caldavclient.EventResource
 import io.github.tycho991.kombu.data.meals.LocalMealStore
 import io.github.tycho991.kombu.data.meals.PlanCalendar
 import io.github.tycho991.kombu.data.meals.RecipeIds
+import io.github.tycho991.kombu.data.meals.SyncedPeriod
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.tasks.CredentialsState
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
@@ -15,10 +16,8 @@ import io.github.tycho991.kombu.sync.SyncResult
 import io.github.tycho991.kombu.sync.orAbort
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.Clock
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
 
 /**
  * Syncs the plan calendar with the CalDAV server (spec meal-sync, design D6 of meal-plan): it pulls the server's
@@ -76,18 +75,13 @@ class MealSyncEngine(
         if (store.localChangeSeq() != localChangeSeq) push.run()
     }
 
-    /** From the Monday of the current ISO week minus [WEEKS_BACK] weeks to plus [WEEKS_AHEAD] weeks (design D6). */
+    /** The [SyncedPeriod] around today, from midnight to midnight in the clock's zone (design D6). */
     private fun period(): Period {
-        val monday = LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val today = LocalDate.now(clock)
         return Period(
-            from = monday.minusWeeks(WEEKS_BACK).atStartOfDay(clock.zone).toInstant(),
-            to = monday.plusWeeks(WEEKS_AHEAD).atStartOfDay(clock.zone).toInstant(),
+            from = SyncedPeriod.firstDay(today).atStartOfDay(clock.zone).toInstant(),
+            to = SyncedPeriod.endDay(today).atStartOfDay(clock.zone).toInstant(),
         )
-    }
-
-    private companion object {
-        const val WEEKS_BACK = 8L
-        const val WEEKS_AHEAD = 26L
     }
 }
 

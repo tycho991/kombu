@@ -47,6 +47,22 @@ sealed interface Route : NavKey {
     @Serializable
     data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null) : Route
 
+    /** The week view of the meal plan, the root of the back stack in the plan area (design D9 of meal-plan). */
+    @Serializable
+    data object Plan : Route
+
+    /** Choosing, creating and stopping the plan calendar (design D8 of meal-plan). */
+    @Serializable
+    data object PlanCalendars : Route
+
+    /** The conflict view of the meal with [localId] (spec meal-plan, "Conflicts on meals"). */
+    @Serializable
+    data class MealConflict(val localId: Long) : Route
+
+    /** The slot times of the plan calendar (spec meal-plan, "Changing the slot times"). */
+    @Serializable
+    data object SlotTimes : Route
+
     /** The account screen with logout. */
     @Serializable
     data object Account : Route

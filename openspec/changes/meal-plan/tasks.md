@@ -63,16 +63,16 @@
 
 ## 4. Plan area (`app`)
 
-- [ ] 4.1 Add the area "Plan" to the navigation bar between "Recipes" and "Shopping", remember it as the last area, and add `Route.Plan`. Verify with Compose tests for "Back to the shopping list", "Back to the plan" and "Cooking without the bar". Add en and de strings.
-- [ ] 4.2 Build the plan calendar choice screen (`Route.PlanCalendars`), with the first-open explanation, choosing, creating and stopping with confirmation (design D8, D9). Verify with Compose tests for "First open", "Choosing a shared calendar", "Creating a calendar", "Choosing offline" and "Pending changes". Add en and de strings.
-- [ ] 4.3 Build the week view (design D9): days from the locale's first day of the week, today marked, all-day events, slots, meal chips with their markers, week navigation within the synced period, the status light, pull to sync and the menu. Verify with Compose tests:
+- [x] 4.1 Add the area "Plan" to the navigation bar between "Recipes" and "Shopping", remember it as the last area, and add `Route.Plan`. Verify with Compose tests for "Back to the shopping list", "Back to the plan" and "Cooking without the bar". Add en and de strings.
+- [x] 4.2 Build the plan calendar choice screen (`Route.PlanCalendars`), with the first-open explanation, choosing, creating and stopping with confirmation (design D8, D9). Verify with Compose tests for "First open", "Choosing a shared calendar", "Creating a calendar", "Choosing offline" and "Pending changes". Add en and de strings.
+- [x] 4.3 Build the week view (design D9): days from the locale's first day of the week, today marked, all-day events, slots, meal chips with their markers, week navigation within the synced period, the status light, pull to sync and the menu. Verify with Compose tests:
   - "Opening the plan", "Next week", "Several meals in a slot", "Event from another app", "All-day event" and "Recurring event";
   - "Planned offline", in English and German.
 
   Add en and de strings and accessibility labels.
-- [ ] 4.4 Build the meal sheet for adding and editing: recipe search, free text, servings, day and slot pickers, and removing with undo (design D9). Verify with Compose tests for "Planning a recipe", "Free text", "Recipe without servings", "Moving to Thursday", "Changing servings", "Undo" and "Meal gone while its details are open". Add en and de strings, including the servings plural written to events.
-- [ ] 4.5 Show read-only and gone notices, refused-edit notices and the meal conflict screen (`Route.MealConflict`). Verify with Compose tests for "Shared read-only", "Calendar no longer shared", "Moved on both sides" and taking the server's version. Add en and de strings.
-- [ ] 4.6 Build the meal-times screen (`Route.SlotTimes`): editable for the owner, ordered times, read-only for a sharee, offline error. Verify with Compose tests for "Later dinner", "Shared calendar" and "Offline". Add en and de strings, including the slot-time label written to the description.
+- [x] 4.4 Build the meal sheet for adding and editing: recipe search, free text, servings, day and slot pickers, and removing with undo (design D9). Verify with Compose tests for "Planning a recipe", "Free text", "Recipe without servings", "Moving to Thursday", "Changing servings", "Undo" and "Meal gone while its details are open". Add en and de strings, including the servings plural written to events.
+- [x] 4.5 Show read-only and gone notices, refused-edit notices and the meal conflict screen (`Route.MealConflict`). Verify with Compose tests for "Shared read-only", "Calendar no longer shared", "Moved on both sides" and taking the server's version. Add en and de strings.
+- [x] 4.6 Build the meal-times screen (`Route.SlotTimes`): editable for the owner, ordered times, read-only for a sharee, offline error. Verify with Compose tests for "Later dinner", "Shared calendar" and "Offline". Add en and de strings, including the slot-time label written to the description.
 
 ## 5. Recipes and shopping (`app`)
 

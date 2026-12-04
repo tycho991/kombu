@@ -418,4 +418,133 @@
     <string name="update_notification_title">Kombu %1$s is ready</string>
     <string name="update_notification_confirm">Tap to install the update.</string>
     <string name="update_notification_not_allowed">Allow Kombu to install apps so that it can update itself.</string>
+    <!-- Meal plan (meal-plan) -->
+    <string name="area_plan">Plan</string>
+    <string name="plan_title">Plan</string>
+    <string name="plan_week_range">%1$s – %2$s</string>
+    <string name="plan_previous_week">Previous week</string>
+    <string name="plan_next_week">Next week</string>
+    <string name="plan_today">Today</string>
+    <string name="plan_day_today">%1$s, today</string>
+    <string name="plan_slot_breakfast">Breakfast</string>
+    <string name="plan_slot_lunch">Lunch</string>
+    <string name="plan_slot_dinner">Dinner</string>
+    <string name="plan_add_meal">Add a meal: %1$s on %2$s</string>
+    <string name="plan_all_day">All day</string>
+    <plurals name="plan_servings">
+        <item quantity="one">%d serving</item>
+        <item quantity="other">%d servings</item>
+    </plurals>
+    <string name="plan_marker_recurring">Repeats</string>
+    <string name="plan_marker_conflict">Conflict</string>
+    <string name="plan_marker_pending">Not uploaded yet</string>
+    <string name="plan_untitled">Untitled</string>
+    <string name="plan_menu">More options</string>
+    <string name="plan_menu_calendar">Choose plan calendar</string>
+    <string name="plan_menu_times">Meal times</string>
+    <string name="plan_intro_title">Plan your meals together</string>
+    <string name="plan_intro">Kombu keeps the plan in a calendar in your Nextcloud. Share that calendar with your household, and everyone sees and changes the same plan, also in Nextcloud Calendar.</string>
+    <string name="plan_read_only">This plan can only be read. You cannot add, change or remove meals.</string>
+    <string name="plan_gone">The plan calendar is no longer in your account.</string>
+    <string name="plan_choose_another">Choose another</string>
+    <string name="plan_removed">%1$s removed</string>
+    <string name="plan_undo">Undo</string>
+    <string name="plan_refused_conflict">%1$s was not saved because it is in conflict.</string>
+    <string name="plan_refused_read_only">%1$s was not saved because the plan can only be read.</string>
+    <string name="plan_refused_gone">%1$s was not saved because the plan calendar is gone.</string>
+    <string name="plan_refused_not_found">%1$s was not saved because it no longer exists.</string>
+    <string name="plan_refused_recurring">%1$s repeats and cannot be changed in Kombu.</string>
+    <string name="plan_refused_no_calendar">%1$s was not saved because no plan calendar is chosen.</string>
+    <plurals name="plan_conflicts">
+        <item quantity="one">%d meal is in conflict.</item>
+        <item quantity="other">%d meals are in conflict.</item>
+    </plurals>
+
+    <!-- Meal sheet -->
+    <string name="meal_sheet_title">%1$s, %2$s</string>
+    <string name="meal_search_label">Recipe or meal</string>
+    <string name="meal_recipe">Recipe: %1$s</string>
+    <string name="meal_clear_recipe">Plan without recipe</string>
+    <string name="meal_title_label">Title</string>
+    <string name="meal_servings_label">Servings</string>
+    <string name="meal_servings_none">None</string>
+    <string name="meal_servings_more">More servings</string>
+    <string name="meal_servings_fewer">Fewer servings</string>
+    <string name="meal_day_label">Day</string>
+    <string name="meal_day_earlier">Day before</string>
+    <string name="meal_day_later">Day after</string>
+    <string name="meal_slot_label">Meal</string>
+    <string name="meal_add">Plan</string>
+    <string name="meal_save">Save</string>
+    <string name="meal_open_recipe">Open recipe</string>
+    <string name="meal_recipe_missing">The recipe is not available on this device.</string>
+    <string name="meal_remove">Remove</string>
+    <string name="meal_recurring_note">This meal repeats. Change it in your calendar app.</string>
+    <string name="meal_read_only_note">The plan can only be read.</string>
+    <!-- Written into the calendar event; Kombu reads it back, so keep the form "<number> serving(s)". -->
+    <plurals name="meal_servings_event">
+        <item quantity="one">%d serving</item>
+        <item quantity="other">%d servings</item>
+    </plurals>
+
+    <!-- Plan calendar choice -->
+    <string name="plan_calendars_title">Plan calendar</string>
+    <string name="plan_calendars_back">Back</string>
+    <string name="plan_calendars_intro">Choose the calendar your household plans its meals in, or create a new one.</string>
+    <string name="plan_calendars_shared">Shared by another account</string>
+    <string name="plan_calendars_read_only">Read only</string>
+    <string name="plan_calendars_unnamed">Unnamed calendar</string>
+    <string name="plan_calendars_none">Your account has no calendar for events yet. Create one for the plan.</string>
+    <string name="plan_calendars_offline">Your calendars cannot be loaded because the server cannot be reached. Nothing was changed.</string>
+    <string name="plan_calendars_error">Your calendars cannot be loaded right now. Nothing was changed.</string>
+    <string name="plan_calendars_retry">Try again</string>
+    <string name="plan_calendars_create">Create calendar</string>
+    <string name="plan_calendars_create_title">New plan calendar</string>
+    <string name="plan_calendars_name">Name</string>
+    <string name="plan_calendars_default_name">Meal plan</string>
+    <string name="plan_calendar_color" translatable="false">#2E7D32</string>
+    <string name="plan_calendars_create_confirm">Create</string>
+    <string name="plan_calendars_cancel">Cancel</string>
+    <string name="plan_calendars_create_failed">The calendar could not be created. Nothing was changed.</string>
+    <string name="plan_calendars_stop">Stop using the plan calendar</string>
+    <string name="plan_calendars_change_title">Change the plan calendar?</string>
+    <string name="plan_calendars_stop_title">Stop using the plan calendar?</string>
+    <plurals name="plan_calendars_pending">
+        <item quantity="one">%d meal has a change that is not uploaded or is in conflict. It is lost on this device. The calendar in Nextcloud stays as it is.</item>
+        <item quantity="other">%d meals have changes that are not uploaded or are in conflict. They are lost on this device. The calendar in Nextcloud stays as it is.</item>
+    </plurals>
+    <string name="plan_calendars_confirm_change">Change</string>
+    <string name="plan_calendars_confirm_stop">Stop</string>
+
+    <!-- Meal conflict -->
+    <string name="meal_conflict_title">Conflict</string>
+    <string name="meal_conflict_intro">%1$s was changed on this device and on the server in different ways.</string>
+    <string name="meal_conflict_removed_here">%1$s was removed on this device and changed on the server.</string>
+    <string name="meal_conflict_removed_server">%1$s was changed on this device and removed on the server.</string>
+    <string name="meal_conflict_mine">This device</string>
+    <string name="meal_conflict_server">Server</string>
+    <string name="meal_conflict_row_title">Title</string>
+    <string name="meal_conflict_row_when">Day and meal</string>
+    <string name="meal_conflict_row_servings">Servings</string>
+    <string name="meal_conflict_row_recipe">Recipe</string>
+    <string name="meal_conflict_when">%1$s, %2$s</string>
+    <string name="meal_conflict_all_day">%1$s, all day</string>
+    <string name="meal_conflict_nothing">–</string>
+    <string name="meal_conflict_removed">Removed</string>
+    <string name="meal_conflict_keep">Keep mine</string>
+    <string name="meal_conflict_take">Take the server\'s</string>
+
+    <!-- Meal times -->
+    <string name="slot_times_title">Meal times</string>
+    <string name="slot_times_intro">New meals are planned at these times. Everyone who uses this plan calendar shares them.</string>
+    <string name="slot_times_not_owner">Only the owner of the plan calendar can change the meal times.</string>
+    <string name="slot_times_order">Breakfast must be before lunch, and lunch before dinner.</string>
+    <string name="slot_times_change">Change the time of %1$s</string>
+    <string name="slot_times_save">Save</string>
+    <string name="slot_times_unreachable">The server cannot be reached. The meal times were not changed.</string>
+    <string name="slot_times_failed">The meal times could not be saved.</string>
+    <string name="slot_times_ok">OK</string>
+    <string name="slot_times_cancel">Cancel</string>
+    <!-- Written into the calendar description before the times; it must start with "Kombu". -->
+    <string name="slot_times_label">Kombu meal times</string>
 </resources>

@@ -416,4 +416,132 @@
     <string name="update_notification_title">Kombu %1$s ist bereit</string>
     <string name="update_notification_confirm">Tippe, um das Update zu installieren.</string>
     <string name="update_notification_not_allowed">Erlaube Kombu, Apps zu installieren, damit es sich selbst aktualisieren kann.</string>
+    <!-- Essensplan (meal-plan) -->
+    <string name="area_plan">Plan</string>
+    <string name="plan_title">Plan</string>
+    <string name="plan_week_range">%1$s – %2$s</string>
+    <string name="plan_previous_week">Vorige Woche</string>
+    <string name="plan_next_week">Nächste Woche</string>
+    <string name="plan_today">Heute</string>
+    <string name="plan_day_today">%1$s, heute</string>
+    <string name="plan_slot_breakfast">Frühstück</string>
+    <string name="plan_slot_lunch">Mittagessen</string>
+    <string name="plan_slot_dinner">Abendessen</string>
+    <string name="plan_add_meal">Mahlzeit hinzufügen: %1$s am %2$s</string>
+    <string name="plan_all_day">Ganztägig</string>
+    <plurals name="plan_servings">
+        <item quantity="one">%d Portion</item>
+        <item quantity="other">%d Portionen</item>
+    </plurals>
+    <string name="plan_marker_recurring">Wiederholt sich</string>
+    <string name="plan_marker_conflict">Konflikt</string>
+    <string name="plan_marker_pending">Noch nicht hochgeladen</string>
+    <string name="plan_untitled">Ohne Titel</string>
+    <string name="plan_menu">Weitere Optionen</string>
+    <string name="plan_menu_calendar">Plankalender wählen</string>
+    <string name="plan_menu_times">Essenszeiten</string>
+    <string name="plan_intro_title">Plant eure Mahlzeiten gemeinsam</string>
+    <string name="plan_intro">Kombu legt den Plan in einem Kalender in deiner Nextcloud ab. Teile diesen Kalender mit deinem Haushalt, dann sehen und ändern alle denselben Plan, auch im Nextcloud-Kalender.</string>
+    <string name="plan_read_only">Dieser Plan kann nur gelesen werden. Du kannst keine Mahlzeiten hinzufügen, ändern oder entfernen.</string>
+    <string name="plan_gone">Der Plankalender ist nicht mehr in deinem Konto.</string>
+    <string name="plan_choose_another">Anderen wählen</string>
+    <string name="plan_removed">%1$s entfernt</string>
+    <string name="plan_undo">Rückgängig</string>
+    <string name="plan_refused_conflict">%1$s wurde nicht gespeichert, weil die Mahlzeit in Konflikt steht.</string>
+    <string name="plan_refused_read_only">%1$s wurde nicht gespeichert, weil der Plan nur gelesen werden kann.</string>
+    <string name="plan_refused_gone">%1$s wurde nicht gespeichert, weil der Plankalender nicht mehr da ist.</string>
+    <string name="plan_refused_not_found">%1$s wurde nicht gespeichert, weil die Mahlzeit nicht mehr existiert.</string>
+    <string name="plan_refused_recurring">%1$s wiederholt sich und kann in Kombu nicht geändert werden.</string>
+    <string name="plan_refused_no_calendar">%1$s wurde nicht gespeichert, weil kein Plankalender gewählt ist.</string>
+    <plurals name="plan_conflicts">
+        <item quantity="one">%d Mahlzeit steht in Konflikt.</item>
+        <item quantity="other">%d Mahlzeiten stehen in Konflikt.</item>
+    </plurals>
+
+    <!-- Mahlzeit -->
+    <string name="meal_sheet_title">%1$s, %2$s</string>
+    <string name="meal_search_label">Rezept oder Mahlzeit</string>
+    <string name="meal_recipe">Rezept: %1$s</string>
+    <string name="meal_clear_recipe">Ohne Rezept planen</string>
+    <string name="meal_title_label">Titel</string>
+    <string name="meal_servings_label">Portionen</string>
+    <string name="meal_servings_none">Keine</string>
+    <string name="meal_servings_more">Mehr Portionen</string>
+    <string name="meal_servings_fewer">Weniger Portionen</string>
+    <string name="meal_day_label">Tag</string>
+    <string name="meal_day_earlier">Tag davor</string>
+    <string name="meal_day_later">Tag danach</string>
+    <string name="meal_slot_label">Mahlzeit</string>
+    <string name="meal_add">Planen</string>
+    <string name="meal_save">Speichern</string>
+    <string name="meal_open_recipe">Rezept öffnen</string>
+    <string name="meal_recipe_missing">Das Rezept ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="meal_remove">Entfernen</string>
+    <string name="meal_recurring_note">Diese Mahlzeit wiederholt sich. Ändere sie in deiner Kalender-App.</string>
+    <string name="meal_read_only_note">Der Plan kann nur gelesen werden.</string>
+    <!-- Steht im Kalendertermin; Kombu liest sie zurück, daher die Form "<Zahl> Portion(en)" beibehalten. -->
+    <plurals name="meal_servings_event">
+        <item quantity="one">%d Portion</item>
+        <item quantity="other">%d Portionen</item>
+    </plurals>
+
+    <!-- Plankalender wählen -->
+    <string name="plan_calendars_title">Plankalender</string>
+    <string name="plan_calendars_back">Zurück</string>
+    <string name="plan_calendars_intro">Wähle den Kalender, in dem dein Haushalt seine Mahlzeiten plant, oder lege einen neuen an.</string>
+    <string name="plan_calendars_shared">Von einem anderen Konto geteilt</string>
+    <string name="plan_calendars_read_only">Nur lesen</string>
+    <string name="plan_calendars_unnamed">Kalender ohne Namen</string>
+    <string name="plan_calendars_none">Dein Konto hat noch keinen Kalender für Termine. Lege einen für den Plan an.</string>
+    <string name="plan_calendars_offline">Deine Kalender können nicht geladen werden, weil der Server nicht erreichbar ist. Es wurde nichts geändert.</string>
+    <string name="plan_calendars_error">Deine Kalender können gerade nicht geladen werden. Es wurde nichts geändert.</string>
+    <string name="plan_calendars_retry">Erneut versuchen</string>
+    <string name="plan_calendars_create">Kalender anlegen</string>
+    <string name="plan_calendars_create_title">Neuer Plankalender</string>
+    <string name="plan_calendars_name">Name</string>
+    <string name="plan_calendars_default_name">Essensplan</string>
+    <string name="plan_calendars_create_confirm">Anlegen</string>
+    <string name="plan_calendars_cancel">Abbrechen</string>
+    <string name="plan_calendars_create_failed">Der Kalender konnte nicht angelegt werden. Es wurde nichts geändert.</string>
+    <string name="plan_calendars_stop">Plankalender nicht mehr verwenden</string>
+    <string name="plan_calendars_change_title">Plankalender wechseln?</string>
+    <string name="plan_calendars_stop_title">Plankalender nicht mehr verwenden?</string>
+    <plurals name="plan_calendars_pending">
+        <item quantity="one">%d Mahlzeit hat eine Änderung, die nicht hochgeladen ist oder in Konflikt steht. Sie geht auf diesem Gerät verloren. Der Kalender in Nextcloud bleibt, wie er ist.</item>
+        <item quantity="other">%d Mahlzeiten haben Änderungen, die nicht hochgeladen sind oder in Konflikt stehen. Sie gehen auf diesem Gerät verloren. Der Kalender in Nextcloud bleibt, wie er ist.</item>
+    </plurals>
+    <string name="plan_calendars_confirm_change">Wechseln</string>
+    <string name="plan_calendars_confirm_stop">Beenden</string>
+
+    <!-- Konflikt einer Mahlzeit -->
+    <string name="meal_conflict_title">Konflikt</string>
+    <string name="meal_conflict_intro">%1$s wurde auf diesem Gerät und auf dem Server unterschiedlich geändert.</string>
+    <string name="meal_conflict_removed_here">%1$s wurde auf diesem Gerät entfernt und auf dem Server geändert.</string>
+    <string name="meal_conflict_removed_server">%1$s wurde auf diesem Gerät geändert und auf dem Server entfernt.</string>
+    <string name="meal_conflict_mine">Dieses Gerät</string>
+    <string name="meal_conflict_server">Server</string>
+    <string name="meal_conflict_row_title">Titel</string>
+    <string name="meal_conflict_row_when">Tag und Mahlzeit</string>
+    <string name="meal_conflict_row_servings">Portionen</string>
+    <string name="meal_conflict_row_recipe">Rezept</string>
+    <string name="meal_conflict_when">%1$s, %2$s</string>
+    <string name="meal_conflict_all_day">%1$s, ganztägig</string>
+    <string name="meal_conflict_nothing">–</string>
+    <string name="meal_conflict_removed">Entfernt</string>
+    <string name="meal_conflict_keep">Meine behalten</string>
+    <string name="meal_conflict_take">Die vom Server übernehmen</string>
+
+    <!-- Essenszeiten -->
+    <string name="slot_times_title">Essenszeiten</string>
+    <string name="slot_times_intro">Neue Mahlzeiten werden zu diesen Zeiten geplant. Alle, die diesen Plankalender nutzen, teilen sie.</string>
+    <string name="slot_times_not_owner">Nur das Konto, dem der Plankalender gehört, kann die Essenszeiten ändern.</string>
+    <string name="slot_times_order">Das Frühstück muss vor dem Mittagessen liegen und das Mittagessen vor dem Abendessen.</string>
+    <string name="slot_times_change">Zeit für %1$s ändern</string>
+    <string name="slot_times_save">Speichern</string>
+    <string name="slot_times_unreachable">Der Server ist nicht erreichbar. Die Essenszeiten wurden nicht geändert.</string>
+    <string name="slot_times_failed">Die Essenszeiten konnten nicht gespeichert werden.</string>
+    <string name="slot_times_ok">OK</string>
+    <string name="slot_times_cancel">Abbrechen</string>
+    <!-- Steht in der Kalenderbeschreibung vor den Zeiten; muss mit "Kombu" beginnen. -->
+    <string name="slot_times_label">Kombu-Essenszeiten</string>
 </resources>

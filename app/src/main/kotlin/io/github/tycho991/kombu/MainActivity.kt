@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
             container.tasks,
             container.taskLists,
             container.shopping,
+            container.meals,
+            container.planCalendars,
             container.catalogs,
             updates = container.updates,
         )

@@ -2,7 +2,11 @@ package io.github.tycho991.kombu.ui
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
+import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
+import io.github.tycho991.kombu.data.meals.MealRepository
+import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
+import io.github.tycho991.kombu.data.meals.RoomMealStore
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
@@ -75,6 +79,19 @@ class TestApp(
     val shopping = ShoppingPreferences(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "shopping.preferences_pb") }),
     )
+    val calendars = FakePlanCalendarsApi()
+
+    /** The device's time zone for the plan; tests of days and slots set it. */
+    var zone: ZoneId = ZoneOffset.UTC
+    val meals = MealRepository(
+        database,
+        { RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.meal_servings_event, it, it) },
+        { testCredentials.server.url },
+        taskClock,
+        { zone },
+    )
+    val planCalendars = PlanCalendarRepository(database, calendars)
+    val mealStore = RoomMealStore(database) { zone }
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,
@@ -84,8 +101,11 @@ class TestApp(
         tasks = tasks,
         taskLists = taskLists,
         shopping = shopping,
+        meals = meals,
+        planCalendars = planCalendars,
         status = status ?: recipes.status(),
         clock = { now },
+        zone = { zone },
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */

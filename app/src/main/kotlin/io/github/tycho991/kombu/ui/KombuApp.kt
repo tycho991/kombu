@@ -106,6 +106,7 @@ private fun SignedIn(
     val scope = rememberCoroutineScope()
     val area = when (backStack.lastOrNull()) {
         Route.RecipeList -> Area.RECIPES
+        Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING
         else -> null
     }
@@ -152,6 +153,7 @@ private fun NavBackStack<NavKey>.showArea(target: Area, scope: CoroutineScope, d
 private val Area.root: Route
     get() = when (this) {
         Area.RECIPES -> Route.RecipeList
+        Area.PLAN -> Route.Plan
         Area.SHOPPING -> Route.ShoppingList
     }
 
@@ -188,6 +190,10 @@ private fun SignedInScreens(
         ),
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
+            entry<Route.Plan> { PlanEntry(dependencies, backStack) }
+            entry<Route.PlanCalendars> { PlanCalendarsEntry(dependencies, back) }
+            entry<Route.MealConflict> { key -> MealConflictEntry(key, dependencies, back) }
+            entry<Route.SlotTimes> { SlotTimesEntry(dependencies, back) }
             entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
             entry<Route.ManageLists> { ManageListsEntry(dependencies, back) }
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }

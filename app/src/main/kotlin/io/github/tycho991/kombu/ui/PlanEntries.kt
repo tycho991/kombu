@@ -1,0 +1,95 @@
+package io.github.tycho991.kombu.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.plan.MealConflictRoute
+import io.github.tycho991.kombu.ui.plan.MealConflictViewModel
+import io.github.tycho991.kombu.ui.plan.PlanCalendarsRoute
+import io.github.tycho991.kombu.ui.plan.PlanCalendarsViewModel
+import io.github.tycho991.kombu.ui.plan.PlanRoute
+import io.github.tycho991.kombu.ui.plan.PlanViewModel
+import io.github.tycho991.kombu.ui.plan.SlotTimesRoute
+import io.github.tycho991.kombu.ui.plan.SlotTimesViewModel
+import kotlinx.coroutines.flow.first
+
+/* The entries of the plan area on the signed-in back stack (design D9 of meal-plan). */
+
+@Composable
+internal fun PlanEntry(dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
+    val locale = LocalConfiguration.current.locales[0]
+    val plan = viewModel<PlanViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                PlanViewModel(
+                    meals = dependencies.meals,
+                    calendars = dependencies.planCalendars,
+                    recipes = dependencies.recipes,
+                    sync = dependencies.sync,
+                    status = dependencies.mealStatus,
+                    saved = createSavedStateHandle(),
+                    locale = locale,
+                    clock = dependencies.clock,
+                    zone = dependencies.zone,
+                )
+            }
+        },
+    )
+    PlanRoute(
+        viewModel = plan,
+        onChooseCalendar = { backStack.add(Route.PlanCalendars) },
+        onMealTimes = { backStack.add(Route.SlotTimes) },
+        onOpenConflict = { backStack.add(Route.MealConflict(it)) },
+        onOpenRecipe = { localId, _ -> backStack.add(Route.RecipeDetail(localId)) },
+        onSignInAgain = { backStack.add(Route.SignInAgain) },
+    )
+}
+
+@Composable
+internal fun PlanCalendarsEntry(dependencies: KombuDependencies, back: () -> Unit) {
+    val label = stringResource(R.string.slot_times_label)
+    val color = stringResource(R.string.plan_calendar_color)
+    val calendars = viewModel<PlanCalendarsViewModel>(
+        factory = viewModelFactory {
+            initializer { PlanCalendarsViewModel(dependencies.planCalendars, dependencies.sync, label, color) }
+        },
+    )
+    PlanCalendarsRoute(calendars, onBack = back)
+}
+
+@Composable
+internal fun MealConflictEntry(key: Route.MealConflict, dependencies: KombuDependencies, back: () -> Unit) {
+    val conflict = viewModel<MealConflictViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                MealConflictViewModel(
+                    localId = key.localId,
+                    meals = dependencies.meals,
+                    calendars = dependencies.planCalendars,
+                    recipes = dependencies.recipes,
+                    sync = dependencies.sync,
+                    server = { dependencies.accounts.account.first()?.server?.url },
+                    zone = dependencies.zone,
+                )
+            }
+        },
+    )
+    MealConflictRoute(conflict, onClose = back)
+}
+
+@Composable
+internal fun SlotTimesEntry(dependencies: KombuDependencies, back: () -> Unit) {
+    val label = stringResource(R.string.slot_times_label)
+    val times = viewModel<SlotTimesViewModel>(
+        factory = viewModelFactory { initializer { SlotTimesViewModel(dependencies.planCalendars, label) } },
+    )
+    SlotTimesRoute(times, onBack = back)
+}

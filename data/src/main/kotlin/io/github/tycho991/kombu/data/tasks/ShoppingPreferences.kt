@@ -20,6 +20,9 @@ enum class Area {
     /** The recipes, the area of the first start. */
     RECIPES,
 
+    /** The meal plan (design D9 of meal-plan). */
+    PLAN,
+
     /** The shopping list. */
     SHOPPING,
 }

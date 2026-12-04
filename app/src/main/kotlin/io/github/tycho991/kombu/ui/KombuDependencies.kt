@@ -1,6 +1,9 @@
 package io.github.tycho991.kombu.ui
 
 import io.github.tycho991.kombu.data.account.AccountService
+import io.github.tycho991.kombu.data.meals.MealRepository
+import io.github.tycho991.kombu.data.meals.MealSyncStatus
+import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.SyncStatus
@@ -13,6 +16,7 @@ import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
 import kotlinx.coroutines.flow.Flow
+import java.time.ZoneId
 
 /** What the UI needs from the rest of the app; tests pass fakes and an in-memory database. */
 class KombuDependencies(
@@ -28,14 +32,22 @@ class KombuDependencies(
     val taskLists: TaskListRepository,
     /** The area and the list used last. */
     val shopping: ShoppingPreferences,
+    /** The meals of the plan (design D5 of meal-plan). */
+    val meals: MealRepository,
+    /** Which calendar holds the plan (design D8 of meal-plan). */
+    val planCalendars: PlanCalendarRepository,
     /** The starter catalogs, loaded once (design D8 of shopping-suggestions). */
     val catalogs: ShoppingCatalogs = ShoppingCatalogs(),
     /** The stored sync status; tests may replace it to show a state directly. */
     val status: Flow<SyncStatus> = recipes.status(),
     /** The stored task sync status; tests may replace it. */
     val taskStatus: Flow<TaskSyncStatus> = taskLists.status(),
-    /** The current time in epoch milliseconds, for the shopping list's "Done" window. */
+    /** The stored meal sync status; tests may replace it. */
+    val mealStatus: Flow<MealSyncStatus> = planCalendars.status(),
+    /** The current time in epoch milliseconds, for the shopping list's "Done" window and the plan's today. */
     val clock: () -> Long = System::currentTimeMillis,
+    /** The device's time zone, for the plan's days. */
+    val zone: () -> ZoneId = ZoneId::systemDefault,
     /** The updater (spec app-updates); `null` in tests that do not need it. */
     val updates: AppUpdates? = null,
 )

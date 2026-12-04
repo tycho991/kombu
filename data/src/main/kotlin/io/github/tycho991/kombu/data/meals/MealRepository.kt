@@ -230,6 +230,9 @@ class MealRepository(
     /** Pending changes and conflicts a logout would lose. */
     suspend fun unsyncedCount(): Int = views.countUnsynced()
 
+    /** The kind of [meal]'s conflict as its server side is now (design D7 of meal-plan), or `null` without one. */
+    fun conflictOf(meal: LocalMeal): TaskConflict? = if (meal.state == TaskState.CONFLICT) kindOf(meal) else null
+
     /** Why the meal may not be edited now, or `null` if it may. */
     private suspend fun check(meal: LocalMeal?, event: VEvent?): MealResult? = when {
         meal == null || meal.state == TaskState.DELETED || event == null -> MealResult.NotFound
