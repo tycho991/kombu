@@ -44,10 +44,12 @@ import io.github.tycho991.kombu.ui.recipes.conflict.ConflictRoute
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictViewModel
 import io.github.tycho991.kombu.ui.recipes.detail.RecipeDetailRoute
 import io.github.tycho991.kombu.ui.recipes.detail.RecipeDetailViewModel
+import io.github.tycho991.kombu.ui.recipes.detail.RecipePlanning
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorRoute
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
+import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -106,7 +108,7 @@ private fun SignedIn(
     val scope = rememberCoroutineScope()
     val area = when (backStack.lastOrNull()) {
         Route.RecipeList -> Area.RECIPES
-        Route.Plan -> Area.PLAN
+        is Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING
         else -> null
     }
@@ -143,17 +145,25 @@ private fun SignedIn(
     }
 }
 
-/** Switches to [target] as the area bar does: remembers it as the area used last and makes its root the only screen. */
-private fun NavBackStack<NavKey>.showArea(target: Area, scope: CoroutineScope, dependencies: KombuDependencies) {
+/**
+ * Switches to [target] as the area bar does: remembers it as the area used last and makes [root], its root by default,
+ * the only screen.
+ */
+internal fun NavBackStack<NavKey>.showArea(
+    target: Area,
+    scope: CoroutineScope,
+    dependencies: KombuDependencies,
+    root: Route = target.root,
+) {
     scope.launch { dependencies.shopping.setLastArea(target) }
-    add(target.root)
+    add(root)
     while (size > 1) removeAt(0)
 }
 
 private val Area.root: Route
     get() = when (this) {
         Area.RECIPES -> Route.RecipeList
-        Area.PLAN -> Route.Plan
+        Area.PLAN -> Route.Plan()
         Area.SHOPPING -> Route.ShoppingList
     }
 
@@ -190,7 +200,7 @@ private fun SignedInScreens(
         ),
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
-            entry<Route.Plan> { PlanEntry(dependencies, backStack) }
+            entry<Route.Plan> { key -> PlanEntry(key, dependencies, backStack) }
             entry<Route.PlanCalendars> { PlanCalendarsEntry(dependencies, back) }
             entry<Route.MealConflict> { key -> MealConflictEntry(key, dependencies, back) }
             entry<Route.SlotTimes> { SlotTimesEntry(dependencies, back) }
@@ -260,7 +270,15 @@ private fun RecipeDetailEntry(
     val locale = LocalConfiguration.current.locales[0]
     val detail = viewModel<RecipeDetailViewModel>(
         factory = viewModelFactory {
-            initializer { RecipeDetailViewModel(key.localId, dependencies.recipes, createSavedStateHandle(), locale) }
+            initializer {
+                RecipeDetailViewModel(
+                    localId = key.localId,
+                    recipes = dependencies.recipes,
+                    saved = createSavedStateHandle(),
+                    locale = locale,
+                    initialServings = key.servings,
+                )
+            }
         },
     )
     val shopping = viewModel<RecipeShoppingViewModel>(
@@ -277,6 +295,20 @@ private fun RecipeDetailEntry(
             }
         },
     )
+    val planning = viewModel<PlanRecipeViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                PlanRecipeViewModel(
+                    meals = dependencies.meals,
+                    calendars = dependencies.planCalendars,
+                    recipes = dependencies.recipes,
+                    sync = dependencies.sync,
+                    clock = dependencies.clock,
+                    zone = dependencies.zone,
+                )
+            }
+        },
+    )
     val scope = rememberCoroutineScope()
     RecipeDetailRoute(
         viewModel = detail,
@@ -288,6 +320,11 @@ private fun RecipeDetailEntry(
         onCook = { servings -> backStack.add(Route.Cooking(key.localId, servings)) },
         shopping = shopping,
         onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
+        planning = RecipePlanning(
+            viewModel = planning,
+            onShowPlan = { day -> backStack.showArea(Area.PLAN, scope, dependencies, Route.Plan(day.toEpochDay())) },
+            onChooseCalendar = { backStack.add(Route.PlanCalendars) },
+        ),
     )
 }
 

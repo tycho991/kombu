@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
@@ -10,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.plan.MealConflictRoute
 import io.github.tycho991.kombu.ui.plan.MealConflictViewModel
@@ -19,12 +21,14 @@ import io.github.tycho991.kombu.ui.plan.PlanRoute
 import io.github.tycho991.kombu.ui.plan.PlanViewModel
 import io.github.tycho991.kombu.ui.plan.SlotTimesRoute
 import io.github.tycho991.kombu.ui.plan.SlotTimesViewModel
+import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 
 /* The entries of the plan area on the signed-in back stack (design D9 of meal-plan). */
 
 @Composable
-internal fun PlanEntry(dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
+internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
     val locale = LocalConfiguration.current.locales[0]
     val plan = viewModel<PlanViewModel>(
         factory = viewModelFactory {
@@ -39,17 +43,35 @@ internal fun PlanEntry(dependencies: KombuDependencies, backStack: NavBackStack<
                     locale = locale,
                     clock = dependencies.clock,
                     zone = dependencies.zone,
+                    initialDay = key.day?.let(LocalDate::ofEpochDay),
                 )
             }
         },
     )
+    val shopping = viewModel<RecipeShoppingViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                RecipeShoppingViewModel(
+                    tasks = dependencies.tasks,
+                    taskLists = dependencies.taskLists,
+                    preferences = dependencies.shopping,
+                    sync = dependencies.sync,
+                    catalogs = dependencies.catalogs,
+                    locale = locale,
+                )
+            }
+        },
+    )
+    val scope = rememberCoroutineScope()
     PlanRoute(
         viewModel = plan,
         onChooseCalendar = { backStack.add(Route.PlanCalendars) },
         onMealTimes = { backStack.add(Route.SlotTimes) },
         onOpenConflict = { backStack.add(Route.MealConflict(it)) },
-        onOpenRecipe = { localId, _ -> backStack.add(Route.RecipeDetail(localId)) },
+        onOpenRecipe = { localId, servings -> backStack.add(Route.RecipeDetail(localId, servings)) },
         onSignInAgain = { backStack.add(Route.SignInAgain) },
+        shopping = shopping,
+        onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
     )
 }
 

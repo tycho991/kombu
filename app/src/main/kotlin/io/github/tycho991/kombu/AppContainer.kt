@@ -149,7 +149,7 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
         )
 
     /** On logout, no sync may run or start while recipes and tasks are deleted (design D11 of task-sync). */
-    private val accountData = LocalAccountData(recipes, tasks, sync, syncRunner)
+    private val accountData = LocalAccountData(recipes, tasks, planCalendars, sync, syncRunner)
 
     /** Signing in and out. */
     val accounts: AccountService =

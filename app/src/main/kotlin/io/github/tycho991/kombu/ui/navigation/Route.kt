@@ -25,9 +25,12 @@ sealed interface Route : NavKey {
     @Serializable
     data class TaskConflict(val localId: Long) : Route
 
-    /** The recipe view of the recipe with [localId]. */
+    /**
+     * The recipe view of the recipe with [localId], at [servings] when a planned meal opens it and the recipe states
+     * servings (spec meal-plan, "Opening a meal's recipe").
+     */
     @Serializable
-    data class RecipeDetail(val localId: Long) : Route
+    data class RecipeDetail(val localId: Long, val servings: Int? = null) : Route
 
     /**
      * The editor for the recipe with [localId], or for a new recipe when it is `null`; a new recipe starts from the
@@ -47,9 +50,12 @@ sealed interface Route : NavKey {
     @Serializable
     data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null) : Route
 
-    /** The week view of the meal plan, the root of the back stack in the plan area (design D9 of meal-plan). */
+    /**
+     * The week view of the meal plan, the root of the back stack in the plan area, on the week of the epoch day [day]
+     * or the current week when it is `null` (design D9 of meal-plan).
+     */
     @Serializable
-    data object Plan : Route
+    data class Plan(val day: Long? = null) : Route
 
     /** Choosing, creating and stopping the plan calendar (design D8 of meal-plan). */
     @Serializable

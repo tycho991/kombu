@@ -3,6 +3,9 @@ package io.github.tycho991.kombu
 import androidx.room.Room
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
+import io.github.tycho991.kombu.data.meals.MealRepository
+import io.github.tycho991.kombu.data.meals.MealSlot
+import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
 import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
@@ -16,6 +19,7 @@ import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
 import io.github.tycho991.kombu.sync.SyncResult
 import io.github.tycho991.kombu.sync.SyncRunner
+import io.github.tycho991.kombu.ui.FakePlanCalendarsApi
 import io.github.tycho991.kombu.ui.FakeSyncControl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -24,14 +28,19 @@ import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.nio.file.Files
+import java.time.LocalDate
 
-/** Task 4.1 of task-sync: logout counts and deletes recipes and tasks together (design D11). */
+/**
+ * Task 4.1 of task-sync and task 5.4 of meal-plan: logout counts and deletes recipes, tasks and meals together
+ * (design D11 of task-sync, design D9 of meal-plan).
+ */
 @RunWith(RobolectricTestRunner::class)
 class LocalAccountDataTest {
     private val database =
@@ -56,7 +65,10 @@ class LocalAccountDataTest {
         { SyncResult.Success },
         { SyncResult.Success },
     )
-    private val data = LocalAccountData(recipes, tasks, sync, runner)
+    private val calendars = FakePlanCalendarsApi()
+    private val planCalendars = PlanCalendarRepository(database, calendars)
+    private val meals = MealRepository(database, { "$it servings" }, { null })
+    private val data = LocalAccountData(recipes, tasks, planCalendars, sync, runner)
 
     @After
     fun close() {
@@ -89,8 +101,27 @@ class LocalAccountDataTest {
     }
 
     @Test
-    fun logoutDeletesRecipesAndTaskListsWhileNoSyncRuns() = runTest {
+    fun theConfirmationCountsPendingMealChangesWithTheTaskChanges() = runTest {
+        val list = lists.choose(
+            TaskList(
+                "https://cloud.example.org/remote.php/dav/calendars/alex/einkauf/".toHttpUrl(),
+                "Einkauf",
+                null,
+                null,
+                null,
+                true,
+            ),
+        )
+        tasks.create(list.localId, "Milch")
+        plannedMeals()
+
+        assertEquals(3, data.unsyncedCount())
+    }
+
+    @Test
+    fun logoutDeletesRecipesTaskListsMealsAndThePlanCalendarWhileNoSyncRuns() = runTest {
         pending()
+        plannedMeals()
 
         data.clearAll()
         runner.run()
@@ -98,8 +129,17 @@ class LocalAccountDataTest {
         assertEquals(0, data.unsyncedCount())
         assertTrue(lists.lists().first().isEmpty())
         assertTrue(recipes.recipes().first().isEmpty())
+        assertNull(planCalendars.calendar().first())
+        assertTrue(meals.mealsFrom(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).isEmpty())
         assertTrue("cancelAll" in sync.calls)
         assertEquals(listOf("recipes synced"), order)
+    }
+
+    /** Two meals planned on the device and not uploaded yet. */
+    private suspend fun plannedMeals() {
+        planCalendars.choose(calendars.add("essensplan", "Essensplan"))
+        meals.add(LocalDate.of(2026, 12, 4), MealSlot.DINNER, "Linsensuppe")
+        meals.add(LocalDate.of(2026, 12, 5), MealSlot.LUNCH, "Reste")
     }
 
     @Test
@@ -112,5 +152,6 @@ class LocalAccountDataTest {
 
         assertEquals(RECIPE_DATABASE_NAME, name)
         assertTrue(tables.containsAll(listOf("task_lists", "tasks", "task_sync_status")))
+        assertTrue(tables.containsAll(listOf("plan_calendar", "meals", "meal_sync_status")))
     }
 }

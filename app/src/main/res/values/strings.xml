@@ -547,4 +547,27 @@
     <string name="slot_times_cancel">Cancel</string>
     <!-- Written into the calendar description before the times; it must start with "Kombu". -->
     <string name="slot_times_label">Kombu meal times</string>
+
+    <!-- Planning from the recipe view -->
+    <string name="recipe_plan_action">Plan this recipe</string>
+    <string name="recipe_plan_title">Plan %1$s</string>
+    <string name="recipe_plan_confirm">Plan</string>
+    <string name="recipe_plan_cancel">Cancel</string>
+    <plurals name="recipe_plan_servings">
+        <item quantity="one">For %d serving</item>
+        <item quantity="other">For %d servings</item>
+    </plurals>
+    <string name="recipe_plan_done">%1$s planned: %2$s on %3$s</string>
+    <string name="recipe_plan_show">Show</string>
+    <string name="recipe_plan_no_calendar">There is no plan calendar yet.</string>
+    <string name="recipe_plan_read_only">The plan calendar can only be read.</string>
+    <string name="recipe_plan_choose">Choose</string>
+
+    <!-- Shopping for planned meals -->
+    <string name="plan_shopping_title">Shop for the meals of these days</string>
+    <string name="plan_shopping_confirm">Continue</string>
+    <string name="plan_shopping_none">The chosen days have no planned recipe.</string>
+    <string name="recipe_shopping_meals">For: %1$s</string>
+    <string name="recipe_shopping_without_recipe">Left out, without recipe: %1$s</string>
+    <string name="recipe_shopping_recipe_missing">Left out, recipe not on this device: %1$s</string>
 </resources>

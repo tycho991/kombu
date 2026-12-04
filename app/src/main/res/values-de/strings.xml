@@ -544,4 +544,27 @@
     <string name="slot_times_cancel">Abbrechen</string>
     <!-- Steht in der Kalenderbeschreibung vor den Zeiten; muss mit "Kombu" beginnen. -->
     <string name="slot_times_label">Kombu-Essenszeiten</string>
+
+    <!-- Planen aus der Rezeptansicht -->
+    <string name="recipe_plan_action">Rezept planen</string>
+    <string name="recipe_plan_title">%1$s planen</string>
+    <string name="recipe_plan_confirm">Planen</string>
+    <string name="recipe_plan_cancel">Abbrechen</string>
+    <plurals name="recipe_plan_servings">
+        <item quantity="one">Für %d Portion</item>
+        <item quantity="other">Für %d Portionen</item>
+    </plurals>
+    <string name="recipe_plan_done">%1$s geplant: %2$s am %3$s</string>
+    <string name="recipe_plan_show">Zeigen</string>
+    <string name="recipe_plan_no_calendar">Es gibt noch keinen Plankalender.</string>
+    <string name="recipe_plan_read_only">Der Plankalender kann nur gelesen werden.</string>
+    <string name="recipe_plan_choose">Wählen</string>
+
+    <!-- Einkaufen für geplante Mahlzeiten -->
+    <string name="plan_shopping_title">Für die Mahlzeiten dieser Tage einkaufen</string>
+    <string name="plan_shopping_confirm">Weiter</string>
+    <string name="plan_shopping_none">An den gewählten Tagen ist kein Rezept geplant.</string>
+    <string name="recipe_shopping_meals">Für: %1$s</string>
+    <string name="recipe_shopping_without_recipe">Nicht enthalten, ohne Rezept: %1$s</string>
+    <string name="recipe_shopping_recipe_missing">Nicht enthalten, Rezept nicht auf diesem Gerät: %1$s</string>
 </resources>

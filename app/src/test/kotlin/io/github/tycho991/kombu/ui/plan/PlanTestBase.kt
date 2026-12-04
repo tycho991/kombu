@@ -51,7 +51,7 @@ abstract class PlanTestBase {
     protected val berlin: ZoneId = ZoneId.of("Europe/Berlin")
     protected val wednesday: LocalDate = LocalDate.of(2026, 12, 2)
 
-    protected fun start(prepare: TestApp.() -> Unit = {}) {
+    protected fun start(area: Area = Area.PLAN, prepare: TestApp.() -> Unit = {}) {
         Settings.Global.putFloat(
             ApplicationProvider.getApplicationContext<Context>().contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -60,16 +60,19 @@ abstract class PlanTestBase {
         app = apps.create()
         app.zone = berlin
         app.now = Instant.parse("2026-12-02T09:00:00Z").toEpochMilli()
-        runBlocking { app.shopping.setLastArea(Area.PLAN) }
+        runBlocking { app.shopping.setLastArea(area) }
         app.prepare()
         composeRule.setContent { KombuTheme { KombuApp(app.dependencies) } }
         composeRule.waitForIdle()
     }
 
     /** A synced recipe [name] for [servings], or without servings, with the Cookbook id `r<name>`. */
-    protected fun TestApp.recipe(name: String, servings: Int? = null): Long {
+    protected fun TestApp.recipe(name: String, servings: Int? = null, ingredient: String = "1 Zwiebel"): Long {
         val yield = servings?.let { ""","recipeYield":$it""" }.orEmpty()
-        return insert("""{"name":"$name"$yield,"recipeIngredient":["1 Zwiebel"]}""", remoteId = "r$name").localId
+        return insert(
+            """{"name":"$name"$yield,"recipeIngredient":["$ingredient"],"recipeInstructions":["Kochen."]}""",
+            remoteId = "r$name",
+        ).localId
     }
 
     /** A calendar on the server, chosen as the plan on the device. */

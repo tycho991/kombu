@@ -35,8 +35,14 @@ data class Added(val count: Int, val list: LocalTaskList)
 data class RecipeShoppingUiState(
     /** Whether the sheet is open. */
     val open: Boolean = false,
-    /** The servings the ingredients are for, or `null` when the recipe states none. */
+    /** The servings the ingredients are for, or `null` when the recipe states none or the rows are for meals. */
     val servings: Int? = null,
+    /** The planned meals whose ingredients the rows hold, when the sheet is opened from the plan. */
+    val meals: List<String> = emptyList(),
+    /** The planned meals left out because they have no recipe. */
+    val withoutRecipe: List<String> = emptyList(),
+    /** The planned meals left out because their recipe is not on the device. */
+    val recipeMissing: List<String> = emptyList(),
     /** The chosen lists the account may write, for the chooser. */
     val lists: List<LocalTaskList> = emptyList(),
     /** The list the ingredients go to, or `null` when there is none to write. */
@@ -90,6 +96,9 @@ class RecipeShoppingViewModel(
             RecipeShoppingUiState(
                 open = current.open,
                 servings = current.servings,
+                meals = current.meals,
+                withoutRecipe = current.withoutRecipe,
+                recipeMissing = current.recipeMissing,
                 lists = lists,
                 list = shown,
                 rows = current.rows,
@@ -102,11 +111,25 @@ class RecipeShoppingViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeShoppingUiState())
 
     /** Opens the sheet for the ingredient [lines] at [factor], which the view shows for [servings]. */
-    fun open(lines: List<String>, factor: Rational, servings: Int?) {
+    fun open(lines: List<String>, factor: Rational, servings: Int?) =
+        open(listOf(ShoppingPart(lines, factor)), Sheet(servings = servings))
+
+    /**
+     * Opens the sheet for the planned meals of [parts], naming them and the meals left out [withoutRecipe] or
+     * because their recipe is missing ([recipeMissing]) (spec recipe-shopping, "Rows for planned meals").
+     */
+    fun openMeals(parts: List<ShoppingPart>, withoutRecipe: List<String>, recipeMissing: List<String>) = open(
+        parts,
+        Sheet(meals = parts.mapNotNull { it.meal }, withoutRecipe = withoutRecipe, recipeMissing = recipeMissing),
+    )
+
+    private fun open(parts: List<ShoppingPart>, header: Sheet) {
         viewModelScope.launch {
-            val rows = recipeRows(lines, factor, catalogs.marks(), collator)
+            val rows = recipeRows(parts, catalogs.marks(), collator)
             val selected = rows.filterNot { it.staple }.map { it.name }.toSet()
-            sheet.update { it.copy(open = true, servings = servings, rows = rows, selected = selected, chosen = null) }
+            sheet.update { current ->
+                header.copy(open = true, rows = rows, selected = selected, added = current.added)
+            }
         }
     }
 
@@ -154,6 +177,9 @@ class RecipeShoppingViewModel(
     private data class Sheet(
         val open: Boolean = false,
         val servings: Int? = null,
+        val meals: List<String> = emptyList(),
+        val withoutRecipe: List<String> = emptyList(),
+        val recipeMissing: List<String> = emptyList(),
         val rows: List<RecipeRow> = emptyList(),
         val selected: Set<String> = emptySet(),
         val chosen: Long? = null,

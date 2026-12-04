@@ -78,6 +78,10 @@ data class PlanUiState(
     val removing: PlannedMeal? = null,
     val refused: MealRefusal? = null,
     val details: MealDetails? = null,
+    /** The planned meals of the chosen days, until the shopping sheet is opened with them. */
+    val shopping: MealsToShop? = null,
+    /** Whether the chosen days have no planned recipe, until that notice was shown (spec "No planned recipe"). */
+    val noPlannedRecipe: Boolean = false,
 ) {
     /** Whether meals can be added, changed and removed (spec "Read-only and gone plan calendars"). */
     val editable: Boolean get() = calendar != null && calendar.writable && calendar.state == PlanState.ACTIVE
@@ -106,16 +110,21 @@ data class MealDraft(
 class PlanViewModel(
     private val meals: MealRepository,
     calendars: PlanCalendarRepository,
-    recipes: RecipeRepository,
+    private val recipes: RecipeRepository,
     private val sync: SyncControl,
     status: kotlinx.coroutines.flow.Flow<MealSyncStatus>,
     private val saved: SavedStateHandle,
     private val locale: Locale,
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
+    /** A day whose week to show first, such as the day a recipe was just planned for; today when `null`. */
+    initialDay: LocalDate? = null,
 ) : ViewModel() {
     private val today: LocalDate get() = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
-    private val week = MutableStateFlow(saved.get<Long>(WEEK)?.let(LocalDate::ofEpochDay) ?: weekOf(today))
+    private val week = MutableStateFlow(
+        saved.get<Long>(WEEK)?.let(LocalDate::ofEpochDay)
+            ?: weekOf(initialDay?.takeIf { SyncedPeriod.contains(today, it) } ?: today),
+    )
     private val screen = MutableStateFlow(Screen())
     private val collator = Collator.getInstance(locale)
 
@@ -158,6 +167,8 @@ class PlanViewModel(
                 removing = current.removing,
                 refused = current.refused,
                 details = current.details,
+                shopping = current.shopping,
+                noPlannedRecipe = current.noPlannedRecipe,
             )
         }.stateIn(
             viewModelScope,
@@ -241,6 +252,22 @@ class PlanViewModel(
         if (!undo) viewModelScope.launch { stored(meal.title, meals.remove(meal.localId)) }
     }
 
+    /**
+     * Collects the planned meals from [first] up to and including [last] for the shopping sheet, or points out that
+     * they hold no planned recipe (spec recipe-shopping, "Adding planned meals").
+     */
+    fun shop(first: LocalDate, last: LocalDate) {
+        viewModelScope.launch {
+            val found = mealsToShop(meals, recipes, first, last)
+            screen.update {
+                if (found.parts.isEmpty()) it.copy(noPlannedRecipe = true) else it.copy(shopping = found)
+            }
+        }
+    }
+
+    /** Tells that the shopping sheet was opened with the collected meals, or the notice without recipe was shown. */
+    fun shoppingHandled() = screen.update { it.copy(shopping = null, noPlannedRecipe = false) }
+
     /** Ends pointing out [refusal], once its notice was shown. */
     fun endRefusal(refusal: MealRefusal) = screen.update { if (it.refused == refusal) it.copy(refused = null) else it }
 
@@ -273,6 +300,8 @@ class PlanViewModel(
         val removing: PlannedMeal? = null,
         val refused: MealRefusal? = null,
         val details: MealDetails? = null,
+        val shopping: MealsToShop? = null,
+        val noPlannedRecipe: Boolean = false,
     )
 
     private companion object {

@@ -12,4 +12,6 @@ data class RecipeDetailActions(
     val onCook: (Int?) -> Unit = {},
     /** Opens the sheet that puts the ingredients on a shopping list; `null` when the view does not offer it. */
     val onShop: (() -> Unit)? = null,
+    /** Plans the recipe with the servings the view shows; `null` when the view does not offer it. */
+    val onPlan: (() -> Unit)? = null,
 )

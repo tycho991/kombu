@@ -76,14 +76,14 @@
 
 ## 5. Recipes and shopping (`app`)
 
-- [ ] 5.1 Add `servings` to `Route.RecipeDetail`, and an "Open recipe" action for recipe meals. Verify with Compose tests for "Cooking for six" (the recipe view and cooking mode at 6 servings) and "Recipe deleted". Add en and de strings.
-- [ ] 5.2 Add the "Plan" action to the recipe view, with the day and slot dialog and the message with "Show" (design D9). Verify with Compose tests for "Plan for Sunday" and "No plan calendar". Add en and de strings.
-- [ ] 5.3 Generalize `RecipeShoppingViewModel.open` to parts with their own factors and meal titles. Add "Add to shopping list" to the plan with its period dialog (design D9). Verify with tests:
+- [x] 5.1 Add `servings` to `Route.RecipeDetail`, and an "Open recipe" action for recipe meals. Verify with Compose tests for "Cooking for six" (the recipe view and cooking mode at 6 servings) and "Recipe deleted". Add en and de strings.
+- [x] 5.2 Add the "Plan" action to the recipe view, with the day and slot dialog and the message with "Show" (design D9). Verify with Compose tests for "Plan for Sunday" and "No plan calendar". Add en and de strings.
+- [x] 5.3 Generalize `RecipeShoppingViewModel.open` to parts with their own factors and meal titles. Add "Add to shopping list" to the plan with its period dialog (design D9). Verify with tests:
   - "Shopping for the rest of the week", "No planned recipe", "Two meals with flour" and "Free text left out";
   - the existing recipe-shopping tests, unchanged.
 
   Add en and de strings.
-- [ ] 5.4 Extend logout: count pending meal changes and clear the meal data and the plan calendar choice (design D9). Verify "Pending meal changes", "Logout online" and "Logout offline" in the existing logout tests.
+- [x] 5.4 Extend logout: count pending meal changes and clear the meal data and the plan calendar choice (design D9). Verify "Pending meal changes", "Logout online" and "Logout offline" in the existing logout tests.
 
 ## 6. Documentation and checks
 

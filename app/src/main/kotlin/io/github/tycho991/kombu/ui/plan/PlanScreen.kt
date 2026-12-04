@@ -21,10 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -48,6 +46,8 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
 import io.github.tycho991.kombu.data.meals.PlanState
 import io.github.tycho991.kombu.data.meals.PlannedMeal
+import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingHost
+import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import io.github.tycho991.kombu.ui.shopping.Notice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -63,10 +63,21 @@ fun PlanRoute(
     onOpenConflict: (Long) -> Unit,
     onOpenRecipe: (Long, Int?) -> Unit,
     onSignInAgain: () -> Unit,
+    shopping: RecipeShoppingViewModel? = null,
+    onOpenList: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbars = remember { SnackbarHostState() }
+    val found = state.shopping
+    LaunchedEffect(found) {
+        if (found != null) {
+            shopping?.openMeals(found.parts, found.withoutRecipe, found.recipeMissing)
+            viewModel.shoppingHandled()
+        }
+    }
     PlanScreen(
         state = state,
+        snackbars = snackbars,
         actions = PlanActions(
             onPreviousWeek = viewModel::previousWeek,
             onNextWeek = viewModel::nextWeek,
@@ -84,8 +95,11 @@ fun PlanRoute(
             onOpenConflict = onOpenConflict,
             onOpenRecipe = onOpenRecipe,
             onSignInAgain = onSignInAgain,
+            onShop = if (shopping == null) null else viewModel::shop,
+            onEndNoPlannedRecipe = viewModel::shoppingHandled,
         ),
     )
+    if (shopping != null) RecipeShoppingHost(shopping, snackbars, onOpenList)
 }
 
 /** What the user can do in the week view. */
@@ -108,6 +122,9 @@ data class PlanActions(
     /** Opens the recipe with this local id, at the meal's servings if it has some. */
     val onOpenRecipe: (Long, Int?) -> Unit = { _, _ -> },
     val onSignInAgain: () -> Unit = {},
+    /** Puts the planned meals of the chosen days on a shopping list; `null` when the plan does not offer it. */
+    val onShop: ((LocalDate, LocalDate) -> Unit)? = null,
+    val onEndNoPlannedRecipe: () -> Unit = {},
 )
 
 /** What the meal sheet is open for. */
@@ -121,14 +138,20 @@ sealed interface SheetTarget {
 
 /** The week view: title bar, week navigation, notices and the seven day cards (design D9 of meal-plan). */
 @Composable
-fun PlanScreen(state: PlanUiState, actions: PlanActions, modifier: Modifier = Modifier) {
-    val snackbars = remember { SnackbarHostState() }
+fun PlanScreen(
+    state: PlanUiState,
+    actions: PlanActions,
+    modifier: Modifier = Modifier,
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    var choosingDays by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable(stateSaver = SlotSaver) { mutableStateOf<Pair<LocalDate, MealSlot>?>(null) }
     RemovalSnackbar(state, actions, snackbars)
     RefusalSnackbar(state, actions, snackbars)
+    NoPlannedRecipeSnackbar(state, actions, snackbars)
     Scaffold(
         modifier = modifier,
-        topBar = { PlanTopBar(state, actions) },
+        topBar = { PlanTopBar(state, actions, onShop = { choosingDays = true }) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -162,28 +185,44 @@ fun PlanScreen(state: PlanUiState, actions: PlanActions, modifier: Modifier = Mo
             onDismiss = { adding = null },
         )
     }
-    state.details?.let { details ->
-        MealSheet(
-            target = SheetTarget.Edit(details),
-            recipes = state.recipes,
+    val onShop = actions.onShop
+    if (choosingDays && onShop != null) {
+        val shownEnd = state.days.lastOrNull()?.date ?: state.today
+        ShoppingDaysDialog(
             today = state.today,
-            editable = state.editable,
-            onSave = actions.onSave,
-            onRemove = actions.onRemove,
-            onOpenRecipe = { localId ->
-                actions.onCloseDetails()
-                actions.onOpenRecipe(localId, details.meal.servings)
+            initialEnd = if (shownEnd.isBefore(state.today)) state.today else shownEnd,
+            onChoose = { first, last ->
+                choosingDays = false
+                onShop(first, last)
             },
-            onDismiss = actions.onCloseDetails,
+            onDismiss = { choosingDays = false },
         )
     }
+    state.details?.let { DetailsSheet(it, state, actions) }
+}
+
+/** The meal sheet for the open meal's details. */
+@Composable
+private fun DetailsSheet(details: MealDetails, state: PlanUiState, actions: PlanActions) {
+    MealSheet(
+        target = SheetTarget.Edit(details),
+        recipes = state.recipes,
+        today = state.today,
+        editable = state.editable,
+        onSave = actions.onSave,
+        onRemove = actions.onRemove,
+        onOpenRecipe = { localId ->
+            actions.onCloseDetails()
+            actions.onOpenRecipe(localId, details.meal.servings)
+        },
+        onDismiss = actions.onCloseDetails,
+    )
 }
 
 /** The title with the week, the status light and the menu (design D9 of meal-plan). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlanTopBar(state: PlanUiState, actions: PlanActions) {
-    var menu by remember { mutableStateOf(false) }
+private fun PlanTopBar(state: PlanUiState, actions: PlanActions, onShop: () -> Unit) {
     var status by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
         title = {
@@ -198,29 +237,7 @@ private fun PlanTopBar(state: PlanUiState, actions: PlanActions) {
         },
         actions = {
             if (state.calendar != null) SyncStatusLight(state.light, onClick = { status = true })
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.plan_menu))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.plan_menu_calendar)) },
-                        onClick = {
-                            menu = false
-                            actions.onChooseCalendar()
-                        },
-                    )
-                    if (state.calendar != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.plan_menu_times)) },
-                            onClick = {
-                                menu = false
-                                actions.onMealTimes()
-                            },
-                        )
-                    }
-                }
-            }
+            PlanMenu(state, actions, onShop)
         },
     )
     if (status && state.calendar != null) {
@@ -237,6 +254,31 @@ private fun PlanTopBar(state: PlanUiState, actions: PlanActions) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
+        }
+    }
+}
+
+/** The menu: choosing the plan calendar, and with one the meal times and shopping for the planned meals. */
+@Composable
+private fun PlanMenu(state: PlanUiState, actions: PlanActions, onShop: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.plan_menu))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val item = @Composable { label: Int, onClick: () -> Unit ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        menu = false
+                        onClick()
+                    },
+                )
+            }
+            item(R.string.plan_menu_calendar, actions.onChooseCalendar)
+            if (state.calendar != null) item(R.string.plan_menu_times, actions.onMealTimes)
+            if (state.calendar != null && actions.onShop != null) item(R.string.recipe_shopping_action, onShop)
         }
     }
 }
@@ -330,42 +372,6 @@ private fun PlanNotices(state: PlanUiState, actions: PlanActions) {
         )
 
         !calendar.writable -> Notice(stringResource(R.string.plan_read_only))
-    }
-}
-
-/** Offers to undo a removal for a few seconds before it is stored (spec "Removing a meal"). */
-@Composable
-private fun RemovalSnackbar(state: PlanUiState, actions: PlanActions, snackbars: SnackbarHostState) {
-    val removing = state.removing ?: return
-    val message = stringResource(
-        R.string.plan_removed,
-        removing.title.ifBlank { stringResource(R.string.plan_untitled) },
-    )
-    val undo = stringResource(R.string.plan_undo)
-    LaunchedEffect(removing.localId) {
-        val result = snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)
-        actions.onEndRemoval(result == SnackbarResult.ActionPerformed)
-    }
-}
-
-/** Points out an edit Kombu did not store, with its reason (spec "Refused meal edits are pointed out"). */
-@Composable
-private fun RefusalSnackbar(state: PlanUiState, actions: PlanActions, snackbars: SnackbarHostState) {
-    val refused = state.refused ?: return
-    val message = stringResource(
-        when (refused.reason) {
-            MealRefusalReason.CONFLICT -> R.string.plan_refused_conflict
-            MealRefusalReason.READ_ONLY -> R.string.plan_refused_read_only
-            MealRefusalReason.GONE -> R.string.plan_refused_gone
-            MealRefusalReason.NOT_FOUND -> R.string.plan_refused_not_found
-            MealRefusalReason.RECURRING -> R.string.plan_refused_recurring
-            MealRefusalReason.NO_CALENDAR -> R.string.plan_refused_no_calendar
-        },
-        refused.title,
-    )
-    LaunchedEffect(refused) {
-        snackbars.showSnackbar(message, duration = SnackbarDuration.Short)
-        actions.onEndRefusal(refused)
     }
 }
 
