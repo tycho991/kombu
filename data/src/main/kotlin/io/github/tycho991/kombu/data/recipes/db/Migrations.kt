@@ -70,3 +70,34 @@ private val TASK_TABLES = listOf(
         " `lastSuccessAt` INTEGER, `problem` TEXT, `problemDetail` TEXT," +
         " `localChangeSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
 )
+
+/** Adds the meal tables of design D4 of meal-plan; recipes and tasks stay. Filled from the exported schema. */
+internal val MIGRATION_4_5: Migration =
+    object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            MEAL_TABLES.forEach(db::execSQL)
+        }
+    }
+
+private val MEAL_TABLES = listOf(
+    "CREATE TABLE IF NOT EXISTS `plan_calendar` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `href` TEXT NOT NULL, `name` TEXT, `color` INTEGER, `description` TEXT," +
+        " `writable` INTEGER NOT NULL, `owned` INTEGER NOT NULL, `ctag` TEXT, `state` TEXT NOT NULL," +
+        " `syncedFrom` INTEGER, `breakfast` INTEGER NOT NULL, `lunch` INTEGER NOT NULL," +
+        " `dinner` INTEGER NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_plan_calendar_href` ON `plan_calendar` (`href`)",
+    "CREATE TABLE IF NOT EXISTS `meals` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `calendarId` INTEGER NOT NULL, `href` TEXT NOT NULL, `baseIcs` TEXT, `baseEtag` TEXT," +
+        " `localIcs` TEXT, `state` TEXT NOT NULL, `conflict` TEXT, `serverIcs` TEXT, `serverEtag` TEXT," +
+        " `uploadError` TEXT, `localChangeAt` INTEGER, `pendingRecipeLocalId` INTEGER, `uid` TEXT," +
+        " `title` TEXT NOT NULL, `startAt` INTEGER, `endAt` INTEGER, `allDay` INTEGER NOT NULL," +
+        " `recurring` INTEGER NOT NULL, `recipeId` TEXT, `url` TEXT, `servings` INTEGER," +
+        " `readable` INTEGER NOT NULL," +
+        " FOREIGN KEY(`calendarId`) REFERENCES `plan_calendar`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_meals_href` ON `meals` (`href`)",
+    "CREATE INDEX IF NOT EXISTS `index_meals_calendarId` ON `meals` (`calendarId`)",
+    "CREATE INDEX IF NOT EXISTS `index_meals_state` ON `meals` (`state`)",
+    "CREATE INDEX IF NOT EXISTS `index_meals_startAt` ON `meals` (`startAt`)",
+    "CREATE TABLE IF NOT EXISTS `meal_sync_status` (`id` INTEGER NOT NULL, `lastSuccessAt` INTEGER," +
+        " `problem` TEXT, `problemDetail` TEXT, `localChangeSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+)

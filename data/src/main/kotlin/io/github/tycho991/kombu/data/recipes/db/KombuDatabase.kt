@@ -4,6 +4,13 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import io.github.tycho991.kombu.data.meals.db.MealDao
+import io.github.tycho991.kombu.data.meals.db.MealEntity
+import io.github.tycho991.kombu.data.meals.db.MealSyncStatusDao
+import io.github.tycho991.kombu.data.meals.db.MealSyncStatusEntity
+import io.github.tycho991.kombu.data.meals.db.MealViewDao
+import io.github.tycho991.kombu.data.meals.db.PlanCalendarDao
+import io.github.tycho991.kombu.data.meals.db.PlanCalendarEntity
 import io.github.tycho991.kombu.data.tasks.db.TaskDao
 import io.github.tycho991.kombu.data.tasks.db.TaskEntity
 import io.github.tycho991.kombu.data.tasks.db.TaskListDao
@@ -16,10 +23,11 @@ import io.github.tycho991.kombu.data.tasks.db.TaskViewDao
 const val RECIPE_DATABASE_NAME = "recipes.db"
 
 /**
- * The local recipe copy (design D4 of recipe-sync) and the chosen task lists (design D2 of task-sync). Version 4;
- * the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once more for the images of recipes stored
- * without one, [MIGRATION_2_3] adds the task tables, and [MIGRATION_3_4] the task quantity. There is no destructive
- * migration fallback, because the database holds changes that are not on the server yet.
+ * The local recipe copy (design D4 of recipe-sync), the chosen task lists (design D2 of task-sync) and the plan
+ * calendar (design D4 of meal-plan). Version 5; the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once
+ * more for the images of recipes stored without one, [MIGRATION_2_3] adds the task tables, [MIGRATION_3_4] the task
+ * quantity, and [MIGRATION_4_5] the meal tables. There is no destructive migration fallback, because the database
+ * holds changes that are not on the server yet.
  */
 @Database(
     entities = [
@@ -28,8 +36,11 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
         TaskListEntity::class,
         TaskEntity::class,
         TaskSyncStatusEntity::class,
+        PlanCalendarEntity::class,
+        MealEntity::class,
+        MealSyncStatusEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class KombuDatabase : RoomDatabase() {
@@ -45,12 +56,20 @@ abstract class KombuDatabase : RoomDatabase() {
 
     internal abstract fun taskSyncStatusDao(): TaskSyncStatusDao
 
+    internal abstract fun planCalendarDao(): PlanCalendarDao
+
+    internal abstract fun mealDao(): MealDao
+
+    internal abstract fun mealViewDao(): MealViewDao
+
+    internal abstract fun mealSyncStatusDao(): MealSyncStatusDao
+
     /** Opens the database file of the app. */
     companion object {
         /** Opens the recipe database in the app's database directory. */
         fun open(context: Context): KombuDatabase = Room
             .databaseBuilder(context.applicationContext, KombuDatabase::class.java, RECIPE_DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
 }

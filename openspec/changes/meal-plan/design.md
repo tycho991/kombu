@@ -134,9 +134,8 @@ The tables live in the existing database, which is already excluded from backups
 `MealRepository` follows `TaskRepository`:
 
 - **Adding** creates a `CREATED` row with `VEvent.create` at the slot's time on the chosen day, in the device zone, with recipe and servings.
-- **Changing or moving** rewrites `localIcs` from the current local version with the changed units only, in one transaction, so several properties change in one step. A move sets the start to the new slot time:
-  - for a meal Kombu planned, the end becomes 30 minutes later;
-  - for an event from another app, the stored duration is kept (spec meal-sync, "Unused event content is kept").
+- **Changing or moving** rewrites `localIcs` from the current local version with the changed units only, in one transaction, so several properties change in one step. A move sets the start to the new slot time and keeps the event's stored length (spec meal-sync, "Unused event content is kept"). Kombu's own meals are 30 minutes long, so they stay 30 minutes. An all-day event has no slot length to keep, so a move turns it into a 30-minute meal at the slot time.
+- **Recipe lookup.** The meal's recipe is found through `MealViewDao`: by the pending local recipe id while the recipe has no Cookbook id yet, otherwise by its Cookbook id, and only when the recipe is on the device and not deleted.
 - **Removing** marks a synced row `DELETED`, and drops a `CREATED` row. Undo is held in the UI for the snackbar's time and stored only afterwards, as in the shopping list.
 - **Refused edits.** An edit is refused, as a typed result the UI turns into a notice, when:
   - the row is in conflict;

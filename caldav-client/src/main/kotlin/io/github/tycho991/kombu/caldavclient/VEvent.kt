@@ -124,9 +124,10 @@ public class VEvent private constructor(internal val calendar: Calendar, interna
     /**
      * The id of the Cookbook recipe the event stands for: the text of `X-KOMBU-RECIPE`, or else the id in the
      * event's `URL` when it is a recipe link of the Cookbook web interface on [server] (design D2 of meal-plan).
+     * Without a [server], only `X-KOMBU-RECIPE` counts.
      */
-    public fun recipe(server: HttpUrl): String? =
-        text(RECIPE)?.takeIf { it.isNotBlank() } ?: url?.let { recipeIdOf(it, server) }
+    public fun recipe(server: HttpUrl? = null): String? =
+        text(RECIPE)?.takeIf { it.isNotBlank() } ?: server?.let { url?.let { link -> recipeIdOf(link, server) } }
 
     /** Sets the recipe [id] on [server]: `X-KOMBU-RECIPE` and the recipe's link as `URL`. */
     public fun setRecipe(id: String, server: HttpUrl) {

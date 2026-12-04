@@ -22,18 +22,18 @@
 
 ## 2. Local plan data (`data`)
 
-- [ ] 2.1 Add the entities, DAOs and `MIGRATION_4_5` for `plan_calendar`, `meal` and `meal_sync_status` (design D4), and export `5.json`. Verify the migration with `MigrationTestHelper`, checking that recipes, task lists, tasks and their pending changes survive.
-- [ ] 2.2 Implement the slot-time line parser and writer (design D3). Verify with tests:
+- [x] 2.1 Add the entities, DAOs and `MIGRATION_4_5` for `plan_calendar`, `meal` and `meal_sync_status` (design D4), and export `5.json`. Verify the migration with `MigrationTestHelper`, checking that recipes, task lists, tasks and their pending changes survive.
+- [x] 2.2 Implement the slot-time line parser and writer (design D3). Verify with tests:
   - the defaults for a missing or unordered line;
   - English and German labels;
   - replacing and appending the line while other lines stay unchanged;
   - the spec scenario "Default times".
-- [ ] 2.3 Implement `LocalMealStore` and `RoomMealStore`, with compare-and-set writes and inserts that check the plan calendar in the same transaction. Add the week query with recurring rows expanded and the slot of each event (design D4). Verify with Robolectric tests, covering the spec scenarios "Event from another app", "All-day event", "Several meals in a slot" and "Recurring event".
-- [ ] 2.4 Implement `MealRepository` (design D5). It covers adding, changing, moving and removing meals in one step each, the 30-minute end for Kombu's meals and the kept duration for others, and refused edits as typed results. Verify the spec scenarios:
+- [x] 2.3 Implement `LocalMealStore` and `RoomMealStore`, with compare-and-set writes and inserts that check the plan calendar in the same transaction. Add the week query with recurring rows expanded and the slot of each event (design D4). Verify with Robolectric tests, covering the spec scenarios "Event from another app", "All-day event", "Several meals in a slot" and "Recurring event".
+- [x] 2.4 Implement `MealRepository` (design D5). It covers adding, changing, moving and removing meals in one step each, the 30-minute end for Kombu's meals and the kept duration for others, and refused edits as typed results. Verify the spec scenarios:
   - "Planning a recipe", "Free text", "Recipe without servings", "Moving to Thursday" and "Changing servings";
   - "Added and removed offline", "Move and servings in one edit" and "Meal gone while its details are open";
   - refusals for conflict, read-only, gone and recurring meals.
-- [ ] 2.5 Implement `PlanCalendarRepository` (design D8): the calendar list, choosing, creating with the default slot-time line (online only), changing slot times (owner only, online only), and changing or stopping the plan calendar with confirmation counts. Add conflict resolution, the meal sync status flow and `clearAll`. Verify the spec scenarios:
+- [x] 2.5 Implement `PlanCalendarRepository` (design D8): the calendar list, choosing, creating with the default slot-time line (online only), changing slot times (owner only, online only), and changing or stopping the plan calendar with confirmation counts. Add conflict resolution, the meal sync status flow and `clearAll`. Verify the spec scenarios:
   - "Choosing a shared calendar", "Creating a calendar", "Choosing offline" and "Pending changes";
   - "Later dinner", "Shared calendar" and "Offline" of "Changing the slot times";
   - "Keep mine" of meal-sync, and taking the server's version for a change conflict and for a removal conflict;
