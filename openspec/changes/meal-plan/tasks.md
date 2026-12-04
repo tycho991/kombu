@@ -1,0 +1,103 @@
+# Tasks
+
+## 1. Events in `caldav-client`
+
+- [ ] 1.1 Extend `FakeCalDavServer` with a time-range filter for VEVENT in calendar-query, including recurring events with an occurrence in the range. Also add PROPPATCH of `calendar-description`, and `DAV:owner` with a configurable owner per collection (design D10). Verify with tests of the server's own answers in `test-caldav-server`.
+- [ ] 1.2 Implement `VEvent` (design D2). Verify with JUnit 5 and invented fixture events:
+  - reading start and end with TZID, UTC, floating and DATE values, and with DURATION; reading all-day and recurring events;
+  - writing summary and time, with `SEQUENCE` raised on a time change;
+  - creating an event in `Europe/Berlin` with its VTIMEZONE;
+  - unknown properties, a reminder and an attendee surviving a write;
+  - occurrences of a weekly event with an override in a given period.
+
+  Cover the spec scenarios "Unknown properties survive" and "Dinner in Nextcloud Calendar", the latter by its content. Write KDoc for the public API.
+- [ ] 1.3 Implement the meal properties in `VEvent` (design D2): the recipe from `X-KOMBU-RECIPE` or the Cookbook URL of a given server, and servings from `X-KOMBU-SERVINGS` or the English and German servings line, through a per-language table. Verify the spec scenarios "Recipe in its own property", "Only the link", "Link to another site", "Setting servings", "Changing servings written in another language", "Only the line" and "Unreadable property". Write KDoc.
+- [ ] 1.4 Implement `EventMerge` for the units title, time, servings and recipe (design D2, D7). Verify with JUnit 5: a change on one side, the same change on both sides, and a collision for each unit, plus description text changed on the server while servings changed locally.
+- [ ] 1.5 Implement `calendars`, `createCalendar`, `setCalendarDescription` with `NotOwner`, `eventEntries`, `fetchEvents`, `putEvent`, `deleteEvent` and `EventCalendar.eventHref` (design D1). Share the PROPFIND and the guarded writes with the task calls. Verify against `FakeCalDavServer`:
+  - the spec scenarios "Own and shared calendars", "Calendar for events and tasks", "No calendar", "New calendar", "Owner changes the description", "Shared calendar" and "Events of three weeks";
+  - "Changed meanwhile", "Address taken", "Deleted meanwhile", "Read-only calendar" and "Rejected credentials";
+  - `5xx` and a dropped connection.
+
+  The existing task tests stay green. Write KDoc, and keep 90 % lines and 80 % branches.
+
+## 2. Local plan data (`data`)
+
+- [ ] 2.1 Add the entities, DAOs and `MIGRATION_4_5` for `plan_calendar`, `meal` and `meal_sync_status` (design D4), and export `5.json`. Verify the migration with `MigrationTestHelper`, checking that recipes, task lists, tasks and their pending changes survive.
+- [ ] 2.2 Implement the slot-time line parser and writer (design D3). Verify with tests:
+  - the defaults for a missing or unordered line;
+  - English and German labels;
+  - replacing and appending the line while other lines stay unchanged;
+  - the spec scenario "Default times".
+- [ ] 2.3 Implement `LocalMealStore` and `RoomMealStore`, with compare-and-set writes and inserts that check the plan calendar in the same transaction. Add the week query with recurring rows expanded and the slot of each event (design D4). Verify with Robolectric tests, covering the spec scenarios "Event from another app", "All-day event", "Several meals in a slot" and "Recurring event".
+- [ ] 2.4 Implement `MealRepository` (design D5). It covers adding, changing, moving and removing meals in one step each, the 30-minute end for Kombu's meals and the kept duration for others, and refused edits as typed results. Verify the spec scenarios:
+  - "Planning a recipe", "Free text", "Recipe without servings", "Moving to Thursday" and "Changing servings";
+  - "Added and removed offline", "Move and servings in one edit" and "Meal gone while its details are open";
+  - refusals for conflict, read-only, gone and recurring meals.
+- [ ] 2.5 Implement `PlanCalendarRepository` (design D8): the calendar list, choosing, creating with the default slot-time line (online only), changing slot times (owner only, online only), and changing or stopping the plan calendar with confirmation counts. Add conflict resolution, the meal sync status flow and `clearAll`. Verify the spec scenarios:
+  - "Choosing a shared calendar", "Creating a calendar", "Choosing offline" and "Pending changes";
+  - "Later dinner", "Shared calendar" and "Offline" of "Changing the slot times";
+  - "Keep mine" of meal-sync, and taking the server's version for a change conflict and for a removal conflict;
+  - "Status after an offline sync attempt".
+
+  Keep 80 % lines and 70 % branches.
+
+## 3. Meal sync (`sync`)
+
+- [ ] 3.1 Implement the pull of `MealSyncEngine` (design D6): calendar update and slot times, the synced period, the `ctag` and period skip, downloads, merges into pending rows, the fetch for pending rows missing from the listing, and a gone calendar. Verify against `FakeCalDavServer` with an in-memory store:
+  - the spec scenarios "Old meals", "Far ahead", "Reading offline", "Another member plans a meal", "Unchanged calendar", "Removed elsewhere, changed here" and "Times set by another member";
+  - a period move on a Monday;
+  - a pending meal whose event another member moved out of the period;
+  - "Calendar no longer shared" at the data level.
+- [ ] 3.2 Implement the push (design D6, D7): guarded creates, changes and deletes; the merge with one guarded retry; `Written(null)`, the lost answer, `ReadOnly` and `Gone`; meals waiting for a recipe's Cookbook id; and the re-push after a change during the run. Verify the spec scenarios "Upload after going online", "Servings here, moved there", "Different servings", "Sharing changed to read-only", "Reminder survives a move" and "Network lost during a sync".
+- [ ] 3.3 Add `MealSyncEngine` as the third job of `SyncRunner`, and extend the result table (design D6). Verify with `SyncRunner` tests:
+  - three engines under one lock;
+  - "Cookbook missing" of meal-sync;
+  - `401` stopping all engines;
+  - retry on a meal-only network failure;
+  - success without a plan calendar.
+
+  Keep 80 % lines and 70 % branches.
+- [ ] 3.4 Add an instrumented smoke test in `sync` that runs `MealSyncEngine` with an in-memory Room database against `FakeCalDavServer` on ART. It covers time zones, VTIMEZONE creation and recurrence expansion. Run it on an emulator or the maintainer's phone (manual, not in CI) and record the result here.
+
+## 4. Plan area (`app`)
+
+- [ ] 4.1 Add the area "Plan" to the navigation bar between "Recipes" and "Shopping", remember it as the last area, and add `Route.Plan`. Verify with Compose tests for "Back to the shopping list", "Back to the plan" and "Cooking without the bar". Add en and de strings.
+- [ ] 4.2 Build the plan calendar choice screen (`Route.PlanCalendars`), with the first-open explanation, choosing, creating and stopping with confirmation (design D8, D9). Verify with Compose tests for "First open", "Choosing a shared calendar", "Creating a calendar", "Choosing offline" and "Pending changes". Add en and de strings.
+- [ ] 4.3 Build the week view (design D9): days from the locale's first day of the week, today marked, all-day events, slots, meal chips with their markers, week navigation within the synced period, the status light, pull to sync and the menu. Verify with Compose tests:
+  - "Opening the plan", "Next week", "Several meals in a slot", "Event from another app", "All-day event" and "Recurring event";
+  - "Planned offline", in English and German.
+
+  Add en and de strings and accessibility labels.
+- [ ] 4.4 Build the meal sheet for adding and editing: recipe search, free text, servings, day and slot pickers, and removing with undo (design D9). Verify with Compose tests for "Planning a recipe", "Free text", "Recipe without servings", "Moving to Thursday", "Changing servings", "Undo" and "Meal gone while its details are open". Add en and de strings, including the servings plural written to events.
+- [ ] 4.5 Show read-only and gone notices, refused-edit notices and the meal conflict screen (`Route.MealConflict`). Verify with Compose tests for "Shared read-only", "Calendar no longer shared", "Moved on both sides" and taking the server's version. Add en and de strings.
+- [ ] 4.6 Build the meal-times screen (`Route.SlotTimes`): editable for the owner, ordered times, read-only for a sharee, offline error. Verify with Compose tests for "Later dinner", "Shared calendar" and "Offline". Add en and de strings, including the slot-time label written to the description.
+
+## 5. Recipes and shopping (`app`)
+
+- [ ] 5.1 Add `servings` to `Route.RecipeDetail`, and an "Open recipe" action for recipe meals. Verify with Compose tests for "Cooking for six" (the recipe view and cooking mode at 6 servings) and "Recipe deleted". Add en and de strings.
+- [ ] 5.2 Add the "Plan" action to the recipe view, with the day and slot dialog and the message with "Show" (design D9). Verify with Compose tests for "Plan for Sunday" and "No plan calendar". Add en and de strings.
+- [ ] 5.3 Generalize `RecipeShoppingViewModel.open` to parts with their own factors and meal titles. Add "Add to shopping list" to the plan with its period dialog (design D9). Verify with tests:
+  - "Shopping for the rest of the week", "No planned recipe", "Two meals with flour" and "Free text left out";
+  - the existing recipe-shopping tests, unchanged.
+
+  Add en and de strings.
+- [ ] 5.4 Extend logout: count pending meal changes and clear the meal data and the plan calendar choice (design D9). Verify "Pending meal changes", "Logout online" and "Logout offline" in the existing logout tests.
+
+## 6. Documentation and checks
+
+- [ ] 6.1 Update the README: the meal plan in the feature list, the shared plan calendar, the slot-time line in its description, and that `X-KOMBU-SERVINGS` wins over a hand-edited servings line. Verify that the README renders and names no server or account.
+- [ ] 6.2 Run the full quality gates (`./gradlew check` with coverage, detekt, ktlint, Android Lint, warnings as errors), with no new baseline or suppression. Verify that the command passes locally and that CI is green on `dev`.
+- [ ] 6.3 Run the manual real-server check against a throwaway Nextcloud in Docker with two accounts and a shared calendar (design, test strategy). Check:
+  - the description set by the owner is seen by the sharee;
+  - `DAV:owner` tells owner from sharee;
+  - recurring events are in the time-range listing;
+  - Kombu's events show at the right time in Nextcloud Calendar;
+  - the merge scenarios hold with the second account writing.
+
+  Record the results here and remove the container. Commit nothing from it.
+- [ ] 6.4 Check the main flows on a device with a real account, after asking the maintainer: choose or create the plan calendar, plan from the recipe view, move a meal, change servings offline and sync, shop for the week, and see the events in Nextcloud Calendar. Record the results here.
+
+## Workflow follow-up
+
+- Run a code review at level high over everything since the previous dev tag before the next dev release.
+- Archive the change after the checks in 6.3 and 6.4 are recorded.
