@@ -22,9 +22,12 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             is SyncResult.Failed -> if (result.retry) Result.retry() else Result.failure()
         }
 
-        /** Retry if either sync may succeed later, success if both did, failure otherwise (design D9 of task-sync). */
+        /**
+         * Retry if any sync may succeed later, success if all three did, failure otherwise (design D9 of task-sync,
+         * design D6 of meal-plan).
+         */
         fun resultOf(run: RunResult): Result {
-            val results = listOf(resultOf(run.recipes), resultOf(run.tasks))
+            val results = listOf(resultOf(run.recipes), resultOf(run.tasks), resultOf(run.meals))
             return when {
                 Result.retry() in results -> Result.retry()
                 results.all { it == Result.success() } -> Result.success()

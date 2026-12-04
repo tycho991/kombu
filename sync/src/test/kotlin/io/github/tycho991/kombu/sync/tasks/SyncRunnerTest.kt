@@ -21,11 +21,14 @@ class SyncRunnerTest : TaskSyncTestBase() {
     fun aMissingCookbookDoesNotStopTheTaskSync() = runTest {
         val (path, _) = shared()
         server.putObject(path, "eier.ics", ics("eier", "Eier"))
-        val runner = SyncRunner({ SyncResult.Failed(SyncProblem.CookbookMissing) }, engine)
+        val runner = SyncRunner({ SyncResult.Failed(SyncProblem.CookbookMissing) }, engine) { SyncResult.Success }
 
         val result = runner.run()
 
-        assertEquals(RunResult(SyncResult.Failed(SyncProblem.CookbookMissing), SyncResult.Success), result)
+        assertEquals(
+            RunResult(SyncResult.Failed(SyncProblem.CookbookMissing), SyncResult.Success, SyncResult.Success),
+            result,
+        )
         assertTrue(store.task("Eier") != null)
     }
 
@@ -56,7 +59,10 @@ class SyncRunnerTest : TaskSyncTestBase() {
         }, {
             order += "tasks"
             SyncResult.Success
-        })
+        }) {
+            order += "meals"
+            SyncResult.Success
+        }
 
         val blocked = async(Dispatchers.IO) {
             runner.withoutSync {
@@ -70,7 +76,10 @@ class SyncRunnerTest : TaskSyncTestBase() {
         release.complete(Unit)
         withTimeout(5_000) { blocked.await() }
 
-        assertEquals(RunResult(SyncResult.Success, SyncResult.Success), withTimeout(5_000) { run.await() })
-        assertEquals(listOf("logout", "recipes", "tasks"), order)
+        assertEquals(
+            RunResult(SyncResult.Success, SyncResult.Success, SyncResult.Success),
+            withTimeout(5_000) { run.await() },
+        )
+        assertEquals(listOf("logout", "recipes", "tasks", "meals"), order)
     }
 }

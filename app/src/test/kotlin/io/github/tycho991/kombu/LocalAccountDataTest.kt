@@ -54,6 +54,7 @@ class LocalAccountDataTest {
             SyncResult.Success
         },
         { SyncResult.Success },
+        { SyncResult.Success },
     )
     private val data = LocalAccountData(recipes, tasks, sync, runner)
 

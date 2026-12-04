@@ -13,6 +13,8 @@ import io.github.tycho991.kombu.data.account.AccountService
 import io.github.tycho991.kombu.data.account.AndroidKeystoreKeySource
 import io.github.tycho991.kombu.data.account.CredentialStore
 import io.github.tycho991.kombu.data.account.RemoteAccountApi
+import io.github.tycho991.kombu.data.meals.RoomMealStore
+import io.github.tycho991.kombu.data.meals.RoomRecipeIds
 import io.github.tycho991.kombu.data.recipes.BROWSE_DATASTORE_NAME
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.ImageStore
@@ -31,6 +33,7 @@ import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.sync.SyncEngine
 import io.github.tycho991.kombu.sync.SyncRunner
 import io.github.tycho991.kombu.sync.SyncScheduler
+import io.github.tycho991.kombu.sync.meals.MealSyncEngine
 import io.github.tycho991.kombu.sync.tasks.TaskSyncEngine
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
@@ -116,11 +119,18 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     val taskLists: TaskListRepository =
         TaskListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
 
-    /** The one sync runner of the process, for recipes and tasks; the sync worker gets it through the application. */
+    /** The one sync runner of the process, for recipes, tasks and meals; the sync worker gets it through the app. */
     val syncRunner: SyncRunner =
         SyncRunner(
             SyncEngine(CookbookClient(httpClient), RoomRecipeStore(database, images), { accounts.account.first() }),
             TaskSyncEngine(calDav, RoomTaskStore(database), recipes, { accounts.account.first() }),
+            MealSyncEngine(
+                calDav,
+                RoomMealStore(database),
+                recipes,
+                { accounts.account.first() },
+                RoomRecipeIds(database),
+            ),
         )
 
     /** On logout, no sync may run or start while recipes and tasks are deleted (design D11 of task-sync). */

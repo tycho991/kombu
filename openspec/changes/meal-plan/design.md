@@ -159,11 +159,11 @@ Each stored edit asks `SyncScheduler` for a sync shortly after, as task edits do
 4. Call `eventEntries(from, to)` and compare with the local rows by href and ETag.
 5. Fetch new and changed events with `fetchEvents`:
    - a row without pending change takes the server version;
-   - a row with a pending change gets `serverIcs` and `serverEtag` and goes through the merge (D7);
+   - a row with a pending change is left to the push: its write, guarded by the old ETag, fails, and the push fetches the server version and merges (D7);
    - a conflict row keeps its local version and gets the new server version.
 6. Handle local rows that the listing no longer contains:
    - without a pending change: delete them, because they are gone or have left the period;
-   - with a pending change: fetch them by href first. An event that another member moved out of the period still exists and goes through the merge. Only a missing event becomes a deletion conflict.
+   - with a pending change or a conflict: fetch them by href first. An event that another member moved out of the period still exists and is merged by the push, and a conflict row gets its new server version. Only a missing event counts as deleted: a change becomes a deletion conflict, a removal is done, and a conflict loses its server version.
 7. Store the `ctag` and `syncedFrom`.
 
 **Push:** every row in `CREATED`, `CHANGED` or `DELETED` without conflict, with the outcomes of the task push:
@@ -174,7 +174,7 @@ Each stored edit asks `SyncScheduler` for a sync shortly after, as task edits do
 - `ReadOnly` sets `uploadError` and marks the calendar not writable.
 - A lost answer is adopted when the server's version equals what Kombu sent.
 
-A row with `pendingRecipeLocalId` first looks up the recipe's Cookbook id. Without an id it stays pending and is skipped in this run, and the status counts it as pending.
+A row with `pendingRecipeLocalId` first looks up the recipe's Cookbook id through `RecipeIds`. With an id, the recipe link is written into the local version before the upload. Without an id it stays pending and is skipped in this run, and the status counts it as pending. If the recipe was removed before it was ever uploaded, the meal is uploaded with its title only, as a meal without recipe, so that it does not wait forever.
 
 If `localChangeSeq` changed during the run, the engine pushes once more, as the task engine does.
 

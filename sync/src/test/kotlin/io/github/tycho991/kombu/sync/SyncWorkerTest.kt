@@ -28,7 +28,7 @@ class TestSyncApplication :
             NextcloudCredentials(ServerAddress.of("https://cloud.example.com".toHttpUrl()), "alex", "secret")
                 .takeIf { signedIn }
         })
-    override val syncRunner: SyncRunner = SyncRunner(recipes) { SyncResult.NotSignedIn }
+    override val syncRunner: SyncRunner = SyncRunner(recipes, { SyncResult.NotSignedIn }) { SyncResult.NotSignedIn }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -52,20 +52,25 @@ class SyncWorkerTest {
     }
 
     @Test
-    fun combinesTheRecipeAndTheTaskResult() {
+    fun combinesTheRecipeTaskAndMealResults() {
         val success = SyncResult.Success
         val offline = SyncResult.Failed(SyncProblem.Offline)
         val missing = SyncResult.Failed(SyncProblem.CookbookMissing)
         val rejected = SyncResult.Failed(SyncProblem.CredentialsRejected)
         val cases =
             mapOf(
-                RunResult(success, success) to ListenableWorker.Result.success(),
-                RunResult(SyncResult.NotSignedIn, success) to ListenableWorker.Result.success(),
-                RunResult(offline, success) to ListenableWorker.Result.retry(),
-                RunResult(success, SyncResult.Failed(SyncProblem.ServerError(502))) to ListenableWorker.Result.retry(),
-                RunResult(missing, offline) to ListenableWorker.Result.retry(),
-                RunResult(missing, success) to ListenableWorker.Result.failure(),
-                RunResult(success, rejected) to ListenableWorker.Result.failure(),
+                RunResult(success, success, success) to ListenableWorker.Result.success(),
+                RunResult(SyncResult.NotSignedIn, success, success) to ListenableWorker.Result.success(),
+                RunResult(offline, success, success) to ListenableWorker.Result.retry(),
+                RunResult(success, SyncResult.Failed(SyncProblem.ServerError(502)), success) to
+                    ListenableWorker.Result.retry(),
+                RunResult(missing, offline, success) to ListenableWorker.Result.retry(),
+                RunResult(missing, success, success) to ListenableWorker.Result.failure(),
+                RunResult(success, rejected, rejected) to ListenableWorker.Result.failure(),
+                // A network failure of the meal sync alone is retried (design D6 of meal-plan).
+                RunResult(success, success, offline) to ListenableWorker.Result.retry(),
+                RunResult(missing, success, offline) to ListenableWorker.Result.retry(),
+                RunResult(success, success, rejected) to ListenableWorker.Result.failure(),
             )
         cases.forEach { (run, expected) -> assertEquals(run.toString(), expected, SyncWorker.resultOf(run)) }
     }

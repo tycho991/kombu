@@ -43,13 +43,13 @@
 
 ## 3. Meal sync (`sync`)
 
-- [ ] 3.1 Implement the pull of `MealSyncEngine` (design D6): calendar update and slot times, the synced period, the `ctag` and period skip, downloads, merges into pending rows, the fetch for pending rows missing from the listing, and a gone calendar. Verify against `FakeCalDavServer` with an in-memory store:
+- [x] 3.1 Implement the pull of `MealSyncEngine` (design D6): calendar update and slot times, the synced period, the `ctag` and period skip, downloads, merges into pending rows, the fetch for pending rows missing from the listing, and a gone calendar. Verify against `FakeCalDavServer` with an in-memory store:
   - the spec scenarios "Old meals", "Far ahead", "Reading offline", "Another member plans a meal", "Unchanged calendar", "Removed elsewhere, changed here" and "Times set by another member";
   - a period move on a Monday;
   - a pending meal whose event another member moved out of the period;
   - "Calendar no longer shared" at the data level.
-- [ ] 3.2 Implement the push (design D6, D7): guarded creates, changes and deletes; the merge with one guarded retry; `Written(null)`, the lost answer, `ReadOnly` and `Gone`; meals waiting for a recipe's Cookbook id; and the re-push after a change during the run. Verify the spec scenarios "Upload after going online", "Servings here, moved there", "Different servings", "Sharing changed to read-only", "Reminder survives a move" and "Network lost during a sync".
-- [ ] 3.3 Add `MealSyncEngine` as the third job of `SyncRunner`, and extend the result table (design D6). Verify with `SyncRunner` tests:
+- [x] 3.2 Implement the push (design D6, D7): guarded creates, changes and deletes; the merge with one guarded retry; `Written(null)`, the lost answer, `ReadOnly` and `Gone`; meals waiting for a recipe's Cookbook id; and the re-push after a change during the run. Verify the spec scenarios "Upload after going online", "Servings here, moved there", "Different servings", "Sharing changed to read-only", "Reminder survives a move" and "Network lost during a sync".
+- [x] 3.3 Add `MealSyncEngine` as the third job of `SyncRunner`, and extend the result table (design D6). Verify with `SyncRunner` tests:
   - three engines under one lock;
   - "Cookbook missing" of meal-sync;
   - `401` stopping all engines;
@@ -57,7 +57,9 @@
   - success without a plan calendar.
 
   Keep 80 % lines and 70 % branches.
-- [ ] 3.4 Add an instrumented smoke test in `sync` that runs `MealSyncEngine` with an in-memory Room database against `FakeCalDavServer` on ART. It covers time zones, VTIMEZONE creation and recurrence expansion. Run it on an emulator or the maintainer's phone (manual, not in CI) and record the result here.
+- [x] 3.4 Add an instrumented smoke test in `sync` that runs `MealSyncEngine` with an in-memory Room database against `FakeCalDavServer` on ART. It covers time zones, VTIMEZONE creation and recurrence expansion. Run it on an emulator or the maintainer's phone (manual, not in CI) and record the result here.
+
+  Result (2026-12-04): `MealSyncOnDeviceTest` passed on an Android 16 (API 36) emulator in 6 s. It covered the weekly event expanded into Friday's dinner slot in Berlin time, a new meal written with VTIMEZONE and `TZID=Europe/Berlin`, a moved meal that kept its reminder, and an unknown property that survived.
 
 ## 4. Plan area (`app`)
 

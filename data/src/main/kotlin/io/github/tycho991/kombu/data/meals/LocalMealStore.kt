@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.data.meals
 
+import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.SyncProblem
+import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 
 /**
  * The local plan as the meal sync engine needs it (design D6 of meal-plan); [RoomMealStore] implements it, and tests
@@ -41,6 +43,31 @@ interface LocalMealStore {
 
 /** The Cookbook ids of local recipes, for meals planned before their recipe was uploaded (design D6 of meal-plan). */
 fun interface RecipeIds {
-    /** The Cookbook id of the local recipe [localId], or `null` while it has none or the recipe is gone. */
-    suspend fun remoteId(localId: Long): String?
+    /** What is known about the Cookbook id of the local recipe [localId]. */
+    suspend fun of(localId: Long): RecipeId
+}
+
+/** The Cookbook id of a local recipe, as far as the device knows it. */
+sealed interface RecipeId {
+    /** The recipe was uploaded and has [remoteId]. */
+    data class Known(val remoteId: String) : RecipeId
+
+    /** The recipe is on the device but not uploaded yet. */
+    data object Waiting : RecipeId
+
+    /** The recipe was removed before it was ever uploaded, so the meal keeps its title only. */
+    data object Gone : RecipeId
+}
+
+/** [RecipeIds] read from the local recipes. */
+class RoomRecipeIds(private val database: KombuDatabase) : RecipeIds {
+    override suspend fun of(localId: Long): RecipeId {
+        val recipe = database.recipeDao().byLocalId(localId)
+        val remoteId = recipe?.remoteId
+        return when {
+            remoteId != null -> RecipeId.Known(remoteId)
+            recipe != null && recipe.state != RecipeState.DELETED -> RecipeId.Waiting
+            else -> RecipeId.Gone
+        }
+    }
 }
