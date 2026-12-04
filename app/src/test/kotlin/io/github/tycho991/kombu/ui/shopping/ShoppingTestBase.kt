@@ -178,10 +178,11 @@ abstract class ShoppingTestBase {
      * posts there, as a view model resuming after a store write, otherwise runs only when the screen happens to
      * change: `waitUntil` alone does not run it, and a check that waits for it, as for a sync call, times out.
      */
-    private fun waitUntil(what: String, condition: () -> Boolean) = composeRule.waitUntil(what, WAIT) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
+    protected fun waitUntil(what: String, timeoutMillis: Long = WAIT, condition: () -> Boolean) =
+        composeRule.waitUntil(what, timeoutMillis) {
+            shadowOf(Looper.getMainLooper()).idle()
+            condition()
+        }
 
     protected fun waitFor(text: String, substring: Boolean = false) = waitUntil("\"$text\" shown") {
         composeRule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()

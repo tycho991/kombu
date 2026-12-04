@@ -2,9 +2,12 @@ package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
@@ -51,9 +54,10 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         open("Batterien")
         waitFor("Category")
         composeRule.onNode(hasSetTextAction() and hasText("Category", substring = true)).performTextInput("Drog")
-        // The offered category is the last node that reads "Drogerie".
-        waitFor("Drogerie")
-        composeRule.onAllNodes(hasText("Drogerie")).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+        // The category field offers "Drogerie" in its menu, a popup; the list behind the sheet shows it as a badge.
+        val offer = hasText("Drogerie") and hasClickAction() and hasAnyAncestor(isPopup())
+        waitUntil("Drogerie offered") { composeRule.onAllNodes(offer).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNode(offer).performClick()
         composeRule.onNodeWithText("Done").performClick()
 
         // The badge, not a group header, names the category now (design D5 of shopping-list-layout).
@@ -148,7 +152,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Delete").performClick()
         waitUntilGone("Brot deleted")
 
-        composeRule.waitUntil(10_000) { items(list).isEmpty() }
+        waitUntil("no item left", 10_000) { items(list).isEmpty() }
         assertEquals(TaskState.DELETED, runBlocking { app.taskStore.tasks(list.localId) }.single().state)
     }
 

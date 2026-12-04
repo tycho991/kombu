@@ -6,8 +6,7 @@ import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,23 +23,22 @@ class StartScreenFadeTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun theIconSurfaceFadesWithTheStartScreenBeforeItIsRemoved() {
+    fun theIconSurfaceIsFadedOutWhenTheStartScreenIsRemoved() {
         val surface = SurfaceView(context)
         val icon = FrameLayout(context).apply { addView(surface) }
         val screen = FrameLayout(context).apply { addView(icon) }
-        var removed = false
+        var surfaceAlphaAtRemoval: Float? = null
 
-        fadeOut(screen) { removed = true }
-        assertFalse(removed)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FADE_MILLIS))
+        fadeOut(screen) { surfaceAlphaAtRemoval = surface.alpha }
+        assertNull(surfaceAlphaAtRemoval)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FADE_OUT_MILLIS + FRAME_MILLIS))
 
         assertEquals(0f, screen.alpha)
-        assertEquals(0f, surface.alpha)
-        assertTrue(removed)
+        assertEquals(0f, surfaceAlphaAtRemoval)
     }
 
     private companion object {
-        /** Longer than the fade of 200 ms. */
-        const val FADE_MILLIS = 500L
+        /** One frame after the fade's end, for the end action to run. */
+        const val FRAME_MILLIS = 20L
     }
 }

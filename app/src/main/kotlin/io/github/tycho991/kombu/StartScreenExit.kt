@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal const val START_ANIMATION_MILLIS = 1_500L
 
 /** How long the start screen fades out after it has waited for its animation. */
-private const val FADE_OUT_MILLIS = 200L
+internal const val FADE_OUT_MILLIS = 200L
 
 /**
  * How long the start screen stays after Kombu is ready (spec app-icon, "The animation on a cold start"): on a cold
