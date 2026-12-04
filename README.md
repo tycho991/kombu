@@ -5,24 +5,24 @@ Kombu is an Android household app built around [Nextcloud Cookbook](https://gith
 - **Recipes and cooking mode** – browse and edit your Cookbook recipes, fully offline, with a step-by-step cooking mode, timers, ingredient check-off and serving scaling.
 - **Recipe import** – share a recipe as text from another app (for example an AI assistant) and review it in the editor before saving.
 - **Shopping lists** – the Nextcloud task lists you choose, shared with your household, sorted by category in the order of a typical walk through a supermarket with each item marked by its category's symbol, with a quantity per item set by a tap or typed with the name, suggestions from what the household bought before and from a built-in catalog of common items in German and English, a recipe's ingredients added in one go for the servings you cook, and usable offline.
-- **Meal plan** *(planned)* – plan what to cook when, stored in a shared CalDAV calendar.
+- **Meal plan** – plan breakfast, lunch and dinner for each day in a week view, with a recipe and its servings or as free text, stored in a Nextcloud calendar your household shares, readable in Nextcloud Calendar, and usable offline. The planned recipes of some days go on a shopping list in one go.
 - **Chores** *(planned)* – a needs-based chore planner per room, stored as CalDAV tasks.
 
 Kombu has no server of its own. Everything is stored in your Nextcloud and shared with the people in your household through Nextcloud's own sharing, so other apps can keep reading the same data.
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out. Releases are published on GitHub, and installed copies update themselves from a stable or a dev channel.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out. The meal plan keeps breakfast, lunch and dinner in a shared Nextcloud calendar: plan a recipe or a free text, move it, change its servings, open the recipe at those servings, plan from the recipe view, and shop for the planned recipes of some days. Releases are published on GitHub, and installed copies update themselves from a stable or a dev channel.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 
-The first milestone (v1) covers recipes and the cooking mode. The shopping list is in progress; meal plan and chores follow afterwards.
+The first milestone (v1) covers recipes and the cooking mode. The shopping list and the meal plan are in progress; chores follow afterwards.
 
 ## Requirements
 
 - Android 10 (API level 29) or later. Google Play Services are not needed.
 - A Nextcloud reachable over HTTPS with a certificate your device trusts. Plain HTTP and self-signed certificates are not supported.
-- The Cookbook app installed and enabled in that Nextcloud. Shopping lists are the Nextcloud's task lists (CalDAV), which the Tasks app shows as well.
+- The Cookbook app installed and enabled in that Nextcloud. Shopping lists are the Nextcloud's task lists (CalDAV), which the Tasks app shows as well. The meal plan is a calendar (CalDAV), which the Calendar app shows as well.
 - A web browser on the device for the login.
 
 ## Installing and updates
@@ -58,7 +58,7 @@ After signing in, Kombu downloads every recipe of your Cookbook, including its i
 - **Images are download-only.** The Cookbook API cannot receive image files, so an image you want for a recipe must be set in the Cookbook web interface (or as an image URL in the recipe).
 - **Images follow recipe changes.** Kombu asks the server for a recipe's image when the recipe is new or has changed. An image file placed in a recipe folder without any change to the recipe arrives with its next change.
 - **Not synced:** categories and keywords as separate objects (renaming a category), and anything outside the Cookbook app.
-- **Signing out** deletes the recipe copy on the device, after telling you how many changes are not uploaded yet. Your recipes stay in your Nextcloud.
+- **Signing out** deletes the recipes, shopping lists and meal plan on the device, after telling you how many changes are not uploaded yet. Everything stays in your Nextcloud.
 
 If Nextcloud stops accepting Kombu's app password (for example because you removed it in the security settings), the status light in the title bar turns red, and tapping it offers to sign in again. Signing in again to the same account keeps all recipes and changes on the device.
 
@@ -126,6 +126,18 @@ Tap "Cook" in the recipe view to cook step by step. Cooking mode keeps the scree
 - **Timers:** every duration in a step's text gets a timer button, such as `5 Minuten`, `1,5 Std.`, `1 Std. 30 Min.` or `eine halbe Stunde`. A range such as `10–15 Min.` starts with 10 minutes and offers the remaining 5 when it ends. Several timers can run at once; a bar on every page shows them with pause, +1 min and cancel.
 - **Timers outside the app:** a running timer keeps going when you leave Kombu or lock the phone, with its remaining time in a notification that opens the step. When it ends, the phone rings with the alarm tone until you dismiss it. Kombu asks for the notification permission when you start the first timer; without it, timers ring only while cooking mode is open.
 - **Limits:** timers do not survive a restart of the phone. Some vendors' battery savers delay alarms or hide notifications; if a timer rings late, exempt Kombu from battery optimisation.
+
+## Meal plan
+
+The area "Plan" shows one week at a time, starting on the first day of the week of your language, with today marked. Each day has its all-day events, then breakfast, lunch and dinner with their meals. Arrows, a sideways swipe and "Today" change the week, from eight weeks back to half a year ahead. The plan has the same status light as the recipes and pulls down to sync.
+
+- **The plan calendar.** On first opening, Kombu explains the plan and lets you choose one of your Nextcloud calendars or create a new one. Share that calendar with your household in Nextcloud, and everyone sees and changes the same plan, in Kombu and in Nextcloud Calendar. A calendar shared read-only can be viewed but not changed. A separate calendar for the plan works best: every event of the chosen calendar shows as a meal.
+- **Planning.** Tap a meal slot to plan a recipe found by name, with its servings preset and adjustable, or any free text. Tap a meal to change its servings, rename a free-text meal, move it to another day or slot, open its recipe at the meal's servings, or remove it with undo. All of this works offline and is uploaded with the next sync.
+- **From the recipe view.** "Plan this recipe" asks for a day and a slot and plans the recipe with the servings the view shows.
+- **Shopping.** "Add to shopping list" in the plan's menu asks for the days, from today to the end of the shown week by default. The sheet lists the ingredients of the planned recipes, each scaled to its meal's servings and added up by name, and names the meals left out because they have no recipe on the device.
+- **Meal times.** New meals are planned at 08:00, 12:30 and 18:30 for 30 minutes. The owner of the plan calendar can change these times in "Meal times"; Kombu writes them as one line into the calendar's description, such as `Kombu meal times: 08:00, 12:30, 18:30`, so that everyone in the household uses the same times. The rest of the description stays as it is. Events with other times, for example from another app, show in the nearest slot and keep their times until you move them.
+- **In the calendar.** Each meal is an event titled with its meal. A recipe meal links to the recipe in the Cookbook web interface. The servings are a readable line in the description, such as `4 servings` or `4 Portionen`, and the property `X-KOMBU-SERVINGS`; when the two disagree, for example after editing the line by hand, the property wins. Repeating events show on each of their days, marked as repeating, but Kombu does not change them.
+- **Conflicts.** A meal changed in Kombu and elsewhere in different ways is marked in the week. Tapping it shows both versions of the title, day and slot, servings and recipe, with "Keep mine" and "Take the server's".
 
 ## Conflicts
 

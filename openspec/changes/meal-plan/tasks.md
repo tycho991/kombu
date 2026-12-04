@@ -87,7 +87,7 @@
 
 ## 6. Documentation and checks
 
-- [ ] 6.1 Update the README: the meal plan in the feature list, the shared plan calendar, the slot-time line in its description, and that `X-KOMBU-SERVINGS` wins over a hand-edited servings line. Verify that the README renders and names no server or account.
+- [x] 6.1 Update the README: the meal plan in the feature list, the shared plan calendar, the slot-time line in its description, and that `X-KOMBU-SERVINGS` wins over a hand-edited servings line. Verify that the README renders and names no server or account.
 - [ ] 6.2 Run the full quality gates (`./gradlew check` with coverage, detekt, ktlint, Android Lint, warnings as errors), with no new baseline or suppression. Verify that the command passes locally and that CI is green on `dev`.
 - [ ] 6.3 Run the manual real-server check against a throwaway Nextcloud in Docker with two accounts and a shared calendar (design, test strategy). Check:
   - the description set by the owner is seen by the sharee;
