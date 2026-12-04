@@ -4,6 +4,12 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 /**
@@ -13,6 +19,10 @@ import java.util.UUID
  * `If-Match` on a missing object. As in Nextcloud 31, a write into a read-only collection fails with `404`, even
  * for a task the account can read, and a write into a missing collection passes the preconditions, then fails with
  * `404`.
+ *
+ * Event calendars answer calendar-queries with a time range, and their description can be changed with PROPPATCH
+ * (design D10 of meal-plan). As in Nextcloud, a description that an account sets on a calendar another account owns
+ * is kept for that account only, and every collection reports its owner.
  *
  * Tests add and change collections and objects directly, as another client would, and inject failures.
  */
@@ -27,6 +37,7 @@ public class FakeCalDavServer : Dispatcher() {
      * @property color its color as `#RRGGBB`, or `null` when it has none.
      * @property components the component names it accepts, such as [VTODO].
      * @property writable whether the account may write to it; a shared list may be read-only.
+     * @property owner the principal of the account that owns it; [PRINCIPAL] for the account's own collections.
      */
     public class Collection internal constructor(
         public val path: String,
@@ -34,7 +45,14 @@ public class FakeCalDavServer : Dispatcher() {
         public var color: String?,
         public val components: Set<String>,
         public var writable: Boolean,
+        public val owner: String = PRINCIPAL,
     ) {
+        /** The description every account sees, or `null` when it has none. */
+        public var description: String? = null
+
+        /** The description this account set on a collection it does not own, which only it sees. */
+        public var personalDescription: String? = null
+
         /** The objects by file name, with their ETag and iCalendar text. */
         public val objects: MutableMap<String, StoredObject> = linkedMapOf()
         internal var tag: Int = 1
@@ -68,8 +86,12 @@ public class FakeCalDavServer : Dispatcher() {
         writable: Boolean = true,
         color: String? = "#0082C9",
         path: String = "$HOME${UUID.randomUUID()}/",
+        owner: String = PRINCIPAL,
+        description: String? = null,
     ): String {
-        collections[path] = Collection(path, name, color, components, writable)
+        collections[path] = Collection(path, name, color, components, writable, owner).also {
+            it.description = description
+        }
         return path
     }
 
@@ -119,6 +141,7 @@ public class FakeCalDavServer : Dispatcher() {
             "PUT" -> put(request, path)
             "DELETE" -> delete(request, path)
             "MKCALENDAR" -> mkcalendar(request, path)
+            "PROPPATCH" -> proppatch(request, path)
             else -> status(METHOD_NOT_ALLOWED)
         }
     }
@@ -153,10 +176,12 @@ public class FakeCalDavServer : Dispatcher() {
     private fun report(request: RecordedRequest, path: String): MockResponse {
         val collection = collections[path] ?: return status(NOT_FOUND)
         val body = request.body?.utf8().orEmpty()
+        val range = TIME_RANGE.find(body)?.let { utc(it.groupValues[1]) to utc(it.groupValues[2]) }
         val wanted = if (body.contains("calendar-multiget")) {
             HREF.findAll(body).map { it.groupValues[1].substringAfterLast('/') }.toList()
         } else {
-            collection.objects.keys.toList()
+            collection.objects.filterValues { range?.let { (from, to) -> overlaps(it.ics, from, to) } ?: true }
+                .keys.toList()
         }
         val withData = body.contains("calendar-multiget")
         val responses = wanted.joinToString("") { file ->
@@ -218,8 +243,33 @@ public class FakeCalDavServer : Dispatcher() {
         val name = DISPLAY_NAME.find(body)?.groupValues?.get(1)?.let(::unescape)
             ?: path.trimEnd('/').substringAfterLast('/')
         val components = COMPONENT.findAll(body).map { it.groupValues[1] }.toSet().ifEmpty { setOf(VEVENT, VTODO) }
-        collections[path.withSlash()] = Collection(path.withSlash(), name, null, components, writable = true)
+        val color = COLOR.find(body)?.groupValues?.get(1)
+        collections[path.withSlash()] = Collection(path.withSlash(), name, color, components, writable = true)
         return status(CREATED)
+    }
+
+    /**
+     * Sets the `calendar-description` of a collection. For a collection another account owns, the description is
+     * kept for this account only, as Nextcloud keeps a sharee's changes.
+     */
+    private fun proppatch(request: RecordedRequest, path: String): MockResponse {
+        val collection = collections[path.withSlash()]
+        val description = DESCRIPTION.find(request.body?.utf8().orEmpty())?.groupValues?.get(1)?.let(::unescape)
+        return when {
+            collection == null -> status(NOT_FOUND)
+
+            description == null -> status(BAD_REQUEST)
+
+            else -> {
+                if (collection.owner == PRINCIPAL) {
+                    collection.description = description
+                    collection.tag++
+                } else {
+                    collection.personalDescription = description
+                }
+                multiStatus(response(collection.path, "<cal:calendar-description/>"))
+            }
+        }
     }
 
     /** `412` when `If-None-Match: *` meets an object or `If-Match` does not match, also for a missing one. */
@@ -246,10 +296,13 @@ public class FakeCalDavServer : Dispatcher() {
             }
         }
         val color = collection.color?.let { "<x1:calendar-color>$it</x1:calendar-color>" }.orEmpty()
+        val description = (collection.personalDescription ?: collection.description)
+            ?.let { "<cal:calendar-description>${escape(it)}</cal:calendar-description>" }.orEmpty()
         return response(
             collection.path,
             "<d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>" +
-                "<d:displayname>${escape(collection.name)}</d:displayname>$color" +
+                "<d:displayname>${escape(collection.name)}</d:displayname>$color$description" +
+                "<d:owner><d:href>${collection.owner}</d:href></d:owner>" +
                 "<cal:supported-calendar-component-set>$components</cal:supported-calendar-component-set>" +
                 "<cs:getctag>ctag-${collection.tag}</cs:getctag>" +
                 "<d:sync-token>${HOME}sync/${collection.tag}</d:sync-token>" +
@@ -278,6 +331,7 @@ public class FakeCalDavServer : Dispatcher() {
         /** The component name of events. */
         public const val VEVENT: String = "VEVENT"
 
+        private const val BAD_REQUEST = 400
         private const val CREATED = 201
         private const val NO_CONTENT = 204
         private const val NOT_FOUND = 404
@@ -286,7 +340,52 @@ public class FakeCalDavServer : Dispatcher() {
         private const val MULTI_STATUS = 207
         private val HREF = Regex("""<(?:[a-zA-Z]+:)?href>([^<]+)</(?:[a-zA-Z]+:)?href>""")
         private val DISPLAY_NAME = Regex("""<(?:[a-zA-Z]+:)?displayname>([^<]*)</(?:[a-zA-Z]+:)?displayname>""")
+        private val DESCRIPTION =
+            Regex("""<(?:[a-zA-Z0-9]+:)?calendar-description[^>]*>([^<]*)</(?:[a-zA-Z0-9]+:)?calendar-description>""")
+        private val TIME_RANGE = Regex("""time-range\s+start="([0-9TZ]+)"\s+end="([0-9TZ]+)"""")
+        private val UTC_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+        private val LOCAL_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
+        private val DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE
+        private val COLOR = Regex("""<(?:[a-zA-Z0-9]+:)?calendar-color>([^<]*)</(?:[a-zA-Z0-9]+:)?calendar-color>""")
         private val COMPONENT = Regex("""<(?:[a-zA-Z]+:)?comp\s+name="([A-Z]+)"""")
+
+        private fun utc(text: String): Instant = LocalDateTime.parse(text, UTC_FORMAT).toInstant(ZoneOffset.UTC)
+
+        /**
+         * Whether the first VEVENT of [ics] overlaps the range from [start] to [end]. Start and end are read with
+         * their `TZID`, as UTC or as dates; floating times count as UTC. A recurring event overlaps when it starts
+         * before [end] and its `UNTIL`, if any, is not before [start]. Objects without an event never overlap.
+         */
+        internal fun overlaps(ics: String, start: Instant, end: Instant): Boolean {
+            val event = ics.substringAfter("BEGIN:VEVENT", "").substringBefore("END:VEVENT")
+            val lines = event.replace("\r\n ", "").replace("\n ", "").lines()
+            val begin = lines.firstOrNull { it.startsWith("DTSTART") }?.let(::instant) ?: return false
+            val rule = lines.firstOrNull { it.startsWith("RRULE:") }
+            val finish = lines.firstOrNull { it.startsWith("DTEND") }?.let(::instant) ?: begin
+            return if (rule != null) {
+                val until = Regex("UNTIL=([0-9TZ]+)").find(rule)?.groupValues?.get(1)?.let { instant("X:$it") }
+                begin < end && (until == null || until >= start)
+            } else {
+                begin < end && (finish > start || (finish == begin && begin >= start))
+            }
+        }
+
+        private fun instant(line: String): Instant {
+            val value = line.substringAfter(':').trim()
+            val zone = Regex("TZID=([^;:]+)").find(line.substringBefore(':'))?.groupValues?.get(1)
+            return when {
+                value.length == DATE_LENGTH ->
+                    LocalDate.parse(value, DATE_FORMAT).atStartOfDay(ZoneOffset.UTC).toInstant()
+
+                value.endsWith('Z') -> utc(value)
+
+                zone != null -> LocalDateTime.parse(value, LOCAL_FORMAT).atZone(ZoneId.of(zone)).toInstant()
+
+                else -> LocalDateTime.parse(value, LOCAL_FORMAT).toInstant(ZoneOffset.UTC)
+            }
+        }
+
+        private const val DATE_LENGTH = 8
 
         private fun status(code: Int): MockResponse = MockResponse.Builder().code(code).body("").build()
 

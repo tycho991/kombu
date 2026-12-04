@@ -38,11 +38,11 @@ New public API next to the task API, same style and results:
 
 - **`calendars(credentials): NextcloudResult<List<EventCalendar>>`.**
   - It finds collections whose component set contains VEVENT, with href, name, color, `calendar-description`, `ctag`, writable (from `current-user-privilege-set`) and `owned`.
-  - A collection without a component set counts as accepting everything, as in the task code.
+  - A collection without a component set counts as accepting everything (RFC 4791). The task code, unchanged, still requires VTODO in the set.
   - `owned` compares `DAV:owner` with the account's `current-user-principal`. When the server does not report an owner, `owned` is `false`, so Kombu never sends a description it cannot share (D7).
 - **`createCalendar(credentials, name, color)`** uses MKCALENDAR with a VEVENT-only component set.
-- **`setCalendarDescription(credentials, calendar, text)`** uses PROPPATCH of `calendar-description`.
-  - For a calendar with `owned == false` it returns a new `NextcloudError` case `NotOwner` without a request.
+- **`setCalendarDescription(credentials, calendar, text)`** uses PROPPATCH of `calendar-description` and returns a `DescriptionResult`.
+  - For a calendar with `owned == false` it returns `DescriptionResult.NotOwner` without a request. A result of its own, rather than a new `NextcloudError` case, leaves the shared error type and its messages in the app unchanged.
 - **`eventEntries(credentials, calendar, from, to)`** uses a calendar-query REPORT with a `time-range` filter on VEVENT, returning `EventEntry(href, etag)`.
 - **`fetchEvents(credentials, calendar, hrefs)`** uses calendar-multiget, returning `EventResource(href, etag, ics)`.
 - **`putEvent(credentials, href, ics, expected)` and `deleteEvent(credentials, href, etag)`** share the guarded write code with the task calls:

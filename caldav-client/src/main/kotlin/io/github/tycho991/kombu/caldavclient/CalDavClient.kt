@@ -16,6 +16,7 @@ import at.bitfire.dav4jvm.ktor.responses
 import at.bitfire.dav4jvm.property.caldav.CalDAV
 import at.bitfire.dav4jvm.property.caldav.CalendarColor
 import at.bitfire.dav4jvm.property.caldav.CalendarData
+import at.bitfire.dav4jvm.property.caldav.CalendarDescription
 import at.bitfire.dav4jvm.property.caldav.CalendarHomeSet
 import at.bitfire.dav4jvm.property.caldav.GetCTag
 import at.bitfire.dav4jvm.property.caldav.SupportedCalendarComponentSet
@@ -23,6 +24,7 @@ import at.bitfire.dav4jvm.property.webdav.CurrentUserPrincipal
 import at.bitfire.dav4jvm.property.webdav.CurrentUserPrivilegeSet
 import at.bitfire.dav4jvm.property.webdav.DisplayName
 import at.bitfire.dav4jvm.property.webdav.GetETag
+import at.bitfire.dav4jvm.property.webdav.Owner
 import at.bitfire.dav4jvm.property.webdav.ResourceType
 import at.bitfire.dav4jvm.property.webdav.SyncToken
 import at.bitfire.dav4jvm.property.webdav.WebDAV
@@ -48,36 +50,35 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
+import java.time.Instant
 import java.util.UUID
 
 /**
- * Finds, creates, reads, writes and deletes task lists and tasks on the CalDAV server of a Nextcloud account
- * (design D2 of caldav-client).
+ * Finds, creates, reads, writes and deletes task lists and tasks, and calendars and events, on the CalDAV server of a
+ * Nextcloud account (design D2 of caldav-client, design D1 of meal-plan).
  *
  * Requests go through Kombu's [httpClient], so its TLS settings, timeouts and user agent apply; every request
  * carries the account's Basic credentials. A write only succeeds if the server still holds the version Kombu
  * read, so a change made elsewhere comes back as [WriteResult.Conflict] and is never overwritten (R2).
  * No call throws for network, credential or server failures; each returns a [NextcloudResult].
  */
+// Each public function is one CalDAV operation Kombu needs, and the private ones share discovery, guarded writes and
+// error mapping between tasks and events; splitting the client would duplicate them.
+@Suppress("TooManyFunctions")
 public class CalDavClient(httpClient: OkHttpClient) {
     private val engine: HttpClientEngine = OkHttp.create { preconfigured = httpClient }
 
     /** The task lists of the account: its own and shared ones that accept tasks; calendars for events are left out. */
     public suspend fun taskLists(credentials: NextcloudCredentials): NextcloudResult<List<TaskList>> =
         call(credentials) {
-            homes(credentials).flatMap { home ->
-                DavResource(this, home.toKtor()).propfind(1, *LIST_PROPERTIES).responses()
-                    .mapNotNull { it.toTaskList() }
-                    .toList()
-            }
+            collections(principal(credentials)).mapNotNull { it.toTaskList() }
         }
 
     /** Creates a task list named [name] in the account's calendar home; the new list accepts tasks only. */
     public suspend fun createTaskList(credentials: NextcloudCredentials, name: String): NextcloudResult<TaskList> =
         call(credentials) {
-            val home = homes(credentials).firstOrNull() ?: throw UnexpectedAnswer()
-            val href = home.newBuilder().addPathSegment(UUID.randomUUID().toString()).addPathSegment("").build()
-            DavResource(this, href.toKtor()).mkCol(mkCalendarBody(name), MKCALENDAR) {}
+            val href = newCollection(principal(credentials))
+            DavResource(this, href.toKtor()).mkCol(mkCalendarBody(name, VTODO, null), MKCALENDAR) {}
             DavResource(this, href.toKtor()).propfind(0, *LIST_PROPERTIES).responses()
                 .mapNotNull { it.toTaskList() }
                 .firstOrNull() ?: throw UnexpectedAnswer()
@@ -102,15 +103,7 @@ public class CalDavClient(httpClient: OkHttpClient) {
         list: TaskList,
         hrefs: List<HttpUrl>,
     ): NextcloudResult<List<TaskResource>> = call(credentials) {
-        hrefs.chunked(MULTIGET_BATCH).flatMap { batch ->
-            DavCalendar(this, list.href.toKtor()).multiget(batch.map { it.toKtor() }).responses()
-                .mapNotNull { response ->
-                    val etag = response.etag()
-                    val ics = response[CalendarData::class.java]?.iCalendar
-                    if (etag != null && ics != null) TaskResource(response.href.toOkHttp(), etag, ics) else null
-                }
-                .toList()
-        }
+        multiget(list.href, hrefs) { href, etag, ics -> TaskResource(href, etag, ics) }
     }
 
     /**
@@ -122,27 +115,137 @@ public class CalDavClient(httpClient: OkHttpClient) {
         href: HttpUrl,
         ics: String,
         expected: Expected,
-    ): NextcloudResult<WriteResult> = call(credentials) {
-        val condition = when (expected) {
-            Expected.New -> headersOf(HttpHeaders.IfNoneMatch, "*")
-            is Expected.Version -> headersOf(HttpHeaders.IfMatch, expected.etag)
-        }
-        guarded(href) {
-            DavResource(this, href.toKtor()).put(TextContent(ics, CALENDAR), condition) { response ->
-                WriteResult.Written(response.headers[HttpHeaders.ETag]?.takeUnless { it.startsWith(WEAK_PREFIX) })
-            }
-        }
-    }
+    ): NextcloudResult<WriteResult> = call(credentials) { put(href, ics, expected) }
 
     /** Deletes the task at [href] if the server still holds the version with [etag]. */
     public suspend fun deleteTask(
         credentials: NextcloudCredentials,
         href: HttpUrl,
         etag: String,
-    ): NextcloudResult<WriteResult> = call(credentials) {
-        guarded(href) {
-            DavResource(this, href.toKtor()).delete(headersOf(HttpHeaders.IfMatch, etag)) { WriteResult.Written(null) }
+    ): NextcloudResult<WriteResult> = call(credentials) { delete(href, etag) }
+
+    /**
+     * The calendars for events of the account: its own and shared ones that accept events, with their description
+     * and whether the account owns them; task lists that accept tasks only are left out.
+     */
+    public suspend fun calendars(credentials: NextcloudCredentials): NextcloudResult<List<EventCalendar>> =
+        call(credentials) {
+            val principal = principal(credentials)
+            collections(principal).mapNotNull { it.toEventCalendar(principal) }
         }
+
+    /**
+     * Creates a calendar named [name] with [color] as `#RRGGBB`, or none, in the account's calendar home; the new
+     * calendar accepts events only.
+     */
+    public suspend fun createCalendar(
+        credentials: NextcloudCredentials,
+        name: String,
+        color: String?,
+    ): NextcloudResult<EventCalendar> = call(credentials) {
+        val principal = principal(credentials)
+        val href = newCollection(principal)
+        DavResource(this, href.toKtor()).mkCol(mkCalendarBody(name, VEVENT, color), MKCALENDAR) {}
+        DavResource(this, href.toKtor()).propfind(0, *CALENDAR_PROPERTIES).responses()
+            .mapNotNull { it.toEventCalendar(principal) }
+            .firstOrNull() ?: throw UnexpectedAnswer()
+    }
+
+    /**
+     * Replaces the description of [calendar] with [text]. For a calendar the account does not own, nothing is sent
+     * and the result is [DescriptionResult.NotOwner]: Nextcloud would keep a sharee's description for the sharee
+     * only, so the household would no longer share it (design D3 of meal-plan).
+     */
+    public suspend fun setCalendarDescription(
+        credentials: NextcloudCredentials,
+        calendar: EventCalendar,
+        text: String,
+    ): NextcloudResult<DescriptionResult> = if (!calendar.owned) {
+        NextcloudResult.Success(DescriptionResult.NotOwner)
+    } else {
+        call(credentials) {
+            DavResource(this, calendar.href.toKtor())
+                .proppatch(mapOf(CalDAV.CalendarDescription to text), emptyList())
+                .responses()
+                .collect {}
+            DescriptionResult.Written
+        }
+    }
+
+    /**
+     * The address and ETag of every event in [calendar] that overlaps the period from [from] to [to], recurring events
+     * included when one of their occurrences does, without the events' content.
+     */
+    public suspend fun eventEntries(
+        credentials: NextcloudCredentials,
+        calendar: EventCalendar,
+        from: Instant,
+        to: Instant,
+    ): NextcloudResult<List<EventEntry>> = call(credentials) {
+        DavCalendar(this, calendar.href.toKtor()).calendarQuery(VEVENT, from, to).responses()
+            .mapNotNull { response -> response.etag()?.let { EventEntry(response.href.toOkHttp(), it) } }
+            .toList()
+    }
+
+    /**
+     * The content of the events at [hrefs] in [calendar], fetched in batches of at most [MULTIGET_BATCH] events.
+     * Events that no longer exist are left out.
+     */
+    public suspend fun fetchEvents(
+        credentials: NextcloudCredentials,
+        calendar: EventCalendar,
+        hrefs: List<HttpUrl>,
+    ): NextcloudResult<List<EventResource>> = call(credentials) {
+        multiget(calendar.href, hrefs) { href, etag, ics -> EventResource(href, etag, ics) }
+    }
+
+    /**
+     * Writes the event [ics] to [href] if the server holds what Kombu [expected] there: no event for
+     * [Expected.New], or the version with the given ETag for [Expected.Version].
+     */
+    public suspend fun putEvent(
+        credentials: NextcloudCredentials,
+        href: HttpUrl,
+        ics: String,
+        expected: Expected,
+    ): NextcloudResult<WriteResult> = call(credentials) { put(href, ics, expected) }
+
+    /** Deletes the event at [href] if the server still holds the version with [etag]. */
+    public suspend fun deleteEvent(
+        credentials: NextcloudCredentials,
+        href: HttpUrl,
+        etag: String,
+    ): NextcloudResult<WriteResult> = call(credentials) { delete(href, etag) }
+
+    private suspend fun HttpClient.put(href: HttpUrl, ics: String, expected: Expected): WriteResult {
+        val condition = when (expected) {
+            Expected.New -> headersOf(HttpHeaders.IfNoneMatch, "*")
+            is Expected.Version -> headersOf(HttpHeaders.IfMatch, expected.etag)
+        }
+        return guarded(href) {
+            DavResource(this, href.toKtor()).put(TextContent(ics, CALENDAR), condition) { response ->
+                WriteResult.Written(response.headers[HttpHeaders.ETag]?.takeUnless { it.startsWith(WEAK_PREFIX) })
+            }
+        }
+    }
+
+    private suspend fun HttpClient.delete(href: HttpUrl, etag: String): WriteResult = guarded(href) {
+        DavResource(this, href.toKtor()).delete(headersOf(HttpHeaders.IfMatch, etag)) { WriteResult.Written(null) }
+    }
+
+    /** The objects at [hrefs] in the collection at [collection], fetched in batches and made by [make]. */
+    private suspend fun <T> HttpClient.multiget(
+        collection: HttpUrl,
+        hrefs: List<HttpUrl>,
+        make: (HttpUrl, String, String) -> T,
+    ): List<T> = hrefs.chunked(MULTIGET_BATCH).flatMap { batch ->
+        DavCalendar(this, collection.toKtor()).multiget(batch.map { it.toKtor() }).responses()
+            .mapNotNull { response ->
+                val etag = response.etag()
+                val ics = response[CalendarData::class.java]?.iCalendar
+                if (etag != null && ics != null) make(response.href.toOkHttp(), etag, ics) else null
+            }
+            .toList()
     }
 
     /**
@@ -164,14 +267,28 @@ public class CalDavClient(httpClient: OkHttpClient) {
         missing(href)
     }
 
-    /** The calendar homes of the account, found through its principal. */
-    private suspend fun HttpClient.homes(credentials: NextcloudCredentials): List<HttpUrl> {
+    /** The account's principal, found through the DAV root. */
+    private suspend fun HttpClient.principal(credentials: NextcloudCredentials): HttpUrl {
         val root = credentials.server.resolve(DAV_ROOT)
-        val principal = property(root, WebDAV.CurrentUserPrincipal, CurrentUserPrincipal::class.java)
+        return property(root, WebDAV.CurrentUserPrincipal, CurrentUserPrincipal::class.java)
             ?.href?.let(root::resolve) ?: throw UnexpectedAnswer()
-        return property(principal, CalDAV.CalendarHomeSet, CalendarHomeSet::class.java)
+    }
+
+    /** The calendar homes of the account, found through its [principal]. */
+    private suspend fun HttpClient.homes(principal: HttpUrl): List<HttpUrl> =
+        property(principal, CalDAV.CalendarHomeSet, CalendarHomeSet::class.java)
             ?.hrefs.orEmpty()
             .mapNotNull(principal::resolve)
+
+    /** Every collection in the calendar homes of [principal], with the properties of task lists and calendars. */
+    private suspend fun HttpClient.collections(principal: HttpUrl): List<Response> = homes(principal).flatMap { home ->
+        DavResource(this, home.toKtor()).propfind(1, *CALENDAR_PROPERTIES).responses().toList()
+    }
+
+    /** A new address for a collection in the first calendar home of [principal]. */
+    private suspend fun HttpClient.newCollection(principal: HttpUrl): HttpUrl {
+        val home = homes(principal).firstOrNull() ?: throw UnexpectedAnswer()
+        return home.newBuilder().addPathSegment(UUID.randomUUID().toString()).addPathSegment("").build()
     }
 
     /** Runs [block] with an HTTP client that authenticates as [credentials] and maps every failure. */
@@ -205,10 +322,11 @@ public class CalDavClient(httpClient: OkHttpClient) {
     private class UnexpectedAnswer : Exception()
 
     private companion object {
-        /** The most tasks fetched in one `calendar-multiget` request. */
+        /** The most objects fetched in one `calendar-multiget` request. */
         const val MULTIGET_BATCH = 50
         const val DAV_ROOT = "remote.php/dav/"
         const val VTODO = "VTODO"
+        const val VEVENT = "VEVENT"
         const val MKCALENDAR = "MKCALENDAR"
         const val WEAK_PREFIX = "W/"
         const val HTTP_MULTI_STATUS = 207
@@ -223,6 +341,8 @@ public class CalDavClient(httpClient: OkHttpClient) {
             WebDAV.SyncToken,
             WebDAV.CurrentUserPrivilegeSet,
         )
+
+        val CALENDAR_PROPERTIES = LIST_PROPERTIES + arrayOf(WebDAV.Owner, CalDAV.CalendarDescription)
 
         fun HttpUrl.toKtor(): Url = Url(toString())
 
@@ -248,11 +368,37 @@ public class CalDavClient(httpClient: OkHttpClient) {
             }
         }
 
-        fun mkCalendarBody(name: String): String = """<?xml version="1.0" encoding="utf-8"?>""" +
-            """<cal:mkcalendar xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">""" +
-            """<d:set><d:prop><d:displayname>${name.escapeXml()}</d:displayname>""" +
-            """<cal:supported-calendar-component-set><cal:comp name="$VTODO"/>""" +
-            """</cal:supported-calendar-component-set></d:prop></d:set></cal:mkcalendar>"""
+        /**
+         * A calendar for events that declares them among its components, or that declares no components and so
+         * accepts all (RFC 4791); `null` for anything else. It is [EventCalendar.owned] when its `DAV:owner` is
+         * [principal].
+         */
+        fun Response.toEventCalendar(principal: HttpUrl): EventCalendar? {
+            val isCalendar = this[ResourceType::class.java]?.types?.contains(CalDAV.Calendar) == true
+            val takesEvents = this[SupportedCalendarComponentSet::class.java]?.supportsEvents ?: true
+            return if (isCalendar && takesEvents) {
+                EventCalendar(
+                    href = href.toOkHttp(),
+                    name = this[DisplayName::class.java]?.displayName,
+                    color = this[CalendarColor::class.java]?.color,
+                    description = this[CalendarDescription::class.java]?.description,
+                    ctag = this[GetCTag::class.java]?.cTag,
+                    writable = this[CurrentUserPrivilegeSet::class.java]?.mayWriteContent ?: true,
+                    owned = this[Owner::class.java]?.href?.let { href.toOkHttp().resolve(it) } == principal,
+                )
+            } else {
+                null
+            }
+        }
+
+        fun mkCalendarBody(name: String, component: String, color: String?): String =
+            """<?xml version="1.0" encoding="utf-8"?>""" +
+                """<cal:mkcalendar xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" """ +
+                """xmlns:x1="http://apple.com/ns/ical/">""" +
+                """<d:set><d:prop><d:displayname>${name.escapeXml()}</d:displayname>""" +
+                color?.let { "<x1:calendar-color>${it.escapeXml()}</x1:calendar-color>" }.orEmpty() +
+                """<cal:supported-calendar-component-set><cal:comp name="$component"/>""" +
+                """</cal:supported-calendar-component-set></d:prop></d:set></cal:mkcalendar>"""
 
         fun String.escapeXml(): String =
             replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
@@ -261,6 +407,9 @@ public class CalDavClient(httpClient: OkHttpClient) {
 
 /** The address for a new task with [uid] in this list. */
 public fun TaskList.taskHref(uid: String): HttpUrl = href.newBuilder().addPathSegment("$uid.ics").build()
+
+/** The address for a new event with [uid] in this calendar. */
+public fun EventCalendar.eventHref(uid: String): HttpUrl = href.newBuilder().addPathSegment("$uid.ics").build()
 
 /** Why a write to [href] found nothing: the list is read-only for the account, or the task or list is gone. */
 private suspend fun HttpClient.missing(href: HttpUrl): WriteResult {

@@ -2,8 +2,8 @@
 
 ## 1. Events in `caldav-client`
 
-- [ ] 1.1 Extend `FakeCalDavServer` with a time-range filter for VEVENT in calendar-query, including recurring events with an occurrence in the range. Also add PROPPATCH of `calendar-description`, and `DAV:owner` with a configurable owner per collection (design D10). Verify with tests of the server's own answers in `test-caldav-server`.
-- [ ] 1.2 Implement `VEvent` (design D2). Verify with JUnit 5 and invented fixture events:
+- [x] 1.1 Extend `FakeCalDavServer` with a time-range filter for VEVENT in calendar-query, including recurring events with an occurrence in the range. Also add PROPPATCH of `calendar-description`, and `DAV:owner` with a configurable owner per collection (design D10). Verify with tests of the server's own answers in `test-caldav-server`.
+- [x] 1.2 Implement `VEvent` (design D2). Verify with JUnit 5 and invented fixture events:
   - reading start and end with TZID, UTC, floating and DATE values, and with DURATION; reading all-day and recurring events;
   - writing summary and time, with `SEQUENCE` raised on a time change;
   - creating an event in `Europe/Berlin` with its VTIMEZONE;
@@ -11,9 +11,9 @@
   - occurrences of a weekly event with an override in a given period.
 
   Cover the spec scenarios "Unknown properties survive" and "Dinner in Nextcloud Calendar", the latter by its content. Write KDoc for the public API.
-- [ ] 1.3 Implement the meal properties in `VEvent` (design D2): the recipe from `X-KOMBU-RECIPE` or the Cookbook URL of a given server, and servings from `X-KOMBU-SERVINGS` or the English and German servings line, through a per-language table. Verify the spec scenarios "Recipe in its own property", "Only the link", "Link to another site", "Setting servings", "Changing servings written in another language", "Only the line" and "Unreadable property". Write KDoc.
-- [ ] 1.4 Implement `EventMerge` for the units title, time, servings and recipe (design D2, D7). Verify with JUnit 5: a change on one side, the same change on both sides, and a collision for each unit, plus description text changed on the server while servings changed locally.
-- [ ] 1.5 Implement `calendars`, `createCalendar`, `setCalendarDescription` with `NotOwner`, `eventEntries`, `fetchEvents`, `putEvent`, `deleteEvent` and `EventCalendar.eventHref` (design D1). Share the PROPFIND and the guarded writes with the task calls. Verify against `FakeCalDavServer`:
+- [x] 1.3 Implement the meal properties in `VEvent` (design D2): the recipe from `X-KOMBU-RECIPE` or the Cookbook URL of a given server, and servings from `X-KOMBU-SERVINGS` or the English and German servings line, through a per-language table. Verify the spec scenarios "Recipe in its own property", "Only the link", "Link to another site", "Setting servings", "Changing servings written in another language", "Only the line" and "Unreadable property". Write KDoc.
+- [x] 1.4 Implement `EventMerge` for the units title, time, servings and recipe (design D2, D7). Verify with JUnit 5: a change on one side, the same change on both sides, and a collision for each unit, plus description text changed on the server while servings changed locally.
+- [x] 1.5 Implement `calendars`, `createCalendar`, `setCalendarDescription` with `NotOwner`, `eventEntries`, `fetchEvents`, `putEvent`, `deleteEvent` and `EventCalendar.eventHref` (design D1). Share the PROPFIND and the guarded writes with the task calls. Verify against `FakeCalDavServer`:
   - the spec scenarios "Own and shared calendars", "Calendar for events and tasks", "No calendar", "New calendar", "Owner changes the description", "Shared calendar" and "Events of three weeks";
   - "Changed meanwhile", "Address taken", "Deleted meanwhile", "Read-only calendar" and "Rejected credentials";
   - `5xx` and a dropped connection.

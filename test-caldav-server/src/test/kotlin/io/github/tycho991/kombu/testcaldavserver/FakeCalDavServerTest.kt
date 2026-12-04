@@ -166,4 +166,73 @@ class FakeCalDavServerTest {
         assertEquals(207, call("PROPFIND", FakeCalDavServer.ROOT).code)
         assertTrue(server.log.first().startsWith("PROPFIND"))
     }
+
+    private fun event(start: String, end: String? = "DTEND:20261207T190000Z", extra: String = ""): String =
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e\r\n$start\r\n" +
+            (end?.let { "$it\r\n" } ?: "") + extra + "SUMMARY:Linsensuppe\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+
+    private fun query(collection: String, start: String, end: String): String = call(
+        "REPORT",
+        collection,
+        """<cal:calendar-query><cal:filter><cal:comp-filter name="VCALENDAR"><cal:comp-filter name="VEVENT">""" +
+            """<cal:time-range start="$start" end="$end"/></cal:comp-filter></cal:comp-filter></cal:filter>""" +
+            "</cal:calendar-query>",
+        "Depth" to "1",
+    ).body
+
+    @Test
+    fun `a time range lists only the events that overlap it`() {
+        val plan = server.addCollection("Essensplan", components = setOf(FakeCalDavServer.VEVENT))
+        server.putObject(plan, "utc.ics", event("DTSTART:20261207T183000Z"))
+        server.putObject(
+            plan,
+            "zone.ics",
+            event("DTSTART;TZID=Europe/Berlin:20261208T183000", "DTEND;TZID=Europe/Berlin:20261208T190000"),
+        )
+        server.putObject(plan, "day.ics", event("DTSTART;VALUE=DATE:20261212", "DTEND;VALUE=DATE:20261213"))
+        server.putObject(plan, "floating.ics", event("DTSTART:20261209T120000", null))
+        server.putObject(plan, "old.ics", event("DTSTART:20261101T183000Z", "DTEND:20261101T190000Z"))
+        server.putObject(plan, "weekly.ics", event("DTSTART:20251205T180000Z", null, "RRULE:FREQ=WEEKLY\r\n"))
+        server.putObject(
+            plan,
+            "ended.ics",
+            event("DTSTART:20251205T180000Z", null, "RRULE:FREQ=WEEKLY;UNTIL=20260101T000000Z\r\n"),
+        )
+        server.putObject(plan, "task.ics", task)
+
+        val week = query(plan, "20261207T000000Z", "20261214T000000Z")
+
+        listOf("utc", "zone", "day", "floating", "weekly").forEach { assertTrue(week.contains("$plan$it.ics"), it) }
+        listOf("old", "ended", "task").forEach { assertFalse(week.contains("$plan$it.ics"), it) }
+        assertFalse(query(plan, "20261213T000000Z", "20261214T000000Z").contains("${plan}day.ics"))
+    }
+
+    @Test
+    fun `the owner's description is shared and a sharee's is kept for the sharee`() {
+        val own = server.addCollection("Essensplan", components = setOf(FakeCalDavServer.VEVENT))
+        val shared = server.addCollection(
+            "Plan",
+            components = setOf(FakeCalDavServer.VEVENT),
+            owner = "/remote.php/dav/principals/users/sam/",
+            description = "Kombu: 08:00, 12:30, 18:30",
+        )
+        val patch = { text: String ->
+            """<d:propertyupdate xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav"><d:set><d:prop>""" +
+                "<cal:calendar-description>$text</cal:calendar-description></d:prop></d:set></d:propertyupdate>"
+        }
+        val tag = server.stored.getValue(own).tag
+
+        assertEquals(207, call("PROPPATCH", own, patch("Reste &amp; mehr")).code)
+        assertEquals(207, call("PROPPATCH", shared, patch("Mine")).code)
+        val home = call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1").body
+
+        assertEquals("Reste & mehr", server.stored.getValue(own).description)
+        assertEquals(tag + 1, server.stored.getValue(own).tag)
+        assertEquals("Kombu: 08:00, 12:30, 18:30", server.stored.getValue(shared).description)
+        assertTrue(home.contains("<cal:calendar-description>Mine</cal:calendar-description>"))
+        assertTrue(home.contains("<d:owner><d:href>/remote.php/dav/principals/users/sam/</d:href></d:owner>"))
+        assertTrue(home.contains("<d:owner><d:href>${FakeCalDavServer.PRINCIPAL}</d:href></d:owner>"))
+        assertEquals(404, call("PROPPATCH", "${FakeCalDavServer.HOME}none/", patch("x")).code)
+        assertEquals(400, call("PROPPATCH", own, "<d:propertyupdate/>").code)
+    }
 }
