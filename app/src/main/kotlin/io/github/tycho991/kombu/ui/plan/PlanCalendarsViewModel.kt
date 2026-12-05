@@ -104,8 +104,16 @@ class PlanCalendarsViewModel(
                 is NextcloudResult.Success -> when (val choice = result.value) {
                     is ChooseResult.Chosen -> chosen()
 
-                    is ChooseResult.NeedsConfirmation ->
-                        screen.update { it.copy(pending = PendingChoice.Create(trimmed, choice.count)) }
+                    is ChooseResult.NeedsConfirmation -> {
+                        // A calendar already created is chosen on confirmation, not created a second time.
+                        val created = choice.created
+                        val pending = if (created != null) {
+                            PendingChoice.Choose(created, choice.count)
+                        } else {
+                            PendingChoice.Create(trimmed, choice.count)
+                        }
+                        screen.update { it.copy(pending = pending) }
+                    }
                 }
             }
         }

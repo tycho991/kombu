@@ -42,6 +42,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.http.isSuccess
 import io.ktor.http.withCharset
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
@@ -164,10 +165,14 @@ public class CalDavClient(httpClient: OkHttpClient) {
         NextcloudResult.Success(DescriptionResult.NotOwner)
     } else {
         call(credentials) {
-            DavResource(this, calendar.href.toKtor())
+            // A 207 answer can still refuse the property: its propstat status tells.
+            val refused = DavResource(this, calendar.href.toKtor())
                 .proppatch(mapOf(CalDAV.CalendarDescription to text), emptyList())
                 .responses()
-                .collect {}
+                .toList()
+                .flatMap { it.propstat }
+                .firstOrNull { !it.status.isSuccess() }
+            if (refused != null) throw RefusedProperty(refused.status.value)
             DescriptionResult.Written
         }
     }
@@ -305,6 +310,8 @@ public class CalDavClient(httpClient: OkHttpClient) {
         NextcloudResult.Failure(NextcloudError.ServerError(e.statusCode))
     } catch (e: DavException) {
         NextcloudResult.Failure(NextcloudError.ServerError(e.statusCode ?: HTTP_MULTI_STATUS))
+    } catch (e: RefusedProperty) {
+        NextcloudResult.Failure(NextcloudError.ServerError(e.status))
     } catch (_: UnexpectedAnswer) {
         NextcloudResult.Failure(NextcloudError.ServerError(HTTP_MULTI_STATUS))
     } catch (e: IOException) {
@@ -320,6 +327,9 @@ public class CalDavClient(httpClient: OkHttpClient) {
 
     /** The server answered, but without what CalDAV requires, such as a principal or a calendar home. */
     private class UnexpectedAnswer : Exception()
+
+    /** The server answered a property change with a multistatus that refuses the property with [status]. */
+    private class RefusedProperty(val status: Int) : Exception()
 
     private companion object {
         /** The most objects fetched in one `calendar-multiget` request. */

@@ -167,6 +167,21 @@ class PlanCalendarRepositoryTest {
     }
 
     @Test
+    fun textAnotherMemberWroteSinceTheLastSyncIsKept() = runTest {
+        repository.choose(own.copy(description = "Unser Plan"))
+        val api = object : PlanCalendarsApi by api {
+            override suspend fun calendars() =
+                NextcloudResult.Success(listOf(own.copy(description = "Unser Plan\nDienstags kocht Sam")))
+        }
+
+        PlanCalendarRepository(database, api).setSlotTimes(SlotTimes.DEFAULT, "Kombu meal times")
+
+        val written = descriptions.single().second
+        assertEquals("Unser Plan\nDienstags kocht Sam\nKombu meal times: 08:00, 12:30, 18:30", written)
+        assertEquals(written, chosen().description)
+    }
+
+    @Test
     fun onlyTheOwnerChangesTheSlotTimesAndOnlyOnline() = runTest {
         val later = SlotTimes(LocalTime.of(8, 0), LocalTime.of(12, 30), LocalTime.of(19, 0))
         assertEquals(SlotTimesResult.NoCalendar, repository.setSlotTimes(later, "K"))
@@ -193,6 +208,26 @@ class PlanCalendarRepositoryTest {
         val result = PlanCalendarRepository(database, api).setSlotTimes(SlotTimes.DEFAULT, "K")
 
         assertEquals(SlotTimesResult.NotOwner, result)
+    }
+
+    @Test
+    fun aChangeThatBecomesPendingWhileCreatingIsAskedAboutAndTheNewCalendarWaits() = runTest {
+        val current = (repository.choose(own) as ChooseResult.Chosen).calendar
+        val api = object : PlanCalendarsApi by api {
+            override suspend fun createCalendar(name: String, color: String?): NextcloudResult<EventCalendar> {
+                // A sync or an edit makes a meal pending while the server creates the calendar.
+                pendingMeals(current.localId, 1)
+                return api.createCalendar(name, color)
+            }
+        }
+
+        val result = PlanCalendarRepository(database, api).create("Neu", null, "K")
+
+        val asked = (result as NextcloudResult.Success).value as ChooseResult.NeedsConfirmation
+        assertEquals(1, asked.count)
+        assertEquals("Neu", asked.created?.name)
+        assertEquals(own.href.toString(), chosen().href)
+        assertEquals(1, repository.unsyncedCount())
     }
 
     @Test

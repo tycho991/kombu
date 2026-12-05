@@ -106,6 +106,16 @@ class CalDavEventsTest {
     }
 
     @Test
+    fun `a description the server refuses inside its multistatus answer is a failure`() = runTest {
+        val calendar = plan()
+        server.refusedProperty = "HTTP/1.1 403 Forbidden"
+
+        val result = client.setCalendarDescription(credentials, calendar, "Kombu: 08:00, 12:30, 19:00")
+
+        assertEquals(NextcloudResult.Failure(NextcloudError.ServerError(403)), result)
+    }
+
+    @Test
     fun `a description of a shared calendar is not sent`() = runTest {
         server.addCollection(
             "Plan",

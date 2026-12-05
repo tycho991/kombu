@@ -57,8 +57,11 @@ sealed interface ChooseResult {
     /** [calendar] is the plan calendar now. */
     data class Chosen(val calendar: PlanCalendar) : ChooseResult
 
-    /** The current plan calendar has [count] pending changes or conflicts; nothing changed. */
-    data class NeedsConfirmation(val count: Int) : ChooseResult
+    /**
+     * The current plan calendar has [count] pending changes or conflicts; nothing changed on the device. [created] is
+     * a calendar just created on the server that waits to be chosen once the user confirms.
+     */
+    data class NeedsConfirmation(val count: Int, val created: EventCalendar? = null) : ChooseResult
 }
 
 /** The outcome of changing the slot times. */
@@ -159,7 +162,14 @@ class PlanCalendarRepository(private val database: KombuDatabase, private val ap
         } else {
             when (val result = api.createCalendar(name, color)) {
                 is NextcloudResult.Failure -> result
-                is NextcloudResult.Success -> NextcloudResult.Success(choose(described(result.value, label), true))
+                is NextcloudResult.Success -> {
+                    // Changes may have become pending during the network call: choosing checks again.
+                    val created = described(result.value, label)
+                    when (val choice = choose(created, confirmed)) {
+                        is ChooseResult.NeedsConfirmation -> NextcloudResult.Success(choice.copy(created = created))
+                        is ChooseResult.Chosen -> NextcloudResult.Success(choice)
+                    }
+                }
             }
         }
     }
@@ -195,9 +205,24 @@ class PlanCalendarRepository(private val database: KombuDatabase, private val ap
         return when {
             calendar == null -> SlotTimesResult.NoCalendar
             !calendar.owned -> SlotTimesResult.NotOwner
-            else -> write(calendar, SlotTimesLine.write(calendar.description, times, label))
+            else -> when (val current = currentDescription(calendar)) {
+                is NextcloudResult.Failure -> SlotTimesResult.Failed(current.error)
+                is NextcloudResult.Success -> write(calendar, SlotTimesLine.write(current.value, times, label))
+            }
         }
     }
+
+    /**
+     * The calendar's description as the server has it now, so that text another member wrote since the last sync is
+     * kept; the stored one if the server no longer lists the calendar, which the write then reports.
+     */
+    private suspend fun currentDescription(calendar: PlanCalendar): NextcloudResult<String?> =
+        when (val result = api.calendars()) {
+            is NextcloudResult.Failure -> result
+            is NextcloudResult.Success -> NextcloudResult.Success(
+                result.value.firstOrNull { it.href.toString() == calendar.href }?.description ?: calendar.description,
+            )
+        }
 
     /** Writes [text] as the description of [calendar] and, once the server took it, stores it with its times. */
     private suspend fun write(calendar: PlanCalendar, text: String): SlotTimesResult =

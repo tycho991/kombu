@@ -116,6 +116,9 @@ public class FakeCalDavServer : Dispatcher() {
         collections.remove(collection)
     }
 
+    /** The status line PROPPATCH reports for the description, such as `HTTP/1.1 403 Forbidden`; `null` to accept. */
+    public var refusedProperty: String? = null
+
     /** The paths the listing of the calendar home leaves out, as when a share is withdrawn for a while. */
     public val unlisted: MutableSet<String> = mutableSetOf()
 
@@ -266,6 +269,11 @@ public class FakeCalDavServer : Dispatcher() {
             collection == null -> status(NOT_FOUND)
 
             description == null -> status(BAD_REQUEST)
+
+            refusedProperty != null -> multiStatus(
+                "<d:response><d:href>${collection.path}</d:href><d:propstat><d:prop><cal:calendar-description/>" +
+                    "</d:prop><d:status>$refusedProperty</d:status></d:propstat></d:response>",
+            )
 
             else -> {
                 if (collection.owner == PRINCIPAL) {
