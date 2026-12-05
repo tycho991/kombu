@@ -29,6 +29,12 @@ interface SyncControl {
     /** Syncs at once, also without network, so the user sees the offline problem right away. */
     fun syncNow()
 
+    /**
+     * Syncs at once like [syncNow], but queued behind a sync that already runs, so that a change made on the server
+     * just now still arrives (design D4 of recipe-from-link).
+     */
+    fun syncAfterServerChange()
+
     /** Cancels every scheduled and running sync, for example on logout. */
     fun cancelAll()
 }
@@ -57,6 +63,10 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
 
     override fun syncNow() {
         workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.KEEP, oneTime(Constraints.NONE))
+    }
+
+    override fun syncAfterServerChange() {
+        workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.APPEND_OR_REPLACE, oneTime(Constraints.NONE))
     }
 
     override fun cancelAll() {

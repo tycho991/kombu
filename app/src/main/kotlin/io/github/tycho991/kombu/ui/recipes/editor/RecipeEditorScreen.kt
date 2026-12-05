@@ -198,6 +198,7 @@ private fun ImportNotes(notes: Set<ImportNote>, importedFrom: String?) {
                             ImportNote.NOTES_LEFT_OUT -> R.string.editor_import_notes_left_out
                             ImportNote.LITTLE_FOUND if importedFrom != null -> R.string.editor_import_little_found_page
                             ImportNote.LITTLE_FOUND -> R.string.editor_import_little_found
+                            ImportNote.SHORTENED -> R.string.editor_import_shortened
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,

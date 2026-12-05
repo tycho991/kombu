@@ -1,7 +1,10 @@
 package io.github.tycho991.kombu.sync
 
 import androidx.work.Configuration
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
@@ -81,6 +84,23 @@ class SyncSchedulerTest {
         val manual = work(SyncScheduler.MANUAL).single()
         assertEquals(NetworkType.NOT_REQUIRED, manual.constraints.requiredNetworkType)
         assertEquals(WorkInfo.State.SUCCEEDED, manual.state)
+    }
+
+    @Test
+    fun aSyncAfterAServerChangeWaitsForTheRunningOneInsteadOfBeingDropped() {
+        // A manual sync that has not finished yet: it waits for a network the test never has.
+        val unfinished = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        workManager.enqueueUniqueWork(SyncScheduler.MANUAL, ExistingWorkPolicy.KEEP, unfinished)
+
+        scheduler.syncNow()
+        assertEquals(listOf(unfinished.id), pending(SyncScheduler.MANUAL).map { it.id })
+
+        scheduler.syncAfterServerChange()
+        val queued = pending(SyncScheduler.MANUAL).single { it.id != unfinished.id }
+        assertEquals(WorkInfo.State.BLOCKED, queued.state)
+        assertEquals(NetworkType.NOT_REQUIRED, queued.constraints.requiredNetworkType)
     }
 
     @Test

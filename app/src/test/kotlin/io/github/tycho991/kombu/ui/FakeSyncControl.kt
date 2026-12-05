@@ -21,6 +21,10 @@ class FakeSyncControl : SyncControl {
         calls += "syncNow"
     }
 
+    override fun syncAfterServerChange() {
+        calls += "syncAfterServerChange"
+    }
+
     override fun cancelAll() {
         calls += "cancelAll"
     }

@@ -1,7 +1,6 @@
 package io.github.tycho991.kombu.recipeimport
 
-import java.net.URI
-import java.net.URISyntaxException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Recognises a shared text that is a link to a web page (spec recipe-import "Shared link", design D2).
@@ -14,9 +13,11 @@ import java.net.URISyntaxException
  */
 public object SharedLink {
     private const val MAX_LINES = 2
-    private val WEB_SCHEMES = setOf("http", "https")
     private val WHITESPACE = Regex("""\s""")
     private val ANY_LINK = Regex("""(?i)\bhttps?://""")
+
+    /** The scheme followed directly by a host; OkHttp alone would also read `https:///pfad` as the host `pfad`. */
+    private val WITH_HOST = Regex("""(?i)^https?://[^/\\]""")
     private const val TRAILING_PUNCTUATION = ".,;:!?\"'»«“”‘’>"
     private const val LEADING_PUNCTUATION = "\"'«»“”‘’<("
 
@@ -39,13 +40,13 @@ public object SharedLink {
     private fun linkOf(line: String): String? =
         line.takeUnless(WHITESPACE::containsMatchIn)?.let(::stripPunctuation)?.takeIf(::isWebAddress)
 
-    /** Whether [address] is an absolute `http(s)` address with a host. */
-    private fun isWebAddress(address: String): Boolean = try {
-        val uri = URI(address)
-        uri.scheme?.lowercase() in WEB_SCHEMES && !uri.host.isNullOrEmpty()
-    } catch (_: URISyntaxException) {
-        false
-    }
+    /**
+     * Whether [address] is an absolute `http(s)` address with a host, parsed leniently as browsers and the page client
+     * do: hosts with umlauts or underscores and unescaped characters such as `[]` in the query are accepted. A broken
+     * escape such as `%zz` is accepted too and left to the page client.
+     */
+    private fun isWebAddress(address: String): Boolean =
+        WITH_HOST.containsMatchIn(address) && address.toHttpUrlOrNull() != null
 
     /** [token] without quotes and brackets around it, and without punctuation that ends the sentence it is in. */
     private fun stripPunctuation(token: String): String {

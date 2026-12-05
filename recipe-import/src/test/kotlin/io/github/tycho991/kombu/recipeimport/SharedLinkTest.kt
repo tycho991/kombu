@@ -76,7 +76,7 @@ class SharedLinkTest {
             "https://",
             "https:///pfad",
             "https://exa mple.org",
-            "https://example.org/%zz",
+            "https:///pfad/",
         ],
     )
     fun `other schemes and broken addresses are refused`(text: String) {
@@ -108,5 +108,19 @@ class SharedLinkTest {
         assertNull(SharedLink.alone("Linsensuppe\n$link"))
         assertNull(SharedLink.alone("Probier mal $link"))
         assertNull(SharedLink.alone("Linsensuppe"))
+    }
+
+    @Test
+    fun `links browsers share with umlauts, underscores or unescaped query characters are links`() {
+        assertEquals("https://bücher.example/rezept", SharedLink.find("https://bücher.example/rezept"))
+        assertEquals("https://mein_blog.example.org/suppe", SharedLink.find("https://mein_blog.example.org/suppe"))
+        val query = "https://example.org/suche?tags[]=suppe"
+        assertEquals(query, SharedLink.alone(query))
+        assertEquals("https://example.org/a?b=c|d", SharedLink.find("Suppe\nhttps://example.org/a?b=c|d"))
+    }
+
+    @Test
+    fun `a broken escape is left to the page client`() {
+        assertEquals("https://example.org/%zz", SharedLink.find("https://example.org/%zz"))
     }
 }

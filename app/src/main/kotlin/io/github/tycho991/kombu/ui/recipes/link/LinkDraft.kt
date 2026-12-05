@@ -7,6 +7,7 @@ import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.recipes.editor.EditorForm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,13 +36,14 @@ data class LinkDraft(
 
     /**
      * This draft as JSON of at most [limit] characters: a longer draft drops its description first, then its last
-     * steps, then its last ingredient lines, so that the name and the start of the recipe are kept.
+     * steps, then its last ingredient lines, so that the name and the start of the recipe are kept, and it gets the
+     * note [ImportNote.SHORTENED]. Each round drops about as much as is over the limit, so few rounds are needed.
      */
     fun encode(limit: Int = AppLink.MAX_SHARED_LENGTH): String {
         var draft = this
         var text = json.encodeToString(serializer(), draft)
         while (text.length > limit && draft.canShrink) {
-            draft = draft.shrunk()
+            draft = draft.shrunk(excess = text.length - limit)
             text = json.encodeToString(serializer(), draft)
         }
         return text
@@ -63,14 +65,47 @@ data class LinkDraft(
     private val canShrink: Boolean
         get() = form.description.isNotEmpty() || form.steps.isNotEmpty() || form.ingredients.isNotEmpty()
 
-    private fun shrunk(): LinkDraft = when {
-        form.description.isNotEmpty() -> copy(form = form.copy(description = ""))
-        form.steps.isNotEmpty() -> copy(form = form.copy(steps = form.steps.dropLast(1)))
-        else -> copy(form = form.copy(ingredients = form.ingredients.substringBeforeLast('\n', "")))
+    /** This draft with about [excess] characters fewer, cut in the order of [encode], and noted as shortened. */
+    private fun shrunk(excess: Int): LinkDraft {
+        val cut = when {
+            form.description.isNotEmpty() -> {
+                form.copy(description = "")
+            }
+
+            form.steps.isNotEmpty() -> {
+                form.copy(steps = form.steps.dropLast(countFromEnd(form.steps, excess, STEP_SEPARATOR)))
+            }
+
+            else -> {
+                val lines = form.ingredients.lines()
+                form.copy(ingredients = lines.dropLast(countFromEnd(lines, excess, LINE_SEPARATOR)).joinToString("\n"))
+            }
+        }
+        return copy(form = cut, notes = (notes + ImportNote.SHORTENED.name).distinct())
+    }
+
+    /**
+     * How many entries at the end of [items] take at least [excess] characters of the JSON together, and at least one.
+     * An entry takes its escaped text plus its [separator], so a round drops at most one entry more than needed.
+     */
+    private fun countFromEnd(items: List<String>, excess: Int, separator: Int): Int {
+        var count = 0
+        var dropped = 0
+        while (count < items.size && dropped < excess) {
+            dropped += json.encodeToString(String.serializer(), items[items.size - 1 - count]).length - 2 + separator
+            count++
+        }
+        return count.coerceAtLeast(1)
     }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** The quotes and the comma around a step in the JSON. */
+        private const val STEP_SEPARATOR = 3
+
+        /** The escaped line break before an ingredient line in the JSON. */
+        private const val LINE_SEPARATOR = 2
 
         /** The draft of [recipe], read from the page at [pageUrl]. */
         fun of(recipe: ImportedRecipe, pageUrl: String): LinkDraft = LinkDraft(

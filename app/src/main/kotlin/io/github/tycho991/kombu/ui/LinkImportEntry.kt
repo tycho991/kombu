@@ -28,6 +28,15 @@ internal fun rememberAppMessages(): (String) -> Unit {
 }
 
 /**
+ * Opens the link import of [url], unless it is already open: a link shared again while its import still runs keeps
+ * the one entry, since two equal keys would share their state and leave a stale import behind.
+ */
+internal fun NavBackStack<NavKey>.openLinkImport(url: String) {
+    val route = Route.LinkImport(url)
+    if (route !in this) add(route)
+}
+
+/**
  * The link import of [key]'s link (design D4 and D5 of recipe-from-link). It replaces itself with the editor or the
  * recipe view when it is done, and leaves with a message through [showMessage] when the recipe comes with a later sync.
  */

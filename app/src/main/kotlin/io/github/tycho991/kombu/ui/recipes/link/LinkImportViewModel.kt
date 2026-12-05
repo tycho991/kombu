@@ -145,7 +145,7 @@ class LinkImportViewModel(
 
     private suspend fun awaitRecipe(remoteId: String) {
         step(CookbookStep.Waiting)
-        sync.syncNow()
+        sync.syncAfterServerChange()
         val localId = withTimeoutOrNull(links.recipeWait) { recipes.localIdOf(remoteId).filterNotNull().first() }
         finish(localId?.let(LinkImportResult::Recipe) ?: LinkImportResult.StoredForNextSync)
     }

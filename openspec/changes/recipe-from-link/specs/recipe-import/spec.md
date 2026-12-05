@@ -123,7 +123,7 @@ When the user chooses the import through Cookbook, Kombu SHALL ask Cookbook to i
 - **THEN** Kombu says that Cookbook could not import the page, and nothing is stored
 
 ### Requirement: Import note for a link
-The editor of a recipe read from a page SHALL say that the recipe was imported from the page's host and should be checked before saving. As for shared text, it SHALL also say when no servings were found and when neither ingredients nor steps were found.
+The editor of a recipe read from a page SHALL say that the recipe was imported from the page's host and should be checked before saving. As for shared text, it SHALL also say when no servings were found and when neither ingredients nor steps were found. When the recipe was too long to pass to the editor whole and was shortened, the editor SHALL say so.
 
 #### Scenario: Note names the site
 - **WHEN** the editor opens with a recipe read from `https://example.org/rezepte/linsensuppe`
@@ -132,3 +132,7 @@ The editor of a recipe read from a page SHALL say that the recipe was imported f
 #### Scenario: No servings on the page
 - **WHEN** the page's recipe has no yield
 - **THEN** the editor says that it found no servings, and the servings field is empty
+
+#### Scenario: Shortened recipe
+- **WHEN** the page's recipe is too long to pass to the editor whole
+- **THEN** the editor opens with its name and the start of its ingredients and steps, and says that the description or the last steps or ingredients are missing and that it should be compared with the page

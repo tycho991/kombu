@@ -12,6 +12,9 @@ public enum class ImportNote {
 
     /** Neither ingredients nor steps were found. */
     LITTLE_FOUND,
+
+    /** The recipe was too long to pass on whole: its description or its last steps or ingredient lines are missing. */
+    SHORTENED,
 }
 
 /**

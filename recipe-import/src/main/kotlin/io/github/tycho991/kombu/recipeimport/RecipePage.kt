@@ -10,8 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.net.URI
-import java.net.URISyntaxException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -19,9 +18,10 @@ import kotlin.time.Duration.Companion.minutes
  * data", "Fields from a recipe page" and "Image of an imported recipe"; design D1).
  *
  * Every `<script type="application/ld+json">` block is parsed leniently, in the order of the page; a block that does
- * not parse is skipped. The first object whose `@type` is `Recipe`, or a list containing it, is read, also inside a
- * list, an `@graph` or a `mainEntity`. Texts lose their tags and have their entities decoded. Only JSON-LD is read,
- * no microdata or RDFa. The object is stateless and thread-safe, and [read] never throws.
+ * not parse, or nests deeper than [MAX_DEPTH] levels, is skipped. The first object whose `@type` is `Recipe`, or a
+ * list containing it, is read, also inside a list, an `@graph` or a `mainEntity`. Texts lose their tags and have
+ * their entities decoded. Only JSON-LD is read, no microdata or RDFa. The object is stateless and thread-safe, and
+ * [read] never throws.
  */
 public object RecipePage {
     private val SCRIPT = Regex(
@@ -31,6 +31,9 @@ public object RecipePage {
     private val LD_JSON_TYPE = Regex("""(?i)\btype\s*=\s*["']?\s*application/ld\+json""")
     private val WRAPPER = Regex("""^\s*(?:<!--|<!\[CDATA\[)|(?:-->|]]>)\s*$""")
     private val JSON = Json { isLenient = true }
+
+    /** The deepest nesting of a JSON-LD block that is read; real recipe pages stay far below it. */
+    private const val MAX_DEPTH = 64
 
     /**
      * The recipe on the page [html] loaded from [pageUrl], with [pageUrl] as its source link and the image address in
@@ -43,11 +46,30 @@ public object RecipePage {
         ?.let { toImported(it, pageUrl) }
 
     private fun parse(block: String): JsonElement? = try {
-        JSON.parseToJsonElement(block.replace(WRAPPER, ""))
+        JSON.parseToJsonElement(block.replace(WRAPPER, "")).takeIf(::isShallow)
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {
         null
+    }
+
+    /**
+     * Whether [root] nests at most [MAX_DEPTH] levels deep. It is checked without recursion, so that the recursive
+     * walks over a block cannot overflow the stack on a hostile page; a deeper block is skipped like a broken one.
+     */
+    private fun isShallow(root: JsonElement): Boolean {
+        val open = ArrayDeque(listOf(root to 1))
+        while (open.isNotEmpty()) {
+            val (element, depth) = open.removeLast()
+            if (depth > MAX_DEPTH) return false
+            val children = when (element) {
+                is JsonArray -> element
+                is JsonObject -> element.values
+                else -> emptyList()
+            }
+            children.forEach { open.addLast(it to depth + 1) }
+        }
+        return true
     }
 
     /** The first recipe object in [element], depth first in document order. */
@@ -103,7 +125,6 @@ public object RecipePage {
 /** The fields of a schema.org recipe other than its steps, in the forms pages use for them (design D1). */
 private object PageFields {
     private val NUMBER = Regex("""\d+""")
-    private val WEB_SCHEMES = setOf("http", "https")
     private const val SECONDS_PER_MINUTE = 60
 
     fun ingredients(element: JsonElement?): List<String> = when (element) {
@@ -143,14 +164,10 @@ private object PageFields {
         else -> element.string()?.let { webAddress(it.trim(), pageUrl) }
     }
 
-    private fun webAddress(address: String, pageUrl: String): String? = try {
-        val resolved = URI(pageUrl).resolve(address)
-        resolved.toString().takeIf { resolved.scheme?.lowercase() in WEB_SCHEMES && !resolved.host.isNullOrEmpty() }
-    } catch (_: URISyntaxException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
-    }
+    /** [address] resolved against [pageUrl] as browsers do, also on hosts with umlauts; `null` unless `http(s)`. */
+    private fun webAddress(address: String, pageUrl: String): String? = address
+        .takeUnless { it.any(Char::isWhitespace) }
+        ?.let { pageUrl.toHttpUrlOrNull()?.resolve(it)?.toString() }
 }
 
 /** The steps of `recipeInstructions`: text, `HowToStep` objects and `HowToSection` objects (design D1). */

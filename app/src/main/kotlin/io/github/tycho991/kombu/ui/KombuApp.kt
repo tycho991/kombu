@@ -191,7 +191,7 @@ private fun SignedInScreens(
             is AppLink.Import -> backStack.add(Route.RecipeEditor(sharedText = link.text))
 
             // A shared link starts the link import (design D2 of recipe-from-link).
-            is AppLink.ImportLink -> backStack.add(Route.LinkImport(link.url))
+            is AppLink.ImportLink -> backStack.openLinkImport(link.url)
         }
         onLinkHandled()
     }
@@ -268,7 +268,7 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         onOpenAccount = { backStack.add(Route.Account) },
         onSyncNow = dependencies.sync::syncNow,
         onSignInAgain = { backStack.add(Route.SignInAgain) },
-        onImportLink = { backStack.add(Route.LinkImport(it)) },
+        onImportLink = { backStack.openLinkImport(it) },
     )
 }
 

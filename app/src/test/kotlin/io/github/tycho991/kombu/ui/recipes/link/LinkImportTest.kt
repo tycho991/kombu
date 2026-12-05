@@ -111,6 +111,24 @@ class LinkImportTest {
     }
 
     @Test
+    fun theSameLinkSharedAgainWhileLoadingKeepsOneImport() {
+        val app = show()
+        app.links.pageAnswer = CompletableDeferred()
+        startImport(app)
+        shows("Loading the recipe from example.org")
+
+        link = null
+        composeRule.waitForIdle()
+        link = AppLink.ImportLink(pageUrl)
+        eventually { handled == 2 }
+
+        assertEquals(listOf(pageUrl), app.links.loaded)
+        composeRule.onNodeWithText("Cancel").performClick()
+        shows("Search recipes")
+        assertTrue(absent("Loading the recipe"))
+    }
+
+    @Test
     fun aLinkSharedWhileSignedOutStartsAfterTheLogin() {
         val app = show(FakeAccountService())
         app.links.pageAnswer = CompletableDeferred()
@@ -202,7 +220,7 @@ class LinkImportTest {
 
         composeRule.onNodeWithText("Import with Cookbook").performClick()
 
-        eventually { "syncNow" in app.sync.calls }
+        eventually { "syncAfterServerChange" in app.sync.calls }
         assertEquals(listOf(pageUrl), app.links.imported)
         app.insert("""{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"]}""", remoteId = "77")
         shows("200 g rote Linsen")
@@ -222,7 +240,7 @@ class LinkImportTest {
         assertTrue(absent("Import with Cookbook"))
         composeRule.onNodeWithText("Cancel").assertExists()
         assertEquals(0, recipeCount(app))
-        assertTrue("syncNow" !in app.sync.calls)
+        assertTrue(app.sync.calls.none { it.startsWith("sync") })
     }
 
     @Test

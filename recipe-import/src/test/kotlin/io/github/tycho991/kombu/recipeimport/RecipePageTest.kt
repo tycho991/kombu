@@ -94,6 +94,18 @@ class RecipePageTest {
 
             assertNull(RecipePage.read(html, pageUrl))
         }
+
+        @Test
+        fun `a block nested too deeply is skipped and the next one is read`() {
+            fun nested(inner: String) = "[".repeat(DEEP) + inner + "]".repeat(DEEP)
+            val deepRecipe = nested("""{"@type": "Recipe", "name": "Tief"}""")
+            val deepSteps = """{"@type": "Recipe", "name": "Tief", "recipeInstructions": ${nested("\"x\"")}}"""
+            val recipe = """{"@type": "Recipe", "name": "Linsensuppe"}"""
+            val html = listOf(deepRecipe, deepSteps, recipe)
+                .joinToString("") { """<script type="application/ld+json">$it</script>""" }
+
+            assertEquals("Linsensuppe", RecipePage.read(html, pageUrl)?.values?.name)
+        }
     }
 
     @Nested
@@ -278,8 +290,19 @@ class RecipePageTest {
         }
 
         @Test
+        fun `an image on a host with umlauts is kept`() {
+            val image = page(""""image": "https://bücher.example/l.jpg"""").imageUrl
+            assertEquals("https://xn--bcher-kva.example/l.jpg", image)
+        }
+
+        @Test
         fun `a recipe without an image has none`() {
             assertNull(read("sections.html").imageUrl)
         }
+    }
+
+    private companion object {
+        /** Deeper than the reader accepts, yet parsed by kotlinx.serialization, which refuses far deeper input. */
+        const val DEEP = 100
     }
 }

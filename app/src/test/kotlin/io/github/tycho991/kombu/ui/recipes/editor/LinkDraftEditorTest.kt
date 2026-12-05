@@ -170,6 +170,32 @@ class LinkDraftEditorTest {
         assertEquals("200 g rote Linsen", cut.form.ingredients)
         assertEquals("Schritt 1: $step", cut.form.steps.first())
         assertTrue(cut.form.steps.size in 1 until 400)
+        assertEquals(setOf(ImportNote.SHORTENED), cut.importNotes)
+        assertTrue("the cut keeps close to the limit", text.length > AppLink.MAX_SHARED_LENGTH - step.length * 2)
+    }
+
+    @Test
+    fun aDraftOfManyLinesIsCutInFewRoundsDownToItsName() {
+        val lines = (1..50_000).joinToString("\n") { "$it g Linsen" }
+        val huge = LinkDraft(EditorForm(name = "Linsensuppe", ingredients = lines, steps = List(50_000) { "Rühren." }))
+
+        val cut = checkNotNull(LinkDraft.decode(huge.encode()))
+
+        assertEquals("Linsensuppe", cut.form.name)
+        assertEquals(emptyList<String>(), cut.form.steps)
+        assertTrue(cut.form.ingredients.startsWith("1 g Linsen\n2 g Linsen"))
+        assertEquals(setOf(ImportNote.SHORTENED), cut.importNotes)
+    }
+
+    @Test
+    fun aShortenedDraftSaysSoInTheEditor() = runTest {
+        val form = EditorForm(name = "Linsensuppe", description = "Sehr lang. ".repeat(3_000))
+        val long = LinkDraft(form, host = "example.org")
+
+        val state = editor(long.encode()).loaded()
+
+        assertEquals("", state.form.description)
+        assertEquals(setOf(ImportNote.SHORTENED), state.importNotes)
     }
 
     @Test
@@ -177,5 +203,6 @@ class LinkDraftEditorTest {
         val short = LinkDraft(form = EditorForm(name = "Linsensuppe", description = "Kurz."), host = "example.org")
 
         assertEquals(short, LinkDraft.decode(short.encode()))
+        assertEquals(emptySet<ImportNote>(), short.importNotes)
     }
 }
