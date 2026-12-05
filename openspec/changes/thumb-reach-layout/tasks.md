@@ -63,7 +63,7 @@
 
 ## 6. Whole build and device
 
-- [ ] 6.1 Run `./gradlew build`. Verify that all tests, coverage, detekt with formatting and Android Lint pass without a new baseline or suppression, and that CI is green on `dev`.
+- [x] 6.1 Run `./gradlew build`. Verify that all tests, coverage, detekt with formatting and Android Lint pass without a new baseline or suppression, and that CI is green on `dev`.
 - [ ] 6.2 Device check on the Pixel with the debug build, with the maintainer's OK before taking over the screen:
   - the bar is short, with icon and name;
   - on the shopping list, the field is above the bar. Tapping it shows the most likely items above it, from the real list's history; typing narrows them; the field and the list sit directly above the keyboard, and the list's end and "Done" can still be scrolled to ("Above the keyboard");
