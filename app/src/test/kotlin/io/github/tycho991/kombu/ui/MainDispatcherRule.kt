@@ -35,7 +35,13 @@ class MainDispatcherRule(val dispatcher: TestDispatcher = UnconfinedTestDispatch
         Dispatchers.setMain(dispatcher)
     }
 
-    override fun finished(description: Description) {
+    /**
+     * Stops the tracked view models now. A test whose view models write to the database on their own, such as the
+     * cooking start a cooking view model records when it is created, calls this in its `@After` before closing the
+     * test app: a write still running when the database closes would fail in the background and be reported by the
+     * next test.
+     */
+    fun stopViewModels() {
         // Joined, not only cancelled: a flow that emits on another thread may still be resuming on Dispatchers.Main,
         // and resetting it meanwhile fails the test.
         try {
@@ -48,6 +54,13 @@ class MainDispatcherRule(val dispatcher: TestDispatcher = UnconfinedTestDispatch
         } finally {
             // Also after a timeout, so that the next test starts clean.
             viewModels.clear()
+        }
+    }
+
+    override fun finished(description: Description) {
+        try {
+            stopViewModels()
+        } finally {
             Dispatchers.resetMain()
         }
     }

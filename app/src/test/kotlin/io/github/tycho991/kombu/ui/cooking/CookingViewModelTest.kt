@@ -40,6 +40,8 @@ class CookingViewModelTest {
 
     @After
     fun tearDown() {
+        // Each view model records a cooking start when it is created; that write must end before the database closes.
+        main.stopViewModels()
         app.close()
     }
 
