@@ -13,8 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,10 +145,20 @@ class LinkImportViewModel(
         }
     }
 
+    /**
+     * Waits up to [LinkImports.recipeWait] for the recipe Cookbook stored to arrive by sync. Whenever no sync runs and
+     * it has not arrived, a sync is asked for again: an earlier request may have been dropped for a sync that was
+     * running and had listed the server's recipes before the import (design D4).
+     */
     private suspend fun awaitRecipe(remoteId: String) {
         step(CookbookStep.Waiting)
         sync.syncAfterServerChange()
-        val localId = withTimeoutOrNull(links.recipeWait) { recipes.localIdOf(remoteId).filterNotNull().first() }
+        val localId = withTimeoutOrNull(links.recipeWait) {
+            combine(recipes.localIdOf(remoteId), sync.running, ::Pair)
+                .onEach { (localId, running) -> if (localId == null && !running) sync.syncAfterServerChange() }
+                .mapNotNull { (localId, _) -> localId }
+                .first()
+        }
         finish(localId?.let(LinkImportResult::Recipe) ?: LinkImportResult.StoredForNextSync)
     }
 

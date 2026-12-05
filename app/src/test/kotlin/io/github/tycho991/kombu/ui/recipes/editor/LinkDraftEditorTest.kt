@@ -199,20 +199,53 @@ class LinkDraftEditorTest {
     }
 
     @Test
-    fun aDraftWhoseOtherFieldsAloneAreTooLongKeepsOnlyTheStartOfItsName() {
+    fun anOversizedFieldIsDroppedOrCutAndTheRecipeKept() {
         val huge = LinkDraft(
-            form = EditorForm(name = "Linsensuppe ".repeat(5_000), ingredients = "200 g rote Linsen"),
+            form = EditorForm(
+                name = "Linsensuppe ".repeat(5_000),
+                ingredients = "200 g rote Linsen",
+                steps = listOf("Kochen."),
+            ),
             imageUrl = "https://example.org/" + "b".repeat(30_000),
             sourceUrl = pageUrl,
             host = "example.org",
         )
 
         val text = huge.encode()
+        val cut = checkNotNull(LinkDraft.decode(text))
+
+        assertTrue(text.length <= AppLink.MAX_SHARED_LENGTH)
+        assertTrue(cut.form.name.startsWith("Linsensuppe Linsensuppe"))
+        assertTrue(cut.form.name.length < 5_000)
+        assertEquals("200 g rote Linsen", cut.form.ingredients)
+        assertEquals(listOf("Kochen."), cut.form.steps)
+        assertNull(cut.imageUrl)
+        assertEquals(pageUrl, cut.sourceUrl)
+        assertEquals(setOf(ImportNote.SHORTENED), cut.importNotes)
+    }
+
+    @Test
+    fun aNameIsCutWithoutSplittingACharacter() {
+        val form = EditorForm(name = "a" + "🍲".repeat(3_000))
+        val huge = LinkDraft(form, imageUrl = "https://example.org/" + "b".repeat(30_000))
+
+        val name = checkNotNull(LinkDraft.decode(huge.encode())).form.name
+
+        assertTrue(name.length in 1..2_500)
+        assertTrue(name.last().isLowSurrogate())
+    }
+
+    @Test
+    fun aDraftOfEscapedTextThroughoutKeepsOnlyTheStartOfItsName() {
+        val escaped = "\u0001".repeat(3_000)
+        val huge = LinkDraft(EditorForm(name = escaped, category = escaped), host = "example.org")
+
+        val text = huge.encode()
         val bare = checkNotNull(LinkDraft.decode(text))
 
         assertTrue(text.length <= AppLink.MAX_SHARED_LENGTH)
-        assertTrue(bare.form.name.startsWith("Linsensuppe Linsensuppe"))
-        assertNull(bare.imageUrl)
+        assertTrue(bare.form.name.length in 1..AppLink.MAX_SHARED_LENGTH / 24)
+        assertEquals("", bare.form.category)
         assertEquals("example.org", bare.host)
         assertEquals(setOf(ImportNote.SHORTENED), bare.importNotes)
     }

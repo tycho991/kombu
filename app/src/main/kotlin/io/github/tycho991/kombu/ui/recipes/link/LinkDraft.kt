@@ -36,13 +36,18 @@ data class LinkDraft(
         get() = notes.mapNotNull { name -> ImportNote.entries.firstOrNull { it.name == name } }.toSet()
 
     /**
-     * This draft as JSON of at most [limit] characters: a longer draft drops its description first, then its last
-     * steps, then its last ingredient lines, so that the name and the start of the recipe are kept, and it gets the
-     * note [ImportNote.SHORTENED]. Each round drops about as much as is over the limit, so few rounds are needed.
+     * This draft as JSON of at most [limit] characters, noted as [ImportNote.SHORTENED] when it had to be cut. A longer
+     * draft first loses single fields that are oversized on their own, such as a huge image address; then its
+     * description, its last steps and its last ingredient lines, so that the name and the start of the recipe are
+     * kept. Each round drops about as much as is over the limit, so few rounds are needed.
      */
     fun encode(limit: Int = AppLink.MAX_SHARED_LENGTH): String {
         var draft = this
         var text = json.encodeToString(serializer(), draft)
+        if (text.length > limit) {
+            draft = draft.withShortFields(limit / FIELD_SHARE)
+            text = json.encodeToString(serializer(), draft)
+        }
         while (text.length > limit && draft.canShrink) {
             draft = draft.shrunk(excess = text.length - limit)
             text = json.encodeToString(serializer(), draft)
@@ -82,18 +87,36 @@ data class LinkDraft(
                 form.copy(ingredients = lines.dropLast(countFromEnd(lines, excess, LINE_SEPARATOR)).joinToString("\n"))
             }
         }
-        return copy(form = cut, notes = (notes + ImportNote.SHORTENED.name).distinct())
+        return copy(form = cut).noted()
     }
 
     /**
-     * Only the start of the name and the host, for a page whose other fields alone, such as a huge image address, are
-     * over [limit]. Even escaped as `\uXXXX`, the kept name fits within a quarter of the limit.
+     * This draft without the image address, source link and keywords when one of them alone is longer than [most]
+     * characters, and with its name and category cut to [most]. The ingredients and steps stay for the rounds after.
+     */
+    private fun withShortFields(most: Int): LinkDraft {
+        val short = copy(
+            form = form.copy(
+                name = form.name.takeWhole(most),
+                category = form.category.takeWhole(most),
+                keywords = form.keywords.takeIf { keywords -> keywords.sumOf { it.length } <= most }.orEmpty(),
+            ),
+            imageUrl = imageUrl?.takeIf { it.length <= most },
+            sourceUrl = sourceUrl?.takeIf { it.length <= most },
+        )
+        return if (short == this) this else short.noted()
+    }
+
+    /**
+     * Only the start of the name and the host, the last resort for a draft whose short fields are still over [limit],
+     * which takes text that JSON escapes almost throughout. Even escaped as `\uXXXX`, each fits in a quarter.
      */
     private fun bare(limit: Int): LinkDraft = LinkDraft(
-        form = EditorForm(name = form.name.take(limit / BARE_NAME_SHARE)),
-        host = host.take(limit / BARE_NAME_SHARE),
-        notes = (notes + ImportNote.SHORTENED.name).distinct(),
-    )
+        form = EditorForm(name = form.name.takeWhole(limit / BARE_NAME_SHARE)),
+        host = host.takeWhole(limit / BARE_NAME_SHARE),
+    ).copy(notes = notes).noted()
+
+    private fun noted(): LinkDraft = copy(notes = (notes + ImportNote.SHORTENED.name).distinct())
 
     /**
      * How many entries at the end of [items] take at least [excess] characters of the JSON together, and at least one.
@@ -117,6 +140,9 @@ data class LinkDraft(
 
         /** The escaped line break before an ingredient line in the JSON. */
         private const val LINE_SEPARATOR = 2
+
+        /** A single field may take an eighth of the limit before it is dropped or cut. */
+        private const val FIELD_SHARE = 8
 
         /** A bare draft keeps 1/24 of the limit of name and of host: six characters per escaped one, a quarter each. */
         private const val BARE_NAME_SHARE = 24
@@ -147,4 +173,11 @@ data class LinkDraft(
          */
         fun hostOf(url: String): String = url.toHttpUrlOrNull()?.host?.let(IDN::toUnicode)?.removePrefix("www.") ?: url
     }
+}
+
+/** The first [count] characters at most, one fewer when the cut would split a character such as an emoji. */
+private fun String.takeWhole(count: Int): String = when {
+    length <= count -> this
+    this[count - 1].isHighSurrogate() -> take(count - 1)
+    else -> take(count)
 }
