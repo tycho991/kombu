@@ -1,22 +1,29 @@
 package io.github.tycho991.kombu.ui
 
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.Area
 
-/** The navigation bar between the areas of the app (spec shopping-list, "Areas of the app"). */
+/** The test tag of the area bar, for the tests that measure it. */
+const val AREA_BAR_TAG = "area-bar"
+
+/**
+ * The navigation bar between the areas of the app: Material 3's short bar, each area with its symbol and its name below
+ * it (spec shopping-list, "Areas of the app"; design D1 of thumb-reach-layout).
+ */
 @Composable
 fun AreaBar(selected: Area, onSelect: (Area) -> Unit, modifier: Modifier = Modifier) {
-    NavigationBar(modifier = modifier) {
+    ShortNavigationBar(modifier = modifier.testTag(AREA_BAR_TAG)) {
         Area.entries.forEach { area ->
-            NavigationBarItem(
+            ShortNavigationBarItem(
                 selected = area == selected,
                 onClick = { onSelect(area) },
                 icon = { Icon(painterResource(area.icon), contentDescription = null) },

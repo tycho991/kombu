@@ -2,7 +2,7 @@
 
 ## 1. Short navigation bar
 
-- [ ] 1.1 Switch `AreaBar` to `ShortNavigationBar` and `ShortNavigationBarItem`, and give it the test tag `AREA_BAR_TAG` (design D1). Verify with a Robolectric test:
+- [x] 1.1 Switch `AreaBar` to `ShortNavigationBar` and `ShortNavigationBarItem`, and give it the test tag `AREA_BAR_TAG` (design D1). Verify with a Robolectric test:
   - the bar's height without insets is at most 64 dp;
   - "Recipes", "Plan" and "Shopping" are shown with their symbols, and "Shopping" is selected on the shopping list (spec scenario "A short bar").
 
