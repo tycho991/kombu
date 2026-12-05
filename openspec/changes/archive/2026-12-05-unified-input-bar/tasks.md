@@ -39,3 +39,4 @@
   - the look in all three areas;
   - the symbols and the notice, also with TalkBack;
   - planning from the plan's bar with the keyboard open, and "Show".
+  - Skipped: archived without this device check on the maintainer's decision (2026-12-05); open findings from a later check on the phone become a new change.
