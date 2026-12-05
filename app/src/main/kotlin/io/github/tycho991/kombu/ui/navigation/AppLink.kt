@@ -1,15 +1,19 @@
 package io.github.tycho991.kombu.ui.navigation
 
 import android.content.Intent
+import io.github.tycho991.kombu.recipeimport.SharedLink
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 
-/** A way into the app from outside: a timer notification or text shared from another app. */
+/** A way into the app from outside: a timer notification, or text or a link shared from another app. */
 sealed interface AppLink {
     /** A timer notification opens cooking mode for [localId] at [step] (from 1), design D6 of cooking-mode. */
     data class Cooking(val localId: Long, val step: Int) : AppLink
 
     /** Text shared from another app opens the editor with a draft of it (design D5 of recipe-share-import). */
     data class Import(val text: String) : AppLink
+
+    /** A link shared from another app, such as a browser, starts the link import (design D2 of recipe-from-link). */
+    data class ImportLink(val url: String) : AppLink
 
     /** Reads links from intents. */
     companion object {
@@ -24,9 +28,13 @@ sealed interface AppLink {
 /** The link this intent carries, or `null` for an ordinary start of the app or a blank share. */
 fun Intent.appLink(): AppLink? = if (action == Intent.ACTION_SEND) sharedText() else cooking()
 
+/** A shared link by the rule of [SharedLink], or else shared text for the card reader. */
 private fun Intent.sharedText(): AppLink? = getStringExtra(Intent.EXTRA_TEXT)
     ?.takeIf(String::isNotBlank)
-    ?.let { AppLink.Import(it.take(AppLink.MAX_SHARED_LENGTH)) }
+    ?.let { text ->
+        SharedLink.find(text)?.takeIf { it.length <= AppLink.MAX_SHARED_LENGTH }?.let(AppLink::ImportLink)
+            ?: AppLink.Import(text.take(AppLink.MAX_SHARED_LENGTH))
+    }
 
 private fun Intent.cooking(): AppLink? {
     val localId = getLongExtra(AndroidTimerSystem.EXTRA_LOCAL_ID, NONE)

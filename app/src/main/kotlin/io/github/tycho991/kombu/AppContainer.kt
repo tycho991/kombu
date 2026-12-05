@@ -41,6 +41,7 @@ import io.github.tycho991.kombu.sync.tasks.TaskSyncEngine
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
+import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
 import io.github.tycho991.kombu.update.AppUse
@@ -165,6 +166,9 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
             ),
             localData = accountData,
         )
+
+    /** Loading recipe pages and asking Cookbook to import them (designs D3–D5 of recipe-from-link). */
+    val links: LinkImports = AndroidLinkImports(context, httpClient, accounts)
 
     /** The updater of release builds (spec app-updates); it follows the switch for automatic updates. */
     val updates: AppUpdates = AppUpdates.create(context, httpClient, timers, use).also { it.start(scope, use) }

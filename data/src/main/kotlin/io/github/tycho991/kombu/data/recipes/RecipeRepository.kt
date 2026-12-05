@@ -100,6 +100,13 @@ class RecipeRepository(
     /** The recipe with [localId], or `null` when it does not exist. */
     fun recipe(localId: Long): Flow<LocalRecipe?> = recipes.observe(localId).map { it?.toModel() }
 
+    /**
+     * The local id of the recipe with the Cookbook id [remoteId], or `null` until a sync brings it and after it is
+     * deleted here (design D5 of recipe-from-link).
+     */
+    fun localIdOf(remoteId: String): Flow<Long?> =
+        recipes.visible().map { rows -> rows.firstOrNull { it.remoteId == remoteId }?.localId }.distinctUntilChanged()
+
     /** The distinct categories of the listed recipes, sorted for [locale] (design D7). */
     fun categories(locale: Locale): Flow<List<String>> =
         recipes().map { RecipeQuery(locale).categories(it) }.distinctUntilChanged()

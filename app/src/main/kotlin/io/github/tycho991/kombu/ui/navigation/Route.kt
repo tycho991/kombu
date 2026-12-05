@@ -34,10 +34,16 @@ sealed interface Route : NavKey {
 
     /**
      * The editor for the recipe with [localId], or for a new recipe when it is `null`; a new recipe starts from the
-     * draft of [sharedText] when another app shared one (design D6 of recipe-share-import).
+     * draft of [sharedText] when another app shared one (design D6 of recipe-share-import), or from [linkDraft], a
+     * recipe read from a page (design D4 of recipe-from-link).
      */
     @Serializable
-    data class RecipeEditor(val localId: Long? = null, val sharedText: String? = null) : Route
+    data class RecipeEditor(val localId: Long? = null, val sharedText: String? = null, val linkDraft: String? = null) :
+        Route
+
+    /** The link import of [url]: it loads the page and reads its recipe (design D4 of recipe-from-link). */
+    @Serializable
+    data class LinkImport(val url: String) : Route
 
     /** The conflict view of the recipe with [localId]. */
     @Serializable

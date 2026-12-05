@@ -115,7 +115,7 @@ fun RecipeEditorScreen(state: EditorUiState, modifier: Modifier = Modifier, acti
                 if (state.saveFailed) {
                     Text(stringResource(R.string.editor_save_failed), color = MaterialTheme.colorScheme.error)
                 }
-                if (state.imported) ImportNotes(state.importNotes)
+                if (state.imported) ImportNotes(state.importNotes, state.importedFrom)
                 EditorFields(state, actions.onChange)
             }
         }
@@ -174,21 +174,29 @@ private fun Question(
     )
 }
 
-/** What the import of shared text tells the user before saving (spec recipe-import, "Import notes in the editor"). */
+/**
+ * What the import tells the user before saving (spec recipe-import, "Import notes in the editor" and "Import note
+ * for a link"): from shared text, or from the page on the host [importedFrom].
+ */
 @Composable
-private fun ImportNotes(notes: Set<ImportNote>) {
+private fun ImportNotes(notes: Set<ImportNote>, importedFrom: String?) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(ContentPadding),
             verticalArrangement = Arrangement.spacedBy(NoteSpacing),
         ) {
-            Text(stringResource(R.string.editor_import_check), style = MaterialTheme.typography.titleSmall)
+            Text(
+                importedFrom?.let { stringResource(R.string.editor_import_check_link, it) }
+                    ?: stringResource(R.string.editor_import_check),
+                style = MaterialTheme.typography.titleSmall,
+            )
             ImportNote.entries.filter { it in notes }.forEach { note ->
                 Text(
                     stringResource(
                         when (note) {
                             ImportNote.SERVINGS_MISSING -> R.string.editor_import_no_servings
                             ImportNote.NOTES_LEFT_OUT -> R.string.editor_import_notes_left_out
+                            ImportNote.LITTLE_FOUND if importedFrom != null -> R.string.editor_import_little_found_page
                             ImportNote.LITTLE_FOUND -> R.string.editor_import_little_found
                         },
                     ),

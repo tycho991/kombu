@@ -189,10 +189,14 @@ private fun SignedInScreens(
 
             // A shared recipe opens the editor with its draft (design D5 of recipe-share-import).
             is AppLink.Import -> backStack.add(Route.RecipeEditor(sharedText = link.text))
+
+            // A shared link starts the link import (design D2 of recipe-from-link).
+            is AppLink.ImportLink -> backStack.add(Route.LinkImport(link.url))
         }
         onLinkHandled()
     }
     val back: () -> Unit = { backStack.removeLastOrNull() }
+    val showAppMessage = rememberAppMessages()
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
@@ -212,6 +216,7 @@ private fun SignedInScreens(
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
+            entry<Route.LinkImport> { key -> LinkImportEntry(key, dependencies, backStack, showAppMessage) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
             entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
             entry<Route.Account> { AccountEntry(current, main, dependencies, back) }
@@ -367,6 +372,7 @@ private fun RecipeEditorEntry(
                     createSavedStateHandle(),
                     locale,
                     key.sharedText,
+                    key.linkDraft,
                 )
             }
         },

@@ -91,6 +91,7 @@ class TestApp(
     )
     val planCalendars = PlanCalendarRepository(database, calendars)
     val mealStore = RoomMealStore(database) { zone }
+    val links = FakeLinkImports()
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,
@@ -105,6 +106,7 @@ class TestApp(
         status = status ?: recipes.status(),
         clock = { now },
         zone = { zone },
+        links = links,
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */

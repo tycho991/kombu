@@ -13,6 +13,7 @@ import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
+import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,8 @@ class KombuDependencies(
     val clock: () -> Long = System::currentTimeMillis,
     /** The device's time zone, for the plan's days. */
     val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** Loading recipe pages and the import through Cookbook (spec recipe-import, design D4 of recipe-from-link). */
+    val links: LinkImports,
     /** The updater (spec app-updates); `null` in tests that do not need it. */
     val updates: AppUpdates? = null,
     /** For work that must finish after its screen is gone, such as a removal whose undo offer was cut short. */

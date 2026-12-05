@@ -268,6 +268,26 @@
     <string name="editor_import_no_servings">No servings found.</string>
     <string name="editor_import_notes_left_out">The notes were not imported.</string>
     <string name="editor_import_little_found">Little was recognised in the shared text.</string>
+    <string name="editor_import_check_link">Imported from %1$s. Check the fields before saving.</string>
+    <string name="editor_import_little_found_page">Little was recognised on the page.</string>
+
+    <!-- Recipe from a link (spec recipe-import, "Loading a recipe page" and the requirements after it) -->
+    <string name="link_import_title">Recipe from a link</string>
+    <string name="link_import_loading">Loading the recipe from %1$s…</string>
+    <string name="link_import_cancel">Cancel</string>
+    <string name="link_import_no_recipe">Kombu found no recipe on this page.</string>
+    <string name="link_import_not_loaded">The page could not be loaded.</string>
+    <string name="link_import_not_html">This link does not lead to a web page.</string>
+    <string name="link_import_too_large">The page is too large to read.</string>
+    <string name="link_import_offline">The page cannot be loaded while the device is offline.</string>
+    <string name="link_import_with_cookbook">Import with Cookbook</string>
+    <string name="link_import_with_cookbook_hint">Cookbook reads the page on your server and saves the recipe right away.</string>
+    <string name="link_import_cookbook_importing">Cookbook is importing the recipe…</string>
+    <string name="link_import_cookbook_waiting">Cookbook saved the recipe. Syncing…</string>
+    <string name="link_import_cookbook_exists">Cookbook already has a recipe of that name. Nothing was changed.</string>
+    <string name="link_import_cookbook_refused">Cookbook could not import this page either. Nothing was saved.</string>
+    <string name="link_import_cookbook_says">Cookbook: %1$s</string>
+    <string name="link_import_stored_for_next_sync">Cookbook saved the recipe. It will appear after the next sync.</string>
 
     <!-- Navigation and shopping list (shopping-list) -->
     <string name="area_recipes">Recipes</string>

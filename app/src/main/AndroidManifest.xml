@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The link import checks whether the device is online before it loads a page (design D4 of recipe-from-link). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Cooking timers ring outside the app (spec cooking-mode, design D5); asked when the first timer starts. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Exact alarm clocks for timers: granted at install from Android 13, by default on Android 12. -->

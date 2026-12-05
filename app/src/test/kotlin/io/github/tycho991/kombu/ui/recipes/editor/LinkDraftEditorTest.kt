@@ -1,0 +1,181 @@
+package io.github.tycho991.kombu.ui.recipes.editor
+
+import androidx.lifecycle.SavedStateHandle
+import io.github.tycho991.kombu.cookbookclient.RecipeFields
+import io.github.tycho991.kombu.data.recipes.RecipeState
+import io.github.tycho991.kombu.recipeimport.ImportNote
+import io.github.tycho991.kombu.recipeimport.RecipePage
+import io.github.tycho991.kombu.ui.MainDispatcherRule
+import io.github.tycho991.kombu.ui.TestApp
+import io.github.tycho991.kombu.ui.navigation.AppLink
+import io.github.tycho991.kombu.ui.recipes.link.LinkDraft
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.util.Locale
+
+/**
+ * Task 3.3 of recipe-from-link: the editor opens from a page's draft and saves its image and source link (spec
+ * recipe-import "Recipe from schema.org data", "Image of an imported recipe", "Import note for a link"). The page is
+ * invented.
+ */
+@RunWith(RobolectricTestRunner::class)
+class LinkDraftEditorTest {
+    @get:Rule(order = 0)
+    val main = MainDispatcherRule()
+
+    private lateinit var app: TestApp
+    private val pageUrl = "https://www.example.org/rezepte/linsensuppe"
+
+    @Before
+    fun setUp() {
+        app = TestApp()
+    }
+
+    @After
+    fun tearDown() {
+        app.close()
+    }
+
+    /** The draft of a page whose recipe has [extra] members besides name, ingredients and steps. */
+    private fun draft(extra: String = ""): String {
+        val html = """<script type="application/ld+json">{"@type": "Recipe", "name": "Linsensuppe",
+            "recipeIngredient": ["200 g rote Linsen", "1 Zwiebel", "2 Karotten", "1 l Gemüsebrühe", "1 TL Kreuzkümmel"],
+            "recipeInstructions": ["Würfeln.", "Kochen.", "Abschmecken."] $extra}</script>"""
+        return LinkDraft.of(checkNotNull(RecipePage.read(html, pageUrl)), pageUrl).encode()
+    }
+
+    private fun editor(linkDraft: String?, saved: SavedStateHandle = SavedStateHandle()) =
+        main.track(RecipeEditorViewModel(null, app.recipes, saved, Locale.GERMAN, linkDraft = linkDraft))
+
+    private suspend fun RecipeEditorViewModel.loaded(): EditorUiState = state.first { !it.loading }
+
+    @Test
+    fun aPageDraftOpensWithItsFieldsAndTheHostNote() = runTest {
+        val state = editor(draft()).loaded()
+
+        assertTrue(state.isNew)
+        assertTrue(state.imported)
+        assertEquals("example.org", state.importedFrom)
+        assertEquals("Linsensuppe", state.form.name)
+        assertEquals(
+            "200 g rote Linsen\n1 Zwiebel\n2 Karotten\n1 l Gemüsebrühe\n1 TL Kreuzkümmel",
+            state.form.ingredients,
+        )
+        assertEquals(listOf("Würfeln.", "Kochen.", "Abschmecken."), state.form.steps)
+        assertEquals(setOf(ImportNote.SERVINGS_MISSING), state.importNotes)
+        assertEquals("", state.form.servings)
+    }
+
+    @Test
+    fun aRecreatedEditorKeepsTheDraft() = runTest {
+        val saved = SavedStateHandle()
+        editor(draft(), saved).loaded()
+
+        val again = editor(draft(), saved).loaded()
+
+        assertEquals("Linsensuppe", again.form.name)
+        assertEquals("example.org", again.importedFrom)
+    }
+
+    @Test
+    fun savingStoresTheImageAndTheSourceLink() = runTest {
+        val editor = editor(draft(""", "image": {"@type": "ImageObject", "url": "https://example.org/bilder/l.jpg"}"""))
+        editor.loaded()
+
+        editor.save()
+
+        assertTrue(editor.state.first { it.finished }.finished)
+        val created = app.recipes.recipes().first().single()
+        assertEquals(RecipeState.CREATED, created.state)
+        val json = checkNotNull(created.shown).json
+        assertEquals(JsonPrimitive("https://example.org/bilder/l.jpg"), json["image"])
+        assertEquals(JsonPrimitive(pageUrl), json["url"])
+        assertEquals("Linsensuppe", RecipeFields.read(checkNotNull(created.shown)).name)
+    }
+
+    @Test
+    fun withoutAnImageTheRecipeIsSavedWithoutOne() = runTest {
+        val editor = editor(draft())
+        editor.loaded()
+
+        editor.save()
+
+        editor.state.first { it.finished }
+        val json = checkNotNull(app.recipes.recipes().first().single().shown).json
+        assertNull(json["image"])
+        assertEquals(JsonPrimitive(pageUrl), json["url"])
+    }
+
+    @Test
+    fun cancellingStoresNothing() = runTest {
+        val editor = editor(draft())
+        editor.loaded()
+
+        editor.discard()
+
+        assertTrue(editor.state.first { it.finished }.finished)
+        assertEquals(emptyList<Any>(), app.recipes.recipes().first())
+    }
+
+    @Test
+    fun theNameCheckStillRefusesATakenName() = runTest {
+        app.insert("""{"name":"Linsensuppe"}""")
+        val editor = editor(draft())
+        editor.loaded()
+
+        editor.save()
+
+        assertEquals(setOf(FormError.NAME_TAKEN), editor.state.first { it.errors.isNotEmpty() }.errors)
+        assertEquals(1, app.recipes.recipes().first().size)
+    }
+
+    @Test
+    fun anUnreadableDraftOpensAnEmptyNewRecipe() = runTest {
+        val state = editor("not a draft").loaded()
+
+        assertFalse(state.imported)
+        assertEquals(EditorForm(), state.form)
+    }
+
+    @Test
+    fun aLongDraftIsCutToTheSavedStateLimitDescriptionFirst() {
+        val step = "rühren ".repeat(10).trim()
+        val long = LinkDraft(
+            form = EditorForm(
+                name = "Linsensuppe",
+                description = "Sehr lang. ".repeat(500),
+                ingredients = "200 g rote Linsen",
+                steps = (1..400).map { "Schritt $it: $step" },
+            ),
+            host = "example.org",
+        )
+
+        val text = long.encode()
+        val cut = checkNotNull(LinkDraft.decode(text))
+
+        assertTrue(text.length <= AppLink.MAX_SHARED_LENGTH)
+        assertEquals("", cut.form.description)
+        assertEquals("Linsensuppe", cut.form.name)
+        assertEquals("200 g rote Linsen", cut.form.ingredients)
+        assertEquals("Schritt 1: $step", cut.form.steps.first())
+        assertTrue(cut.form.steps.size in 1 until 400)
+    }
+
+    @Test
+    fun aShortDraftIsKeptWhole() {
+        val short = LinkDraft(form = EditorForm(name = "Linsensuppe", description = "Kurz."), host = "example.org")
+
+        assertEquals(short, LinkDraft.decode(short.encode()))
+    }
+}

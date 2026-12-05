@@ -33,16 +33,16 @@
 
 ## 3. Link import screen and editor (`app`)
 
-- [ ] 3.1 Route links from the share target (design D2): `AppLink.ImportLink(url)`, `sharedText()` uses `SharedLink.find`, and `KombuApp` pushes `Route.LinkImport(url)`. A share while signed out starts the import after sign-in, as for text. Verify with Robolectric:
+- [x] 3.1 Route links from the share target (design D2): `AppLink.ImportLink(url)`, `sharedText()` uses `SharedLink.find`, and `KombuApp` pushes `Route.LinkImport(url)`. A share while signed out starts the import after sign-in, as for text. Verify with Robolectric:
   - a shared link opens the link import, and a shared card still opens the editor (spec "Share target", scenario "Share a link");
   - `MainActivityTest`'s share tests stay green.
-- [ ] 3.2 Add `Route.LinkImport`, `LinkImportViewModel` and `LinkImportScreen` (design D4). Wire `RecipePageClient` from `AppContainer.httpClient.newBuilder()`, and `ConnectivityManager` for the offline state. Add the strings in `values/` and `values-de/`:
+- [x] 3.2 Add `Route.LinkImport`, `LinkImportViewModel` and `LinkImportScreen` (design D4). Wire `RecipePageClient` from `AppContainer.httpClient.newBuilder()`, and `ConnectivityManager` for the offline state. Add the strings in `values/` and `values-de/`:
   - loading from the host, and cancel;
   - each failure: no recipe on the page, page could not be loaded, not a web page, too large, offline;
   - "Import with Cookbook", which says that Cookbook saves the recipe.
 
   Verify with Robolectric and a fake page client, one test per scenario of "Loading a recipe page" and "Page without a readable recipe": loading with cancel, too large, no recipe data with both buttons, offline without the Cookbook button.
-- [ ] 3.3 Let the editor open from a link draft (design D4):
+- [x] 3.3 Let the editor open from a link draft (design D4):
   - `Route.RecipeEditor(linkDraft)`, with the draft's encoding cut to the saved-state limit;
   - the base `{"image", "url"}` for the new recipe;
   - the note "imported from <host>" (new string, en + de), next to the existing servings and little-found notes.
@@ -52,7 +52,7 @@
   - saving stores a recipe whose JSON has `image` and `url` from the page ("Image object"), and none without an image ("No image");
   - cancelling stores nothing;
   - the editor's name check still refuses a taken name.
-- [ ] 3.4 Add the Cookbook fallback to the link import (design D5): `importRecipe`, then `syncNow` and the wait for the local recipe with that remote id, with a 60 s limit. Add the strings for "already exists", "could not import" and "stored, will appear after the next sync". Verify with Robolectric, a fake client and the test sync, one test per scenario of "Import through Cookbook":
+- [x] 3.4 Add the Cookbook fallback to the link import (design D5): `importRecipe`, then `syncNow` and the wait for the local recipe with that remote id, with a 60 s limit. Add the strings for "already exists", "could not import" and "stored, will appear after the next sync". Verify with Robolectric, a fake client and the test sync, one test per scenario of "Import through Cookbook":
   - imported → the recipe view opens;
   - 409 → the message, nothing changed;
   - 400 → the message, nothing stored;

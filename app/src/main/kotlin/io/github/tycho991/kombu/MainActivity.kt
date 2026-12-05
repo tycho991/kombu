@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
             container.meals,
             container.planCalendars,
             container.catalogs,
+            links = container.links,
             updates = container.updates,
         )
         setContent {
