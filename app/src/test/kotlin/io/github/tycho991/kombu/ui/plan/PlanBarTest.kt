@@ -163,11 +163,34 @@ class PlanBarTest : PlanTestBase() {
         waitFor("Pfannkuchen planned: Dinner on Wednesday, December 16")
         waitForSync()
         assertFalse(shown("Wednesday, December 16"))
+        // A notice of a coming function does not take the offer to show away (review of unified-input-bar).
+        composeRule.onNode(hasContentDescription("Voice input")).performClick()
+        assertTrue(shown("Show"))
 
         click("Show")
 
         waitFor("Wednesday, December 16")
         assertEquals(1, count(hasText("Pfannkuchen") and inSlot("Dinner on Wednesday, December 16")))
+    }
+
+    @Test
+    fun cancellingKeepsTheText() {
+        start {
+            plan()
+            recipe("Pfannkuchen", servings = 2)
+        }
+        focusTheField()
+        composeRule.onNode(hasSetTextAction()).performTextInput("pfann")
+        waitForSuggestions(listOf("Pfannkuchen"))
+        composeRule.onNode(hasText("Pfannkuchen") and hasAnyAncestor(suggestionList)).performClick()
+        waitFor("Plan Pfannkuchen")
+
+        click("Cancel")
+
+        waitForGone("Plan Pfannkuchen")
+        composeRule.onNode(hasSetTextAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("pfann")))
+        assertEquals(emptyList<Any>(), meals())
     }
 
     @Test

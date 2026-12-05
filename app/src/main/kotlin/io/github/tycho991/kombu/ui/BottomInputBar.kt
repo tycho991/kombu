@@ -143,11 +143,11 @@ internal fun <T> BottomInputBar(
 private fun FieldActions(text: String, field: InputField, onComing: (ComingFunction) -> Unit) {
     val action = field.textAction
     when {
-        text.isNotBlank() && action != null -> IconButton(onClick = action.onClick) {
+        text.isNotEmpty() && action != null -> IconButton(onClick = action.onClick) {
             Icon(painterResource(action.icon), action.label)
         }
 
-        text.isBlank() && field.coming.isNotEmpty() -> Row {
+        text.isEmpty() && field.coming.isNotEmpty() -> Row {
             field.coming.forEach { function ->
                 IconButton(onClick = { onComing(function) }) {
                     Icon(painterResource(function.icon), stringResource(function.label))
@@ -159,7 +159,9 @@ private fun FieldActions(text: String, field: InputField, onComing: (ComingFunct
 
 /**
  * Shows in [snackbars] that a coming function is not built yet, by its name (spec input-bar "Notice for a function
- * that is not built yet"). A notice that is still shown gives way to the new one.
+ * that is not built yet"). A shown message without an action gives way to the new one; one that offers to undo or
+ * to show something stays, and the notice waits for it, so that a tap never takes the offer away (review of
+ * unified-input-bar).
  */
 @Composable
 internal fun rememberComingNotice(snackbars: SnackbarHostState): (ComingFunction) -> Unit {
@@ -169,7 +171,7 @@ internal fun rememberComingNotice(snackbars: SnackbarHostState): (ComingFunction
     }
     return { function ->
         scope.launch {
-            snackbars.currentSnackbarData?.dismiss()
+            snackbars.currentSnackbarData?.takeIf { it.visuals.actionLabel == null }?.dismiss()
             snackbars.showSnackbar(messages.getValue(function))
         }
     }

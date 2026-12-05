@@ -108,12 +108,18 @@ fun PlanRoute(
             onShop = if (shopping == null) null else viewModel::shop,
             onEndNoPlannedRecipe = viewModel::shoppingHandled,
             onQuery = viewModel::setQuery,
-            onPlanRecipe = { planning?.start(RecipeToPlan(it.localId, it.name, it.servings)) },
+            onPlanRecipe = planning?.let { host -> { host.start(RecipeToPlan(it.localId, it.name, it.servings)) } },
         ),
     )
     if (shopping != null) RecipeShoppingHost(shopping, snackbars, onOpenList)
     // "Show" after planning from the bottom field brings the planned day's week (spec "Planning a suggestion").
-    if (planning != null) PlanRecipeHost(planning, snackbars, viewModel::showWeekOf, onChooseCalendar)
+    if (planning != null) {
+        // The field empties once the recipe is planned, not when the dialog is cancelled (spec "Planning a
+        // suggestion").
+        val planned = planning.state.collectAsStateWithLifecycle().value.planned
+        LaunchedEffect(planned) { if (planned != null) viewModel.setQuery("") }
+        PlanRecipeHost(planning, snackbars, viewModel::showWeekOf, onChooseCalendar)
+    }
 }
 
 /** What the user can do in the week view. */
@@ -141,8 +147,8 @@ data class PlanActions(
     val onEndNoPlannedRecipe: () -> Unit = {},
     /** Sets the text of the bottom field. */
     val onQuery: (String) -> Unit = {},
-    /** Asks for the day and slot of a recipe the bottom field suggested. */
-    val onPlanRecipe: (RecipeChoice) -> Unit = {},
+    /** Asks for the day and slot of a recipe the bottom field suggested; without it, the plan shows no field. */
+    val onPlanRecipe: ((RecipeChoice) -> Unit)? = null,
 )
 
 /** What the meal sheet is open for. */
@@ -175,8 +181,7 @@ fun PlanScreen(
     Scaffold(
         modifier = modifier,
         topBar = { PlanTopBar(state, actions, onShop = { choosingDays = true }) },
-        // Only on a plan the user may change (spec "Recipe field at the bottom of the plan").
-        bottomBar = { if (!state.loading && state.editable) PlanBar(query, state.suggestions, actions, onComing) },
+        bottomBar = { PlanBottomBar(state, query, actions, onComing) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {

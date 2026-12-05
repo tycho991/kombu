@@ -85,6 +85,16 @@ class BottomInputBarTest {
     }
 
     @Test
+    fun spacesAreText() {
+        show()
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("  ")
+
+        assertEquals(1, count("Clear search"))
+        assertEquals(0, count("Voice input"))
+    }
+
+    @Test
     fun aComingFunctionLeavesTheTextAsItIs() {
         show()
 

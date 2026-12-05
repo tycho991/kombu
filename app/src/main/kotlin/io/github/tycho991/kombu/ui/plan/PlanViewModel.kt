@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -148,7 +149,7 @@ class PlanViewModel(
             val values = recipe.shown?.let(RecipeFields::read)
             values?.name?.let { RecipeChoice(recipe.localId, recipe.remoteId, it, values.servings) }
         }.sortedWith(compareBy(collator) { it.name })
-    }
+    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1) // Read once for both.
 
     /**
      * The recipes the bottom field suggests: the likely ones while it is empty, else the matching ones, ranked by the
