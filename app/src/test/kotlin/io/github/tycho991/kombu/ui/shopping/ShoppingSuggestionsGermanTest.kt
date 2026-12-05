@@ -35,10 +35,9 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
             item(list, "Erbsen", "Tiefkühl")
             item(list, "Äpfel", "Obst & Gemüse")
         }
-        waitFor("Batterien")
-
-        val order = listOf("Äpfel", "Joghurt", "Milch", "Erbsen", "Brot", "Batterien").map(::top)
-        assertEquals(order.sorted(), order)
+        // The items may arrive and settle in more than one frame; read the order once all of them stand in it.
+        val names = listOf("Äpfel", "Joghurt", "Milch", "Erbsen", "Brot", "Batterien")
+        waitUntilRead("all items in store order", { names.map(::top) }) { it == it.sorted() }
         assertEquals("Ohne Kategorie", categoryOf("Batterien"))
         assertNoGroupHeaders("Obst & Gemüse", "Kühlregal", "Tiefkühl", "Bäcker", "Ohne Kategorie")
     }

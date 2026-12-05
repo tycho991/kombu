@@ -70,10 +70,9 @@ class ShoppingListTest : ShoppingTestBase() {
             item(list, "Brot", "Bäcker")
             item(list, "Batterien")
         }
-        waitFor("Batterien")
-
-        val order = listOf("joghurt", "Milch", "Brot", "Batterien").map(::top)
-        assertEquals(order.sorted(), order)
+        // The items may arrive and settle in more than one frame; read the order once all of them stand in it.
+        val names = listOf("joghurt", "Milch", "Brot", "Batterien")
+        waitUntilRead("all items in store order", { names.map(::top) }) { it == it.sorted() }
         assertEquals(
             listOf("kühlregal", "Kühlregal", "Bäcker", "Without category"),
             listOf("joghurt", "Milch", "Brot", "Batterien").map(::categoryOf),
