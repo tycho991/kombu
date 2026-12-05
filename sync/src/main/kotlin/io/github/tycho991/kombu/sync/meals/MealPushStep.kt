@@ -129,15 +129,17 @@ internal class MealPushStep(private val session: MealSession) {
             WriteResult.Conflict -> {
                 val server = session.fetchOne(calendar, meal.href)
                 when {
-                    server == null -> store.remove(meal)
+                    server == null -> store.remove(meal).let { false }
 
                     // Only the ETag moved, for example because the server rewrote the text: delete that version.
-                    meal.base?.let { same(server.ics, it) } == true ->
-                        if (deleteOnServer(meal, server.etag) !is WriteResult.Conflict) store.remove(meal)
+                    meal.base?.let { same(server.ics, it) } == true -> when (deleteOnServer(meal, server.etag)) {
+                        is WriteResult.Written, WriteResult.Gone -> store.remove(meal).let { false }
+                        WriteResult.Conflict -> false
+                        WriteResult.ReadOnly -> true
+                    }
 
-                    else -> outcomes.changedOnServer(meal, server)
+                    else -> outcomes.changedOnServer(meal, server).let { false }
                 }
-                false
             }
 
             WriteResult.ReadOnly -> true

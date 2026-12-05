@@ -31,7 +31,9 @@ internal class MealPullStep(private val session: MealSession, private val period
 
     /** The calendar is no longer among the account's calendars (spec meal-sync, "Refused writes to the plan"). */
     private suspend fun gone(calendar: PlanCalendar) {
-        if (calendar.state != PlanState.GONE) store.replaceCalendar(calendar, calendar.copy(state = PlanState.GONE))
+        // Forgetting the change tag lists the events again should the calendar come back unchanged.
+        val gone = calendar.copy(state = PlanState.GONE, ctag = null, syncedFrom = null)
+        if (gone != calendar) store.replaceCalendar(calendar, gone)
         store.meals(calendar.localId).filter { it.state == TaskState.SYNCED }.forEach { store.remove(it) }
     }
 

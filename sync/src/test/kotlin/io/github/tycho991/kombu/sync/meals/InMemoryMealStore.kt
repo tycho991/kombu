@@ -38,6 +38,12 @@ class InMemoryMealStore : LocalMealStore {
         seq++
     }
 
+    /** A meal planned here and removed before its upload, which `MealRepository` deletes at once. */
+    fun drop(meal: LocalMeal) {
+        rows.remove(meal.localId)
+        seq++
+    }
+
     override suspend fun calendar(): PlanCalendar? = plan
 
     override suspend fun replaceCalendar(expected: PlanCalendar, updated: PlanCalendar): Boolean {

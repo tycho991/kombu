@@ -116,6 +116,9 @@ public class FakeCalDavServer : Dispatcher() {
         collections.remove(collection)
     }
 
+    /** The paths the listing of the calendar home leaves out, as when a share is withdrawn for a while. */
+    public val unlisted: MutableSet<String> = mutableSetOf()
+
     /** Answers requests matching [matches] with [status] until [heal]. */
     public fun fail(status: Int, matches: (RecordedRequest) -> Boolean = { true }) {
         failures += matches to MockResponse.Builder().code(status).body("").build()
@@ -160,7 +163,11 @@ public class FakeCalDavServer : Dispatcher() {
 
             path == HOME -> multiStatus(
                 response(HOME, "<d:resourcetype><d:collection/></d:resourcetype>") +
-                    if (depth == "0") "" else collections.values.joinToString("") { collectionResponse(it) },
+                    if (depth == "0") {
+                        ""
+                    } else {
+                        collections.values.filter { it.path !in unlisted }.joinToString("") { collectionResponse(it) }
+                    },
             )
 
             collection != null && file == null -> multiStatus(collectionResponse(collection))

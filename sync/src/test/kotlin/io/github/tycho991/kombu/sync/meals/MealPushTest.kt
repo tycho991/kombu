@@ -108,6 +108,37 @@ class MealPushTest : MealSyncTestBase() {
     }
 
     @Test
+    fun aMealRenamedDuringItsFirstUploadIsUploadedAgainWithoutConflict() = runTest {
+        val (path, plan) = plan()
+        created(plan, path, "suppe", "Suppe", "2026-12-11T18:30")
+        rewrite = { request, response ->
+            if (isPut(request)) store.meal("Suppe")?.let { edit(it) { summary = "Linsensuppe" } }
+            response
+        }
+
+        sync()
+
+        val stored = checkNotNull(store.meal("Linsensuppe"))
+        assertEquals(TaskState.SYNCED, stored.state)
+        assertEquals("Linsensuppe", onServer(path, "suppe")?.summary)
+    }
+
+    @Test
+    fun aMealRemovedDuringItsFirstUploadIsDeletedOnTheServer() = runTest {
+        val (path, plan) = plan()
+        created(plan, path, "suppe", "Suppe", "2026-12-11T18:30")
+        rewrite = { request, response ->
+            if (isPut(request)) store.meal("Suppe")?.let { store.drop(it) }
+            response
+        }
+
+        sync()
+
+        assertNull(onServer(path, "suppe"))
+        assertTrue(store.all.isEmpty())
+    }
+
+    @Test
     fun aCalendarSharedReadOnlyKeepsTheMovePendingAndRefused() = runTest {
         val (path, meal) = suppe()
         edit(meal) { setTime(at("2026-12-12T18:30"), at("2026-12-12T19:00")) }
@@ -280,6 +311,24 @@ class MealPushTest : MealSyncTestBase() {
 
         assertNull(onServer(path, "suppe"))
         assertTrue(store.all.isEmpty())
+    }
+
+    @Test
+    fun aRemovalRefusedAfterTheNewETagKeepsTheMealAndMarksTheCalendarReadOnly() = runTest {
+        val (path, meal) = suppe()
+        remove(meal)
+        server.putObject(path, "suppe.ics", checkNotNull(meal.base))
+        // The first DELETE meets the new ETag; the account loses write access before the second.
+        rewrite = { request, response ->
+            if (request.method == "DELETE") server.fail(403) { it.method == "DELETE" }
+            response
+        }
+
+        sync()
+
+        assertEquals("Linsensuppe", onServer(path, "suppe")?.summary)
+        assertEquals(TaskState.DELETED, store.byHref(href(path, "suppe"))?.state)
+        assertEquals(false, store.current?.writable)
     }
 
     @Test

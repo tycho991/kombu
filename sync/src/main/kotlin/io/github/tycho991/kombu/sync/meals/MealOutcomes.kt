@@ -16,12 +16,35 @@ internal class MealOutcomes(private val session: MealSession) {
     /** Stores what was [sent] as the synced version; without an ETag in the answer, the server's version is read. */
     suspend fun settle(calendar: PlanCalendar, meal: LocalMeal, sent: String, etag: String?) {
         val server = if (etag == null) session.fetchOne(calendar, meal.href) else null
-        store.replace(meal, synced(meal).copy(base = server?.ics ?: sent, baseEtag = server?.etag ?: etag))
+        rebase(meal, server?.ics ?: sent, server?.etag ?: etag)
     }
 
     /** The server already holds what Kombu meant to write, for example after a lost answer. */
     suspend fun adopt(meal: LocalMeal, server: EventResource) {
-        store.replace(meal, synced(meal).copy(base = server.ics, baseEtag = server.etag))
+        rebase(meal, server.ics, server.etag)
+    }
+
+    /**
+     * Makes [base] the synced version of [meal]. The user may have changed the meal during the upload: then the newer
+     * change stays pending on top of it, and a meal removed meanwhile is deleted on the server next.
+     */
+    private suspend fun rebase(meal: LocalMeal, base: String, baseEtag: String?) {
+        var row: LocalMeal? = meal
+        repeat(MAX_ATTEMPTS) {
+            val current = row
+            if (current == null) {
+                store.insert(synced(meal).copy(localId = 0, base = base, baseEtag = baseEtag, state = TaskState.DELETED))
+                return
+            }
+            val updated = if (current == meal) {
+                synced(meal).copy(base = base, baseEtag = baseEtag)
+            } else {
+                val state = if (current.state == TaskState.DELETED) TaskState.DELETED else TaskState.CHANGED
+                current.copy(base = base, baseEtag = baseEtag, state = state, uploadError = null)
+            }
+            if (store.replace(current, updated)) return
+            row = store.meals(meal.calendarId).firstOrNull { it.localId == meal.localId }
+        }
     }
 
     /** Both sides changed the meal in ways that collide. */
@@ -69,6 +92,8 @@ internal class MealOutcomes(private val session: MealSession) {
     )
 
     companion object {
+        private const val MAX_ATTEMPTS = 3
+
         /** Whether two iCalendar texts hold the same meal content (design D7 of meal-plan). */
         fun same(left: String, right: String): Boolean {
             val a = VEvent.parse(left)

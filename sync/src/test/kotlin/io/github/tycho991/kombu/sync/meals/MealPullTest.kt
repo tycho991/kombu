@@ -236,6 +236,23 @@ class MealPullTest : MealSyncTestBase() {
     }
 
     @Test
+    fun aCalendarThatComesBackUnchangedBringsItsMealsBack() = runTest {
+        val (path, _) = plan()
+        server.putObject(path, "suppe.ics", ics("suppe", "Linsensuppe", "2026-12-04T18:30"))
+        sync()
+        server.unlisted += path
+        sync()
+        assertNull(store.meal("Linsensuppe"))
+
+        server.unlisted -= path
+        sync()
+
+        // The calendar's change tag is the same as before it was gone, yet its events are listed again.
+        assertEquals(PlanState.ACTIVE, store.current?.state)
+        assertEquals(TaskState.SYNCED, store.meal("Linsensuppe")?.state)
+    }
+
+    @Test
     fun noPlanCalendarMeansNoRequest() = runTest {
         val (result, requests) = sync()
 
