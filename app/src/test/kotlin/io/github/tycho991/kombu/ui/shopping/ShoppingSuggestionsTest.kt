@@ -1,5 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -21,7 +23,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Tasks 3.1 to 3.4 of shopping-suggestions in English: group order, categories, reopening and suggestions. */
+/**
+ * Tasks 3.1 to 3.4 of shopping-suggestions in English: group order, categories, reopening and suggestions; the
+ * suggestions as the list above the field of thumb-reach-layout (tasks 4.1 to 4.3).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h1400dp")
 class ShoppingSuggestionsTest : ShoppingTestBase() {
@@ -39,9 +44,9 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         composeRule.waitForIdle()
     }
 
-    private fun waitForChips(vararg first: String) {
+    private fun waitForSuggestions(vararg first: String) {
         val wanted = first.toList()
-        waitUntilRead("suggestions starting with $wanted", ::chips) { it.take(wanted.size) == wanted }
+        waitUntilRead("suggestions starting with $wanted", ::suggestions) { it.take(wanted.size) == wanted }
     }
 
     // 3.1 Groups in store order
@@ -153,7 +158,21 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         assertEquals(2, items(list).size)
     }
 
-    // 3.4 Suggestions
+    // 3.4 Suggestions, as a list above the field (tasks 4.1 and 4.2 of thumb-reach-layout)
+
+    @Test
+    fun oftenBeatsOnce() {
+        start {
+            val list = chosen("shopping", "Shopping")
+            (1..6).forEach { bought(list, "Milk", app.now - it * 7 * DAY, uid = "milk-$it") }
+            bought(list, "Bread", yesterday)
+        }
+        waitFor("Add an item")
+
+        composeRule.onNode(hasSetTextAction()).requestFocus()
+
+        waitUntilRead("Milk, then Bread", ::suggestions) { it == listOf("Milk", "Bread") }
+    }
 
     @Test
     fun historyFirstWithoutOpenItems() {
@@ -167,13 +186,24 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         type("m")
 
-        waitForChips("Mint", "Mustard")
-        assertFalse("Milk" in chips())
-        assertTrue(chips().size > 2)
-        // Below the field and above the items (spec "Below the field").
-        val row = composeRule.onNode(hasContentDescription(suggestionsLabel)).fetchSemanticsNode().positionInRoot.y
-        assertTrue(composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().positionInRoot.y < row)
-        assertTrue(row < top("Milk"))
+        waitForSuggestions("Mint", "Mustard")
+        assertFalse("Milk" in suggestions())
+        assertTrue(suggestions().size > 2)
+    }
+
+    @Test
+    fun openItemsAreLeftOut() {
+        start {
+            val list = chosen("shopping", "Shopping")
+            (1..3).forEach { bought(list, "Milk", app.now - it * DAY, uid = "milk-$it") }
+            bought(list, "Bread", lastWeek)
+            item(list, "Milk")
+        }
+        waitFor("Milk")
+
+        composeRule.onNode(hasSetTextAction()).requestFocus()
+
+        waitUntilRead("Bread alone", ::suggestions) { it == listOf("Bread") }
     }
 
     @Test
@@ -183,7 +213,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
 
         type("yo")
 
-        waitForChips("Greek yoghurt")
+        waitForSuggestions("Greek yoghurt")
     }
 
     @Test
@@ -193,7 +223,7 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         waitFor("Add an item")
 
         type("2 mi")
-        waitUntilRead("Milk suggested", ::chips) { "Milk" in it }
+        waitUntilRead("Milk suggested", ::suggestions) { "Milk" in it }
         composeRule.onNodeWithText("Milk").performClick()
         composeRule.waitForIdle()
 
@@ -206,7 +236,30 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
     }
 
     @Test
-    fun recentlyBoughtBeforeTypingAndGoneWithoutFocus() {
+    fun tappingIntoTheField() {
+        start {
+            val list = chosen("shopping", "Shopping")
+            bought(list, "Milk", yesterday, category = "Cold shelf")
+            item(list, "Eggs")
+        }
+        waitFor("Eggs")
+        assertHoldsFor("no suggestions before the field has focus") { suggestions().isEmpty() }
+
+        composeRule.onNode(hasSetTextAction()).requestFocus()
+
+        waitForSuggestions("Milk")
+        // The cold shelf's symbol, which screen readers hear as the category, at the start of the row.
+        val row = hasAnyAncestor(hasContentDescription(suggestionsLabel))
+        assertEquals(1, count(row and hasContentDescription("Cold shelf")))
+        // Directly above the field, below the items (spec "Suggestions above the field").
+        val list = composeRule.onNode(hasContentDescription(suggestionsLabel)).getUnclippedBoundsInRoot()
+        val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        assertTrue("list ends at ${list.bottom}, field starts at ${field.top}", list.bottom <= field.top)
+        assertTrue(top("Eggs") < list.top.value)
+    }
+
+    @Test
+    fun mostLikelyBeforeTypingAndLeavingTheField() {
         start {
             val list = chosen("shopping", "Shopping")
             bought(list, "Butter", app.now - 14 * DAY)
@@ -214,13 +267,12 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
             item(list, "Eggs")
         }
         waitFor("Eggs")
-        assertHoldsFor("no suggestions before the field has focus") { chips().isEmpty() }
 
         composeRule.onNode(hasSetTextAction()).requestFocus()
 
-        waitForChips("Bread", "Butter")
+        waitForSuggestions("Bread", "Butter")
         composeRule.onAllNodes(isToggleable())[0].requestFocus()
-        waitUntilRead("no suggestions", ::chips) { it.isEmpty() }
+        waitUntilRead("no suggestions", ::suggestions) { it.isEmpty() }
     }
 
     private companion object {

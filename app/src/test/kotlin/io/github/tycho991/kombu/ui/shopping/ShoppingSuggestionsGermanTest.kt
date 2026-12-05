@@ -13,7 +13,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Tasks 3.1 to 3.4 of shopping-suggestions in German, with the spec's scenarios. */
+/**
+ * Tasks 3.1 to 3.4 of shopping-suggestions in German, with the spec's scenarios; the suggestions as the list above the
+ * field of thumb-reach-layout (task 4.3).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "de-w411dp-h1400dp")
 class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
@@ -46,20 +49,22 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
     fun historyFirstThenTheCatalogAndAWordOfTheName() {
         start {
             val list = chosen("einkauf", "Einkauf")
-            bought(list, "Mehl", app.now - 7 * DAY)
-            bought(list, "Milch", app.now - DAY)
+            bought(list, "Mehl", app.now - DAY)
+            (1..4).forEach { bought(list, "Milch", app.now - it * 7 * DAY, uid = "milch-$it") }
             bought(list, "Griechischer Joghurt", app.now - DAY)
         }
         waitFor("Eintrag hinzufügen")
 
         type("m")
-        waitUntilRead("Milch and Mehl suggested first, then Magerquark", ::chips) {
+        waitUntilRead("Milch and Mehl suggested first, then Magerquark", ::suggestions) {
             it.take(3) == listOf("Milch", "Mehl", "Magerquark")
         }
 
         composeRule.onNode(hasSetTextAction()).performTextClearance()
         type("jo")
-        waitUntilRead("Griechischer Joghurt suggested first", ::chips) { it.firstOrNull() == "Griechischer Joghurt" }
+        waitUntilRead("Griechischer Joghurt suggested first", ::suggestions) {
+            it.firstOrNull() == "Griechischer Joghurt"
+        }
     }
 
     @Test
@@ -73,7 +78,7 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
         waitForCategory("Äpfel", "Obst & Gemüse")
 
         type("2 mi")
-        waitUntilRead("Milch suggested", ::chips) { "Milch" in it }
+        waitUntilRead("Milch suggested", ::suggestions) { "Milch" in it }
         composeRule.onNodeWithText("Milch").performClick()
 
         waitForCategory("Milch", "Kühlregal")

@@ -144,19 +144,19 @@ abstract class ShoppingTestBase {
     }
 
     /**
-     * The texts of the suggestion chips the row has composed, from left to right: at least the visible ones, perhaps
-     * one more just past the edge. So a check of the first few is safe, and a row with any suggestion composes its
-     * first. A chip without text, or with an empty one, still counts, as "<no text>", so that a check for no
-     * suggestions cannot miss it.
+     * The texts of the rows the suggestion list above the field has composed, from top to bottom: at least the visible
+     * ones, perhaps one more just past the edge. So a check of the first few is safe, and a list with any suggestion
+     * composes its first. A row without text, or with an empty one, still counts, as "<no text>", so that a check for
+     * no suggestions cannot miss it.
      */
-    protected fun chips(): List<String> = composeRule
+    protected fun suggestions(): List<String> = composeRule
         .onAllNodes(hasClickAction() and hasAnyAncestor(hasContentDescription(suggestionsLabel)))
         .fetchSemanticsNodes()
-        .sortedBy { it.positionInRoot.x }
+        .sortedBy { it.positionInRoot.y }
         .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty() }
         .map { text -> text.ifEmpty { "<no text>" } }
 
-    /** The content description of the suggestion row in the test's language. */
+    /** The content description of the suggestion list in the test's language. */
     protected open val suggestionsLabel: String = "Suggestions"
 
     protected fun ics(uid: String, summary: String, done: Boolean = false, quantity: String? = null): String =

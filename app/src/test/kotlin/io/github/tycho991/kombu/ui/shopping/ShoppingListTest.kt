@@ -1,16 +1,19 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import io.github.tycho991.kombu.data.tasks.TaskState
+import io.github.tycho991.kombu.ui.AREA_BAR_TAG
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -127,16 +130,20 @@ class ShoppingListTest : ShoppingTestBase() {
     }
 
     @Test
-    fun theFieldFollowsTheTitleAboveTheItems() {
+    fun fieldAtTheBottom() {
         start {
             val list = chosen("einkauf", "Einkauf")
+            item(list, "Brot")
             item(list, "Milch")
         }
         waitFor("Milch")
 
-        // The field shows its hint until something is typed (spec "Field at the top").
-        assertTrue(top("Einkauf") < top("Add an item"))
-        assertTrue(top("Add an item") < top("Milch"))
+        // The field shows its hint until something is typed (spec "Field at the bottom").
+        val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        val bar = composeRule.onNodeWithTag(AREA_BAR_TAG).getUnclippedBoundsInRoot()
+        assertTrue(top("Einkauf") < top("Brot"))
+        assertTrue(top("Milch") < top("Add an item"))
+        assertTrue("field ends at ${field.bottom}, bar starts at ${bar.top}", field.bottom <= bar.top)
     }
 
     @Test

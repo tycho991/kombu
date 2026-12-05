@@ -1,9 +1,11 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import io.github.tycho991.kombu.data.tasks.Purchase
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.shoppingcatalog.PastItem
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import io.github.tycho991.kombu.shoppingcatalog.Suggestions
+import io.github.tycho991.kombu.ui.likelihood
 import java.text.Collator
 
 /**
@@ -31,17 +33,33 @@ internal fun newItemCategory(
 }
 
 /**
- * The suggestions for the typed [name] (design D4 of shopping-suggestions): from the done items [bought] of the open
- * list, without the names of the [open] items, then from the [catalog].
+ * The household's past items from the [purchases] of the open list (design D6 of thumb-reach-layout): the purchases
+ * grouped by name with [collator], each name in the spelling of its latest purchase, weighted by [likelihood] at
+ * [now], with the time of its latest purchase.
  */
+internal fun pastItems(purchases: List<Purchase>, now: Long, collator: Collator): List<PastItem> =
+    purchases.groupBy { collator.getCollationKey(it.name) }.values.map { same ->
+        val latest = same.maxBy { it.boughtAt }
+        PastItem(latest.name, likelihood(same.map { it.boughtAt }, now), latest.boughtAt)
+    }
+
+/**
+ * The suggestions for the typed [name] (specs "Most likely items" and "Matching suggestions"): from the [past] items
+ * of the open list [listId], without the names of the [open] items, then from the [catalog]. Each carries the category
+ * the item would get, as [newItemCategory] finds it in [everyList].
+ */
+@Suppress("LongParameterList") // The inputs of the ranking and of the category lookup, passed on as they are.
 internal fun suggestions(
     name: String,
-    bought: List<ShoppingItem>,
+    listId: Long,
+    past: List<PastItem>,
     open: List<ShoppingItem>,
+    everyList: List<ShoppingItem>,
     catalog: ShoppingCatalog?,
-): List<String> = Suggestions.rank(
+    collator: Collator,
+): List<ItemSuggestion> = Suggestions.rank(
     query = name,
-    history = bought.map { PastItem(it.summary, 0.0, it.completedAt ?: 0L) },
+    history = past,
     open = open.map { it.summary },
     catalog = catalog,
-)
+).map { ItemSuggestion(it, newItemCategory(it, listId, everyList, catalog, collator)) }

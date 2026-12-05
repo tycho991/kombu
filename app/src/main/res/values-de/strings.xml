@@ -306,6 +306,7 @@
     <string name="shopping_not_uploaded_explained">Diese Änderung ist nicht hochgeladen, weil die Liste jetzt nur noch gelesen werden kann. Sie bleibt auf diesem Gerät.</string>
     <string name="shopping_add_hint">Eintrag hinzufügen</string>
     <string name="shopping_suggestions">Vorschläge</string>
+    <string name="recipes_suggestions">Vorgeschlagene Rezepte</string>
     <string name="shopping_add">Hinzufügen</string>
     <string name="shopping_deleted">%1$s gelöscht</string>
     <string name="shopping_undo">Rückgängig</string>

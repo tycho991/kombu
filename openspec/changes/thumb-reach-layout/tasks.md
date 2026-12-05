@@ -39,15 +39,15 @@
 
 ## 4. Shopping: field and suggestions at the bottom
 
-- [ ] 4.1 Add `SuggestionList` (design D3), with the new string `recipes_suggestions` in `values/` and `values-de/` and the existing `shopping_suggestions`. Move the shopping field into the `bottomBar` of the shopping `Scaffold`, with the list above it and `imePadding()`, and take the `imePadding()` off the content column (design D2). Remove `SuggestionRow`. Verify with Robolectric tests:
+- [x] 4.1 Add `SuggestionList` (design D3), with the new string `recipes_suggestions` in `values/` and `values-de/` and the existing `shopping_suggestions`. Move the shopping field into the `bottomBar` of the shopping `Scaffold`, with the list above it and `imePadding()`, and take the `imePadding()` off the content column (design D2). Remove `SuggestionRow`. Verify with Robolectric tests:
   - the field is below the last item and above the area bar, and the title is above the first item ("Field at the bottom"). This replaces `theFieldFollowsTheTitleAboveTheItems`;
   - focusing the field shows the list directly above the field ("Tapping into the field");
   - closing it and tapping an item hides the list ("Leaving the field").
-- [ ] 4.2 Feed the suggestions from the purchase history (design D6, D7). The view model groups the purchases of the open list by name, ignoring case, computes weight and last purchase, and passes them to `Suggestions.rank`; each row gets the category symbol from `categoryFor`. Update the KDoc that names "Recently bought" or the chip row. Verify with Robolectric tests:
+- [x] 4.2 Feed the suggestions from the purchase history (design D6, D7). The view model groups the purchases of the open list by name, ignoring case, computes weight and last purchase, and passes them to `Suggestions.rank`; each row gets the category symbol from `categoryFor`. Update the KDoc that names "Recently bought" or the chip row. Verify with Robolectric tests:
   - the spec scenarios "Often beats once", "Open items are left out", "History first", "Open items are not suggested" and "A word of the name";
   - "With a quantity" of "Choosing a suggestion";
   - "Milk again" and "Reopened with a quantity", which stay green.
-- [ ] 4.3 Rewrite the suggestion tests that expect chips below a top field: `ShoppingSuggestionsTest`, `ShoppingSuggestionsGermanTest`, and the helpers in `ShoppingTestBase`. Read the list above the field instead, and keep their tests of categories, store order and reopening. Verify with `./gradlew :app:testDebugUnitTest`: every scenario of "Categories for new items" and "Adding an item bought before" is still covered.
+- [x] 4.3 Rewrite the suggestion tests that expect chips below a top field: `ShoppingSuggestionsTest`, `ShoppingSuggestionsGermanTest`, and the helpers in `ShoppingTestBase`. Read the list above the field instead, and keep their tests of categories, store order and reopening. Verify with `./gradlew :app:testDebugUnitTest`: every scenario of "Categories for new items" and "Adding an item bought before" is still covered.
 
 ## 5. Recipes: search and suggestions at the bottom
 

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -100,7 +99,10 @@ data class ShoppingActions(
     val onSignInAgain: () -> Unit = {},
 )
 
-/** The open list: the title with the status light, the input field, the notices, the items and "Done". */
+/**
+ * The open list: the title with the status light at the top, the notices, the items and "Done", and the input field
+ * with its suggestions at the bottom (design D2 of thumb-reach-layout).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifier: Modifier = Modifier) {
@@ -111,11 +113,15 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     RefusalSnackbar(state, actions, snackbars)
     Scaffold(
         modifier = modifier,
-        topBar = { TopArea(state, actions) },
+        topBar = { ShoppingTopBar(state, actions) },
+        // The bar's height grows with the keyboard and the suggestions, so the end of the list and "Done" stay
+        // reachable above them (spec "Above the keyboard").
+        bottomBar = {
+            if (state.editable) AddItemBar(state.suggestions, state.groupOrder, actions.onAdd, actions.onInput)
+        },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
-        // The end of the list and "Done" stay reachable above the keyboard.
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Notices(state, actions)
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -173,15 +179,6 @@ private fun StopDialog(state: ShoppingUiState, actions: ShoppingActions) {
                 ) { Text(stringResource(R.string.lists_cancel)) }
             },
         )
-    }
-}
-
-/** The title, then the field and the suggestions directly below it (design D6 of shopping-list-layout). */
-@Composable
-private fun TopArea(state: ShoppingUiState, actions: ShoppingActions) {
-    Column {
-        ShoppingTopBar(state, actions)
-        if (state.editable) AddItemBar(state.suggestions, actions.onAdd, actions.onInput)
     }
 }
 

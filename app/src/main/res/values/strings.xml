@@ -308,6 +308,7 @@
     <string name="shopping_not_uploaded_explained">This change is not uploaded, because the list can only be read now. It stays on this device.</string>
     <string name="shopping_add_hint">Add an item</string>
     <string name="shopping_suggestions">Suggestions</string>
+    <string name="recipes_suggestions">Suggested recipes</string>
     <string name="shopping_add">Add</string>
     <string name="shopping_deleted">%1$s deleted</string>
     <string name="shopping_undo">Undo</string>

@@ -6,6 +6,7 @@ import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.tasks.EditResult
 import io.github.tycho991.kombu.data.tasks.ListStatus
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.data.tasks.Purchase
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.StopResult
@@ -44,6 +45,9 @@ enum class RefusalReason { CONFLICT, READ_ONLY, LIST_GONE, NOT_FOUND }
 /** An edit of the item [name] that Kombu did not store, for [reason] (spec "Refused edits are pointed out"). */
 data class Refused(val name: String, val reason: RefusalReason)
 
+/** A name the input field suggests, with the [category] the item would get (design D3 of thumb-reach-layout). */
+data class ItemSuggestion(val name: String, val category: String?)
+
 /** The open items of one category; [category] is `null` for the items without one. */
 data class ItemGroup(val category: String?, val items: List<ShoppingItem>)
 
@@ -57,10 +61,10 @@ data class ShoppingUiState(
     val groups: List<ItemGroup> = emptyList(),
     /** Items ticked off in the last 24 hours, the latest first. */
     val done: List<ShoppingItem> = emptyList(),
-    /** Every done item of the list, the latest ticked off first: the household's history (spec "Recently bought"). */
+    /** Every done item of the list, the latest ticked off first, to reopen one (design D5 of shopping-suggestions). */
     val bought: List<ShoppingItem> = emptyList(),
-    /** The suggestions for the input field while it is focused (design D8 of shopping-suggestions). */
-    val suggestions: List<String> = emptyList(),
+    /** The suggestions for the input field while it is focused (design D6 of thumb-reach-layout). */
+    val suggestions: List<ItemSuggestion> = emptyList(),
     /** The categories used in the list, for the details. */
     val categories: List<String> = emptyList(),
     /** The open list's counts. */
@@ -89,8 +93,9 @@ data class ShoppingUiState(
 
 /**
  * The shopping list (design D2, D3 and D7 of shopping-list): groups the open items by category, keeps the items
- * ticked off in the last 24 hours, and stores every edit at once, also without network. It suggests items while the
- * user types, reopens items bought before, and gives new items a category (design D4–D8 of shopping-suggestions).
+ * ticked off in the last 24 hours, and stores every edit at once, also without network. It suggests the most likely
+ * and the matching items from the purchase history and the catalog (design D6 of thumb-reach-layout), reopens items
+ * bought before, and gives new items a category (design D5 and D6 of shopping-suggestions).
  *
  * @param clock the current time in epoch milliseconds.
  */
@@ -130,6 +135,22 @@ class ShoppingListViewModel(
     private val items: Flow<List<ShoppingItem>> =
         open.flatMapLatest { list -> list?.let { tasks.items(it.localId) } ?: flowOf(emptyList()) }
 
+    /** What the suggestions are made of besides the open list's items. */
+    private class Sources(
+        val catalog: ShoppingCatalog?,
+        val order: GroupOrder?,
+        val purchases: List<Purchase>,
+        val everyList: List<ShoppingItem>,
+    )
+
+    private val sources: Flow<Sources> = combine(
+        catalog,
+        order,
+        open.flatMapLatest { list -> list?.let { tasks.purchases(it.localId) } ?: flowOf(emptyList()) },
+        tasks.items(null),
+        ::Sources,
+    )
+
     /** The state of the screen. */
     val state: StateFlow<ShoppingUiState> =
         combine(
@@ -137,8 +158,9 @@ class ShoppingListViewModel(
             status,
             sync.running,
             screen,
-            combine(catalog, order, ::Pair),
-        ) { (lists, list, rows), synced, running, current, (catalog, order) ->
+            sources,
+        ) { (lists, list, rows), synced, running, current, sources ->
+            val order = sources.order
             val visible = rows.filter { it.localId != current.deleting?.localId }
             val now = clock()
             val counts = synced.lists.firstOrNull { it.list.localId == list?.localId }
@@ -173,7 +195,14 @@ class ShoppingListViewModel(
             ).let { shown ->
                 val typed = ShoppingQuantity.fromInput(current.input).second
                 val offered = current.focused && shown.editable
-                shown.copy(suggestions = if (offered) suggestions(typed, history, openItems, catalog) else emptyList())
+                shown.copy(
+                    suggestions = if (offered && list != null) {
+                        val past = pastItems(sources.purchases, now, collator)
+                        suggestions(typed, list.localId, past, openItems, sources.everyList, sources.catalog, collator)
+                    } else {
+                        emptyList()
+                    },
+                )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingUiState())
 
