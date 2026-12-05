@@ -43,6 +43,12 @@ data class ListState(
 val LocalRecipe.needsAttention: Boolean get() = state == RecipeState.CONFLICT || uploadError != null
 
 /**
+ * A text in the form the recipe search compares: lower case, without accents, `ß` as `ss`. The recipe suggestions use
+ * it too (design D6 of thumb-reach-layout).
+ */
+fun searchForm(text: String): String = RecipeQuery.normalise(text)
+
+/**
  * Search, filters and sorting of the recipe list in memory (design D7 of recipe-browse-edit).
  *
  * [index] normalises the searchable texts of every recipe once per list emission, so [query] stays cheap

@@ -41,7 +41,7 @@ internal fun suggestions(
     catalog: ShoppingCatalog?,
 ): List<String> = Suggestions.rank(
     query = name,
-    history = bought.map { PastItem(it.summary, it.completedAt) },
+    history = bought.map { PastItem(it.summary, 0.0, it.completedAt ?: 0L) },
     open = open.map { it.summary },
     catalog = catalog,
 )

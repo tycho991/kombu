@@ -27,13 +27,13 @@
 
 ## 3. Ranking
 
-- [ ] 3.1 Change `PastItem` to `(name, weight, lastBoughtAt)`, and make `Suggestions.rank` order the household's names by weight, then last purchase (design D6). Update the KDoc. Verify with `SuggestionsTest` adapted to weights:
+- [x] 3.1 Change `PastItem` to `(name, weight, lastBoughtAt)`, and make `Suggestions.rank` order the household's names by weight, then last purchase (design D6). Update the KDoc. Verify with `SuggestionsTest` adapted to weights:
   - the larger weight first;
   - ties by last purchase;
   - catalog fill-up, open names left out, a word of the name, the empty query.
 
   `./gradlew :shopping-catalog:check` stays green with its coverage thresholds.
-- [ ] 3.2 Add `likelihood(times, now)` (design D6) and `recipeSuggestions(query, recipes, weights)` (design D6). Verify with JVM tests:
+- [x] 3.2 Add `likelihood(times, now)` (design D6) and `recipeSuggestions(query, recipes, weights)` (design D6). Verify with JVM tests:
   - for `likelihood`: six purchases in six weeks beat one yesterday ("Often beats once"); a date ahead counts by its distance; empty gives 0;
   - for `recipeSuggestions`: word match with accents ("Matching a word"), order by weight then name, at most eight.
 
