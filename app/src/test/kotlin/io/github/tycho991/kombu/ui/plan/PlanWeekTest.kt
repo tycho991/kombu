@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ui.plan
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -38,10 +39,20 @@ class PlanWeekTest : PlanTestBase() {
         start { plan() }
 
         waitFor("Mittwoch, 2. Dezember, heute")
-        assertTrue(shown("Montag, 30. November"))
+        scrollTo("Montag, 30. November")
         assertFalse(shown("Sonntag, 29. November"))
         scrollTo("Sonntag, 6. Dezember")
         assertFalse(shown("Montag, 7. Dezember"))
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_SCREEN)
+    fun onASmallScreenTheWeekOpensWithTodayInView() {
+        start { plan() }
+
+        // Wednesday is the fourth day of an American week, below the screen's end without scrolling.
+        waitFor("Wednesday, December 2, today")
+        composeRule.onNodeWithText("Wednesday, December 2, today").assertIsDisplayed()
     }
 
     @Test

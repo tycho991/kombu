@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -308,7 +309,14 @@ private fun WeekBar(state: PlanUiState, actions: PlanActions) {
 @Composable
 private fun Week(state: PlanUiState, actions: PlanActions, onAdd: (LocalDate, MealSlot) -> Unit) {
     var dragged by remember { mutableStateOf(0f) }
+    val list = rememberLazyListState()
+    // On a phone a week is taller than the screen: bring today, or the day asked for, into view.
+    LaunchedEffect(state.firstDay, state.focusDay, state.days.isNotEmpty()) {
+        val index = state.days.indexOfFirst { it.date == state.focusDay }
+        if (index >= 0) list.scrollToItem(index)
+    }
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize().pointerInput(state.canGoBack, state.canGoForward) {
             detectHorizontalDragGestures(
                 onDragStart = { dragged = 0f },

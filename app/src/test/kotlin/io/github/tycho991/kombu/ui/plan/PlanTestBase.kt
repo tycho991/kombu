@@ -193,5 +193,8 @@ abstract class PlanTestBase {
          */
         const val SCREEN = "en-h1400dp"
         const val SCREEN_DE = "de-h1400dp"
+
+        /** A phone screen on which a week is taller than the screen. */
+        const val SMALL_SCREEN = "en-w400dp-h640dp"
     }
 }

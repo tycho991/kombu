@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.plan
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.tycho991.kombu.caldavclient.VEvent
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.testCredentials
@@ -97,6 +99,27 @@ class PlanRecipeTest : PlanTestBase() {
         waitFor("Sunday, December 6")
         assertEquals(1, count(hasText("Pfannkuchen") and inSlot("Breakfast on Sunday, December 6")))
         assertTrue(shown("3 servings"))
+    }
+
+    @Test
+    @Config(qualifiers = PlanTestBase.SMALL_SCREEN)
+    fun showAfterPlanningBringsThePlannedDayIntoView() {
+        start(Area.RECIPES) {
+            plan()
+            recipe("Pfannkuchen", servings = 2)
+        }
+        click("Pfannkuchen")
+        composeRule.onNodeWithContentDescription("Plan this recipe").performClick()
+        waitFor("Plan Pfannkuchen")
+        composeRule.onNode(hasText("December 12", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("Plan") and hasClickAction()).performScrollTo().performClick()
+        waitFor("Pfannkuchen planned: Dinner on Saturday, December 12")
+        waitForSync()
+
+        click("Show")
+
+        waitFor("Saturday, December 12")
+        composeRule.onNodeWithText("Saturday, December 12").assertIsDisplayed()
     }
 
     @Test

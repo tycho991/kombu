@@ -64,6 +64,8 @@ data class PlanUiState(
     val calendar: PlanCalendar? = null,
     val today: LocalDate,
     val firstDay: LocalDate,
+    /** The day of the shown week to bring into view: today, the day asked for, or else the week's first day. */
+    val focusDay: LocalDate = firstDay,
     val days: List<PlanDay> = emptyList(),
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
@@ -121,10 +123,8 @@ class PlanViewModel(
     initialDay: LocalDate? = null,
 ) : ViewModel() {
     private val today: LocalDate get() = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
-    private val week = MutableStateFlow(
-        saved.get<Long>(WEEK)?.let(LocalDate::ofEpochDay)
-            ?: weekOf(initialDay?.takeIf { SyncedPeriod.contains(today, it) } ?: today),
-    )
+    private val focus = MutableStateFlow(initialDay?.takeIf { SyncedPeriod.contains(today, it) } ?: today)
+    private val week = MutableStateFlow(saved.get<Long>(WEEK)?.let(LocalDate::ofEpochDay) ?: weekOf(focus.value))
     private val screen = MutableStateFlow(Screen())
     private val collator = Collator.getInstance(locale)
 
@@ -139,11 +139,13 @@ class PlanViewModel(
     val state: StateFlow<PlanUiState> =
         combine(
             calendars.calendar(),
-            week.flatMapLatest { first -> meals.week(first).map { first to it } },
+            combine(week, focus, ::Pair).flatMapLatest { (first, day) ->
+                meals.week(first).map { Triple(first, day, it) }
+            },
             combine(status, sync.running, ::Pair),
             choices,
             screen,
-        ) { calendar, (first, planned), (synced, running), recipes, current ->
+        ) { calendar, (first, day, planned), (synced, running), recipes, current ->
             val now = today
             val visible = planned.filter { it.localId != current.removing?.localId }
             PlanUiState(
@@ -151,6 +153,7 @@ class PlanViewModel(
                 calendar = calendar,
                 today = now,
                 firstDay = first,
+                focusDay = day.takeIf { it.inWeekOf(first) } ?: first,
                 days = List(DAYS) { first.plusDays(it.toLong()) }.map { date -> day(date, now, visible) },
                 canGoBack = SyncedPeriod.contains(now, first.minusDays(1)),
                 canGoForward = SyncedPeriod.contains(now, first.plusWeeks(1)),
@@ -186,12 +189,14 @@ class PlanViewModel(
     fun currentWeek() = show(weekOf(today))
 
     /** Shows the week that contains [date], if it lies in the synced period. */
-    fun showWeekOf(date: LocalDate) = show(weekOf(date))
+    fun showWeekOf(date: LocalDate) = show(weekOf(date), date)
 
-    private fun show(first: LocalDate) {
+    /** Shows the week from [first] with [day] in view, or today if the week has it, or else its first day. */
+    private fun show(first: LocalDate, day: LocalDate? = null) {
         val now = today
         val inPeriod = SyncedPeriod.contains(now, first) || SyncedPeriod.contains(now, first.plusDays(DAYS - 1L))
         if (inPeriod) {
+            focus.value = listOfNotNull(day, now).firstOrNull { it.inWeekOf(first) } ?: first
             week.value = first
             saved[WEEK] = first.toEpochDay()
         }
@@ -283,6 +288,9 @@ class PlanViewModel(
         }
         if (reason == null) sync.afterLocalChange() else screen.update { it.copy(refused = MealRefusal(title, reason)) }
     }
+
+    private fun LocalDate.inWeekOf(first: LocalDate): Boolean =
+        !isBefore(first) && isBefore(first.plusDays(DAYS.toLong()))
 
     private fun weekOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek(locale)))
 
