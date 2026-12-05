@@ -69,6 +69,7 @@
   - on the shopping list, the field is above the bar. Tapping it shows the most likely items above it, from the real list's history; typing narrows them; the field and the list sit directly above the keyboard, and the list's end and "Done" can still be scrolled to ("Above the keyboard");
   - on the recipe list, the search is above the bar and above the keyboard. It suggests planned recipes, and tapping one opens it ("Searching above the keyboard");
   - "New recipe" above the search field.
+  - Skipped: archived without this device check on the maintainer's decision (2026-12-05); open findings from a later check on the phone become a new change.
 
   If the FAB covers the results while searching, hide it while the search field has focus (design, risks) and repeat the check. Verify with screenshots, which are not committed.
 

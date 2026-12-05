@@ -7,7 +7,7 @@ Lets the household use its shared CalDAV task lists as shopping lists in Kombu, 
 ## Requirements
 
 ### Requirement: Areas of the app
-When the user is signed in, Kombu SHALL show a navigation bar with the areas "Recipes", "Plan" and "Shopping". Kombu SHALL open the area the user used last, and the recipes on the first start. Screens inside an area, such as a recipe, the editor or the cooking mode, SHALL hide the bar.
+When the user is signed in, Kombu SHALL show a navigation bar with the areas "Recipes", "Plan" and "Shopping". The bar SHALL be a short bar, at most 64 dp high, not counting the system navigation area below it. Each area SHALL show its symbol with its name below it, and the open area SHALL be marked. Kombu SHALL open the area the user used last, and the recipes on the first start. Screens inside an area, such as a recipe, the editor or the cooking mode, SHALL hide the bar.
 
 #### Scenario: Back to the shopping list
 - **WHEN** the user last used the shopping list and starts Kombu again
@@ -20,6 +20,10 @@ When the user is signed in, Kombu SHALL show a navigation bar with the areas "Re
 #### Scenario: Cooking without the bar
 - **WHEN** the user opens a recipe and starts the cooking mode
 - **THEN** the navigation bar is not shown until the user returns to the recipe list
+
+#### Scenario: A short bar
+- **WHEN** the shopping list is open
+- **THEN** the navigation bar is at most 64 dp high, shows "Recipes", "Plan" and "Shopping" each with its symbol and name, and marks "Shopping"
 
 ### Requirement: Managing lists
 Kombu SHALL offer a screen to manage the lists it uses. It SHALL show the account's task lists from the server with their name and color, whether they are shared by another account, and whether the account may only read them. The user SHALL be able to choose a list, to create a new one by name, and to stop using a chosen list. Without network, the screen SHALL say that the lists cannot be loaded, and SHALL still show the chosen lists and let the user stop using them.
@@ -69,21 +73,6 @@ The shopping list SHALL show the open items of the list, grouped by their first 
 - **WHEN** a sync downloads an item that another member added while the list is open
 - **THEN** the item appears in its group without any action by the user
 
-### Requirement: Adding items
-The shopping list SHALL offer an input field at the top, below the title, to add an item by name. After adding, the field SHALL be empty and ready for the next item. Leading and trailing spaces SHALL be removed, and an empty name SHALL add nothing. A name that equals an open item of the list, ignoring case, SHALL NOT be added again; Kombu SHALL point out the existing item instead. Adding SHALL work without network.
-
-#### Scenario: Several items in a row
-- **WHEN** the user types `Milch`, confirms, types `Brot` and confirms
-- **THEN** both items are in the list and the field is ready for the next item
-
-#### Scenario: Already on the list
-- **WHEN** `Milch` is open in the list and the user adds `milch`
-- **THEN** no second item is added and Kombu points out `Milch`
-
-#### Scenario: Field at the top
-- **WHEN** the user opens a list they may change
-- **THEN** the input field is shown below the title and above the items
-
 ### Requirement: Typing a quantity with the name
 A count from 1 to 99 or an amount in a unit of the item quantities, typed in front of the name in the input field, SHALL become the quantity of the new item, and the rest of the text its name. Ranges, approximate quantities and any other text SHALL stay part of the name.
 
@@ -110,38 +99,12 @@ When the user adds a name that is already open in the list, Kombu SHALL, besides
 - **WHEN** `Butter` with 1 package is open and the user adds `250 g Butter`
 - **THEN** no second item is added, Kombu points out `Butter`, and it offers nothing to add
 
-### Requirement: Suggestions while typing
-From the first letter in the input field, Kombu SHALL show up to eight suggestions below it: names whose start or the start of one of their words equals the typed name, ignoring case; for a catalog item, the first of its spellings that matches. Done items of the open list SHALL come first, the latest ticked off first, then catalog items of the app language, alphabetically. Names open in the list SHALL NOT be suggested, and each name SHALL appear once. Suggestions SHALL work without network.
-
-#### Scenario: History first
-- **WHEN** `Milch` was ticked off yesterday, `Mehl` last week, and the user types `m`
-- **THEN** the suggestions start with `Milch` and `Mehl`, followed by catalog items such as `Mais` and `Mango`
-
-#### Scenario: Open items are not suggested
-- **WHEN** `Milch` is open in the list and the user types `mi`
-- **THEN** `Milch` is not among the suggestions
-
-#### Scenario: A word of the name
-- **WHEN** `Griechischer Joghurt` was ticked off and the user types `jo`
-- **THEN** `Griechischer Joghurt` is suggested
-
-#### Scenario: Below the field
-- **WHEN** the user types `m`
-- **THEN** the suggestions are shown between the input field and the items
-
 ### Requirement: Choosing a suggestion
 Tapping a suggestion SHALL add it as if its name had been typed, with a quantity typed in front of the name, and SHALL empty the field for the next item.
 
 #### Scenario: With a quantity
 - **WHEN** the user types `2 mi` and taps the suggestion `Milch`
 - **THEN** the list holds `Milch` with the quantity 2, and the field is empty
-
-### Requirement: Recently bought
-When the input field is focused and empty, Kombu SHALL show up to eight done items of the open list as suggestions, the latest ticked off first, without names open in the list.
-
-#### Scenario: Before typing
-- **WHEN** the user ticked off `Brot` today and `Butter` two weeks ago, and taps into the empty field
-- **THEN** the suggestions are `Brot` and then `Butter`
 
 ### Requirement: Adding an item bought before
 When the user adds a name that is not open in the list but equals a done item of the list, ignoring case, Kombu SHALL open that item again instead of creating a new one: of several, the one ticked off last. The item SHALL keep its name and category, and its quantity SHALL become the typed one or none. This SHALL work without network.
@@ -333,3 +296,77 @@ Each row of the list SHALL show, from start to end, the category symbol, the nam
 #### Scenario: A done item
 - **WHEN** the user ticks off `Milch` with the category `Kühlregal`
 - **THEN** `Milch` appears in "Done" with the dimmed symbol of the cold shelf and its name struck through
+
+### Requirement: Adding an item
+The shopping list SHALL offer an input field to add an item by name. After adding, the field SHALL be empty and ready for the next item. Leading and trailing spaces SHALL be removed, and an empty name SHALL add nothing. A name that equals an open item of the list, ignoring case, SHALL NOT be added again; Kombu SHALL point out the existing item instead. Adding SHALL work without network.
+
+#### Scenario: Several items in a row
+- **WHEN** the user types `Milch`, confirms, types `Brot` and confirms
+- **THEN** both items are in the list and the field is ready for the next item
+
+#### Scenario: Already on the list
+- **WHEN** `Milch` is open in the list and the user adds `milch`
+- **THEN** no second item is added and Kombu points out `Milch`
+
+### Requirement: Input field at the bottom
+On a list the user may change, the input field SHALL sit at the bottom of the screen, directly above the navigation bar, and the title SHALL stay at the top. While the keyboard is open, the field SHALL sit directly above it, and the items SHALL stay scrollable to the end.
+
+#### Scenario: Field at the bottom
+- **WHEN** the user opens a list they may change
+- **THEN** the input field is shown below the items, directly above the navigation bar, and the title stays at the top
+
+#### Scenario: Above the keyboard
+- **WHEN** the user taps into the input field and the keyboard opens
+- **THEN** the field is shown directly above the keyboard, and the items above it can still be scrolled to the end and "Done"
+
+### Requirement: Purchase history
+Kombu SHALL keep on the device a purchase history of every list it uses: each time an item of the list is ticked off, its name and the time of the tick-off. It SHALL record the tick-offs made on the device and those a sync downloads, and SHALL count a tick-off once when it sees it twice. When a list is first downloaded, and when this history is introduced, every done item SHALL count once, with its last tick-off. The history SHALL NOT be uploaded. Tick-offs older than one year SHALL be forgotten, and the history of a list SHALL be deleted when the user stops using the list.
+
+#### Scenario: Own and household tick-offs
+- **WHEN** the user ticks off `Milch`, and a sync downloads that another member ticked off `Brot`
+- **THEN** the history of the list holds one tick-off of `Milch` and one of `Brot`
+
+#### Scenario: Counted once
+- **WHEN** the user ticks off `Milch` and the next sync downloads that same tick-off from the server
+- **THEN** the history holds one tick-off of `Milch`, not two
+
+#### Scenario: Bought again
+- **WHEN** `Milch` was ticked off last week, the user adds `milch` again, which opens the done item again, and ticks it off today
+- **THEN** the history holds two tick-offs of `Milch`
+
+### Requirement: Most likely items
+When the input field is focused and empty, Kombu SHALL suggest up to eight names from the purchase history of the open list, the most likely first. A name's likelihood SHALL be the sum over its tick-offs, each counting half as much for every 30 days of its age, with names compared ignoring case. Of equal likelihood, the one ticked off last SHALL come first. Names open in the list SHALL NOT be suggested.
+
+#### Scenario: Often beats once
+- **WHEN** `Milch` was ticked off six times in the last six weeks, `Brot` once yesterday, and the user taps into the empty field
+- **THEN** the suggestions are `Milch` and then `Brot`
+
+#### Scenario: Open items are left out
+- **WHEN** `Milch` is open in the list and was often ticked off before
+- **THEN** `Milch` is not among the suggestions for the empty field
+
+### Requirement: Matching suggestions
+From the first letter in the input field, Kombu SHALL suggest up to eight names whose start, or the start of one of their words, equals the typed name, ignoring case. Names from the purchase history of the open list SHALL come first, the most likely first, then catalog items of the app language, alphabetically; for a catalog item, the first of its spellings that matches. Names open in the list SHALL NOT be suggested, and each name SHALL appear once. A quantity typed in front of the name SHALL NOT count for the match. Suggestions SHALL work without network.
+
+#### Scenario: History first
+- **WHEN** `Milch` was ticked off often, `Mehl` once, and the user types `m`
+- **THEN** the suggestions start with `Milch` and `Mehl`, followed by catalog items such as `Mais` and `Mango`
+
+#### Scenario: Open items are not suggested
+- **WHEN** `Milch` is open in the list and the user types `mi`
+- **THEN** `Milch` is not among the suggestions
+
+#### Scenario: A word of the name
+- **WHEN** `Griechischer Joghurt` was ticked off and the user types `jo`
+- **THEN** `Griechischer Joghurt` is suggested
+
+### Requirement: Suggestions above the field
+The suggestions SHALL be shown as a list directly above the input field, one name per row with the symbol of the category the item would get. They SHALL be shown only while the field is focused, and SHALL disappear when it loses focus. When they do not fit above the keyboard, the list SHALL scroll. Screen readers SHALL announce the list as suggestions.
+
+#### Scenario: Tapping into the field
+- **WHEN** the user taps into the empty field and `Milch` with the category `Kühlregal` was bought before
+- **THEN** a list directly above the field shows `Milch` with the symbol of the cold shelf
+
+#### Scenario: Leaving the field
+- **WHEN** the suggestions are shown and the user closes the keyboard and taps an item
+- **THEN** the suggestions disappear
