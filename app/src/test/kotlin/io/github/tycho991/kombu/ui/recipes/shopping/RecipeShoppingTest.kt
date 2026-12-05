@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.recipes.shopping
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -48,6 +49,21 @@ class RecipeShoppingTest : RecipeShoppingTestBase() {
         assertFalse(selected("salt"))
         composeRule.onNodeWithText("Pantry staple").assertExists()
         composeRule.onNodeWithText("Add 2 ingredients").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w400dp-h640dp")
+    fun onASmallScreenTheSheetOpensWithItsButtonInView() {
+        val ingredients = listOf(
+            "1 leek", "2 carrots", "3 potatoes", "1 onion", "2 apples", "200 g cheese",
+            "1 l milk", "4 eggs", "1 lemon", "2 tomatoes", "1 cucumber", "1 bunch parsley",
+        )
+        showRecipe("Big soup", ingredients) { list = chosen("shopping", "Shopping") }
+
+        openSheet()
+
+        // A half-open sheet would leave the button below the screen, behind the navigation bar on a phone.
+        composeRule.onNodeWithText("Add 12 ingredients").assertIsDisplayed()
     }
 
     @Test

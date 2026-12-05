@@ -67,6 +67,21 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
     }
 
     @Test
+    @Config(qualifiers = "en-w400dp-h640dp")
+    fun onASmallScreenTheDetailsOpenWithTheirButtonsInView() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Batterien")
+        }
+
+        open("Batterien")
+
+        // A half-open sheet would leave "Delete" and "Done" below the screen, behind the navigation bar on a phone.
+        composeRule.onNodeWithText("Delete").assertIsDisplayed()
+        composeRule.onNodeWithText("Done").assertIsDisplayed()
+    }
+
+    @Test
     fun nameCategoryAndQuantityAreStoredAsOneChange() {
         start {
             list = chosen("einkauf", "Einkauf")

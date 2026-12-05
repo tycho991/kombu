@@ -17,6 +17,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +38,11 @@ import io.github.tycho991.kombu.ui.shopping.quantityText
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeShoppingSheet(state: RecipeShoppingUiState, actions: RecipeShoppingActions) {
-    ModalBottomSheet(onDismissRequest = actions.onDismiss) {
+    // Fully open, so that the add button never starts below the screen.
+    ModalBottomSheet(
+        onDismissRequest = actions.onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
