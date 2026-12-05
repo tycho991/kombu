@@ -6,7 +6,6 @@ import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.tasks.EditResult
 import io.github.tycho991.kombu.data.tasks.ListStatus
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
-import io.github.tycho991.kombu.data.tasks.Purchase
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.StopResult
@@ -18,6 +17,7 @@ import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
 import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
+import io.github.tycho991.kombu.shoppingcatalog.PastItem
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.ui.sync.SyncLight
@@ -135,11 +135,14 @@ class ShoppingListViewModel(
     private val items: Flow<List<ShoppingItem>> =
         open.flatMapLatest { list -> list?.let { tasks.items(it.localId) } ?: flowOf(emptyList()) }
 
-    /** What the suggestions are made of besides the open list's items. */
+    /**
+     * What the suggestions are made of besides the open list's items; the [past] items are weighted once per change
+     * of the purchase history, not on every keystroke.
+     */
     private class Sources(
         val catalog: ShoppingCatalog?,
         val order: GroupOrder?,
-        val purchases: List<Purchase>,
+        val past: List<PastItem>,
         val everyList: List<ShoppingItem>,
     )
 
@@ -148,8 +151,9 @@ class ShoppingListViewModel(
         order,
         open.flatMapLatest { list -> list?.let { tasks.purchases(it.localId) } ?: flowOf(emptyList()) },
         tasks.items(null),
-        ::Sources,
-    )
+    ) { catalog, order, purchases, everyList ->
+        Sources(catalog, order, pastItems(purchases, clock(), collator), everyList)
+    }
 
     /** The state of the screen. */
     val state: StateFlow<ShoppingUiState> =
@@ -197,7 +201,9 @@ class ShoppingListViewModel(
                 val offered = current.focused && shown.editable
                 shown.copy(
                     suggestions = if (offered && list != null) {
-                        val past = pastItems(sources.purchases, now, collator)
+                        // A done item another client stored without its time counts last, as it did before.
+                        val past = sources.past + history.filter { it.completedAt == null }
+                            .map { PastItem(it.summary, weight = 0.0, lastBoughtAt = 0L) }
                         suggestions(typed, list.localId, past, openItems, sources.everyList, sources.catalog, collator)
                     } else {
                         emptyList()

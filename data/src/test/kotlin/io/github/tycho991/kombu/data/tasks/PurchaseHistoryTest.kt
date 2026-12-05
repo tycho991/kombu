@@ -3,9 +3,13 @@ package io.github.tycho991.kombu.data.tasks
 import androidx.room.testing.MigrationTestHelper
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.data.recipes.ImageStore
+import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.recipes.db.MIGRATION_5_6
 import io.github.tycho991.kombu.data.recipes.inMemoryDatabase
+import io.github.tycho991.kombu.data.recipes.recipe
+import io.github.tycho991.kombu.data.tasks.db.HistoryCallback
 import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
@@ -20,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.nio.file.Files
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -158,7 +163,7 @@ class PurchaseHistoryTest {
     }
 
     @Test
-    fun forgetsTickOffsOlderThanAYear() = runTest {
+    fun forgetsEntriesOlderThanAYearWhenTheDatabaseOpens() = runTest {
         val listId = list()
         val other = list("baumarkt")
         val old = clock.instant().minus(Duration.ofDays(400))
@@ -166,12 +171,27 @@ class PurchaseHistoryTest {
         store.insert(downloaded(listId, "a", "Mehl", old))
         store.insert(downloaded(listId, "b", "Zucker", recent))
         store.insert(downloaded(other, "c", "Schrauben", old))
+        val recipes = RecipeRepository(database, ImageStore(Files.createTempDirectory("kombu-images").toFile()))
+        val soup = recipes.create(recipe("Linsensuppe"))
+        recipes.recordCooking(soup, millis(old))
         assertEquals(2, history(listId).size)
 
-        tickOff(listId, "Milch")
+        HistoryCallback { millis(clock.instant()) }.onOpen(database.openHelper.writableDatabase)
 
-        assertEquals(listOf("Zucker", "Milch"), history(listId).map { it.name })
-        assertEquals(listOf("Schrauben"), history(other).map { it.name })
+        assertEquals(listOf("Zucker"), history(listId).map { it.name })
+        assertEquals(emptyList<Purchase>(), history(other))
+        assertEquals(emptyMap<Long, List<Long>>(), recipes.cookingStarts().first())
+    }
+
+    @Test
+    fun aDateAheadFromAnotherClientErasesNothing() = runTest {
+        val listId = list()
+        store.insert(downloaded(listId, "a", "Mehl", clock.instant().minus(Duration.ofDays(30))))
+
+        store.insert(downloaded(listId, "b", "Zucker", Instant.parse("2099-01-01T00:00:00Z")))
+        HistoryCallback { millis(clock.instant()) }.onOpen(database.openHelper.writableDatabase)
+
+        assertEquals(listOf("Mehl", "Zucker"), history(listId).map { it.name })
     }
 
     @Test

@@ -86,7 +86,7 @@ Two SQLite triggers on `tasks` fill it with an `INSERT … WHERE NOT EXISTS` on 
 - `AFTER INSERT ON tasks WHEN NEW.completed = 1 AND NEW.completedAt IS NOT NULL`;
 - `AFTER UPDATE OF completedAt, completed ON tasks WHEN NEW.completed = 1 AND NEW.completedAt IS NOT NULL AND (OLD.completedAt IS NULL OR OLD.completedAt != NEW.completedAt)`.
 
-Each trigger also deletes the rows of the same list older than a year before `NEW.completedAt`.
+The triggers delete nothing. Each time the database opens, a `RoomDatabase.Callback.onOpen` deletes the purchases and cooking starts older than a year by the app's clock, so that a wrong date from another client cannot erase a history. The time comes from Kotlin, not from SQLite's `now`, so that tests with a fixed clock stay valid. A done item another client stored without `COMPLETED` has no row; the view model adds it with weight 0, so it is suggested after the others, as before this change.
 
 Why triggers:
 - tasks reach the table through several paths: local edits in `RoomTaskStore`, the pull, the push's settle and rebase, and conflict resolution;
@@ -113,7 +113,7 @@ New Room entity `recipe_use`:
 - columns `recipeId` (FK to `recipes.localId`, `onDelete = CASCADE`) and `usedAt`;
 - an index on `recipeId`.
 
-`CookingViewModel` records a start once per opened cooking mode, through `RecipeRepository.recordCooking(localId, at)`, not again on a configuration change. That call also deletes the rows of that recipe older than a year. The logout's recipe deletion takes the rows with it through the cascade. The table comes with `MIGRATION_5_6`, without a seed.
+`CookingViewModel` records a start once per opened cooking mode, through `RecipeRepository.recordCooking(localId, at)`, not again on a configuration change. That call also deletes every start older than a year. The logout's recipe deletion takes the rows with it through the cascade. The table comes with `MIGRATION_5_6`, without a seed.
 
 ### D6 Likelihood
 
@@ -145,6 +145,7 @@ Shopping keeps `add(text, suggestion)`. A tapped suggestion adds the name with t
 Recipes:
 - a tapped suggestion calls the existing `onOpenRecipe(localId)`;
 - the field loses focus, so the list is gone when the user comes back;
+- on both screens, closing the keyboard also clears the focus: a text field keeps its focus otherwise, and its list would stay over the content;
 - the search text stays as it was.
 
 ### D8 Tests

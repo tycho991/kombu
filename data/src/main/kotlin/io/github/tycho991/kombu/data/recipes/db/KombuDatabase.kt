@@ -11,6 +11,7 @@ import io.github.tycho991.kombu.data.meals.db.MealSyncStatusEntity
 import io.github.tycho991.kombu.data.meals.db.MealViewDao
 import io.github.tycho991.kombu.data.meals.db.PlanCalendarDao
 import io.github.tycho991.kombu.data.meals.db.PlanCalendarEntity
+import io.github.tycho991.kombu.data.tasks.db.HistoryCallback
 import io.github.tycho991.kombu.data.tasks.db.PurchaseDao
 import io.github.tycho991.kombu.data.tasks.db.PurchaseEntity
 import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
@@ -32,7 +33,7 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
  * stored without one, [MIGRATION_2_3] adds the task tables, [MIGRATION_3_4] the task quantity, [MIGRATION_4_5] the
  * meal tables, and [MIGRATION_5_6] the histories. There is no destructive migration fallback, because the database
  * holds changes that are not on the server yet. Open it with [open] or [inMemory], which also create the
- * [PurchaseTriggers] of a new database.
+ * [PurchaseTriggers] of a new database and forget old history entries on each open ([HistoryCallback]).
  */
 @Database(
     entities = [
@@ -79,17 +80,20 @@ abstract class KombuDatabase : RoomDatabase() {
 
     /** Opens the database file of the app. */
     companion object {
-        /** Opens the recipe database in the app's database directory. */
-        fun open(context: Context): KombuDatabase = Room
+        /**
+         * Opens the recipe database in the app's database directory; [clock], the current time in epoch milliseconds,
+         * decides which history entries are old enough to forget.
+         */
+        fun open(context: Context, clock: () -> Long = System::currentTimeMillis): KombuDatabase = Room
             .databaseBuilder(context.applicationContext, KombuDatabase::class.java, RECIPE_DATABASE_NAME)
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-            .addCallback(PurchaseTriggers.onCreate)
+            .addCallback(HistoryCallback(clock))
             .build()
 
         /** Opens an empty database in memory, for tests. */
         fun inMemory(context: Context): KombuDatabase = Room
             .inMemoryDatabaseBuilder(context.applicationContext, KombuDatabase::class.java)
-            .addCallback(PurchaseTriggers.onCreate)
+            .addCallback(HistoryCallback(System::currentTimeMillis))
             .build()
     }
 }

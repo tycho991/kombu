@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
+import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskState
 import kotlinx.coroutines.runBlocking
@@ -189,6 +190,27 @@ class ShoppingSuggestionsTest : ShoppingTestBase() {
         waitForSuggestions("Mint", "Mustard")
         assertFalse("Milk" in suggestions())
         assertTrue(suggestions().size > 2)
+    }
+
+    @Test
+    fun aDoneItemWithoutItsTimeComesLast() {
+        lateinit var list: LocalTaskList
+        start {
+            list = chosen("shopping", "Shopping")
+            bought(list, "Bread", lastWeek)
+            // Another client ticked it off without writing when.
+            item(list, "Cider") {
+                val todo = checkNotNull(VTodo.parse(checkNotNull(base))).apply { complete() }
+                copy(base = todo.toIcs().lines().filterNot { it.startsWith("COMPLETED") }.joinToString("\r\n"))
+            }
+        }
+        waitFor("Add an item")
+        val cider = items(list).single { it.summary == "Cider" }
+        assertTrue(cider.completed && cider.completedAt == null)
+
+        composeRule.onNode(hasSetTextAction()).requestFocus()
+
+        waitUntilRead("Bread, then Cider", ::suggestions) { it == listOf("Bread", "Cider") }
     }
 
     @Test

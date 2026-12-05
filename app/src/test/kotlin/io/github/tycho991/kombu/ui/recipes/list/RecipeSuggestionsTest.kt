@@ -10,7 +10,8 @@ class RecipeSuggestionsTest {
     private val cake = RecipeSuggestion(2, "Linzer Torte")
     private val pancakes = RecipeSuggestion(3, "Pfannkuchen")
     private val stew = RecipeSuggestion(4, "Crème-brûlée-Eintopf")
-    private val all = listOf(soup, cake, pancakes, stew)
+    private val curry = RecipeSuggestion(5, "Curry (vegan)")
+    private val all = listOf(soup, cake, pancakes, stew, curry)
 
     private fun names(query: String, weights: Map<Long, Double> = emptyMap()) =
         recipeSuggestions(query, all, weights, Locale.GERMAN).map { it.name }
@@ -26,6 +27,11 @@ class RecipeSuggestionsTest {
         assertEquals(listOf("Crème-brûlée-Eintopf"), names("brule"))
         assertEquals(listOf("Crème-brûlée-Eintopf"), names("crè"))
         assertEquals(listOf("Crème-brûlée-Eintopf"), names("eintopf"))
+    }
+
+    @Test
+    fun aWordAfterPunctuation() {
+        assertEquals(listOf("Curry (vegan)"), names("veg"))
     }
 
     @Test

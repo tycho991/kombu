@@ -19,11 +19,11 @@
   - the same `completedAt` written again, as by the server echo, adds none ("Counted once");
   - reopen and tick off again adds a second row ("Bought again");
   - a downloaded done task adds a row;
-  - rows older than a year before a new tick-off are dropped;
+  - rows older than a year are dropped when the database opens, and a date ahead from another client erases nothing;
   - stopping to use a list and logout remove the rows.
 
   Expose the purchases of a list as a `Flow` from the task repository.
-- [x] 2.3 Add `RecipeRepository.recordCooking(localId, at)`, which also drops starts older than a year, and expose the starts per recipe as a `Flow` (design D5). Verify with tests: a start adds a row ("Cooking counts"), deleting the recipe removes its rows, and logout leaves none.
+- [x] 2.3 Add `RecipeRepository.recordCooking(localId, at)`, which also drops every start older than a year, and expose the starts per recipe as a `Flow` (design D5). Verify with tests: a start adds a row ("Cooking counts"), deleting the recipe removes its rows, and logout leaves none.
 
 ## 3. Ranking
 

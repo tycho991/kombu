@@ -46,7 +46,7 @@ class CookingHistoryTest {
 
         repository.recordCooking(soup, NOW)
 
-        assertEquals(mapOf(soup to listOf(NOW - 300 * DAY, NOW), cake to listOf(NOW - 400 * DAY)), starts())
+        assertEquals(mapOf(soup to listOf(NOW - 300 * DAY, NOW)), starts())
     }
 
     @Test

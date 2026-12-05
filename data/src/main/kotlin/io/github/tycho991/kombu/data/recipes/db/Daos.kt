@@ -77,9 +77,9 @@ internal interface RecipeUseDao {
     @Query("INSERT INTO recipe_use (recipeId, usedAt) SELECT localId, :at FROM recipes WHERE localId = :recipeId")
     suspend fun insert(recipeId: Long, at: Long)
 
-    /** Forgets the starts of [recipeId] before [before] (spec "Cooking history"). */
-    @Query("DELETE FROM recipe_use WHERE recipeId = :recipeId AND usedAt < :before")
-    suspend fun deleteBefore(recipeId: Long, before: Long)
+    /** Forgets the starts before [before] (spec "Cooking history"). */
+    @Query("DELETE FROM recipe_use WHERE usedAt < :before")
+    suspend fun deleteBefore(before: Long)
 
     @Query("SELECT * FROM recipe_use ORDER BY usedAt, id")
     fun observeAll(): Flow<List<RecipeUseEntity>>

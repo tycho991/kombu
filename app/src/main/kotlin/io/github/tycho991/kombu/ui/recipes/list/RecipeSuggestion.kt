@@ -10,7 +10,8 @@ data class RecipeSuggestion(val localId: Long, val name: String)
 /** How many recipes the search field suggests at most. */
 const val RECIPE_SUGGESTION_LIMIT: Int = 8
 
-private val WORD_SEPARATOR = Regex("""[\s\-]+""")
+/** Anything but letters and digits separates words, as in the shopping catalog: `Curry (vegan)` has `vegan`. */
+private val WORD_SEPARATOR = Regex("""[^\p{L}\p{N}]+""")
 
 /**
  * The recipes to suggest for the typed [query] (spec "Recipe suggestions", design D6 of thumb-reach-layout):

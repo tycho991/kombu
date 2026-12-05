@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
+import io.github.tycho991.kombu.ui.ClearFocusWhenKeyboardCloses
 import io.github.tycho991.kombu.ui.SuggestionList
 
 /**
@@ -52,6 +53,7 @@ internal fun AddItemBar(
         onInput(newText, newFocused)
     }
     val submit = { if (onAdd(text, null) || text.isBlank()) update("", focused) }
+    ClearFocusWhenKeyboardCloses()
     // Only the keyboard's part above the area bar: the screen's padding already holds the bar (design D2).
     Column(modifier.fillMaxWidth().imePadding()) {
         SuggestionList(

@@ -79,13 +79,13 @@ class RecipeRepository(
     private val uses = database.recipeUseDao()
 
     /**
-     * Records that the cooking mode of the recipe [localId] started at [at], and forgets its starts older than a year
+     * Records that the cooking mode of the recipe [localId] started at [at], and forgets every start older than a year
      * (spec "Cooking history", design D5 of thumb-reach-layout). Nothing is recorded for a recipe that is gone.
      */
     suspend fun recordCooking(localId: Long, at: Long) {
         database.withTransaction {
             uses.insert(localId, at)
-            uses.deleteBefore(localId, at - HISTORY_KEEP_MILLIS)
+            uses.deleteBefore(at - HISTORY_KEEP_MILLIS)
         }
     }
 

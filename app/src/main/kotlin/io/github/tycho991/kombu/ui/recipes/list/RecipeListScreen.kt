@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
+import io.github.tycho991.kombu.ui.ClearFocusWhenKeyboardCloses
 import io.github.tycho991.kombu.ui.SuggestionList
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
@@ -244,6 +245,7 @@ private fun SortMenu(current: SortOrder, onSort: (SortOrder) -> Unit) {
 private fun SearchBar(text: String, suggestions: List<RecipeSuggestion>, actions: RecipeListActions) {
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    ClearFocusWhenKeyboardCloses()
     // Only the keyboard's part above the area bar: the screen's padding already holds the bar (design D2).
     Column(Modifier.fillMaxWidth().imePadding()) {
         SuggestionList(

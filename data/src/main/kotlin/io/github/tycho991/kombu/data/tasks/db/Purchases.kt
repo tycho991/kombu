@@ -51,12 +51,13 @@ internal interface PurchaseDao {
 
 /**
  * The SQLite triggers on `tasks` that fill `purchase` (design D4 of thumb-reach-layout). Room does not manage
- * triggers, so [create] runs in [io.github.tycho991.kombu.data.recipes.db.MIGRATION_5_6] and in [onCreate] for new
- * installs. A migration that recreates `tasks` drops them and must call [create] again.
+ * triggers, so [create] runs in [io.github.tycho991.kombu.data.recipes.db.MIGRATION_5_6] and in [HistoryCallback] for
+ * new installs. A migration that recreates `tasks` drops them and must call [create] again.
  *
  * A done task with a summary records its tick-off when it is inserted, which covers a list's first download, and
  * when an update ticks it off or changes its `completedAt`, which covers local tick-offs and every sync path.
- * Reopening adds nothing. Each tick-off also forgets the list's tick-offs older than a year before it.
+ * Reopening adds nothing. The triggers delete nothing: [forgetOldHistory] forgets old entries when the database opens,
+ * by the app's clock, so that a wrong date from another client cannot erase the history.
  *
  * The insert checks for an existing row itself instead of using `INSERT OR IGNORE`: the conflict clause of the outer
  * statement overrides the trigger's, and Room writes `UPDATE OR ABORT`.
@@ -64,7 +65,6 @@ internal interface PurchaseDao {
 internal object PurchaseTriggers {
     private const val RECORD =
         "BEGIN " +
-            "DELETE FROM purchase WHERE listId = NEW.listId AND boughtAt < NEW.completedAt - $HISTORY_KEEP_MILLIS; " +
             "INSERT INTO purchase (listId, name, boughtAt) SELECT NEW.listId, NEW.summary, NEW.completedAt " +
             "WHERE NOT EXISTS (SELECT 1 FROM purchase " +
             "WHERE listId = NEW.listId AND name = NEW.summary AND boughtAt = NEW.completedAt); " +
@@ -86,12 +86,25 @@ internal object PurchaseTriggers {
     fun create(db: SupportSQLiteDatabase) {
         STATEMENTS.forEach(db::execSQL)
     }
+}
 
-    /** Creates the triggers in a new database. */
-    val onCreate: RoomDatabase.Callback =
-        object : RoomDatabase.Callback() {
-            override fun onCreate(db: SupportSQLiteDatabase) {
-                create(db)
-            }
-        }
+/**
+ * Forgets the purchases and cooking starts older than a year before [now], in epoch milliseconds (specs "Purchase
+ * history" and "Cooking history").
+ */
+internal fun forgetOldHistory(db: SupportSQLiteDatabase, now: Long) {
+    val before = arrayOf<Any>(now - HISTORY_KEEP_MILLIS)
+    db.execSQL("DELETE FROM purchase WHERE boughtAt < ?", before)
+    db.execSQL("DELETE FROM recipe_use WHERE usedAt < ?", before)
+}
+
+/** Creates the [PurchaseTriggers] in a new database, and runs [forgetOldHistory] by [clock] each time it opens. */
+internal class HistoryCallback(private val clock: () -> Long) : RoomDatabase.Callback() {
+    override fun onCreate(db: SupportSQLiteDatabase) {
+        PurchaseTriggers.create(db)
+    }
+
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        forgetOldHistory(db, clock())
+    }
 }
