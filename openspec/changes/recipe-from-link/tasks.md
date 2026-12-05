@@ -13,7 +13,7 @@
   - the notes `SERVINGS_MISSING` and `LITTLE_FOUND`.
 
   `RecipeImport.parse` keeps its tests green.
-- [ ] 1.3 Add `RecipePageClient` and `PageResult` with KDoc (design D3), with OkHttp as an implementation dependency and MockWebServer as a test dependency of `recipe-import`. Verify against MockWebServer:
+- [x] 1.3 Add `RecipePageClient` and `PageResult` with KDoc (design D3), with OkHttp as an implementation dependency and MockWebServer as a test dependency of `recipe-import`. Verify against MockWebServer:
   - an HTML page; a redirect; 404 → `HttpError`; `application/pdf` → `NotHtml`;
   - a 3 MB body with and without `Content-Length` → `TooLarge`; a stalled body → `Timeout`;
   - the charset from the header and from `<meta charset>`;
