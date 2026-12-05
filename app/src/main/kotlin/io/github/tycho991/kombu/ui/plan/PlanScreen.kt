@@ -47,15 +47,22 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
 import io.github.tycho991.kombu.data.meals.PlanState
 import io.github.tycho991.kombu.data.meals.PlannedMeal
+import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeHost
+import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
+import io.github.tycho991.kombu.ui.recipes.plan.RecipeToPlan
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingHost
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
+import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.shopping.Notice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 import java.time.LocalDate
 
-/** The week view with its view model (spec meal-plan, "Week view"). */
+/**
+ * The week view with its view model (spec meal-plan, "Week view"), and with [planning] the planning of a recipe the
+ * bottom field suggests (design D4 of unified-input-bar).
+ */
 @Composable
 fun PlanRoute(
     viewModel: PlanViewModel,
@@ -66,6 +73,7 @@ fun PlanRoute(
     onSignInAgain: () -> Unit,
     shopping: RecipeShoppingViewModel? = null,
     onOpenList: () -> Unit = {},
+    planning: PlanRecipeViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -79,6 +87,7 @@ fun PlanRoute(
     PlanScreen(
         state = state,
         snackbars = snackbars,
+        query = viewModel.query,
         actions = PlanActions(
             onPreviousWeek = viewModel::previousWeek,
             onNextWeek = viewModel::nextWeek,
@@ -98,9 +107,13 @@ fun PlanRoute(
             onSignInAgain = onSignInAgain,
             onShop = if (shopping == null) null else viewModel::shop,
             onEndNoPlannedRecipe = viewModel::shoppingHandled,
+            onQuery = viewModel::setQuery,
+            onPlanRecipe = { planning?.start(RecipeToPlan(it.localId, it.name, it.servings)) },
         ),
     )
     if (shopping != null) RecipeShoppingHost(shopping, snackbars, onOpenList)
+    // "Show" after planning from the bottom field brings the planned day's week (spec "Planning a suggestion").
+    if (planning != null) PlanRecipeHost(planning, snackbars, viewModel::showWeekOf, onChooseCalendar)
 }
 
 /** What the user can do in the week view. */
@@ -126,6 +139,10 @@ data class PlanActions(
     /** Puts the planned meals of the chosen days on a shopping list; `null` when the plan does not offer it. */
     val onShop: ((LocalDate, LocalDate) -> Unit)? = null,
     val onEndNoPlannedRecipe: () -> Unit = {},
+    /** Sets the text of the bottom field. */
+    val onQuery: (String) -> Unit = {},
+    /** Asks for the day and slot of a recipe the bottom field suggested. */
+    val onPlanRecipe: (RecipeChoice) -> Unit = {},
 )
 
 /** What the meal sheet is open for. */
@@ -137,22 +154,29 @@ sealed interface SheetTarget {
     data class Edit(val details: MealDetails) : SheetTarget
 }
 
-/** The week view: title bar, week navigation, notices and the seven day cards (design D9 of meal-plan). */
+/**
+ * The week view: title bar, week navigation, notices and the seven day cards (design D9 of meal-plan), and on a plan
+ * the user may change the bottom field with the [query] for planning a recipe (design D4 of unified-input-bar).
+ */
 @Composable
 fun PlanScreen(
     state: PlanUiState,
     actions: PlanActions,
     modifier: Modifier = Modifier,
     snackbars: SnackbarHostState = remember { SnackbarHostState() },
+    query: String = "",
 ) {
     var choosingDays by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable(stateSaver = SlotSaver) { mutableStateOf<Pair<LocalDate, MealSlot>?>(null) }
     RemovalSnackbar(state, actions, snackbars)
     RefusalSnackbar(state, actions, snackbars)
     NoPlannedRecipeSnackbar(state, actions, snackbars)
+    val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier,
         topBar = { PlanTopBar(state, actions, onShop = { choosingDays = true }) },
+        // Only on a plan the user may change (spec "Recipe field at the bottom of the plan").
+        bottomBar = { if (!state.loading && state.editable) PlanBar(query, state.suggestions, actions, onComing) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {

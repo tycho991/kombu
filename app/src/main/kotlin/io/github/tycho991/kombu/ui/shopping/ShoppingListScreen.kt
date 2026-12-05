@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
@@ -111,13 +112,16 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     DeletionSnackbar(state, actions, snackbars)
     DuplicateSnackbar(state, actions, snackbars)
     RefusalSnackbar(state, actions, snackbars)
+    val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier,
         topBar = { ShoppingTopBar(state, actions) },
         // The bar's height grows with the keyboard and the suggestions, so the end of the list and "Done" stay
         // reachable above them (spec "Above the keyboard").
         bottomBar = {
-            if (state.editable) AddItemBar(state.suggestions, state.groupOrder, actions.onAdd, actions.onInput)
+            if (state.editable) {
+                AddItemBar(state.suggestions, state.groupOrder, actions.onAdd, actions.onInput, onComing)
+            }
         },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->

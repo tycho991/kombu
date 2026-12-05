@@ -571,4 +571,11 @@
     <string name="recipe_shopping_meals">For: %1$s</string>
     <string name="recipe_shopping_without_recipe">Left out, without recipe: %1$s</string>
     <string name="recipe_shopping_recipe_missing">Left out, recipe not on this device: %1$s</string>
+    <!-- The bottom input bar of the areas (unified-input-bar). -->
+    <string name="input_voice">Voice input</string>
+    <string name="input_recipe_link">Recipe from a link</string>
+    <string name="input_recipe_photo">Recipe from a photo</string>
+    <string name="input_coming_soon">%1$s: coming soon</string>
+    <string name="plan_add_recipe_hint">Plan a recipe</string>
+    <string name="plan_clear">Clear</string>
 </resources>

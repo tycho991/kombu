@@ -1,0 +1,176 @@
+package io.github.tycho991.kombu.ui
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import io.github.tycho991.kombu.R
+import kotlinx.coroutines.launch
+
+/** The space at the sides of the field. */
+private val SidePadding = 16.dp
+
+/** The space above and below the field. */
+private val EdgePadding = 8.dp
+
+/**
+ * A function the bottom bar shows a symbol for before it exists, with its name for screen readers and the notice
+ * (design D2 of unified-input-bar, spec input-bar "Symbols of coming functions"). When a function is built, its
+ * change removes it from the bars' lists and gives the bar a real action instead.
+ */
+enum class ComingFunction(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+    VOICE(R.string.input_voice, R.drawable.ic_mic),
+    RECIPE_LINK(R.string.input_recipe_link, R.drawable.ic_link),
+    RECIPE_PHOTO(R.string.input_recipe_photo, R.drawable.ic_photo_camera),
+}
+
+/** The button at the end of the field while it holds text, such as adding or clearing, with its [label]. */
+data class TextAction(@param:DrawableRes val icon: Int, val label: String, val onClick: () -> Unit)
+
+/**
+ * What an area puts into its bottom field: the [hint] while it is empty, the [leading] symbol, the [textAction] while
+ * it holds text, the [coming] functions while it is empty, and what the keyboard's done key does ([onSubmit]).
+ */
+data class InputField(
+    val hint: String,
+    @param:DrawableRes val leading: Int,
+    val textAction: TextAction?,
+    val coming: List<ComingFunction>,
+    val onSubmit: () -> Unit = {},
+)
+
+/**
+ * The suggestions above the field: the [rows], the list's [label] for screen readers, and per row its [key], [name]
+ * and [leading] symbol; [onChoose] gets the tapped row.
+ */
+class InputSuggestions<T>(
+    val rows: List<T>,
+    val label: String,
+    val key: (T) -> Any,
+    val name: (T) -> String,
+    val leading: @Composable (T) -> Unit,
+    val onChoose: (T) -> Unit,
+)
+
+/**
+ * The input bar at the bottom of an area, above the area bar and the keyboard, the same in every area (design D1 of
+ * unified-input-bar, spec input-bar "Same input bar in every area"): a filled, fully rounded field without an
+ * underline, with the [field]'s symbol, hint and actions, and the [suggestions] directly above it while it is focused.
+ * A tap on a coming function's symbol calls [onComing] and leaves the text as it is. [onFocus] hears every change of
+ * the focus; closing the keyboard leaves the field.
+ */
+@Composable
+internal fun <T> BottomInputBar(
+    text: String,
+    onText: (String) -> Unit,
+    field: InputField,
+    suggestions: InputSuggestions<T>,
+    onComing: (ComingFunction) -> Unit,
+    modifier: Modifier = Modifier,
+    onFocus: (Boolean) -> Unit = {},
+) {
+    var focused by remember { mutableStateOf(false) }
+    ClearFocusWhenKeyboardCloses()
+    // Only the keyboard's part above the area bar: the screen's padding already holds the bar (design D2 of
+    // thumb-reach-layout).
+    Column(modifier.fillMaxWidth().imePadding()) {
+        SuggestionList(
+            rows = if (focused) suggestions.rows else emptyList(),
+            label = suggestions.label,
+            key = suggestions.key,
+            name = suggestions.name,
+            leading = suggestions.leading,
+            onChoose = suggestions.onChoose,
+        )
+        TextField(
+            value = text,
+            onValueChange = onText,
+            placeholder = { Text(field.hint) },
+            leadingIcon = { Icon(painterResource(field.leading), contentDescription = null) },
+            trailingIcon = { FieldActions(text, field, onComing) },
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { field.onSubmit() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SidePadding, vertical = EdgePadding)
+                .onFocusChanged {
+                    if (it.isFocused != focused) {
+                        focused = it.isFocused
+                        onFocus(it.isFocused)
+                    }
+                },
+        )
+    }
+}
+
+/**
+ * The end of the field: the text action while there is text, otherwise the coming functions, so that typed text
+ * keeps its room (design D3 of unified-input-bar, scenario "Typing makes room").
+ */
+@Composable
+private fun FieldActions(text: String, field: InputField, onComing: (ComingFunction) -> Unit) {
+    val action = field.textAction
+    when {
+        text.isNotBlank() && action != null -> IconButton(onClick = action.onClick) {
+            Icon(painterResource(action.icon), action.label)
+        }
+
+        text.isBlank() && field.coming.isNotEmpty() -> Row {
+            field.coming.forEach { function ->
+                IconButton(onClick = { onComing(function) }) {
+                    Icon(painterResource(function.icon), stringResource(function.label))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shows in [snackbars] that a coming function is not built yet, by its name (spec input-bar "Notice for a function
+ * that is not built yet"). A notice that is still shown gives way to the new one.
+ */
+@Composable
+internal fun rememberComingNotice(snackbars: SnackbarHostState): (ComingFunction) -> Unit {
+    val scope = rememberCoroutineScope()
+    val messages = ComingFunction.entries.associateWith {
+        stringResource(R.string.input_coming_soon, stringResource(it.label))
+    }
+    return { function ->
+        scope.launch {
+            snackbars.currentSnackbarData?.dismiss()
+            snackbars.showSnackbar(messages.getValue(function))
+        }
+    }
+}

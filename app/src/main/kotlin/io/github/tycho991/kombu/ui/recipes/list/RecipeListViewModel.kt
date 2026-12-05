@@ -18,7 +18,7 @@ import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.needsAttention
-import io.github.tycho991.kombu.ui.likelihood
+import io.github.tycho991.kombu.ui.recipeWeights
 import io.github.tycho991.kombu.ui.sync.SyncLight
 import io.github.tycho991.kombu.ui.sync.syncLight
 import kotlinx.coroutines.CoroutineDispatcher
@@ -137,18 +137,15 @@ class RecipeListViewModel(
 
     private class Indexed(val all: List<LocalRecipe>, val index: RecipeQuery.Index, val names: List<RecipeSuggestion>)
 
-    /** Each recipe's planned meals and cooking starts together. */
-    private val times: Flow<Map<Long, List<Long>>> =
-        combine(plannedTimes, recipes.cookingStarts()) { planned, cooked ->
-            (planned.keys + cooked.keys).associateWith { planned[it].orEmpty() + cooked[it].orEmpty() }
-        }
+    /** Each recipe's planned meals and cooking starts. */
+    private val times: Flow<Pair<Map<Long, List<Long>>, Map<Long, List<Long>>>> =
+        combine(plannedTimes, recipes.cookingStarts(), ::Pair)
 
     /** The state of the screen. */
     val state: StateFlow<RecipeListUiState> =
         combine(indexed, filters, status, running, times) { current, listState, syncStatus, isRunning, times ->
             val visible = query.query(current.index, listState)
-            val now = clock()
-            val weights = times.mapValues { likelihood(it.value, now) }
+            val weights = recipeWeights(times.first, times.second, clock())
             RecipeListUiState(
                 loading = false,
                 items = visible.map(::item),

@@ -1,8 +1,10 @@
 package io.github.tycho991.kombu.ui.recipes.list
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.AREA_BAR_TAG
 import io.github.tycho991.kombu.ui.TestApp
@@ -21,16 +25,19 @@ import io.github.tycho991.kombu.ui.plan.PlanTestBase
 import io.github.tycho991.kombu.ui.testCredentials
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
- * Tasks 5.1 and 5.2 of thumb-reach-layout: the search field at the bottom of the recipe list, and the recipes it
- * suggests from the plan and the cooking history (specs "Search field at the bottom" and "Recipe suggestions"). The
- * device stands on Wednesday 2026-12-02 in Berlin.
+ * Tasks 5.1 and 5.2 of thumb-reach-layout and 2.2 of unified-input-bar: the search field at the bottom of the recipe
+ * list, its symbols of coming functions, and the recipes it suggests from the plan and the cooking history (specs
+ * "Search field at the bottom", "Recipe suggestions" and input-bar). The device stands on Wednesday 2026-12-02 in
+ * Berlin.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w411dp-h1400dp")
@@ -176,6 +183,55 @@ class RecipeSearchTest : PlanTestBase() {
         // The recipe view, with the recipe's step.
         waitFor("Kochen.")
         assertEquals(0, count(suggestionList))
+    }
+
+    @Test
+    fun symbolsOfComingFunctions() {
+        start { recipe("Linsensuppe") }
+        waitFor("Linsensuppe")
+        assertEquals(1, count(hasContentDescription("Recipe from a link")))
+        assertEquals(1, count(hasContentDescription("Recipe from a photo")))
+        assertEquals(1, count(hasContentDescription("Voice input")))
+
+        composeRule.onNode(hasContentDescription("Recipe from a photo")).performClick()
+
+        waitFor("Recipe from a photo: coming soon")
+        composeRule.onNode(hasSetTextAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+    }
+
+    @Test
+    fun theSearchKeepsItsClearButton() {
+        start { recipe("Linsensuppe") }
+        waitFor("Linsensuppe")
+        assertEquals(0, count(hasContentDescription("Clear search")))
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("lin")
+
+        assertEquals(1, count(hasContentDescription("Clear search")))
+        assertEquals(0, count(hasContentDescription("Voice input")))
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Real text metrics, to see whether the hint is cut.
+    fun theHintFitsANarrowScreen() {
+        start { recipe("Linsensuppe") }
+        waitFor("Linsensuppe")
+
+        val hint = composeRule.onAllNodes(hasText("Search recipes"), useUnmergedTree = true).fetchSemanticsNodes()
+            .single { SemanticsActions.GetTextLayoutResult in it.config }
+        val layouts = mutableListOf<TextLayoutResult>()
+        hint.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+
+        val layout = layouts.single()
+        val room = layout.layoutInput.constraints.maxWidth
+        assertEquals(1, layout.lineCount)
+        assertFalse(layout.isLineEllipsized(0))
+        assertTrue(
+            "the hint needs ${layout.multiParagraph.intrinsics.maxIntrinsicWidth} px of $room",
+            layout.multiParagraph.intrinsics.maxIntrinsicWidth <= room,
+        )
     }
 
     private companion object {

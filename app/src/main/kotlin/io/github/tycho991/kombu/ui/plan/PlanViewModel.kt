@@ -1,5 +1,8 @@
 package io.github.tycho991.kombu.ui.plan
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,15 +20,20 @@ import io.github.tycho991.kombu.data.meals.PlannedRecipe
 import io.github.tycho991.kombu.data.meals.SyncedPeriod
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.sync.SyncControl
+import io.github.tycho991.kombu.ui.recipeWeights
+import io.github.tycho991.kombu.ui.recipes.list.RecipeSuggestion
+import io.github.tycho991.kombu.ui.recipes.list.recipeSuggestions
 import io.github.tycho991.kombu.ui.sync.SyncLight
 import io.github.tycho991.kombu.ui.sync.syncLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -77,6 +85,8 @@ data class PlanUiState(
     val conflicts: Int = 0,
     /** The local recipes for the meal sheet's search, sorted by name. */
     val recipes: List<RecipeChoice> = emptyList(),
+    /** The recipes the bottom field suggests for its text (spec "Recipe field at the bottom of the plan"). */
+    val suggestions: List<RecipeChoice> = emptyList(),
     /** The meal being removed while its undo is offered; it is hidden meanwhile. */
     val removing: PlannedMeal? = null,
     val refused: MealRefusal? = null,
@@ -115,7 +125,7 @@ class PlanViewModel(
     calendars: PlanCalendarRepository,
     private val recipes: RecipeRepository,
     private val sync: SyncControl,
-    status: kotlinx.coroutines.flow.Flow<MealSyncStatus>,
+    status: Flow<MealSyncStatus>,
     private val saved: SavedStateHandle,
     private val locale: Locale,
     private val clock: () -> Long,
@@ -124,6 +134,8 @@ class PlanViewModel(
     initialDay: LocalDate? = null,
     /** Outlives the view model, to store a removal whose undo offer the screen's end cut short. */
     private val background: CoroutineScope,
+    /** The starts of the planned meals per local recipe, in epoch milliseconds, for the bottom field's suggestions. */
+    plannedTimes: Flow<Map<Long, List<Long>>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val today: LocalDate get() = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
     private val focus = MutableStateFlow(initialDay?.takeIf { SyncedPeriod.contains(today, it) } ?: today)
@@ -138,6 +150,22 @@ class PlanViewModel(
         }.sortedWith(compareBy(collator) { it.name })
     }
 
+    /**
+     * The recipes the bottom field suggests: the likely ones while it is empty, else the matching ones, ranked by the
+     * planned meals and the cooking history (design D5 of unified-input-bar).
+     */
+    private val suggestions: Flow<List<RecipeChoice>> =
+        combine(
+            choices,
+            saved.getStateFlow(QUERY, ""),
+            combine(plannedTimes, recipes.cookingStarts(), ::Pair),
+        ) { all, query, (planned, cooked) ->
+            val byId = all.associateBy { it.localId }
+            val weights = recipeWeights(planned, cooked, clock())
+            recipeSuggestions(query, all.map { RecipeSuggestion(it.localId, it.name) }, weights, locale)
+                .mapNotNull { byId[it.localId] }
+        }
+
     /** The state of the screen. */
     val state: StateFlow<PlanUiState> =
         combine(
@@ -146,9 +174,9 @@ class PlanViewModel(
                 meals.week(first).map { Triple(first, day, it) }
             },
             combine(status, sync.running, ::Pair),
-            choices,
+            combine(choices, suggestions, ::Pair),
             screen,
-        ) { calendar, (first, day, planned), (synced, running), recipes, current ->
+        ) { calendar, (first, day, planned), (synced, running), (recipes, suggested), current ->
             val now = today
             val visible = planned.filter { it.localId != current.removing?.localId }
             PlanUiState(
@@ -170,6 +198,7 @@ class PlanViewModel(
                 lastSuccessAt = synced.lastSuccessAt,
                 conflicts = synced.conflicts,
                 recipes = recipes,
+                suggestions = suggested,
                 removing = current.removing,
                 refused = current.refused,
                 details = current.details,
@@ -181,6 +210,20 @@ class PlanViewModel(
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             PlanUiState(today = today, firstDay = week.value),
         )
+
+    /**
+     * The text of the bottom field. It is Compose state that changes as soon as the user types, so that the field
+     * loses no keystrokes while the suggestions follow.
+     */
+    val query: String get() = queryText
+
+    private var queryText by mutableStateOf(saved[QUERY] ?: "")
+
+    /** Sets the text of the bottom field. */
+    fun setQuery(text: String) {
+        queryText = text
+        saved[QUERY] = text
+    }
 
     /** Shows the week before the shown one. */
     fun previousWeek() = show(week.value.minusWeeks(1))
@@ -323,6 +366,7 @@ class PlanViewModel(
 
     private companion object {
         const val WEEK = "week"
+        const val QUERY = "query"
         const val DAYS = 7
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }

@@ -49,7 +49,6 @@ import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorRoute
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
-import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -297,20 +296,7 @@ private fun RecipeDetailEntry(
             }
         },
     )
-    val planning = viewModel<PlanRecipeViewModel>(
-        factory = viewModelFactory {
-            initializer {
-                PlanRecipeViewModel(
-                    meals = dependencies.meals,
-                    calendars = dependencies.planCalendars,
-                    recipes = dependencies.recipes,
-                    sync = dependencies.sync,
-                    clock = dependencies.clock,
-                    zone = dependencies.zone,
-                )
-            }
-        },
-    )
+    val planning = planRecipeViewModel(dependencies)
     val scope = rememberCoroutineScope()
     RecipeDetailRoute(
         viewModel = detail,

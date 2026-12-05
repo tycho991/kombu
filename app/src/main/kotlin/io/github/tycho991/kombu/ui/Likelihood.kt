@@ -13,3 +13,11 @@ const val HALF_LIFE_MILLIS: Long = 30L * 24 * 60 * 60 * 1000
  */
 fun likelihood(times: Collection<Long>, now: Long): Double =
     times.sumOf { 0.5.pow(abs(now - it).toDouble() / HALF_LIFE_MILLIS) }
+
+/**
+ * The weight of each recipe for the recipe suggestions, from its [planned] meals and its [cooked] starts, each a map
+ * from the recipe's local id to the times in epoch milliseconds (spec "Recipe suggestions", design D5 of
+ * unified-input-bar). Planned and cooked times count alike; a recipe with neither is left out.
+ */
+fun recipeWeights(planned: Map<Long, List<Long>>, cooked: Map<Long, List<Long>>, now: Long): Map<Long, Double> =
+    (planned.keys + cooked.keys).associateWith { likelihood(planned[it].orEmpty() + cooked[it].orEmpty(), now) }

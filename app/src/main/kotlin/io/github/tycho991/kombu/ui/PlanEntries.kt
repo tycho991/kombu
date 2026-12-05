@@ -21,6 +21,7 @@ import io.github.tycho991.kombu.ui.plan.PlanRoute
 import io.github.tycho991.kombu.ui.plan.PlanViewModel
 import io.github.tycho991.kombu.ui.plan.SlotTimesRoute
 import io.github.tycho991.kombu.ui.plan.SlotTimesViewModel
+import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -45,6 +46,7 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
                     zone = dependencies.zone,
                     initialDay = key.day?.let(LocalDate::ofEpochDay),
                     background = dependencies.background,
+                    plannedTimes = dependencies.meals.recipeTimes(),
                 )
             }
         },
@@ -63,6 +65,7 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
             }
         },
     )
+    val planning = planRecipeViewModel(dependencies)
     val scope = rememberCoroutineScope()
     PlanRoute(
         viewModel = plan,
@@ -73,6 +76,7 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
         onSignInAgain = { backStack.add(Route.SignInAgain) },
         shopping = shopping,
         onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
+        planning = planning,
     )
 }
 
@@ -116,3 +120,23 @@ internal fun SlotTimesEntry(dependencies: KombuDependencies, back: () -> Unit) {
     )
     SlotTimesRoute(times, onBack = back)
 }
+
+/**
+ * The view model that plans a recipe for a day and slot, scoped to the entry that asks: the recipe view, or the plan
+ * for its bottom field (design D9 of meal-plan, design D4 of unified-input-bar).
+ */
+@Composable
+internal fun planRecipeViewModel(dependencies: KombuDependencies): PlanRecipeViewModel = viewModel(
+    factory = viewModelFactory {
+        initializer {
+            PlanRecipeViewModel(
+                meals = dependencies.meals,
+                calendars = dependencies.planCalendars,
+                recipes = dependencies.recipes,
+                sync = dependencies.sync,
+                clock = dependencies.clock,
+                zone = dependencies.zone,
+            )
+        }
+    },
+)

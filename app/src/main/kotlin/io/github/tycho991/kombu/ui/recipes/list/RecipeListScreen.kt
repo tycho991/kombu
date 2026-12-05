@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,9 +23,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -53,9 +51,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
-import io.github.tycho991.kombu.ui.ClearFocusWhenKeyboardCloses
-import io.github.tycho991.kombu.ui.SuggestionList
+import io.github.tycho991.kombu.ui.BottomInputBar
+import io.github.tycho991.kombu.ui.ComingFunction
+import io.github.tycho991.kombu.ui.InputField
+import io.github.tycho991.kombu.ui.InputSuggestions
+import io.github.tycho991.kombu.ui.TextAction
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
+import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
@@ -128,6 +130,8 @@ fun RecipeListScreen(
     actions: RecipeListActions = RecipeListActions(),
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
+    val snackbars = remember { SnackbarHostState() }
+    val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -156,7 +160,8 @@ fun RecipeListScreen(
                 text = { Text(label) },
             )
         },
-        bottomBar = { SearchBar(search, state.suggestions, actions) },
+        bottomBar = { SearchBar(search, state.suggestions, actions, onComing) },
+        snackbarHost = { SnackbarHost(snackbars) },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
             FilterRow(state, actions)
@@ -238,18 +243,33 @@ private fun SortMenu(current: SortOrder, onSort: (SortOrder) -> Unit) {
 
 /**
  * The search field above the area bar and the keyboard, with the [suggestions] directly above it while it is focused
- * (spec "Search field at the bottom", "Recipe suggestions"). A tapped suggestion opens its recipe and leaves the field,
- * so the list is gone when the user comes back; the search text stays.
+ * (spec "Search field at the bottom", "Recipe suggestions"). It is the shared bottom bar with the search symbol, the
+ * clear button, and the symbols for a recipe from a link, from a photo and voice input, whose notice [onComing] shows
+ * (design D1 of unified-input-bar). A tapped suggestion opens its recipe and leaves the field, so the list is gone
+ * when the user comes back; the search text stays.
  */
 @Composable
-private fun SearchBar(text: String, suggestions: List<RecipeSuggestion>, actions: RecipeListActions) {
-    var focused by remember { mutableStateOf(false) }
+private fun SearchBar(
+    text: String,
+    suggestions: List<RecipeSuggestion>,
+    actions: RecipeListActions,
+    onComing: (ComingFunction) -> Unit,
+) {
     val focus = LocalFocusManager.current
-    ClearFocusWhenKeyboardCloses()
-    // Only the keyboard's part above the area bar: the screen's padding already holds the bar (design D2).
-    Column(Modifier.fillMaxWidth().imePadding()) {
-        SuggestionList(
-            rows = if (focused) suggestions else emptyList(),
+    BottomInputBar(
+        text = text,
+        onText = actions.onSearch,
+        field = InputField(
+            hint = stringResource(R.string.recipes_search),
+            leading = R.drawable.ic_search,
+            textAction = TextAction(R.drawable.ic_close, stringResource(R.string.recipes_search_clear)) {
+                actions.onSearch("")
+            },
+            coming = listOf(ComingFunction.RECIPE_LINK, ComingFunction.RECIPE_PHOTO, ComingFunction.VOICE),
+            onSubmit = { focus.clearFocus() },
+        ),
+        suggestions = InputSuggestions(
+            rows = suggestions,
             label = stringResource(R.string.recipes_suggestions),
             key = { it.localId },
             name = { it.name },
@@ -258,30 +278,8 @@ private fun SearchBar(text: String, suggestions: List<RecipeSuggestion>, actions
                 focus.clearFocus()
                 actions.onOpenRecipe(it.localId)
             },
-        )
-        SearchField(text, actions.onSearch, Modifier.onFocusChanged { focused = it.isFocused })
-    }
-}
-
-@Composable
-private fun SearchField(text: String, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(
-        value = text,
-        onValueChange = onSearch,
-        singleLine = true,
-        placeholder = { Text(stringResource(R.string.recipes_search)) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-        trailingIcon = {
-            if (text.isNotEmpty()) {
-                IconButton(onClick = { onSearch("") }) {
-                    Icon(
-                        painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.recipes_search_clear),
-                    )
-                }
-            }
-        },
-        modifier = modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = ItemSpacing),
+        ),
+        onComing = onComing,
     )
 }
 

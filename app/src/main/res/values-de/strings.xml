@@ -568,4 +568,11 @@
     <string name="recipe_shopping_meals">Für: %1$s</string>
     <string name="recipe_shopping_without_recipe">Nicht enthalten, ohne Rezept: %1$s</string>
     <string name="recipe_shopping_recipe_missing">Nicht enthalten, Rezept nicht auf diesem Gerät: %1$s</string>
+    <!-- The bottom input bar of the areas (unified-input-bar). -->
+    <string name="input_voice">Spracheingabe</string>
+    <string name="input_recipe_link">Rezept aus Link</string>
+    <string name="input_recipe_photo">Rezept aus Foto</string>
+    <string name="input_coming_soon">%1$s: kommt bald</string>
+    <string name="plan_add_recipe_hint">Rezept einplanen</string>
+    <string name="plan_clear">Leeren</string>
 </resources>
