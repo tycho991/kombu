@@ -18,6 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Syncs the plan calendar with the CalDAV server (spec meal-sync, design D6 of meal-plan): it pulls the server's
@@ -36,7 +37,7 @@ class MealSyncEngine(
     private val credentialsState: CredentialsState,
     private val credentials: suspend () -> NextcloudCredentials?,
     private val recipeIds: RecipeIds,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock = DeviceClock,
 ) : SyncJob {
     /** Runs one meal sync and records its outcome in the store. */
     override suspend fun run(): SyncResult {
@@ -110,3 +111,12 @@ internal class MealSession(
 /** The calendar as `caldav-client` addresses it. */
 internal fun PlanCalendar.remote(): EventCalendar =
     EventCalendar(href.toHttpUrl(), name, color, description, ctag, writable, owned)
+
+/** The system clock in the time zone the device has at the moment of each call, which may change while Kombu runs. */
+private object DeviceClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+
+    override fun withZone(zone: ZoneId): Clock = system(zone)
+
+    override fun instant(): Instant = Instant.now()
+}

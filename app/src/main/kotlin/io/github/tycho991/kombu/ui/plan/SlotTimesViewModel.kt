@@ -84,8 +84,13 @@ class SlotTimesViewModel(
         screen.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             val error = when (val result = calendars.setSlotTimes(times, label)) {
-                SlotTimesResult.Saved, SlotTimesResult.NoCalendar -> null
+                SlotTimesResult.Saved -> null
+
                 SlotTimesResult.NotOwner -> SlotTimesError.NOT_OWNER
+
+                // The plan calendar was stopped meanwhile: nothing was written.
+                SlotTimesResult.NoCalendar -> SlotTimesError.FAILED
+
                 is SlotTimesResult.Failed -> errorOf(result.error)
             }
             screen.update { it.copy(saving = false, error = error, saved = error == null) }

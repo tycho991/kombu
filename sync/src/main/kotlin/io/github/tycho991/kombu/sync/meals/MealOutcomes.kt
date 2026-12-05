@@ -33,7 +33,8 @@ internal class MealOutcomes(private val session: MealSession) {
         repeat(MAX_ATTEMPTS) {
             val current = row
             if (current == null) {
-                store.insert(synced(meal).copy(localId = 0, base = base, baseEtag = baseEtag, state = TaskState.DELETED))
+                val removed = synced(meal).copy(localId = 0, state = TaskState.DELETED)
+                store.insert(removed.copy(base = base, baseEtag = baseEtag))
                 return
             }
             val updated = if (current == meal) {

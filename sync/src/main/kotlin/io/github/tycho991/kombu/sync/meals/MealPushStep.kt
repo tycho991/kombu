@@ -125,24 +125,25 @@ internal class MealPushStep(private val session: MealSession) {
         val etag = meal.baseEtag ?: return store.remove(meal).let { false }
         return when (deleteOnServer(meal, etag)) {
             is WriteResult.Written, WriteResult.Gone -> store.remove(meal).let { false }
+            WriteResult.Conflict -> deleteMoved(calendar, meal)
+            WriteResult.ReadOnly -> true
+        }
+    }
 
-            WriteResult.Conflict -> {
-                val server = session.fetchOne(calendar, meal.href)
-                when {
-                    server == null -> store.remove(meal).let { false }
+    /** The server's event moved since the last sync; returns whether the server refused the delete. */
+    private suspend fun deleteMoved(calendar: PlanCalendar, meal: LocalMeal): Boolean {
+        val server = session.fetchOne(calendar, meal.href)
+        return when {
+            server == null -> store.remove(meal).let { false }
 
-                    // Only the ETag moved, for example because the server rewrote the text: delete that version.
-                    meal.base?.let { same(server.ics, it) } == true -> when (deleteOnServer(meal, server.etag)) {
-                        is WriteResult.Written, WriteResult.Gone -> store.remove(meal).let { false }
-                        WriteResult.Conflict -> false
-                        WriteResult.ReadOnly -> true
-                    }
-
-                    else -> outcomes.changedOnServer(meal, server).let { false }
-                }
+            // Only the ETag moved, for example because the server rewrote the text: delete that version.
+            meal.base?.let { same(server.ics, it) } == true -> when (deleteOnServer(meal, server.etag)) {
+                is WriteResult.Written, WriteResult.Gone -> store.remove(meal).let { false }
+                WriteResult.Conflict -> false
+                WriteResult.ReadOnly -> true
             }
 
-            WriteResult.ReadOnly -> true
+            else -> outcomes.changedOnServer(meal, server).let { false }
         }
     }
 

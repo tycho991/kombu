@@ -162,6 +162,7 @@ class PlanCalendarRepository(private val database: KombuDatabase, private val ap
         } else {
             when (val result = api.createCalendar(name, color)) {
                 is NextcloudResult.Failure -> result
+
                 is NextcloudResult.Success -> {
                     // Changes may have become pending during the network call: choosing checks again.
                     val created = described(result.value, label)
@@ -204,25 +205,15 @@ class PlanCalendarRepository(private val database: KombuDatabase, private val ap
         val calendar = calendars.get()?.toModel()
         return when {
             calendar == null -> SlotTimesResult.NoCalendar
+
             !calendar.owned -> SlotTimesResult.NotOwner
-            else -> when (val current = currentDescription(calendar)) {
+
+            else -> when (val current = api.descriptionOf(calendar)) {
                 is NextcloudResult.Failure -> SlotTimesResult.Failed(current.error)
                 is NextcloudResult.Success -> write(calendar, SlotTimesLine.write(current.value, times, label))
             }
         }
     }
-
-    /**
-     * The calendar's description as the server has it now, so that text another member wrote since the last sync is
-     * kept; the stored one if the server no longer lists the calendar, which the write then reports.
-     */
-    private suspend fun currentDescription(calendar: PlanCalendar): NextcloudResult<String?> =
-        when (val result = api.calendars()) {
-            is NextcloudResult.Failure -> result
-            is NextcloudResult.Success -> NextcloudResult.Success(
-                result.value.firstOrNull { it.href.toString() == calendar.href }?.description ?: calendar.description,
-            )
-        }
 
     /** Writes [text] as the description of [calendar] and, once the server took it, stores it with its times. */
     private suspend fun write(calendar: PlanCalendar, text: String): SlotTimesResult =
@@ -261,3 +252,16 @@ class PlanCalendarRepository(private val database: KombuDatabase, private val ap
             EventCalendar(href.toHttpUrl(), name, color, description, ctag, writable, owned)
     }
 }
+
+/**
+ * The description of [calendar] as the server has it now, so that text another member wrote since the last sync is
+ * kept; the stored one if the server no longer lists the calendar, which the write then reports.
+ */
+private suspend fun PlanCalendarsApi.descriptionOf(calendar: PlanCalendar): NextcloudResult<String?> =
+    when (val result = calendars()) {
+        is NextcloudResult.Failure -> result
+
+        is NextcloudResult.Success -> NextcloudResult.Success(
+            result.value.firstOrNull { it.href.toString() == calendar.href }?.description ?: calendar.description,
+        )
+    }
