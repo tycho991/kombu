@@ -6,6 +6,7 @@ import io.github.tycho991.kombu.recipeimport.ImportedRecipe
 import io.github.tycho991.kombu.recipeimport.SharedLink
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.recipes.editor.EditorForm
+import io.github.tycho991.kombu.ui.recipes.editor.TimeInput
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
@@ -91,15 +92,23 @@ data class LinkDraft(
     }
 
     /**
-     * This draft without the image address, source link and keywords when one of them alone is longer than [most]
-     * characters, and with its name and category cut to [most]. The ingredients and steps stay for the rounds after.
+     * This draft with each field besides description, ingredients and steps at most [most] characters long: the name
+     * and category cut, the keywords kept from the start as far as they fit, and an image address, source link or raw
+     * time text that is longer dropped. The description, ingredients and steps stay for the rounds after.
      */
     private fun withShortFields(most: Int): LinkDraft {
+        var keywordLength = 0
         val short = copy(
             form = form.copy(
                 name = form.name.takeWhole(most),
                 category = form.category.takeWhole(most),
-                keywords = form.keywords.takeIf { keywords -> keywords.sumOf { it.length } <= most }.orEmpty(),
+                keywords = form.keywords.takeWhile { keyword ->
+                    keywordLength += keyword.length
+                    keywordLength <= most
+                },
+                prepTime = form.prepTime.short(most),
+                cookTime = form.cookTime.short(most),
+                totalTime = form.totalTime.short(most),
             ),
             imageUrl = imageUrl?.takeIf { it.length <= most },
             sourceUrl = sourceUrl?.takeIf { it.length <= most },
@@ -178,6 +187,10 @@ data class LinkDraft(
 /** The first [count] characters at most, one fewer when the cut would split a character such as an emoji. */
 private fun String.takeWhole(count: Int): String = when {
     length <= count -> this
+    count <= 0 -> ""
     this[count - 1].isHighSurrogate() -> take(count - 1)
     else -> take(count)
 }
+
+/** This time without its raw page text when that is longer than [most] characters. */
+private fun TimeInput.short(most: Int): TimeInput = if ((raw?.length ?: 0) > most) copy(raw = null) else this

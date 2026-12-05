@@ -1,18 +1,11 @@
 package io.github.tycho991.kombu.ui.recipes.link
 
-import io.github.tycho991.kombu.cookbookclient.ImportOutcome
-import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
 import io.github.tycho991.kombu.recipeimport.PageResult
 import io.github.tycho991.kombu.ui.MainDispatcherRule
 import io.github.tycho991.kombu.ui.TestApp
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,35 +94,22 @@ class LinkImportViewModelTest {
     }
 
     @Test
-    fun whileWaitingASyncIsAskedForAgainWhenOneEndsWithoutTheRecipe() = runBlocking {
-        // Not runTest: its virtual time would let the view model's wait for the recipe run out at once.
-        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("79"))
-        val model = main.track(LinkImportViewModel("https://example.org/r", app.links, app.recipes, app.sync))
-        model.state.first { it.cookbookOffered }
-        model.importWithCookbook()
-        model.state.first { it.cookbook == CookbookStep.Waiting }
-        app.sync.running.value = true
-        val asked = requests()
+    fun whileWaitingASyncIsAskedForOnceMoreWhenOneEndsWithoutTheRecipe() {
+        val again = SyncAgain()
 
-        app.sync.running.value = false
-
-        realTime { requests() > asked }
-        app.insert("""{"name":"Linsensuppe"}""", remoteId = "79")
-        val result = model.state.first { it.result != null }.result
-        assertTrue(result is LinkImportResult.Recipe)
+        assertFalse("no sync was seen yet", again.needed(arrived = false, running = false))
+        assertFalse(again.needed(arrived = false, running = true))
+        assertTrue("a sync ended without the recipe", again.needed(arrived = false, running = false))
+        assertFalse(again.needed(arrived = false, running = true))
+        assertFalse("a failing sync is not repeated without end", again.needed(arrived = false, running = false))
     }
 
-    private fun requests() = app.sync.calls.count { it == "syncAfterServerChange" }
+    @Test
+    fun aSyncThatBroughtTheRecipeNeedsNoOther() {
+        val again = SyncAgain()
 
-    /** Waits in real time until [condition] holds, while the view model's flows go on. */
-    private suspend fun realTime(condition: () -> Boolean) = withContext(Dispatchers.Default) {
-        withTimeout(WAIT_MILLIS) {
-            while (!condition()) delay(POLL_MILLIS)
-        }
-    }
+        again.needed(arrived = false, running = true)
 
-    private companion object {
-        const val WAIT_MILLIS = 5_000L
-        const val POLL_MILLIS = 10L
+        assertFalse(again.needed(arrived = true, running = false))
     }
 }

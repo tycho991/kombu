@@ -225,6 +225,32 @@ class LinkDraftEditorTest {
     }
 
     @Test
+    fun aHugeRawTimeIsDroppedAndTheRecipeKept() {
+        val form = EditorForm(
+            name = "Linsensuppe",
+            prepTime = TimeInput(raw = "x".repeat(25_000)),
+            cookTime = TimeInput(raw = "etwa 20 Minuten"),
+            ingredients = "200 g rote Linsen",
+            keywords = listOf("Suppe") + List(1_000) { "Stichwort$it" },
+        )
+
+        val cut = checkNotNull(LinkDraft.decode(LinkDraft(form).encode()))
+
+        assertNull(cut.form.prepTime.raw)
+        assertEquals("etwa 20 Minuten", cut.form.cookTime.raw)
+        assertEquals("200 g rote Linsen", cut.form.ingredients)
+        assertEquals("Suppe", cut.form.keywords.first())
+        assertTrue(cut.form.keywords.size in 2 until 1_001)
+    }
+
+    @Test
+    fun aTinyLimitGivesAnEmptyNameInsteadOfACrash() {
+        val text = LinkDraft(EditorForm(name = "x".repeat(100))).encode(limit = 20)
+
+        assertEquals("", checkNotNull(LinkDraft.decode(text)).form.name)
+    }
+
+    @Test
     fun aNameIsCutWithoutSplittingACharacter() {
         val form = EditorForm(name = "a" + "🍲".repeat(3_000))
         val huge = LinkDraft(form, imageUrl = "https://example.org/" + "b".repeat(30_000))

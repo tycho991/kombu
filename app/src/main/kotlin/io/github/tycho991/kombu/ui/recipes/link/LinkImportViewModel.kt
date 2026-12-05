@@ -146,16 +146,19 @@ class LinkImportViewModel(
     }
 
     /**
-     * Waits up to [LinkImports.recipeWait] for the recipe Cookbook stored to arrive by sync. Whenever no sync runs and
-     * it has not arrived, a sync is asked for again: an earlier request may have been dropped for a sync that was
-     * running and had listed the server's recipes before the import (design D4).
+     * Waits up to [LinkImports.recipeWait] for the recipe Cookbook stored to arrive by sync. When a sync ends and the
+     * recipe has not arrived, a sync is asked for once more: the first request may have been dropped for a sync that
+     * had listed the server's recipes before the import (design D4). Only once, so that failing syncs do not repeat.
      */
     private suspend fun awaitRecipe(remoteId: String) {
         step(CookbookStep.Waiting)
         sync.syncAfterServerChange()
+        val again = SyncAgain()
         val localId = withTimeoutOrNull(links.recipeWait) {
             combine(recipes.localIdOf(remoteId), sync.running, ::Pair)
-                .onEach { (localId, running) -> if (localId == null && !running) sync.syncAfterServerChange() }
+                .onEach { (localId, running) ->
+                    if (again.needed(arrived = localId != null, running = running)) sync.syncAfterServerChange()
+                }
                 .mapNotNull { (localId, _) -> localId }
                 .first()
         }
@@ -167,4 +170,21 @@ class LinkImportViewModel(
     private fun step(step: CookbookStep) = mutableState.update { it.copy(cookbook = step) }
 
     private fun finish(result: LinkImportResult) = mutableState.update { it.copy(result = result) }
+}
+
+/**
+ * When to ask for a sync once more while waiting for a recipe Cookbook imported (design D4): after a sync was seen
+ * running and has ended without the recipe, and only once, so that failing syncs are not repeated without end.
+ */
+internal class SyncAgain {
+    private var sawSync = false
+    private var asked = false
+
+    /** Whether to ask for a sync now, given whether the recipe has [arrived] and whether a sync is [running]. */
+    fun needed(arrived: Boolean, running: Boolean): Boolean {
+        if (running) sawSync = true
+        val ask = !running && sawSync && !arrived && !asked
+        if (ask) asked = true
+        return ask
+    }
 }
