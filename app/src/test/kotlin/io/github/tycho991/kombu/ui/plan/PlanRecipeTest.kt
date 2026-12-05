@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.plan
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -77,6 +78,10 @@ class PlanRecipeTest : PlanTestBase() {
 
         composeRule.onNodeWithContentDescription("Plan this recipe").performClick()
         waitFor("Plan Pfannkuchen")
+        // The slots stand below the calendar, not over the dialog's title (found on a device).
+        val title = composeRule.onNodeWithText("Plan Pfannkuchen").getUnclippedBoundsInRoot()
+        val breakfast = composeRule.onNode(hasText("Breakfast") and isSelectable()).getUnclippedBoundsInRoot()
+        assertTrue(breakfast.top > title.bottom)
         composeRule.onNode(hasText("December 6", substring = true) and hasClickAction()).performClick()
         composeRule.onNode(hasText("Breakfast") and isSelectable()).performClick()
         assertTrue(shown("For 3 servings"))

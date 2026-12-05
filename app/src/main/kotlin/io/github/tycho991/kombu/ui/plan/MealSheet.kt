@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +77,9 @@ internal fun MealSheet(
     // An all-day event has no slot until the user picks one, so that changing its servings keeps it all-day.
     var slot by rememberSaveable { mutableStateOf(meal?.slot ?: (target as? SheetTarget.Add)?.slot) }
     val picked = recipes.firstOrNull { it.localId == recipeId }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // Fully expanded: half expanded, the buttons at the end would sit below the screen edge.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
                 .navigationBarsPadding(),
