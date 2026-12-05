@@ -81,6 +81,15 @@ class CatalogFilesTest {
             "Spülmaschinensalz|HOUSEHOLD",
             "Mineralwasser|DRINKS",
             "Rinderhackfleisch|MEAT_FISH",
+            "Hotdogs|MEAT_FISH",
+            "Hot Dogs|MEAT_FISH",
+            "Hotdog-Brötchen|BAKERY",
+            "Tamari Soße|SPICES_SAUCES",
+            "Kreuzkümmelsamen|SPICES_SAUCES",
+            "Mango Chutney|SPICES_SAUCES",
+            "Cremant|DRINKS",
+            "Crémant|DRINKS",
+            "Packpapierrolle groß (zum Versenden)|HOUSEHOLD",
         ],
     )
     fun `German lookups`(name: String, group: CatalogGroup) {
@@ -99,6 +108,12 @@ class CatalogFilesTest {
             "free-range eggs|COLD_SHELF",
             "toilet paper|PERSONAL_CARE",
             "washing up liquid|HOUSEHOLD",
+            "hot dogs|MEAT_FISH",
+            "tamari|SPICES_SAUCES",
+            "cumin seeds|SPICES_SAUCES",
+            "mango chutney|SPICES_SAUCES",
+            "crémant|DRINKS",
+            "packing paper|HOUSEHOLD",
         ],
     )
     fun `English lookups`(name: String, group: CatalogGroup) {
