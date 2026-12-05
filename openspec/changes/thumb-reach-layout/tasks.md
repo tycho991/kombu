@@ -10,11 +10,11 @@
 
 ## 2. Histories in `data`
 
-- [ ] 2.1 Add the entities `purchase` and `recipe_use`, their DAOs and `PurchaseTriggers` (design D4, D5). Add `MIGRATION_5_6`, which creates both tables and the triggers and seeds `purchase` from the done tasks; add the `onCreate` callback for new installs; export `6.json`. Note in the KDoc of `TaskEntity` that a migration recreating `tasks` must create the triggers again. Verify with `MigrationTestHelper`:
+- [x] 2.1 Add the entities `purchase` and `recipe_use`, their DAOs and `PurchaseTriggers` (design D4, D5). Add `MIGRATION_5_6`, which creates both tables and the triggers and seeds `purchase` from the done tasks; add the `onCreate` callback for new installs; export `6.json`. Note in the KDoc of `TaskEntity` that a migration recreating `tasks` must create the triggers again. Verify with `MigrationTestHelper`:
   - the purchases are seeded from done tasks;
   - recipes, task lists, tasks with pending changes, and meals survive;
   - the triggers exist after the migration.
-- [ ] 2.2 Verify the triggers with Robolectric tests on an in-memory database (spec "Purchase history"):
+- [x] 2.2 Verify the triggers with Robolectric tests on an in-memory database (spec "Purchase history"):
   - a local tick-off adds one row ("Own and household tick-offs");
   - the same `completedAt` written again, as by the server echo, adds none ("Counted once");
   - reopen and tick off again adds a second row ("Bought again");
@@ -23,7 +23,7 @@
   - stopping to use a list and logout remove the rows.
 
   Expose the purchases of a list as a `Flow` from the task repository.
-- [ ] 2.3 Add `RecipeRepository.recordCooking(localId, at)`, which also drops starts older than a year, and expose the starts per recipe as a `Flow` (design D5). Verify with tests: a start adds a row ("Cooking counts"), deleting the recipe removes its rows, and logout leaves none.
+- [x] 2.3 Add `RecipeRepository.recordCooking(localId, at)`, which also drops starts older than a year, and expose the starts per recipe as a `Flow` (design D5). Verify with tests: a start adds a row ("Cooking counts"), deleting the recipe removes its rows, and logout leaves none.
 
 ## 3. Ranking
 

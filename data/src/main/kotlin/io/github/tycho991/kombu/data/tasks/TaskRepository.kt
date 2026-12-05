@@ -63,6 +63,9 @@ sealed interface EditResult {
  * conflict resolution (design D4 and D8 of task-sync). Every edit is one transaction and raises the change
  * counter, so a running sync uploads it in the same run.
  */
+// The repository is the one entry point to the local tasks; each function is one use case of the screens or the
+// sync, and splitting it would scatter the transactions that keep the tasks consistent.
+@Suppress("TooManyFunctions")
 class TaskRepository(
     private val database: KombuDatabase,
     private val clock: Clock = Clock.systemUTC(),
@@ -72,6 +75,7 @@ class TaskRepository(
     private val tasks = database.taskDao()
     private val views = database.taskViewDao()
     private val status = database.taskSyncStatusDao()
+    private val purchases = database.purchaseDao()
 
     /** The tasks the app shows for the list [listId]: open ones first, deleted and unreadable ones left out. */
     fun tasks(listId: Long): Flow<List<LocalTask>> = views.visible(listId).map { rows -> rows.map { it.toModel() } }
@@ -83,6 +87,13 @@ class TaskRepository(
      */
     fun items(listId: Long?): Flow<List<ShoppingItem>> =
         (listId?.let(views::visible) ?: views.visibleInAll()).map { rows -> rows.map { it.toItem() } }
+
+    /**
+     * The purchase history of the list [listId], oldest first (spec "Purchase history"). Triggers on the task table
+     * keep it; stopping to use the list and logout delete it with the list.
+     */
+    fun purchases(listId: Long): Flow<List<Purchase>> =
+        purchases.observeForList(listId).map { rows -> rows.map { Purchase(it.name, it.boughtAt) } }
 
     /** The task [localId] as stored, for a conflict view; `null` when there is none. */
     suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()

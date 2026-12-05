@@ -15,6 +15,7 @@ import io.github.tycho991.kombu.data.recipes.db.toEntity
 import io.github.tycho991.kombu.data.recipes.db.toModel
 import io.github.tycho991.kombu.data.recipes.db.withProblem
 import io.github.tycho991.kombu.data.tasks.CredentialsState
+import io.github.tycho991.kombu.data.tasks.db.HISTORY_KEEP_MILLIS
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -75,6 +76,23 @@ class RecipeRepository(
     private val recipes = database.recipeDao()
     private val status = database.syncStatusDao()
     private val edits = LocalEdits(clock)
+    private val uses = database.recipeUseDao()
+
+    /**
+     * Records that the cooking mode of the recipe [localId] started at [at], and forgets its starts older than a year
+     * (spec "Cooking history", design D5 of thumb-reach-layout). Nothing is recorded for a recipe that is gone.
+     */
+    suspend fun recordCooking(localId: Long, at: Long) {
+        database.withTransaction {
+            uses.insert(localId, at)
+            uses.deleteBefore(localId, at - HISTORY_KEEP_MILLIS)
+        }
+    }
+
+    /** The cooking starts of each recipe by local id, in epoch milliseconds, oldest first. */
+    fun cookingStarts(): Flow<Map<Long, List<Long>>> = uses.observeAll().map { rows ->
+        rows.groupBy({ it.recipeId }, { it.usedAt })
+    }
 
     /** Every recipe the app lists, by name; recipes deleted here are left out. */
     fun recipes(): Flow<List<LocalRecipe>> = recipes.visible().map { rows -> rows.map { it.toModel() } }

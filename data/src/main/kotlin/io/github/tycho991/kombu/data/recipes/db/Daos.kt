@@ -69,3 +69,18 @@ internal interface SyncStatusDao {
     @Query("DELETE FROM sync_status")
     suspend fun deleteAll()
 }
+
+/** Queries on the `recipe_use` table (design D5 of thumb-reach-layout). */
+@Dao
+internal interface RecipeUseDao {
+    /** Records a start of [recipeId] at [at]; nothing when the recipe is gone. */
+    @Query("INSERT INTO recipe_use (recipeId, usedAt) SELECT localId, :at FROM recipes WHERE localId = :recipeId")
+    suspend fun insert(recipeId: Long, at: Long)
+
+    /** Forgets the starts of [recipeId] before [before] (spec "Cooking history"). */
+    @Query("DELETE FROM recipe_use WHERE recipeId = :recipeId AND usedAt < :before")
+    suspend fun deleteBefore(recipeId: Long, before: Long)
+
+    @Query("SELECT * FROM recipe_use ORDER BY usedAt, id")
+    fun observeAll(): Flow<List<RecipeUseEntity>>
+}

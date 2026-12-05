@@ -22,7 +22,10 @@ internal data class TaskListEntity(
     val state: TaskListState,
 )
 
-/** Row of the `tasks` table; the iCalendar columns hold the text exactly as it is sent and received. */
+/**
+ * Row of the `tasks` table; the iCalendar columns hold the text exactly as it is sent and received. The
+ * [PurchaseTriggers] on this table record tick-offs; a migration that recreates the table must create them again.
+ */
 @Entity(
     tableName = "tasks",
     foreignKeys = [

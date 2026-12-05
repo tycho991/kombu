@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.data.recipes.db
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
 
 /**
  * Version 1 decided by a recipe's `image` field whether it has an image; Cookbook also serves an image file when
@@ -100,4 +101,33 @@ private val MEAL_TABLES = listOf(
     "CREATE INDEX IF NOT EXISTS `index_meals_startAt` ON `meals` (`startAt`)",
     "CREATE TABLE IF NOT EXISTS `meal_sync_status` (`id` INTEGER NOT NULL, `lastSuccessAt` INTEGER," +
         " `problem` TEXT, `problemDetail` TEXT, `localChangeSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+)
+
+/**
+ * Adds the purchase and cooking histories of designs D4 and D5 of thumb-reach-layout, with the [PurchaseTriggers]
+ * that fill the purchases. Every done task counts once, with its last tick-off (spec "Purchase history"). Filled from
+ * the exported schema.
+ */
+internal val MIGRATION_5_6: Migration =
+    object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            HISTORY_TABLES.forEach(db::execSQL)
+            PurchaseTriggers.create(db)
+            db.execSQL(
+                "INSERT OR IGNORE INTO purchase (listId, name, boughtAt) SELECT listId, summary, completedAt " +
+                    "FROM tasks WHERE completed = 1 AND completedAt IS NOT NULL AND summary != ''",
+            )
+        }
+    }
+
+private val HISTORY_TABLES = listOf(
+    "CREATE TABLE IF NOT EXISTS `purchase` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `listId` INTEGER NOT NULL, `name` TEXT NOT NULL, `boughtAt` INTEGER NOT NULL," +
+        " FOREIGN KEY(`listId`) REFERENCES `task_lists`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_purchase_listId_name_boughtAt`" +
+        " ON `purchase` (`listId`, `name`, `boughtAt`)",
+    "CREATE TABLE IF NOT EXISTS `recipe_use` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `recipeId` INTEGER NOT NULL, `usedAt` INTEGER NOT NULL," +
+        " FOREIGN KEY(`recipeId`) REFERENCES `recipes`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_recipe_use_recipeId` ON `recipe_use` (`recipeId`)",
 )

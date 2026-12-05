@@ -1,6 +1,5 @@
 package io.github.tycho991.kombu
 
-import androidx.room.Room
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.meals.MealRepository
@@ -44,7 +43,7 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 class LocalAccountDataTest {
     private val database =
-        Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KombuDatabase::class.java).build()
+        KombuDatabase.inMemory(RuntimeEnvironment.getApplication())
     private val recipes = RecipeRepository(database, ImageStore(Files.createTempDirectory("kombu-images").toFile()))
     private val tasks = TaskRepository(database)
     private val lists = TaskListRepository(

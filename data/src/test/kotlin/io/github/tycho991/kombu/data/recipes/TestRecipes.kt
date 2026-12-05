@@ -1,6 +1,5 @@
 package io.github.tycho991.kombu.data.recipes
 
-import androidx.room.Room
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import kotlinx.serialization.json.JsonArray
@@ -10,8 +9,7 @@ import kotlinx.serialization.json.put
 import org.robolectric.RuntimeEnvironment
 
 /** An in-memory recipe database for Robolectric tests. */
-internal fun inMemoryDatabase(): KombuDatabase =
-    Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KombuDatabase::class.java).build()
+internal fun inMemoryDatabase(): KombuDatabase = KombuDatabase.inMemory(RuntimeEnvironment.getApplication())
 
 /** An invented recipe with an unknown field and a varying field type, as real recipes have them. */
 internal fun recipe(name: String, id: String? = null, image: String? = null): RemoteRecipe = RemoteRecipe(

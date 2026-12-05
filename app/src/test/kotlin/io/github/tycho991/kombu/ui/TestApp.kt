@@ -1,7 +1,6 @@
 package io.github.tycho991.kombu.ui
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.room.Room
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.data.meals.MealRepository
@@ -47,7 +46,7 @@ class TestApp(
     private val directory: File = Files.createTempDirectory("kombu-test").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: KombuDatabase =
-        Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KombuDatabase::class.java).build()
+        KombuDatabase.inMemory(RuntimeEnvironment.getApplication())
     val images = ImageStore(File(directory, "images"))
     val recipes = RecipeRepository(database, images)
     val store = RoomRecipeStore(database, images)

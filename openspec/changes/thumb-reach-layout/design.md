@@ -82,7 +82,7 @@ New Room entity `purchase`:
 - columns `listId` (FK to `task_lists`, `onDelete = CASCADE`), `name` (the summary as stored) and `boughtAt` (epoch milliseconds);
 - a unique index on `(listId, name, boughtAt)`.
 
-Two SQLite triggers on `tasks` fill it with `INSERT OR IGNORE`:
+Two SQLite triggers on `tasks` fill it with an `INSERT … WHERE NOT EXISTS` on the same list, name and time. They do not use `INSERT OR IGNORE`, because the conflict clause of the outer statement overrides the trigger's, and Room writes `UPDATE OR ABORT`:
 - `AFTER INSERT ON tasks WHEN NEW.completed = 1 AND NEW.completedAt IS NOT NULL`;
 - `AFTER UPDATE OF completedAt, completed ON tasks WHEN NEW.completed = 1 AND NEW.completedAt IS NOT NULL AND (OLD.completedAt IS NULL OR OLD.completedAt != NEW.completedAt)`.
 
@@ -196,7 +196,7 @@ Nothing here talks to the server. The histories are written in the same transact
 
 Failure modes:
 - A failed insert of a cooking start is logged and ignored. It must not keep the cooking mode from opening.
-- A trigger failure would fail the task write it belongs to. The triggers use only `INSERT OR IGNORE` and `DELETE`, which cannot violate a constraint. The migration test and the trigger tests guard them.
+- A trigger failure would fail the task write it belongs to. The triggers use only an insert guarded by `NOT EXISTS` and `DELETE`, which cannot violate a constraint. The migration test and the trigger tests guard them.
 
 ## Risks / Trade-offs
 

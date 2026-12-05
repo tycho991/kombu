@@ -111,3 +111,9 @@ data class ShoppingItem(
     /** Whether a change of the item waits for upload. */
     val pending: Boolean get() = state == TaskState.CREATED || state == TaskState.CHANGED
 }
+
+/**
+ * One tick-off of the purchase history (spec "Purchase history" of shopping-list, design D4 of thumb-reach-layout):
+ * the item's [name] as stored and the time [boughtAt] in epoch milliseconds.
+ */
+data class Purchase(val name: String, val boughtAt: Long)
