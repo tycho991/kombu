@@ -146,7 +146,7 @@ class LinkImportViewModel(
     }
 
     /**
-     * Waits up to [LinkImports.recipeWait] for the recipe Cookbook stored to arrive by sync. When a sync ends and the
+     * Waits up to [LinkImports.recipeWait] for the recipe Cookbook stored to arrive by sync. When no sync runs and the
      * recipe has not arrived, a sync is asked for once more: the first request may have been dropped for a sync that
      * had listed the server's recipes before the import (design D4). Only once, so that failing syncs do not repeat.
      */
@@ -173,17 +173,17 @@ class LinkImportViewModel(
 }
 
 /**
- * When to ask for a sync once more while waiting for a recipe Cookbook imported (design D4): after a sync was seen
- * running and has ended without the recipe, and only once, so that failing syncs are not repeated without end.
+ * When to ask for a sync once more while waiting for a recipe Cookbook imported (design D4): the first time no sync
+ * runs and the recipe has not arrived, which is also the case when the sync that dropped the first request ended
+ * before the wait began; and only once, so that failing syncs are not repeated without end. A request while the first
+ * one is still queued is merged with it.
  */
 internal class SyncAgain {
-    private var sawSync = false
     private var asked = false
 
     /** Whether to ask for a sync now, given whether the recipe has [arrived] and whether a sync is [running]. */
     fun needed(arrived: Boolean, running: Boolean): Boolean {
-        if (running) sawSync = true
-        val ask = !running && sawSync && !arrived && !asked
+        val ask = !running && !arrived && !asked
         if (ask) asked = true
         return ask
     }

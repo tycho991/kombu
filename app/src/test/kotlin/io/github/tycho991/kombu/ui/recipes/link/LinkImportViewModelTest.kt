@@ -94,14 +94,18 @@ class LinkImportViewModelTest {
     }
 
     @Test
-    fun whileWaitingASyncIsAskedForOnceMoreWhenOneEndsWithoutTheRecipe() {
+    fun whileWaitingASyncIsAskedForOnceMoreWhenNoneRunsWithoutTheRecipe() {
         val again = SyncAgain()
 
-        assertFalse("no sync was seen yet", again.needed(arrived = false, running = false))
-        assertFalse(again.needed(arrived = false, running = true))
-        assertTrue("a sync ended without the recipe", again.needed(arrived = false, running = false))
+        assertFalse("a running sync may still bring it", again.needed(arrived = false, running = true))
+        assertTrue("no sync runs and the recipe is missing", again.needed(arrived = false, running = false))
         assertFalse(again.needed(arrived = false, running = true))
         assertFalse("a failing sync is not repeated without end", again.needed(arrived = false, running = false))
+    }
+
+    @Test
+    fun aSyncThatEndedBeforeTheWaitAlsoCounts() {
+        assertTrue(SyncAgain().needed(arrived = false, running = false))
     }
 
     @Test

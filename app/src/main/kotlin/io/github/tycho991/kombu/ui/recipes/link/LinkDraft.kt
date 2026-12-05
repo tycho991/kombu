@@ -40,9 +40,11 @@ data class LinkDraft(
      * This draft as JSON of at most [limit] characters, noted as [ImportNote.SHORTENED] when it had to be cut. A longer
      * draft first loses single fields that are oversized on their own, such as a huge image address; then its
      * description, its last steps and its last ingredient lines, so that the name and the start of the recipe are
-     * kept. Each round drops about as much as is over the limit, so few rounds are needed.
+     * kept. Each round drops about as much as is over the limit, so few rounds are needed. The [limit] is at least
+     * [MIN_LIMIT], which leaves room for the bare draft's notes.
      */
     fun encode(limit: Int = AppLink.MAX_SHARED_LENGTH): String {
+        require(limit >= MIN_LIMIT) { "limit $limit is below $MIN_LIMIT" }
         var draft = this
         var text = json.encodeToString(serializer(), draft)
         if (text.length > limit) {
@@ -93,7 +95,7 @@ data class LinkDraft(
 
     /**
      * This draft with each field besides description, ingredients and steps at most [most] characters long: the name
-     * and category cut, the keywords kept from the start as far as they fit, and an image address, source link or raw
+     * and category cut, the keywords kept in order as far as their JSON fits, and an image address, source link or raw
      * time text that is longer dropped. The description, ingredients and steps stay for the rounds after.
      */
     private fun withShortFields(most: Int): LinkDraft {
@@ -102,9 +104,9 @@ data class LinkDraft(
             form = form.copy(
                 name = form.name.takeWhole(most),
                 category = form.category.takeWhole(most),
-                keywords = form.keywords.takeWhile { keyword ->
-                    keywordLength += keyword.length
-                    keywordLength <= most
+                keywords = form.keywords.filter { keyword ->
+                    val length = json.encodeToString(String.serializer(), keyword).length + 1
+                    (keywordLength + length <= most).also { fits -> if (fits) keywordLength += length }
                 },
                 prepTime = form.prepTime.short(most),
                 cookTime = form.cookTime.short(most),
@@ -149,6 +151,9 @@ data class LinkDraft(
 
         /** The escaped line break before an ingredient line in the JSON. */
         private const val LINE_SEPARATOR = 2
+
+        /** The smallest limit [encode] accepts. */
+        const val MIN_LIMIT = 100
 
         /** A single field may take an eighth of the limit before it is dropped or cut. */
         private const val FIELD_SHARE = 8

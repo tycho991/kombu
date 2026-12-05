@@ -16,6 +16,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -244,10 +245,27 @@ class LinkDraftEditorTest {
     }
 
     @Test
-    fun aTinyLimitGivesAnEmptyNameInsteadOfACrash() {
-        val text = LinkDraft(EditorForm(name = "x".repeat(100))).encode(limit = 20)
+    fun theSmallestLimitIsKeptAndASmallerOneRefused() {
+        val draft = LinkDraft(EditorForm(name = "x".repeat(1_000)), host = "example.org")
 
-        assertEquals("", checkNotNull(LinkDraft.decode(text)).form.name)
+        val text = draft.encode(limit = LinkDraft.MIN_LIMIT)
+
+        assertTrue(text.length <= LinkDraft.MIN_LIMIT)
+        assertTrue(checkNotNull(LinkDraft.decode(text)).form.name.startsWith("x"))
+        assertThrows(IllegalArgumentException::class.java) { draft.encode(limit = LinkDraft.MIN_LIMIT - 1) }
+    }
+
+    @Test
+    fun aLongKeywordIsSkippedAndTheShortOnesKept() {
+        val form = EditorForm(
+            name = "Linsensuppe",
+            keywords = listOf("x".repeat(3_000), "Suppe", "vegan"),
+            ingredients = "200 g rote Linsen\n".repeat(1_500),
+        )
+
+        val cut = checkNotNull(LinkDraft.decode(LinkDraft(form).encode()))
+
+        assertEquals(listOf("Suppe", "vegan"), cut.form.keywords)
     }
 
     @Test

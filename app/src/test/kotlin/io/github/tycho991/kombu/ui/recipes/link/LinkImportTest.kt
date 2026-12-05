@@ -247,6 +247,28 @@ class LinkImportTest {
     }
 
     @Test
+    fun whileWaitingASyncIsAskedForOnceMoreAndNoMore() {
+        val app = show()
+        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("80"))
+        startImport(app)
+        shows("Kombu found no recipe on this page.")
+
+        composeRule.onNodeWithText("Import with Cookbook").performClick()
+
+        // The first request, and once more since no sync runs and the recipe is missing.
+        eventually { requests(app) == 2 }
+        app.sync.running.value = true
+        composeRule.waitForIdle()
+        app.sync.running.value = false
+        composeRule.waitForIdle()
+        assertEquals(2, requests(app))
+        app.insert("""{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"]}""", remoteId = "80")
+        shows("200 g rote Linsen")
+    }
+
+    private fun requests(app: TestApp) = app.sync.calls.count { it == "syncAfterServerChange" }
+
+    @Test
     fun anExistingNameIsReportedAndNothingChanges() {
         val app = show()
         app.links.cookbook = NextcloudResult.Success(ImportOutcome.Exists)
