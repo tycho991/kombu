@@ -15,10 +15,11 @@ public enum class ImportNote {
 }
 
 /**
- * A recipe read from shared text: the [values] for the editor and the [notes] on what could not be taken over.
+ * A recipe read from shared text or a recipe page: the [values] for the editor and the [notes] on what could not be
+ * taken over. A recipe page may also name an image, whose `http(s)` address is [imageUrl]; shared text never does.
  * Nothing is stored; the user reviews the draft in the editor first.
  */
-public data class ImportedRecipe(val values: RecipeValues, val notes: Set<ImportNote>)
+public data class ImportedRecipe(val values: RecipeValues, val notes: Set<ImportNote>, val imageUrl: String? = null)
 
 /**
  * Reads recipe text shared from another app into the fields of a new recipe (spec recipe-import).

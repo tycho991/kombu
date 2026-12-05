@@ -7,4 +7,6 @@ dependencies {
     implementation(project(":duration-parser"))
     // The fallback recognises ingredient lines by their quantity.
     implementation(project(":ingredient-parser"))
+    // Recipe pages describe their recipe in JSON-LD blocks.
+    implementation(libs.kotlinx.serialization.json)
 }

@@ -2,10 +2,10 @@
 
 ## 1. Reading recipe pages (`recipe-import`, pure Kotlin)
 
-- [ ] 1.1 Add `SharedLink.find(text): String?` with KDoc (design D2). Verify with JVM tests, one per scenario of spec recipe-import "Shared link":
+- [x] 1.1 Add `SharedLink.find(text): String?` with KDoc (design D2). Verify with JVM tests, one per scenario of spec recipe-import "Shared link":
   - a link alone; a title and a link; a recipe card with a link in its notes;
   - also: trailing punctuation, `http` and `https`, other schemes refused, three lines refused, two links refused.
-- [ ] 1.2 Add `RecipePage.read(html, pageUrl): ImportedRecipe?` and the new field `ImportedRecipe.imageUrl`, with KDoc (design D1). Verify with JVM tests on small synthetic HTML fixtures under `src/test/resources`, with no real recipe or site (R4). There is one test per scenario of "Recipe from schema.org data", "Fields from a recipe page" and "Image of an imported recipe":
+- [x] 1.2 Add `RecipePage.read(html, pageUrl): ImportedRecipe?` and the new field `ImportedRecipe.imageUrl`, with KDoc (design D1). Verify with JVM tests on small synthetic HTML fixtures under `src/test/resources`, with no real recipe or site (R4). There is one test per scenario of "Recipe from schema.org data", "Fields from a recipe page" and "Image of an imported recipe":
   - a plain recipe, `@graph`, a type list, two recipes, a broken JSON block before a good one;
   - sections, `HowToStep` without text, instructions as plain text;
   - yields as text, number and list; ISO times; keywords as text and list;
