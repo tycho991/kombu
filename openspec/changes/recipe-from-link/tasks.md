@@ -66,7 +66,7 @@
   - the recipe field's link action reads the clipboard, then fills and focuses the field, or focuses it and shows the hint (new string, en + de).
 
   Verify with Robolectric, one test per scenario of spec input-bar "Link symbol" (link in the clipboard, no link in the clipboard). `BottomInputBarTest`, `RecipeSearchTest.symbolsOfComingFunctions` and `InputBarLookTest` stay green, adapted where they name the link as coming: the camera and the microphone still show "coming soon", the link does not.
-- [ ] 4.3 Run `./gradlew build`: tests, coverage thresholds, detekt with formatting, Android Lint and warnings as errors, all green, with no new baseline and no suppression without a justifying comment. CI is green on `dev`.
+- [x] 4.3 Run `./gradlew build`: tests, coverage thresholds, detekt with formatting, Android Lint and warnings as errors, all green, with no new baseline and no suppression without a justifying comment. CI is green on `dev`.
 
 ## 5. Device
 
