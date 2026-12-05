@@ -41,8 +41,11 @@ class CookingViewModelTest {
     @After
     fun tearDown() {
         // Each view model records a cooking start when it is created; that write must end before the database closes.
-        main.stopViewModels()
-        app.close()
+        try {
+            main.stopViewModels()
+        } finally {
+            app.close()
+        }
     }
 
     private suspend fun synced(text: String): Long = app.store.insert(

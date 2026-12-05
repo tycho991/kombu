@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.recipeimport.ImportNote
+import io.github.tycho991.kombu.ui.ScaffoldInsetsWithKeyboard
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.recipes.label
 
@@ -80,6 +81,7 @@ fun RecipeEditorScreen(state: EditorUiState, modifier: Modifier = Modifier, acti
     BackHandler(onBack = leave)
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        contentWindowInsets = ScaffoldInsetsWithKeyboard,
         topBar = {
             TopAppBar(
                 title = {

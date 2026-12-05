@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -179,12 +180,21 @@ internal fun rememberComingNotice(snackbars: SnackbarHostState): (ComingFunction
 }
 
 /**
- * The app's own messages, such as the one after an update. On an area's root they are shown by the area's host,
- * above its bottom bar: the app's host sits directly above the area bar and would cover the field (found on the Pixel
- * in the device check of unified-input-bar). Null outside the signed-in screens.
+ * The app's own messages, such as the one after an update. On an area's root they are shown by the area's
+ * [AreaSnackbarHost], above its bottom bar: the app's host sits directly above the area bar and would cover the field
+ * (found on the Pixel in the device check of unified-input-bar). Null outside the signed-in screens.
  */
 internal val LocalAppSnackbars = staticCompositionLocalOf<SnackbarHostState?> { null }
 
-/** The host state of an area's screen: the app's, so that its messages show above the area's bottom bar. */
+/**
+ * The snackbar host of an area's root: the area's own messages from [snackbars] and, above them, the app's. Each
+ * keeps its own queue, so that a message offering to undo never waits behind the app's message (review of the device
+ * check fixes).
+ */
 @Composable
-internal fun rememberAreaSnackbars(): SnackbarHostState = LocalAppSnackbars.current ?: remember { SnackbarHostState() }
+internal fun AreaSnackbarHost(snackbars: SnackbarHostState) {
+    Column {
+        LocalAppSnackbars.current?.let { SnackbarHost(it) }
+        SnackbarHost(snackbars)
+    }
+}

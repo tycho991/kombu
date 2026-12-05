@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,12 +46,12 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
 import io.github.tycho991.kombu.data.meals.PlanState
 import io.github.tycho991.kombu.data.meals.PlannedMeal
+import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeHost
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.plan.RecipeToPlan
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingHost
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
-import io.github.tycho991.kombu.ui.rememberAreaSnackbars
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.shopping.Notice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
@@ -77,7 +76,7 @@ fun PlanRoute(
     planning: PlanRecipeViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbars = rememberAreaSnackbars()
+    val snackbars = remember { SnackbarHostState() }
     val found = state.shopping
     LaunchedEffect(found) {
         if (found != null) {
@@ -170,7 +169,7 @@ fun PlanScreen(
     state: PlanUiState,
     actions: PlanActions,
     modifier: Modifier = Modifier,
-    snackbars: SnackbarHostState = rememberAreaSnackbars(),
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
     query: String = "",
 ) {
     var choosingDays by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +182,7 @@ fun PlanScreen(
         modifier = modifier,
         topBar = { PlanTopBar(state, actions, onShop = { choosingDays = true }) },
         bottomBar = { PlanBottomBar(state, query, actions, onComing) },
-        snackbarHost = { SnackbarHost(snackbars) },
+        snackbarHost = { AreaSnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {

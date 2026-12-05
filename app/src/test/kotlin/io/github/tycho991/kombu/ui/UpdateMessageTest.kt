@@ -5,6 +5,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -125,6 +126,22 @@ class UpdateMessageTest {
         val message = composeRule.onNode(hasText("Kombu was updated to 0.3.0.")).getBoundsInRoot()
         val field = composeRule.onNode(hasSetTextAction()).getBoundsInRoot()
         assertTrue("message $message over field $field", message.bottom <= field.top)
+    }
+
+    /**
+     * The area's own messages do not wait behind the app's: the update message has an action and lasts long, and an
+     * offer to undo queued behind it would come too late (review of the device check fixes).
+     */
+    @Test
+    fun `the area's messages do not wait for it`() {
+        read { preferences.takeVersionChange("0.2.0") }
+        start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
+        eventually { shown("Kombu was updated to 0.3.0.") }
+
+        composeRule.onNodeWithContentDescription("Voice input").performClick()
+
+        eventually { shown("Voice input: coming soon") }
+        assertTrue(shown("Kombu was updated to 0.3.0."))
     }
 
     @Test

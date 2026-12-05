@@ -18,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -39,7 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
-import io.github.tycho991.kombu.ui.rememberAreaSnackbars
+import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -108,7 +107,7 @@ data class ShoppingActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifier: Modifier = Modifier) {
-    val snackbars = rememberAreaSnackbars()
+    val snackbars = remember { SnackbarHostState() }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
     DeletionSnackbar(state, actions, snackbars)
     DuplicateSnackbar(state, actions, snackbars)
@@ -124,7 +123,7 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
                 AddItemBar(state.suggestions, state.groupOrder, actions.onAdd, actions.onInput, onComing)
             }
         },
-        snackbarHost = { SnackbarHost(snackbars) },
+        snackbarHost = { AreaSnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Notices(state, actions)

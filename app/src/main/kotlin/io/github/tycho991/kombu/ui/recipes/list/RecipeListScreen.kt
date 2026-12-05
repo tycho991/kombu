@@ -25,7 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -50,13 +50,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
+import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.BottomInputBar
 import io.github.tycho991.kombu.ui.ComingFunction
 import io.github.tycho991.kombu.ui.InputField
 import io.github.tycho991.kombu.ui.InputSuggestions
 import io.github.tycho991.kombu.ui.TextAction
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
-import io.github.tycho991.kombu.ui.rememberAreaSnackbars
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -130,7 +130,7 @@ fun RecipeListScreen(
     actions: RecipeListActions = RecipeListActions(),
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
-    val snackbars = rememberAreaSnackbars()
+    val snackbars = remember { SnackbarHostState() }
     val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -161,7 +161,7 @@ fun RecipeListScreen(
             )
         },
         bottomBar = { SearchBar(search, state.suggestions, actions, onComing) },
-        snackbarHost = { SnackbarHost(snackbars) },
+        snackbarHost = { AreaSnackbarHost(snackbars) },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
             FilterRow(state, actions)

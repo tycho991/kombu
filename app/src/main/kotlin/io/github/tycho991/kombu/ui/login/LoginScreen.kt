@@ -36,6 +36,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.ScaffoldInsetsWithKeyboard
 import io.github.tycho991.kombu.ui.brand.KelpBrand
 import io.github.tycho991.kombu.ui.brand.motifSize
 import io.github.tycho991.kombu.ui.theme.KombuTheme
@@ -101,7 +102,7 @@ fun LoginScreen(
     actions: LoginActions,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    Scaffold(modifier = modifier.fillMaxSize(), contentWindowInsets = ScaffoldInsetsWithKeyboard) { innerPadding ->
         Column(
             modifier =
             Modifier
