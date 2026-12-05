@@ -30,8 +30,8 @@ interface SyncControl {
     fun syncNow()
 
     /**
-     * Syncs at once like [syncNow], but queued behind a sync that already runs, so that a change made on the server
-     * just now still arrives (design D4 of recipe-from-link).
+     * Syncs at once like [syncNow], but also while a manual sync already runs, which may have listed the server's
+     * recipes before a change made there just now (design D4 of recipe-from-link). The syncs still run one at a time.
      */
     fun syncAfterServerChange()
 
@@ -66,7 +66,7 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
     }
 
     override fun syncAfterServerChange() {
-        workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.APPEND_OR_REPLACE, oneTime(Constraints.NONE))
+        workManager.enqueueUniqueWork(SERVER_CHANGE, ExistingWorkPolicy.KEEP, oneTime(Constraints.NONE))
     }
 
     override fun cancelAll() {
@@ -90,6 +90,12 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
         /** The user's "sync now". */
         const val MANUAL = "recipe-sync-manual"
 
+        /**
+         * A sync after a change on the server. It has its own name, so that it neither waits for a running manual sync
+         * to succeed, as appended work would, nor is dropped for it; `SyncRunner` runs the syncs one at a time.
+         */
+        const val SERVER_CHANGE = "recipe-sync-server-change"
+
         /** The hourly sync. */
         const val PERIODIC = "recipe-sync-periodic"
 
@@ -102,7 +108,7 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
         /** First retry delay after a network or server error; it grows exponentially. */
         const val BACKOFF_SECONDS = 30L
 
-        private val UNIQUE_NAMES = listOf(TRIGGERED, MANUAL, PERIODIC)
+        private val UNIQUE_NAMES = listOf(TRIGGERED, MANUAL, SERVER_CHANGE, PERIODIC)
 
         private val withNetwork: Constraints =
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

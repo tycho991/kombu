@@ -28,12 +28,14 @@ internal fun rememberAppMessages(): (String) -> Unit {
 }
 
 /**
- * Opens the link import of [url], unless it is already open: a link shared again while its import still runs keeps
- * the one entry, since two equal keys would share their state and leave a stale import behind.
+ * Opens the link import of [url] afresh. An earlier import of the same link, still loading or failed, is closed, and
+ * the new one gets the next attempt number, so that the back stack never holds two equal keys and a link shared again
+ * after a failure is loaded again.
  */
 internal fun NavBackStack<NavKey>.openLinkImport(url: String) {
-    val route = Route.LinkImport(url)
-    if (route !in this) add(route)
+    val earlier = filterIsInstance<Route.LinkImport>().filter { it.url == url }
+    removeAll(earlier)
+    add(Route.LinkImport(url, attempt = (earlier.maxOfOrNull { it.attempt } ?: 0) + 1))
 }
 
 /**

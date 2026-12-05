@@ -76,7 +76,10 @@ class LinkImportViewModelTest {
     fun theHostIsNamedWithoutWww() {
         assertEquals("example.org", LinkDraft.hostOf("https://www.example.org/rezept"))
         assertEquals("kein link", LinkDraft.hostOf("kein link"))
-        assertEquals("https:///pfad", LinkDraft.hostOf("https:///pfad"))
+        assertEquals("ftp://example.org/x", LinkDraft.hostOf("ftp://example.org/x"))
+        assertEquals("mein_blog.example.org", LinkDraft.hostOf("https://mein_blog.example.org/suppe"))
+        assertEquals("example.org", LinkDraft.hostOf("https://example.org/suche?tags[]=suppe"))
+        assertEquals("bücher.example", LinkDraft.hostOf("https://www.bücher.example/rezept"))
     }
 
     @Test

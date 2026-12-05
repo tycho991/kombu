@@ -188,6 +188,36 @@ class LinkDraftEditorTest {
     }
 
     @Test
+    fun cuttingIngredientsKeepsTheLineBreaksOfTheLinesKept() {
+        val lines = (1..4_000).joinToString("\r\n") { "$it g Linsen" }
+        val draft = LinkDraft(EditorForm(name = "Linsensuppe", ingredients = lines))
+
+        val cut = checkNotNull(LinkDraft.decode(draft.encode()))
+
+        assertTrue(cut.form.ingredients.startsWith("1 g Linsen\r\n2 g Linsen\r\n"))
+        assertTrue(lines.startsWith(cut.form.ingredients))
+    }
+
+    @Test
+    fun aDraftWhoseOtherFieldsAloneAreTooLongKeepsOnlyTheStartOfItsName() {
+        val huge = LinkDraft(
+            form = EditorForm(name = "Linsensuppe ".repeat(5_000), ingredients = "200 g rote Linsen"),
+            imageUrl = "https://example.org/" + "b".repeat(30_000),
+            sourceUrl = pageUrl,
+            host = "example.org",
+        )
+
+        val text = huge.encode()
+        val bare = checkNotNull(LinkDraft.decode(text))
+
+        assertTrue(text.length <= AppLink.MAX_SHARED_LENGTH)
+        assertTrue(bare.form.name.startsWith("Linsensuppe Linsensuppe"))
+        assertNull(bare.imageUrl)
+        assertEquals("example.org", bare.host)
+        assertEquals(setOf(ImportNote.SHORTENED), bare.importNotes)
+    }
+
+    @Test
     fun aShortenedDraftSaysSoInTheEditor() = runTest {
         val form = EditorForm(name = "Linsensuppe", description = "Sehr lang. ".repeat(3_000))
         val long = LinkDraft(form, host = "example.org")

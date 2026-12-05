@@ -41,9 +41,12 @@ sealed interface Route : NavKey {
     data class RecipeEditor(val localId: Long? = null, val sharedText: String? = null, val linkDraft: String? = null) :
         Route
 
-    /** The link import of [url]: it loads the page and reads its recipe (design D4 of recipe-from-link). */
+    /**
+     * The link import of [url]: it loads the page and reads its recipe (design D4 of recipe-from-link). The [attempt]
+     * tells a link shared again apart from its earlier import, so that it starts afresh.
+     */
     @Serializable
-    data class LinkImport(val url: String) : Route
+    data class LinkImport(val url: String, val attempt: Int = 0) : Route
 
     /** The conflict view of the recipe with [localId]. */
     @Serializable

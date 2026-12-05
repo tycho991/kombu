@@ -111,7 +111,7 @@ class LinkImportTest {
     }
 
     @Test
-    fun theSameLinkSharedAgainWhileLoadingKeepsOneImport() {
+    fun theSameLinkSharedAgainStartsOverWithOneImport() {
         val app = show()
         app.links.pageAnswer = CompletableDeferred()
         startImport(app)
@@ -120,12 +120,31 @@ class LinkImportTest {
         link = null
         composeRule.waitForIdle()
         link = AppLink.ImportLink(pageUrl)
-        eventually { handled == 2 }
+        eventually { handled == 2 && app.links.loaded.size == 2 }
 
-        assertEquals(listOf(pageUrl), app.links.loaded)
+        assertEquals(listOf(pageUrl, pageUrl), app.links.loaded)
         composeRule.onNodeWithText("Cancel").performClick()
         shows("Search recipes")
         assertTrue(absent("Loading the recipe"))
+    }
+
+    @Test
+    fun aLinkSharedAgainAfterGoingOnlineIsLoadedAgain() {
+        val app = show()
+        app.links.online = false
+        startImport(app)
+        shows("The page cannot be loaded while the device is offline.")
+
+        app.links.online = true
+        link = null
+        composeRule.waitForIdle()
+        link = AppLink.ImportLink(pageUrl)
+
+        shows("Kombu found no recipe on this page.")
+        assertEquals(listOf(pageUrl), app.links.loaded)
+        assertTrue(absent("offline"))
+        composeRule.onNodeWithText("Cancel").performClick()
+        shows("Search recipes")
     }
 
     @Test

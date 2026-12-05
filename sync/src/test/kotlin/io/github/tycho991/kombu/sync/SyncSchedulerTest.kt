@@ -87,7 +87,7 @@ class SyncSchedulerTest {
     }
 
     @Test
-    fun aSyncAfterAServerChangeWaitsForTheRunningOneInsteadOfBeingDropped() {
+    fun aSyncAfterAServerChangeRunsAlsoWhileAManualOneIsUnfinished() {
         // A manual sync that has not finished yet: it waits for a network the test never has.
         val unfinished = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -98,9 +98,11 @@ class SyncSchedulerTest {
         assertEquals(listOf(unfinished.id), pending(SyncScheduler.MANUAL).map { it.id })
 
         scheduler.syncAfterServerChange()
-        val queued = pending(SyncScheduler.MANUAL).single { it.id != unfinished.id }
-        assertEquals(WorkInfo.State.BLOCKED, queued.state)
-        assertEquals(NetworkType.NOT_REQUIRED, queued.constraints.requiredNetworkType)
+
+        // Without a network constraint, the synchronous test executor runs it at once, not after the manual one.
+        val serverChange = work(SyncScheduler.SERVER_CHANGE).single()
+        assertEquals(NetworkType.NOT_REQUIRED, serverChange.constraints.requiredNetworkType)
+        assertEquals(WorkInfo.State.SUCCEEDED, serverChange.state)
     }
 
     @Test
@@ -110,7 +112,8 @@ class SyncSchedulerTest {
 
         scheduler.cancelAll()
 
-        listOf(SyncScheduler.TRIGGERED, SyncScheduler.PERIODIC, SyncScheduler.MANUAL).forEach { name ->
+        val names = with(SyncScheduler) { listOf(TRIGGERED, PERIODIC, MANUAL, SERVER_CHANGE) }
+        names.forEach { name ->
             assertEquals(name, emptyList<WorkInfo>(), pending(name))
         }
     }

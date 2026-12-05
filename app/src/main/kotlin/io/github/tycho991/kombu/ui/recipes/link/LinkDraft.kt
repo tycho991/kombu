@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui.recipes.link
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
 import io.github.tycho991.kombu.recipeimport.ImportNote
 import io.github.tycho991.kombu.recipeimport.ImportedRecipe
+import io.github.tycho991.kombu.recipeimport.SharedLink
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.recipes.editor.EditorForm
 import kotlinx.serialization.Serializable
@@ -11,8 +12,8 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.net.URI
-import java.net.URISyntaxException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.net.IDN
 
 /**
  * A recipe read from a page, on its way from the link import to the editor (design D4 of recipe-from-link). It
@@ -46,7 +47,7 @@ data class LinkDraft(
             draft = draft.shrunk(excess = text.length - limit)
             text = json.encodeToString(serializer(), draft)
         }
-        return text
+        return if (text.length <= limit) text else json.encodeToString(serializer(), draft.bare(limit))
     }
 
     /**
@@ -77,12 +78,22 @@ data class LinkDraft(
             }
 
             else -> {
-                val lines = form.ingredients.lines()
+                val lines = form.ingredients.split('\n')
                 form.copy(ingredients = lines.dropLast(countFromEnd(lines, excess, LINE_SEPARATOR)).joinToString("\n"))
             }
         }
         return copy(form = cut, notes = (notes + ImportNote.SHORTENED.name).distinct())
     }
+
+    /**
+     * Only the start of the name and the host, for a page whose other fields alone, such as a huge image address, are
+     * over [limit]. Even escaped as `\uXXXX`, the kept name fits within a quarter of the limit.
+     */
+    private fun bare(limit: Int): LinkDraft = LinkDraft(
+        form = EditorForm(name = form.name.take(limit / BARE_NAME_SHARE)),
+        host = host.take(limit / BARE_NAME_SHARE),
+        notes = (notes + ImportNote.SHORTENED.name).distinct(),
+    )
 
     /**
      * How many entries at the end of [items] take at least [excess] characters of the JSON together, and at least one.
@@ -107,6 +118,9 @@ data class LinkDraft(
         /** The escaped line break before an ingredient line in the JSON. */
         private const val LINE_SEPARATOR = 2
 
+        /** A bare draft keeps 1/24 of the limit of name and of host: six characters per escaped one, a quarter each. */
+        private const val BARE_NAME_SHARE = 24
+
         /** The draft of [recipe], read from the page at [pageUrl]. */
         fun of(recipe: ImportedRecipe, pageUrl: String): LinkDraft = LinkDraft(
             form = EditorForm.of(recipe.values),
@@ -127,12 +141,10 @@ data class LinkDraft(
             null
         }
 
-        /** The host of [url] without a leading `www.`, or the whole [url] when it has none. */
-        fun hostOf(url: String): String = try {
-            URI(url).host?.removePrefix("www.")
-        } catch (ignored: URISyntaxException) {
-            // The address came from SharedLink and parsed there; this is only a guard.
-            null
-        } ?: url
+        /**
+         * The host of [url] without a leading `www.`, parsed as [SharedLink] does and shown with its umlauts, or the
+         * whole [url] when it has none.
+         */
+        fun hostOf(url: String): String = url.toHttpUrlOrNull()?.host?.let(IDN::toUnicode)?.removePrefix("www.") ?: url
     }
 }
