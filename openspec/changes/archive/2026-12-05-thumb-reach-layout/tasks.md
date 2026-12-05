@@ -70,6 +70,7 @@
   - on the recipe list, the search is above the bar and above the keyboard. It suggests planned recipes, and tapping one opens it ("Searching above the keyboard");
   - "New recipe" above the search field.
   - Skipped: archived without this device check on the maintainer's decision (2026-12-05); open findings from a later check on the phone become a new change.
+  - Checked afterwards on 2026-12-05 on the Pixel 8 with the release `v0.2.0-dev.9` (see task 4.3 of unified-input-bar): the short bar with icons and names; the shopping field with likely items from the real history; the end of the list and "Done" reachable; the recipe search with the planned recipe as suggestion, narrowing while typing, and "New recipe" above it, not covering results. Found: the bars stood far above the keyboard while it opened (window panning), fixed with `adjustResize`. Not tried: opening a recipe from a suggestion.
 
   If the FAB covers the results while searching, hide it while the search field has focus (design, risks) and repeat the check. Verify with screenshots, which are not committed.
 

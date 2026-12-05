@@ -12,6 +12,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -129,18 +130,21 @@ private fun SignedIn(
     }
     Scaffold(
         bottomBar = { if (area != null) AreaBar(selected = area, onSelect = open) },
-        snackbarHost = { SnackbarHost(snackbars) },
+        // On an area's root, the area shows these messages above its bottom bar instead.
+        snackbarHost = { if (area == null) SnackbarHost(snackbars) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        SignedInScreens(
-            current,
-            main,
-            dependencies,
-            backStack,
-            link,
-            onLinkHandled,
-            Modifier.padding(padding).consumeWindowInsets(padding),
-        )
+        CompositionLocalProvider(LocalAppSnackbars provides snackbars) {
+            SignedInScreens(
+                current,
+                main,
+                dependencies,
+                backStack,
+                link,
+                onLinkHandled,
+                Modifier.padding(padding).consumeWindowInsets(padding),
+            )
+        }
     }
 }
 

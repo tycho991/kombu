@@ -40,3 +40,8 @@
   - the symbols and the notice, also with TalkBack;
   - planning from the plan's bar with the keyboard open, and "Show".
   - Skipped: archived without this device check on the maintainer's decision (2026-12-05); open findings from a later check on the phone become a new change.
+  - Checked afterwards on 2026-12-05 on the Pixel 8 with the release `v0.2.0-dev.9`, with the maintainer's OK:
+    - the same bar in all three areas, with the right symbols and hints; the plan's suggestion, matching while typing, the day and slot dialog, and cancelling it keeps the text (not planned, to leave the household calendar alone); the clear button with text, the symbols without;
+    - the "coming soon" notice above the bar in every area; the names of the symbols in the accessibility tree ("Rezept aus Link", "Rezept aus Foto", "Spracheingabe"); TalkBack itself was not run;
+    - found: while the keyboard opened, every bar stood about 230 dp above it for several seconds, because Android panned the window on top of the bars' own keyboard padding (no `windowSoftInputMode`); fixed with `adjustResize`;
+    - found: the message after an update covered the recipe search; the areas now show the app's messages above their bars.

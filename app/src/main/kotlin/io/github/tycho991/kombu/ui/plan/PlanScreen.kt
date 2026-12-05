@@ -52,6 +52,7 @@ import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.plan.RecipeToPlan
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingHost
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
+import io.github.tycho991.kombu.ui.rememberAreaSnackbars
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.shopping.Notice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
@@ -76,7 +77,7 @@ fun PlanRoute(
     planning: PlanRecipeViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbars = remember { SnackbarHostState() }
+    val snackbars = rememberAreaSnackbars()
     val found = state.shopping
     LaunchedEffect(found) {
         if (found != null) {
@@ -169,7 +170,7 @@ fun PlanScreen(
     state: PlanUiState,
     actions: PlanActions,
     modifier: Modifier = Modifier,
-    snackbars: SnackbarHostState = remember { SnackbarHostState() },
+    snackbars: SnackbarHostState = rememberAreaSnackbars(),
     query: String = "",
 ) {
     var choosingDays by rememberSaveable { mutableStateOf(false) }

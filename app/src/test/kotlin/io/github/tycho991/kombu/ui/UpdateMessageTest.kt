@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.ui
 
 import android.os.Looper
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,6 +110,21 @@ class UpdateMessageTest {
         eventually { shown("Kombu was updated to 0.3.0.") }
         composeRule.onNodeWithText("OK").performClick()
         eventually { !shown("Kombu was updated to 0.3.0.") }
+    }
+
+    /**
+     * The message sits above the area's bottom field, not on it (found on the Pixel in the device check of
+     * unified-input-bar: the app's host covered the recipe search).
+     */
+    @Test
+    fun `the message leaves the bottom field free`() {
+        read { preferences.takeVersionChange("0.2.0") }
+        start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
+
+        eventually { shown("Kombu was updated to 0.3.0.") }
+        val message = composeRule.onNode(hasText("Kombu was updated to 0.3.0.")).getBoundsInRoot()
+        val field = composeRule.onNode(hasSetTextAction()).getBoundsInRoot()
+        assertTrue("message $message over field $field", message.bottom <= field.top)
     }
 
     @Test

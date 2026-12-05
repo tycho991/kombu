@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -176,3 +177,14 @@ internal fun rememberComingNotice(snackbars: SnackbarHostState): (ComingFunction
         }
     }
 }
+
+/**
+ * The app's own messages, such as the one after an update. On an area's root they are shown by the area's host,
+ * above its bottom bar: the app's host sits directly above the area bar and would cover the field (found on the Pixel
+ * in the device check of unified-input-bar). Null outside the signed-in screens.
+ */
+internal val LocalAppSnackbars = staticCompositionLocalOf<SnackbarHostState?> { null }
+
+/** The host state of an area's screen: the app's, so that its messages show above the area's bottom bar. */
+@Composable
+internal fun rememberAreaSnackbars(): SnackbarHostState = LocalAppSnackbars.current ?: remember { SnackbarHostState() }

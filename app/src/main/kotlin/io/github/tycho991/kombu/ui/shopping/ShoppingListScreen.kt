@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.rememberAreaSnackbars
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -107,7 +108,7 @@ data class ShoppingActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifier: Modifier = Modifier) {
-    val snackbars = remember { SnackbarHostState() }
+    val snackbars = rememberAreaSnackbars()
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
     DeletionSnackbar(state, actions, snackbars)
     DuplicateSnackbar(state, actions, snackbars)
