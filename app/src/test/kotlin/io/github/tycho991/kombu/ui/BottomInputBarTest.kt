@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -34,6 +35,7 @@ class BottomInputBarTest {
     private var text by mutableStateOf("")
     private val coming = mutableListOf<ComingFunction>()
     private var cleared = 0
+    private var linkTaps = 0
 
     private fun show(suggestions: List<String> = emptyList()) = composeRule.setContent {
         BottomInputBar(
@@ -43,7 +45,8 @@ class BottomInputBarTest {
                 hint = "Search recipes",
                 leading = R.drawable.ic_search,
                 textAction = TextAction(R.drawable.ic_close, "Clear search") { cleared++ },
-                coming = listOf(ComingFunction.RECIPE_LINK, ComingFunction.RECIPE_PHOTO, ComingFunction.VOICE),
+                coming = listOf(ComingFunction.RECIPE_PHOTO, ComingFunction.VOICE),
+                actions = listOf(FieldAction(R.drawable.ic_link, "Recipe from a link") { linkTaps++ }),
             ),
             suggestions = InputSuggestions(
                 rows = suggestions,
@@ -103,6 +106,17 @@ class BottomInputBarTest {
 
         assertEquals(listOf(ComingFunction.RECIPE_PHOTO, ComingFunction.VOICE), coming)
         assertEquals("", text)
+    }
+
+    @Test
+    fun anActionRunsAndFocusesTheField() {
+        show()
+
+        composeRule.onNodeWithContentDescription("Recipe from a link").performClick()
+
+        assertEquals(1, linkTaps)
+        assertEquals(emptyList<ComingFunction>(), coming)
+        composeRule.onNode(hasSetTextAction()).assertIsFocused()
     }
 
     @Test

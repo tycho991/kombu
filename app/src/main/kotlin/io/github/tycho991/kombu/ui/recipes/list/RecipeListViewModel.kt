@@ -18,6 +18,7 @@ import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.needsAttention
+import io.github.tycho991.kombu.recipeimport.SharedLink
 import io.github.tycho991.kombu.ui.recipeWeights
 import io.github.tycho991.kombu.ui.sync.SyncLight
 import io.github.tycho991.kombu.ui.sync.syncLight
@@ -166,6 +167,12 @@ class RecipeListViewModel(
     val search: String get() = searchText
 
     private var searchText by mutableStateOf(saved[SEARCH] ?: "")
+
+    /**
+     * The link the search field offers to get a recipe from: the search text when it is a single `http(s)` link and
+     * nothing else (spec "Link in the search field", design D6 of recipe-from-link); `null` otherwise.
+     */
+    val linkOffer: String? get() = SharedLink.alone(searchText)
 
     /** Sets the search text. */
     fun setSearch(text: String) {

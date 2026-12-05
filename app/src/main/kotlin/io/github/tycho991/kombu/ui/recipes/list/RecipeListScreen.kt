@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,14 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
+import io.github.tycho991.kombu.recipeimport.SharedLink
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
-import io.github.tycho991.kombu.ui.BottomInputBar
-import io.github.tycho991.kombu.ui.ComingFunction
-import io.github.tycho991.kombu.ui.InputField
-import io.github.tycho991.kombu.ui.InputSuggestions
-import io.github.tycho991.kombu.ui.TextAction
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
-import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
@@ -82,6 +76,8 @@ data class RecipeListActions(
     val onOpenAccount: () -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onSignInAgain: () -> Unit = {},
+    /** Starts the link import of the link in the search field (design D6 of recipe-from-link). */
+    val onImportLink: (String) -> Unit = {},
 )
 
 /** The recipe list with its [viewModel]; the callbacks lead to other screens. */
@@ -93,11 +89,13 @@ fun RecipeListRoute(
     onOpenAccount: () -> Unit = {},
     onSyncNow: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
+    onImportLink: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     RecipeListScreen(
         state = state,
         search = viewModel.search,
+        linkOffer = viewModel.linkOffer,
         actions = RecipeListActions(
             onSearch = viewModel::setSearch,
             onCategory = viewModel::setCategory,
@@ -111,6 +109,10 @@ fun RecipeListRoute(
             onOpenAccount = onOpenAccount,
             onSyncNow = onSyncNow,
             onSignInAgain = onSignInAgain,
+            onImportLink = { url ->
+                viewModel.setSearch("")
+                onImportLink(url)
+            },
         ),
     )
 }
@@ -127,11 +129,11 @@ fun RecipeListScreen(
     state: RecipeListUiState,
     modifier: Modifier = Modifier,
     search: String = state.listState.search,
+    linkOffer: String? = SharedLink.alone(search),
     actions: RecipeListActions = RecipeListActions(),
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
     val snackbars = remember { SnackbarHostState() }
-    val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -160,7 +162,7 @@ fun RecipeListScreen(
                 text = { Text(label) },
             )
         },
-        bottomBar = { SearchBar(search, state.suggestions, actions, onComing) },
+        bottomBar = { SearchBar(search, state.suggestions, linkOffer, actions, snackbars) },
         snackbarHost = { AreaSnackbarHost(snackbars) },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
@@ -239,48 +241,6 @@ private fun SortMenu(current: SortOrder, onSort: (SortOrder) -> Unit) {
                 }
         }
     }
-}
-
-/**
- * The search field above the area bar and the keyboard, with the [suggestions] directly above it while it is focused
- * (spec "Search field at the bottom", "Recipe suggestions"). It is the shared bottom bar with the search symbol, the
- * clear button, and the symbols for a recipe from a link, from a photo and voice input, whose notice [onComing] shows
- * (design D1 of unified-input-bar). A tapped suggestion opens its recipe and leaves the field, so the list is gone
- * when the user comes back; the search text stays.
- */
-@Composable
-private fun SearchBar(
-    text: String,
-    suggestions: List<RecipeSuggestion>,
-    actions: RecipeListActions,
-    onComing: (ComingFunction) -> Unit,
-) {
-    val focus = LocalFocusManager.current
-    BottomInputBar(
-        text = text,
-        onText = actions.onSearch,
-        field = InputField(
-            hint = stringResource(R.string.recipes_search),
-            leading = R.drawable.ic_search,
-            textAction = TextAction(R.drawable.ic_close, stringResource(R.string.recipes_search_clear)) {
-                actions.onSearch("")
-            },
-            coming = listOf(ComingFunction.RECIPE_LINK, ComingFunction.RECIPE_PHOTO, ComingFunction.VOICE),
-            onSubmit = { focus.clearFocus() },
-        ),
-        suggestions = InputSuggestions(
-            rows = suggestions,
-            label = stringResource(R.string.recipes_suggestions),
-            key = { it.localId },
-            name = { it.name },
-            leading = { Icon(painterResource(R.drawable.ic_restaurant), contentDescription = null) },
-            onChoose = {
-                focus.clearFocus()
-                actions.onOpenRecipe(it.localId)
-            },
-        ),
-        onComing = onComing,
-    )
 }
 
 @Composable

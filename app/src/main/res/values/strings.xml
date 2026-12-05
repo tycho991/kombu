@@ -329,6 +329,9 @@
     <string name="shopping_add_hint">Add an item</string>
     <string name="shopping_suggestions">Suggestions</string>
     <string name="recipes_suggestions">Suggested recipes</string>
+    <string name="recipes_link_offer">Get recipe from this link</string>
+    <string name="recipes_link_offer_description">Get the recipe from %1$s</string>
+    <string name="recipes_link_hint">Paste a recipe link to get the recipe</string>
     <string name="shopping_add">Add</string>
     <string name="shopping_deleted">%1$s deleted</string>
     <string name="shopping_undo">Undo</string>

@@ -60,8 +60,8 @@
 
 ## 4. Search field and link symbol (`app`)
 
-- [ ] 4.1 Offer the link import in the recipe search (design D6): `linkOffer` in `RecipeListViewModel`, and one suggestion row with the link icon and the strings "Get recipe from this link" and its content description (en + de). Verify with Robolectric, one test per scenario of spec recipe-browsing "Link in the search field": pasted link, starting the import (the field is emptied and `Route.LinkImport` is pushed), a link with more text. `RecipeSearchTest` stays green.
-- [ ] 4.2 Make the link symbol an action (design D7):
+- [x] 4.1 Offer the link import in the recipe search (design D6): `linkOffer` in `RecipeListViewModel`, and one suggestion row with the link icon and the strings "Get recipe from this link" and its content description (en + de). Verify with Robolectric, one test per scenario of spec recipe-browsing "Link in the search field": pasted link, starting the import (the field is emptied and `Route.LinkImport` is pushed), a link with more text. `RecipeSearchTest` stays green.
+- [x] 4.2 Make the link symbol an action (design D7):
   - add `InputField.actions` and `FieldAction`, and remove `ComingFunction.RECIPE_LINK`;
   - the recipe field's link action reads the clipboard, then fills and focuses the field, or focuses it and shows the hint (new string, en + de).
 

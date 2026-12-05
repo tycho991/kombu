@@ -268,6 +268,7 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         onOpenAccount = { backStack.add(Route.Account) },
         onSyncNow = dependencies.sync::syncNow,
         onSignInAgain = { backStack.add(Route.SignInAgain) },
+        onImportLink = { backStack.add(Route.LinkImport(it)) },
     )
 }
 
