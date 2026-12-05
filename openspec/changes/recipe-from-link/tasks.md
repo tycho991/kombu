@@ -24,7 +24,7 @@
 
 ## 2. Cookbook import (`cookbook-client`)
 
-- [ ] 2.1 Add `CookbookClient.importRecipe(credentials, url)` and `ImportOutcome` with KDoc (design D5). Verify against MockWebServer:
+- [x] 2.1 Add `CookbookClient.importRecipe(credentials, url)` and `ImportOutcome` with KDoc (design D5). Verify against MockWebServer:
   - the request is `POST index.php/apps/cookbook/api/v1/import` with the JSON body `{"url": …}`;
   - 200 with a recipe JSON → `Imported` with its `id`; 409 → `Exists`; 400 → `Refused` with the message; 401 → the existing sign-in failure;
   - an unreachable server → `Unreachable`.
