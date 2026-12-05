@@ -234,7 +234,9 @@ class RecipeListTest {
         composeRule.onNode(hasSetTextAction()).assertTextEquals("linsen")
 
         runQueryUntilShown(query, "Linsensuppe")
-        shows("Linsensuppe")
+        // In the list itself; the focused field also suggests it (spec "Recipe suggestions").
+        composeRule.onNode(hasText("Linsensuppe") and !hasAnyAncestor(hasContentDescription("Suggested recipes")))
+            .assertIsDisplayed()
         composeRule.onNodeWithText("Dal").assertDoesNotExist()
     }
 

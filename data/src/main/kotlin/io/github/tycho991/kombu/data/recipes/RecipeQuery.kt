@@ -60,7 +60,10 @@ class RecipeQuery(locale: Locale) {
     private val collator: Collator = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
 
     /** The recipes with their normalised texts, ready for [query]. */
-    class Index internal constructor(internal val entries: List<Entry>)
+    class Index internal constructor(internal val entries: List<Entry>) {
+        /** Each recipe's local id with its shown name, as the list shows it. */
+        val names: List<Pair<Long, String>> get() = entries.map { it.recipe.localId to it.name }
+    }
 
     internal class Entry(
         val recipe: LocalRecipe,

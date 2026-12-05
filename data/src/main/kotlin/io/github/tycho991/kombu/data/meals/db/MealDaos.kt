@@ -93,6 +93,17 @@ internal interface MealViewDao {
     @Query("SELECT COUNT(*) FROM meals WHERE state != 'SYNCED'")
     suspend fun countUnsynced(): Int
 
+    /**
+     * The start of each readable meal not deleted here, with the local recipe it points to: by Cookbook id, or by the
+     * local recipe it waits for. A recurring meal counts once, with its first start.
+     */
+    @Query(
+        "SELECT r.localId AS recipeLocalId, m.startAt AS at FROM meals m JOIN recipes r " +
+            "ON r.remoteId = m.recipeId OR (m.recipeId IS NULL AND r.localId = m.pendingRecipeLocalId) " +
+            "WHERE m.state != 'DELETED' AND m.readable = 1 AND m.startAt IS NOT NULL AND r.state != 'DELETED'",
+    )
+    fun recipeTimes(): Flow<List<RecipeTime>>
+
     /** The local id of the recipe with the Cookbook id [remoteId] when it is on the device and not deleted. */
     @Query("SELECT localId FROM recipes WHERE remoteId = :remoteId AND state != 'DELETED'")
     suspend fun recipeWithRemoteId(remoteId: String): Long?
@@ -125,3 +136,6 @@ internal interface MealSyncStatusDao {
     @Query("DELETE FROM meal_sync_status")
     suspend fun deleteAll()
 }
+
+/** The start [at] of a meal, in epoch milliseconds, planned for the local recipe [recipeLocalId]. */
+internal data class RecipeTime(val recipeLocalId: Long, val at: Long)

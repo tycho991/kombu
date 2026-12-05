@@ -51,13 +51,13 @@
 
 ## 5. Recipes: search and suggestions at the bottom
 
-- [ ] 5.1 Move `SearchField` into the `bottomBar` of the recipe list's `Scaffold` with `SuggestionList` above it and `imePadding()`, and keep `FilterRow` first in the content (design D2). Verify with a Robolectric test:
+- [x] 5.1 Move `SearchField` into the `bottomBar` of the recipe list's `Scaffold` with `SuggestionList` above it and `imePadding()`, and keep `FilterRow` first in the content (design D2). Verify with a Robolectric test:
   - the search field is below the last visible recipe and above the area bar;
   - the filter row is below the title;
   - "New recipe" is above the search field ("Search at the bottom").
 
   The existing search and filter tests stay green.
-- [ ] 5.2 Record the cooking start in `CookingViewModel`, once per opened cooking mode (design D5). Feed the recipe suggestions from the meals and the cooking history through `likelihood` and `recipeSuggestions`. A tapped suggestion opens the recipe and clears the focus (design D7). Verify with Robolectric tests:
+- [x] 5.2 Record the cooking start in `CookingViewModel`, once per opened cooking mode (design D5). Feed the recipe suggestions from the meals and the cooking history through `likelihood` and `recipeSuggestions`. A tapped suggestion opens the recipe and clears the focus (design D7). Verify with Robolectric tests:
   - the spec scenarios "Planned and cooked first", "Nothing likely yet", "Matching a word" and "Opening from a suggestion";
   - a rotation in the cooking mode records no second start.
 

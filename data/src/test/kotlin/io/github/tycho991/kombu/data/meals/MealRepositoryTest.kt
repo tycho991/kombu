@@ -351,6 +351,33 @@ class MealRepositoryTest {
     }
 
     @Test
+    fun theStartsOfTheMealsPerRecipe() = runTest {
+        val id = calendar()
+        val soup = database.recipeDao().insert(synced("Linsensuppe", "12").toEntity())
+        val pending = database.recipeDao().insert(synced("Pfannkuchen", "14").copy(remoteId = null).toEntity())
+        database.recipeDao().insert(synced("Alt", "13").copy(state = RecipeState.DELETED).toEntity())
+        fun withRecipe(uid: String, start: String, recipeId: String) =
+            syncedMeal(id, uid, "x", start).copy(base = mealIcs(uid, "x", start) { setRecipe(recipeId, server) })
+        insert(withRecipe("a", "2026-12-04T18:30", "12"))
+        insert(withRecipe("b", "2026-12-06T18:30", "12"))
+        insert(withRecipe("c", "2026-12-05T18:30", "13"))
+        insert(withRecipe("d", "2026-12-05T12:00", "12").copy(state = TaskState.DELETED))
+        insert(syncedMeal(id, "e", "Pfannkuchen", "2026-12-05T08:00").copy(pendingRecipeLocalId = pending))
+        insert(syncedMeal(id, "f", "Ohne Rezept", "2026-12-05T19:00"))
+
+        val times = repository.recipeTimes().first()
+
+        fun millis(text: String) = at(text).toInstant().toEpochMilli()
+        assertEquals(
+            mapOf(
+                soup to listOf(millis("2026-12-04T18:30"), millis("2026-12-06T18:30")),
+                pending to listOf(millis("2026-12-05T08:00")),
+            ),
+            times.mapValues { it.value.sorted() },
+        )
+    }
+
+    @Test
     fun theMealsOfAPeriodAreListedOnce() = runTest {
         val id = calendar()
         insert(syncedMeal(id, "a", "Linsensuppe", "2026-12-03T18:30"))

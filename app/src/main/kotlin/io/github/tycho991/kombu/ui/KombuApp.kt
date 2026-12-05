@@ -247,6 +247,8 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
                     running = dependencies.sync.running,
                     saved = createSavedStateHandle(),
                     locale = locale,
+                    plannedTimes = dependencies.meals.recipeTimes(),
+                    clock = dependencies.clock,
                 )
             }
         },
@@ -342,6 +344,7 @@ private fun CookingEntry(key: Route.Cooking, dependencies: KombuDependencies, ba
                     dependencies.timers,
                     createSavedStateHandle(),
                     locale,
+                    clock = dependencies.clock,
                 )
             }
         },

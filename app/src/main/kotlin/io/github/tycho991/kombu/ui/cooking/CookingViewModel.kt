@@ -1,5 +1,7 @@
 package io.github.tycho991.kombu.ui.cooking
 
+import android.database.SQLException
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -66,8 +68,13 @@ sealed interface CookingUiState {
  * which gets a new handle, starts without ticks. Ingredients are ticked by index, so a tick stays on its line when
  * the servings change.
  *
+ * Opening the cooking mode records a start in the cooking history, once per session, kept in [saved] (design D5 of
+ * thumb-reach-layout); returning to it from a timer notification is no new start. A failure to record is logged and
+ * does not keep the cooking mode from opening (design D9).
+ *
  * @param startServings the servings the recipe view showed, or `null` for the recipe's own.
  * @param startStep the step (from 1) to open, from a timer notification; `null` opens the overview.
+ * @param clock the current time in epoch milliseconds.
  */
 class CookingViewModel(
     private val localId: Long,
@@ -78,10 +85,22 @@ class CookingViewModel(
     private val saved: SavedStateHandle,
     private val locale: Locale,
     computation: CoroutineDispatcher = Dispatchers.IO,
+    clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     init {
         if (!saved.contains(PAGE)) saved[PAGE] = startStep ?: OVERVIEW
         if (!saved.contains(SERVINGS) && startServings != null) saved[SERVINGS] = startServings
+        if (!saved.contains(RECORDED) && startStep == null) {
+            saved[RECORDED] = true
+            val at = clock()
+            viewModelScope.launch {
+                try {
+                    recipes.recordCooking(localId, at)
+                } catch (e: SQLException) {
+                    Log.w(LOG_TAG, "Could not record the cooking start", e)
+                }
+            }
+        }
     }
 
     /** The page to show first: 0 is the overview, step pages count from 1. */
@@ -187,6 +206,8 @@ class CookingViewModel(
         const val SERVINGS = "servings"
         const val TICKED = "ticked"
         const val LAST_STEP = "lastStep"
+        const val RECORDED = "recorded"
+        const val LOG_TAG = "Kombu"
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

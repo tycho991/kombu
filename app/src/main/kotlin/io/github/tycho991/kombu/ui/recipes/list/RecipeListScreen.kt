@@ -4,8 +4,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
+import io.github.tycho991.kombu.ui.SuggestionList
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -110,7 +115,8 @@ fun RecipeListRoute(
 /**
  * The start screen: every local recipe with search, filters and sort order (spec recipe-browsing, design D8 of
  * recipe-browse-edit), with the status light in the title bar and pulling down to sync (design D8, D9 of
- * shopping-list-layout).
+ * shopping-list-layout). The search field sits at the bottom with its suggestions above it, and "New recipe" above
+ * both (design D2 of thumb-reach-layout).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,9 +155,9 @@ fun RecipeListScreen(
                 text = { Text(label) },
             )
         },
+        bottomBar = { SearchBar(search, state.suggestions, actions) },
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            SearchField(search, actions.onSearch)
+        Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
             FilterRow(state, actions)
             SyncPullBox(
                 running = state.sync.running,
@@ -229,8 +235,34 @@ private fun SortMenu(current: SortOrder, onSort: (SortOrder) -> Unit) {
     }
 }
 
+/**
+ * The search field above the area bar and the keyboard, with the [suggestions] directly above it while it is focused
+ * (spec "Search field at the bottom", "Recipe suggestions"). A tapped suggestion opens its recipe and leaves the field,
+ * so the list is gone when the user comes back; the search text stays.
+ */
 @Composable
-private fun SearchField(text: String, onSearch: (String) -> Unit) {
+private fun SearchBar(text: String, suggestions: List<RecipeSuggestion>, actions: RecipeListActions) {
+    var focused by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    // Only the keyboard's part above the area bar: the screen's padding already holds the bar (design D2).
+    Column(Modifier.fillMaxWidth().imePadding()) {
+        SuggestionList(
+            rows = if (focused) suggestions else emptyList(),
+            label = stringResource(R.string.recipes_suggestions),
+            key = { it.localId },
+            name = { it.name },
+            leading = { Icon(painterResource(R.drawable.ic_restaurant), contentDescription = null) },
+            onChoose = {
+                focus.clearFocus()
+                actions.onOpenRecipe(it.localId)
+            },
+        )
+        SearchField(text, actions.onSearch, Modifier.onFocusChanged { focused = it.isFocused })
+    }
+}
+
+@Composable
+private fun SearchField(text: String, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = text,
         onValueChange = onSearch,
@@ -247,7 +279,7 @@ private fun SearchField(text: String, onSearch: (String) -> Unit) {
                 }
             }
         },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = ItemSpacing),
+        modifier = modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = ItemSpacing),
     )
 }
 

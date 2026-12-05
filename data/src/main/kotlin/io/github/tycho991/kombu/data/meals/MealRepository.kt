@@ -13,6 +13,7 @@ import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.Clock
@@ -98,6 +99,14 @@ class MealRepository(
         return combine(calendars.observe(), views.between(from.padded(-1), to.padded(1))) { calendar, rows ->
             place(rows, calendar?.toModel()?.slots ?: SlotTimes.DEFAULT, from, to, zone, server())
         }
+    }
+
+    /**
+     * The starts of the meals planned for each local recipe, in epoch milliseconds, for the recipe suggestions (spec
+     * "Recipe suggestions", design D6 of thumb-reach-layout). A recurring meal counts once.
+     */
+    fun recipeTimes(): Flow<Map<Long, List<Long>>> = views.recipeTimes().map { rows ->
+        rows.groupBy({ it.recipeLocalId }, { it.at })
     }
 
     /** The meals from [first] up to and including [last], once, for adding them to a shopping list. */
