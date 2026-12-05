@@ -15,6 +15,9 @@ import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import java.time.ZoneId
 
@@ -50,4 +53,6 @@ class KombuDependencies(
     val zone: () -> ZoneId = ZoneId::systemDefault,
     /** The updater (spec app-updates); `null` in tests that do not need it. */
     val updates: AppUpdates? = null,
+    /** For work that must finish after its screen is gone, such as a removal whose undo offer was cut short. */
+    val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 )

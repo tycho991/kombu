@@ -19,6 +19,7 @@ import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.ui.sync.SyncLight
 import io.github.tycho991.kombu.ui.sync.syncLight
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -121,6 +122,8 @@ class PlanViewModel(
     private val zone: () -> ZoneId,
     /** A day whose week to show first, such as the day a recipe was just planned for; today when `null`. */
     initialDay: LocalDate? = null,
+    /** Outlives the view model, to store a removal whose undo offer the screen's end cut short. */
+    private val background: CoroutineScope,
 ) : ViewModel() {
     private val today: LocalDate get() = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
     private val focus = MutableStateFlow(initialDay?.takeIf { SyncedPeriod.contains(today, it) } ?: today)
@@ -248,6 +251,12 @@ class PlanViewModel(
         screen.update { it.copy(details = null, removing = meal) }
         // A removal still waiting is stored now, so that a second one does not drop it.
         if (earlier != null) viewModelScope.launch { stored(earlier.title, meals.remove(earlier.localId)) }
+    }
+
+    /** Leaving the plan, for example for another area, ends the offer to undo a removal: the removal is stored. */
+    override fun onCleared() {
+        val meal = screen.value.removing ?: return
+        background.launch { meals.remove(meal.localId) }
     }
 
     /** Ends the offer to undo a removal: [undo] brings the meal back, otherwise the removal is stored. */

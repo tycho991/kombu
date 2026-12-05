@@ -159,6 +159,22 @@ class MealSheetTest : PlanTestBase() {
     }
 
     @Test
+    fun aRemovalIsStoredWhenTheUserLeavesForAnotherAreaDuringTheUndoOffer() {
+        start {
+            val calendar = plan()
+            event(calendar, "reste", "Reste", "2026-12-05T12:30", "2026-12-05T13:00")
+        }
+        scrollTo("Reste")
+        composeRule.onNodeWithText("Reste").performClick()
+        click("Remove")
+        waitFor("Reste removed")
+
+        click("Shopping")
+
+        composeRule.waitUntil(5_000) { meals().single().state == TaskState.DELETED }
+    }
+
+    @Test
     fun aMealGoneWhileItsDetailsAreOpenIsNotSavedAndTheNoticeSaysWhy() {
         lateinit var reste: LocalMeal
         start {

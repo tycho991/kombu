@@ -44,6 +44,7 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
                     clock = dependencies.clock,
                     zone = dependencies.zone,
                     initialDay = key.day?.let(LocalDate::ofEpochDay),
+                    background = dependencies.background,
                 )
             }
         },
