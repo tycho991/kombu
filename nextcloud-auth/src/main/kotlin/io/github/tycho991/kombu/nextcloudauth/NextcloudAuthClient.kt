@@ -83,15 +83,27 @@ public class NextcloudAuthClient(
         }
     }
 
-    /** Checks with an authenticated OCS request that [credentials] are accepted by the server. */
-    public suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<Unit> {
+    /**
+     * Checks with an authenticated OCS request that [credentials] are accepted by the server, and reads the
+     * account's display name from the answer (design D8 of household-chores).
+     */
+    public suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<AccountInfo> {
         val url =
             credentials.server
                 .resolve("ocs/v2.php/cloud/user")
                 .newBuilder()
                 .addQueryParameter("format", "json")
                 .build()
-        return httpClient.fetch(ocsRequest(url, credentials).get().build()) { it.toUnitResult() }
+        return httpClient.fetch(ocsRequest(url, credentials).get().build()) { response ->
+            when (val checked = response.toUnitResult()) {
+                is NextcloudResult.Failure -> checked
+
+                is NextcloudResult.Success -> {
+                    val name = response.decodeJsonOrNull<UserAnswer>()?.ocs?.data?.displayname
+                    NextcloudResult.Success(AccountInfo(name?.trim()?.takeIf(String::isNotEmpty)))
+                }
+            }
+        }
     }
 
     /** Asks the server to delete the app password in [credentials]. */
@@ -183,3 +195,12 @@ internal data class PollInfo(val token: String, val endpoint: String)
 
 @Serializable
 internal data class PollAnswer(val loginName: String, val appPassword: String)
+
+@Serializable
+internal data class UserAnswer(val ocs: UserOcs? = null)
+
+@Serializable
+internal data class UserOcs(val data: UserData? = null)
+
+@Serializable
+internal data class UserData(val displayname: String? = null)

@@ -34,6 +34,23 @@ class CredentialStore(private val dataStore: DataStore<Preferences>, private val
             .map { preferences -> decode(preferences) }
             .distinctUntilChanged()
 
+    /**
+     * The display name of the signed-in account, stored as it is next to the login name (design D8 of
+     * household-chores); `null` when it is unknown.
+     */
+    val displayName: Flow<String?> =
+        dataStore.data
+            .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+            .map { preferences -> preferences[DISPLAY_NAME] }
+            .distinctUntilChanged()
+
+    /** Stores [name] as the display name of the signed-in account, or forgets it for `null`. */
+    suspend fun saveDisplayName(name: String?) {
+        dataStore.edit { preferences ->
+            if (name == null) preferences.remove(DISPLAY_NAME) else preferences[DISPLAY_NAME] = name
+        }
+    }
+
     /** Replaces the stored credentials with [credentials]. */
     suspend fun save(credentials: NextcloudCredentials) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, keySource.getOrCreateKey()) }
@@ -91,6 +108,7 @@ class CredentialStore(private val dataStore: DataStore<Preferences>, private val
         const val TAG_BITS = 128
         val SERVER = stringPreferencesKey("server")
         val LOGIN_NAME = stringPreferencesKey("login_name")
+        val DISPLAY_NAME = stringPreferencesKey("display_name")
         val PASSWORD_IV = stringPreferencesKey("app_password_iv")
         val PASSWORD_CIPHERTEXT = stringPreferencesKey("app_password_ciphertext")
         val base64: Base64.Encoder = Base64.getEncoder()

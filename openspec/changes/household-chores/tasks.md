@@ -37,7 +37,7 @@
 
 ## 3. Display name of the account (`nextcloud-auth`, `data`)
 
-- [ ] 3.1 Return the display name from `NextcloudAuthClient.verifyAccount` (`ocs.data.displayname`; `null` when missing), store it with the login name in the account preferences (not in the encrypted credentials), and expose it to `data` (design D8). Verify:
+- [x] 3.1 Return the display name from `NextcloudAuthClient.verifyAccount` (`ocs.data.displayname`; `null` when missing), store it with the login name in the account preferences (not in the encrypted credentials), and expose it to `data` (design D8). Verify:
   - MockWebServer tests for an answer with and without `displayname`;
   - a Robolectric test that sign-in stores it;
   - the existing login tests stay green.

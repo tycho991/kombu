@@ -8,6 +8,7 @@ import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.inMemoryDatabase
 import io.github.tycho991.kombu.data.recipes.recipe
 import io.github.tycho991.kombu.data.recipes.synced
+import io.github.tycho991.kombu.nextcloudauth.AccountInfo
 import io.github.tycho991.kombu.nextcloudauth.LoginSession
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
@@ -73,7 +74,7 @@ class LogoutCleanupTest {
 
         override suspend fun awaitApproval(session: LoginSession, wakeUps: ReceiveChannel<Unit>) = offline
 
-        override suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<Unit> = offline
+        override suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<AccountInfo> = offline
 
         override suspend fun checkCookbook(credentials: NextcloudCredentials): NextcloudResult<CookbookVersion> =
             offline

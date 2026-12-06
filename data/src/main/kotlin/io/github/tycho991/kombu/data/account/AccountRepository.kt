@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.data.account
 
+import io.github.tycho991.kombu.nextcloudauth.AccountInfo
 import io.github.tycho991.kombu.nextcloudauth.LoginSession
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
@@ -10,6 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -46,6 +48,9 @@ interface AccountService {
 
     /** Signs out; returns `null` when nobody was signed in. */
     suspend fun logout(): LogoutResult?
+
+    /** The display name of the signed-in account, or `null` when it is unknown (design D8 of household-chores). */
+    val displayName: Flow<String?> get() = flowOf(null)
 }
 
 /** Signs the user in and out and exposes the current account. */
@@ -56,6 +61,18 @@ class AccountRepository(
     private val revokeTimeout: Duration = REVOKE_TIMEOUT,
 ) : AccountService {
     override val account: Flow<NextcloudCredentials?> = store.credentials
+
+    override val displayName: Flow<String?> = store.displayName
+
+    /**
+     * Asks the server for the display name of the signed-in account and stores it, for accounts signed in before
+     * Kombu stored it (design D8 of household-chores). Failures change nothing.
+     */
+    suspend fun refreshDisplayName() {
+        val credentials = store.credentials.first() ?: return
+        val info = api.verifyAccount(credentials) as? NextcloudResult.Success ?: return
+        if (store.credentials.first() == credentials) store.saveDisplayName(info.value.displayName)
+    }
 
     override suspend fun startLogin(input: String): NextcloudResult<LoginSession> =
         when (val parsed = ServerAddress.parse(input)) {
@@ -104,16 +121,19 @@ class AccountRepository(
         }
     }
 
-    private suspend fun checkAndStore(credentials: NextcloudCredentials): NextcloudResult<NextcloudCredentials> {
-        val failure = checkAccount(credentials)
-        return if (failure == null) {
-            store.save(credentials)
-            NextcloudResult.Success(credentials)
-        } else {
-            if (failure.error != NextcloudError.Unauthorized) revokeQuietly(credentials)
-            failure
+    private suspend fun checkAndStore(credentials: NextcloudCredentials): NextcloudResult<NextcloudCredentials> =
+        when (val checked = checkAccount(credentials)) {
+            is NextcloudResult.Success -> {
+                store.save(credentials)
+                store.saveDisplayName(checked.value.displayName)
+                NextcloudResult.Success(credentials)
+            }
+
+            is NextcloudResult.Failure -> {
+                if (checked.error != NextcloudError.Unauthorized) revokeQuietly(credentials)
+                checked
+            }
         }
-    }
 
     /**
      * Deletes the stored credentials and the local recipe copy, then asks the server to revoke the app password
@@ -130,7 +150,8 @@ class AccountRepository(
         return if (accepted) LogoutResult.REVOKED else LogoutResult.LOCAL_ONLY
     }
 
-    private suspend fun checkAccount(credentials: NextcloudCredentials): NextcloudResult.Failure? {
+    /** Checks the account and the Cookbook app; the success carries what the server said about the account. */
+    private suspend fun checkAccount(credentials: NextcloudCredentials): NextcloudResult<AccountInfo> {
         val account = api.verifyAccount(credentials)
         if (account is NextcloudResult.Failure) return account
         return when (val cookbook = api.checkCookbook(credentials)) {
@@ -138,7 +159,7 @@ class AccountRepository(
 
             is NextcloudResult.Success ->
                 if (cookbook.value.isSupported) {
-                    null
+                    account
                 } else {
                     NextcloudResult.Failure(NextcloudError.CookbookTooOld(cookbook.value.toString()))
                 }
