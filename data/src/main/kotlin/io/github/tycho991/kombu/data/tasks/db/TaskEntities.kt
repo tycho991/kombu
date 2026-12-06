@@ -1,11 +1,14 @@
 package io.github.tycho991.kombu.data.tasks.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.tycho991.kombu.data.recipes.db.ProblemKind
 import io.github.tycho991.kombu.data.tasks.TaskConflict
+import io.github.tycho991.kombu.data.tasks.TaskKind
+import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
@@ -20,6 +23,8 @@ internal data class TaskListEntity(
     val writable: Boolean,
     val ctag: String?,
     val state: TaskListState,
+    /** What the list is used for; lists chosen before version 7 are shopping lists (design D1 of household-chores). */
+    @ColumnInfo(defaultValue = "SHOPPING") val purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
 )
 
 /**
@@ -63,6 +68,23 @@ internal data class TaskEntity(
     val readable: Boolean,
     /** The shown quantity, the raw text of `X-KOMBU-QUANTITY` (design D3 of shopping-quantities). */
     val quantity: String? = null,
+    // The chore columns of design D10 of household-chores, extracted from the shown version like the ones above.
+    /** What the task is: a chore, a completion entry or a one-off task; `null` for rows written before version 7. */
+    val kind: TaskKind? = null,
+    /** The shown due date as an epoch day, read in the device's time zone. */
+    val dueDay: Long? = null,
+    /** The shown raw text of `X-KOMBU-INTERVAL`. */
+    val choreInterval: String? = null,
+    /** The shown raw text of `X-KOMBU-EFFORT`. */
+    val effort: String? = null,
+    /** The unique id of the task a completion entry belongs to: its sibling relation, else its first relation. */
+    val relatedUid: String? = null,
+    /** The login name of a completion entry's person. */
+    val doneBy: String? = null,
+    /** The display name of a completion entry's person. */
+    val doneByName: String? = null,
+    /** See [io.github.tycho991.kombu.data.tasks.LocalTask.dueFromTick]. */
+    @ColumnInfo(defaultValue = "0") val dueFromTick: Boolean = false,
 )
 
 /** The single row of the `task_sync_status` table. */

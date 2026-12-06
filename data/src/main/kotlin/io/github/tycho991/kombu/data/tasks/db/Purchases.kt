@@ -70,7 +70,10 @@ internal object PurchaseTriggers {
             "WHERE listId = NEW.listId AND name = NEW.summary AND boughtAt = NEW.completedAt); " +
             "END"
 
-    private const val DONE = "NEW.completed = 1 AND NEW.completedAt IS NOT NULL AND NEW.summary != ''"
+    // Only shopping lists keep a purchase history; ticks in the chore list are no purchases (design D2 of
+    // household-chores).
+    private const val DONE = "NEW.completed = 1 AND NEW.completedAt IS NOT NULL AND NEW.summary != '' " +
+        "AND (SELECT purpose FROM task_lists WHERE localId = NEW.listId) = 'SHOPPING'"
 
     private val STATEMENTS = listOf(
         "CREATE TRIGGER IF NOT EXISTS `purchase_on_insert` AFTER INSERT ON `tasks` WHEN $DONE $RECORD",
@@ -85,6 +88,11 @@ internal object PurchaseTriggers {
     /** Creates the triggers if they do not exist. */
     fun create(db: SupportSQLiteDatabase) {
         STATEMENTS.forEach(db::execSQL)
+    }
+
+    /** Drops the triggers, so that [create] can make them again in their current form. */
+    fun drop(db: SupportSQLiteDatabase) {
+        names.forEach { db.execSQL("DROP TRIGGER IF EXISTS `$it`") }
     }
 }
 

@@ -25,10 +25,10 @@ The motivation is in proposal.md under "Why", and the behavior is in the specs o
 
 ### D1 Use of a list: a column on `task_lists`
 
-`task_lists` gets a column `use` (`SHOPPING`, `CHORES`). Migration 6→7 sets it to `SHOPPING` for every existing row. Choosing the chore list stores a row with `CHORES`. A partial unique index allows at most one such row.
+`task_lists` gets a column `purpose` (`SHOPPING`, `CHORES`). Migration 6→7 sets it to `SHOPPING` for every existing row. Choosing the chore list stores a row with `CHORES`. At most one such row is enforced in the repository, inside the transaction that chooses the list: a partial unique index would be the natural guard, but Room's schema validation rejects indexes it does not declare, and its `@Index` cannot carry a `WHERE`.
 
 What filters by use:
-- the shopping queries (`items`, `purchases`, list menu, status per list) read only `SHOPPING` lists;
+- the shopping queries (`items`, `purchases`, list menu, status per list) read only lists with the purpose `SHOPPING`;
 - the chore repository reads only the `CHORES` list;
 - the sync engine is unchanged.
 
@@ -36,7 +36,7 @@ What filters by use:
 
 ### D2 The purchase triggers ignore chore lists
 
-Migration 6→7 drops the purchase triggers and creates them again with a condition that the task's list is used for shopping (`WHEN (SELECT use FROM task_lists WHERE localId = NEW.listId) = 'SHOPPING'`). `HistoryCallback` creates the same new version for new installs. A test asserts that ticking off a chore and inserting a completion entry add no purchase.
+Migration 6→7 drops the purchase triggers and creates them again with a condition that the task's list is used for shopping (`(SELECT purpose FROM task_lists WHERE localId = NEW.listId) = 'SHOPPING'` in its `WHEN`). `HistoryCallback` creates the same new version for new installs. A test asserts that ticking off a chore and inserting a completion entry add no purchase.
 
 ### D3 How a chore is stored
 
@@ -191,7 +191,7 @@ Failures behave as in task sync:
 ## Migration Plan
 
 - Room migration 6→7:
-  - adds `task_lists.use` with default `SHOPPING` and its partial unique index;
+  - adds `task_lists.purpose` with default `SHOPPING`;
   - adds the chore columns to `tasks`;
   - recreates the purchase triggers with the list condition.
 - Existing users see the new area with "choose or create a chore list" and nothing else changes.

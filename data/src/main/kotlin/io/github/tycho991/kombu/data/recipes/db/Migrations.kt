@@ -120,6 +120,25 @@ internal val MIGRATION_5_6: Migration =
         }
     }
 
+/**
+ * Version 7 (design D1, D2 and D10 of household-chores): every chosen list gets a purpose, shopping for the lists
+ * chosen so far; the task rows get the extracted chore columns, empty for existing rows; the purchase triggers
+ * record ticks of shopping lists only.
+ */
+internal val MIGRATION_6_7: Migration =
+    object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `purpose` TEXT NOT NULL DEFAULT 'SHOPPING'")
+            listOf("kind", "choreInterval", "effort", "relatedUid", "doneBy", "doneByName").forEach {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `$it` TEXT")
+            }
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueDay` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueFromTick` INTEGER NOT NULL DEFAULT 0")
+            PurchaseTriggers.drop(db)
+            PurchaseTriggers.create(db)
+        }
+    }
+
 private val HISTORY_TABLES = listOf(
     "CREATE TABLE IF NOT EXISTS `purchase` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
         " `listId` INTEGER NOT NULL, `name` TEXT NOT NULL, `boughtAt` INTEGER NOT NULL," +

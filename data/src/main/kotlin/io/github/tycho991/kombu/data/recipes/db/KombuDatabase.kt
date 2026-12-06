@@ -29,11 +29,12 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
 /**
  * The local recipe copy (design D4 of recipe-sync), the chosen task lists (design D2 of task-sync) and the plan
  * calendar (design D4 of meal-plan), with the purchase and cooking histories (designs D4 and D5 of thumb-reach-layout).
- * Version 6; the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once more for the images of recipes
+ * Version 7; the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once more for the images of recipes
  * stored without one, [MIGRATION_2_3] adds the task tables, [MIGRATION_3_4] the task quantity, [MIGRATION_4_5] the
- * meal tables, and [MIGRATION_5_6] the histories. There is no destructive migration fallback, because the database
- * holds changes that are not on the server yet. Open it with [open] or [inMemory], which also create the
- * [PurchaseTriggers] of a new database and forget old history entries on each open ([HistoryCallback]).
+ * meal tables, [MIGRATION_5_6] the histories, and [MIGRATION_6_7] the purpose of a list and the chore columns. There
+ * is no destructive migration fallback, because the database holds changes that are not on the server yet. Open it
+ * with [open] or [inMemory], which also create the [PurchaseTriggers] of a new database and forget old history
+ * entries on each open ([HistoryCallback]).
  */
 @Database(
     entities = [
@@ -48,7 +49,7 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
         PurchaseEntity::class,
         RecipeUseEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 // Room needs one abstract function per DAO; they belong to this class and cannot move elsewhere.
@@ -86,7 +87,7 @@ abstract class KombuDatabase : RoomDatabase() {
          */
         fun open(context: Context, clock: () -> Long = System::currentTimeMillis): KombuDatabase = Room
             .databaseBuilder(context.applicationContext, KombuDatabase::class.java, RECIPE_DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .addCallback(HistoryCallback(clock))
             .build()
 

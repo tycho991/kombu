@@ -44,15 +44,15 @@
 
 ## 4. Local chores (`data`)
 
-- [ ] 4.1 Add migration 6→7 (design D1, D2, D10):
-  - `task_lists.use` defaults to `SHOPPING`, with a partial unique index for `CHORES`;
+- [x] 4.1 Add migration 6→7 (design D1, D2, D10):
+  - `task_lists.purpose` defaults to `SHOPPING`; at most one chore list is enforced in the repository (design D1);
   - the chore columns on `tasks`;
   - the purchase triggers are recreated with the shopping-only condition, also in `HistoryCallback`.
 
   Fill the new columns in `TaskMapping` whenever a row is written. Verify:
   - a Room migration test from 6 with existing lists, tasks, pending changes and purchases keeps all of them, with the use `SHOPPING`;
   - a test that inserting a completed task in a chore list adds no purchase, while a shopping tick still does.
-- [ ] 4.2 Filter every shopping query and the per-list status by `use = SHOPPING`. Add choosing, creating and changing the chore list with the asking rule (spec household-chores "Choosing the chore list", "Changing the chore list asks first", spec task-sync "Choosing task lists"). Verify with Robolectric tests:
+- [ ] 4.2 Filter every shopping query and the per-list status by `purpose = SHOPPING`. Add choosing, creating and changing the chore list with the asking rule (spec household-chores "Choosing the chore list", "Changing the chore list asks first", spec task-sync "Choosing task lists"). Verify with Robolectric tests:
   - the chore list never appears in `items`, `purchases`, the list menu or the shopping status;
   - choosing a second chore list is refused;
   - changing with two pending changes reports 2 and keeps the list until confirmed;
