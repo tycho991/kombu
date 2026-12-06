@@ -102,7 +102,7 @@ After the pull of the chore list, a step `ChoreReconcile` in `sync` looks for ch
 The push step of the same sync uploads both.
 
 When two devices do this for the same completion:
-- the second create finds the address taken; for a completion entry the push step treats this as already done and drops the local create;
+- the second create finds the address taken; for a completion entry the push step treats this as already done and adopts the server's entry in place of the local create;
 - the reopen on both devices is the same change, which the per-property merge accepts.
 
 A chore completed elsewhere that has a pending local change goes through the normal merge first. Then the next sync's reconcile handles it.

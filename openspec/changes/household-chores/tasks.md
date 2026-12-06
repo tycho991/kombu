@@ -74,7 +74,7 @@
 
 ## 5. Chore sync (`sync`)
 
-- [ ] 5.1 Pass `laterDueWins = dueFromTick` in the push step and clear the flag after upload. Treat "address taken" on creating a completion entry as done (design D6, D7). Verify against `test-caldav-server`:
+- [x] 5.1 Pass `laterDueWins = dueFromTick` in the push step and clear the flag after upload. Treat "address taken" on creating a completion entry as done by adopting the server's entry (design D6, D7). Verify against `test-caldav-server`:
   - spec task-sync "Ticked off on two phones" uploads the completion, keeps the later due date, and reports no conflict;
   - "Due date edited on both sides" becomes a conflict;
   - spec household-chores "Two people at once" leaves two completions.
