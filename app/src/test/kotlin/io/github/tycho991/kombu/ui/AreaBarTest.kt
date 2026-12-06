@@ -47,7 +47,7 @@ class AreaBarTest {
 
         val height = composeRule.onNodeWithTag(AREA_BAR_TAG).getUnclippedBoundsInRoot().let { it.bottom - it.top }
         assertTrue("bar is $height high", height <= 64.dp)
-        listOf("Recipes", "Plan", "Shopping").forEach {
+        listOf("Recipes", "Plan", "Shopping", "Household").forEach {
             composeRule.onNode(hasText(it) and isSelectable()).assertIsDisplayed()
         }
         composeRule.onNode(hasText("Shopping") and isSelectable()).assertIsSelected()

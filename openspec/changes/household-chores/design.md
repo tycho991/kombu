@@ -160,6 +160,7 @@ A pure Kotlin/JVM module with no Android dependency:
 - The bottom field reuses `BottomInputBar` with catalog suggestions from `ChoreCatalog.find`. "Add" opens the chore sheet prefilled.
 - Undo and refused-edit notices use the area's snackbar host, as in the shopping list.
 - A conflict opens the existing `TaskConflictScreen`, generalized to label chore properties.
+- The status light counts a tick once: a tick changes its chore and adds a completion entry, and the pending count of a task list leaves completion entries out. A completion is uploaded with the chore it belongs to.
 
 ### D13 Starting due dates from the catalog
 

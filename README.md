@@ -6,23 +6,23 @@ Kombu is an Android household app built around [Nextcloud Cookbook](https://gith
 - **Recipe import** – share a recipe as text from another app (for example an AI assistant) and review it in the editor before saving.
 - **Shopping lists** – the Nextcloud task lists you choose, shared with your household, sorted by category in the order of a typical walk through a supermarket with each item marked by its category's symbol, with a quantity per item set by a tap or typed with the name, suggestions from what the household bought before and from a built-in catalog of common items in German and English, a recipe's ingredients added in one go for the servings you cook, and usable offline.
 - **Meal plan** – plan breakfast, lunch and dinner for each day in a week view, with a recipe and its servings or as free text, stored in a Nextcloud calendar your household shares, readable in Nextcloud Calendar, and usable offline. The planned recipes of some days go on a shopping list in one go.
-- **Chores** *(planned)* – a needs-based chore planner per room, stored as CalDAV tasks.
+- **Household** – chores per room that come due again after their interval, ticked off by whoever did them, with urgency bars, room progress, a starter catalog in German and English, and a view of who did what, stored in a Nextcloud task list your household shares and usable offline.
 
 Kombu has no server of its own. Everything is stored in your Nextcloud and shared with the people in your household through Nextcloud's own sharing, so other apps can keep reading the same data.
 
 ## Status
 
-Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out. The meal plan keeps breakfast, lunch and dinner in a shared Nextcloud calendar: plan a recipe or a free text, move it, change its servings, open the recipe at those servings, plan from the recipe view, and shop for the planned recipes of some days. Releases are published on GitHub, and installed copies update themselves from a stable or a dev channel.
+Early development. Kombu signs in to a Nextcloud, keeps a complete offline copy of your Cookbook recipes, and lets you find, read, scale, create, edit and delete them, with a conflict view for changes made in two places. You can cook them step by step with timers, and import recipes shared as text from other apps. These complete the first milestone. The shopping list uses Nextcloud task lists you choose: add and tick off items offline, pick them from suggestions as you type, let them find their aisle by themselves, give them quantities with a tap, see what was bought today, and decide when two people changed the same item. Adding something bought before reopens it instead of filling the list with copies. From a recipe, you put its ingredients on a list in one go, scaled to your servings, with the pantry staples left for you to pick and water left out. The meal plan keeps breakfast, lunch and dinner in a shared Nextcloud calendar: plan a recipe or a free text, move it, change its servings, open the recipe at those servings, plan from the recipe view, and shop for the planned recipes of some days. The household area keeps chores per room in a shared task list: each comes due again after its interval, and ticking it off records who did it. Releases are published on GitHub, and installed copies update themselves from a stable or a dev channel.
 
 Development is spec-driven with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The project context lives in [`openspec/config.yaml`](openspec/config.yaml), and changes appear under [`openspec/changes/`](openspec/changes/).
 
-The first milestone (v1) covers recipes and the cooking mode. The shopping list and the meal plan are in progress; chores follow afterwards.
+The first milestone (v1) covers recipes and the cooking mode. The shopping list, the meal plan and the household area are in progress.
 
 ## Requirements
 
 - Android 10 (API level 29) or later. Google Play Services are not needed.
 - A Nextcloud reachable over HTTPS with a certificate your device trusts. Plain HTTP and self-signed certificates are not supported.
-- The Cookbook app installed and enabled in that Nextcloud. Shopping lists are the Nextcloud's task lists (CalDAV), which the Tasks app shows as well. The meal plan is a calendar (CalDAV), which the Calendar app shows as well.
+- The Cookbook app installed and enabled in that Nextcloud. Shopping lists are the Nextcloud's task lists (CalDAV), which the Tasks app shows as well. The meal plan is a calendar (CalDAV), which the Calendar app shows as well. The chores are a task list as well.
 - A web browser on the device for the login.
 
 ## Installing and updates
@@ -58,7 +58,7 @@ After signing in, Kombu downloads every recipe of your Cookbook, including its i
 - **Images are download-only.** The Cookbook API cannot receive image files, so an image you want for a recipe must be set in the Cookbook web interface (or as an image URL in the recipe).
 - **Images follow recipe changes.** Kombu asks the server for a recipe's image when the recipe is new or has changed. An image file placed in a recipe folder without any change to the recipe arrives with its next change.
 - **Not synced:** categories and keywords as separate objects (renaming a category), and anything outside the Cookbook app.
-- **Signing out** deletes the recipes, shopping lists and meal plan on the device, after telling you how many changes are not uploaded yet. Everything stays in your Nextcloud.
+- **Signing out** deletes the recipes, shopping lists, chores and meal plan on the device, after telling you how many changes are not uploaded yet. Everything stays in your Nextcloud.
 
 If Nextcloud stops accepting Kombu's app password (for example because you removed it in the security settings), the status light in the title bar turns red, and tapping it offers to sign in again. Signing in again to the same account keeps all recipes and changes on the device.
 
@@ -138,6 +138,17 @@ The area "Plan" shows one week at a time, starting on the first day of the week 
 - **Meal times.** New meals are planned at 08:00, 12:30 and 18:30 for 30 minutes. The owner of the plan calendar can change these times in "Meal times"; Kombu writes them as one line into the calendar's description, such as `Kombu meal times: 08:00, 12:30, 18:30`, so that everyone in the household uses the same times. The rest of the description stays as it is. Events with other times, for example from another app, show in the nearest slot and keep their times until you move them.
 - **In the calendar.** Each meal is an event titled with its meal. A recipe meal links to the recipe in the Cookbook web interface. The servings are a readable line in the description, such as `4 servings` or `4 Portionen`, and the property `X-KOMBU-SERVINGS`; when the two disagree, for example after editing the line by hand, the property wins. Repeating events show on each of their days, marked as repeating, but Kombu does not change them.
 - **Conflicts.** A meal changed in Kombu and elsewhere in different ways is marked in the week. Tapping it shows both versions of the title, day and slot, servings and recipe, with "Keep mine" and "Take the server's".
+
+## Household
+
+The area "Household" shows the rooms of your chore list by name, each with its number of due chores and a progress bar. A room opens to its chores, the most urgent first, each with a bar that fills until the chore is due again and its level: fine, soon, due or overdue. The area has the same status light as the other areas and pulls down to sync.
+
+- **The chore list.** On first opening, Kombu explains the chores and lets you choose one of your Nextcloud task lists or create one. Share it with your household in Nextcloud. A list used for shopping cannot be the chore list, and the chore list does not appear among the shopping lists. A list shared read-only shows the chores but cannot be changed. "Choose chore list" in the area's menu changes the list.
+- **Chores.** Type a name in the field at the bottom: Kombu suggests chores from its starter catalog. The chore sheet sets the name, the room, how often (days, weeks or months), the effort (light, medium or heavy) and when it is next due. Tap a chore to change or delete it, and the pencil in a room to rename the room. An empty list offers to start with the catalog chores of the rooms you choose; they start due half an interval from today, so that not all of them come due at once.
+- **Ticking off.** The tick records that you did the chore now and makes it due again one interval from today. For a few seconds you can undo it. A task without an interval, for example from another app, is a one-off task: ticking it off completes it.
+- **Who did what.** The person icon in the top bar shows how the chores of the last 28 days were shared: each person's completions and their share of the effort, light counting once, medium twice and heavy three times. Chores ticked off in other apps count together as "Other apps".
+- **In the task list.** Each chore is an open task with its room as the category and its next due date, so Nextcloud Tasks shows when it is due. Each completion is a completed task named like the chore. Kombu deletes completions older than a year. A chore ticked off in another app is opened again by Kombu, due one interval later, and its completion counts for "Other apps".
+- **Conflicts.** A chore changed in Kombu and elsewhere in different ways is marked in its room. Tapping it shows both versions with their room, interval, effort and due date, with "Keep mine" and "Take the server's".
 
 ## Conflicts
 

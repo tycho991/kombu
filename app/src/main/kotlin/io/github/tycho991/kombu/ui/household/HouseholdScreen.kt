@@ -1,0 +1,477 @@
+package io.github.tycho991.kombu.ui.household
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.chores.CatalogChore
+import io.github.tycho991.kombu.chores.CatalogRoom
+import io.github.tycho991.kombu.data.tasks.Chore
+import io.github.tycho991.kombu.data.tasks.ChoreRoom
+import io.github.tycho991.kombu.data.tasks.ChoreValues
+import io.github.tycho991.kombu.ui.AreaSnackbarHost
+import io.github.tycho991.kombu.ui.BottomInputBar
+import io.github.tycho991.kombu.ui.ComingFunction
+import io.github.tycho991.kombu.ui.InputField
+import io.github.tycho991.kombu.ui.InputSuggestions
+import io.github.tycho991.kombu.ui.TextAction
+import io.github.tycho991.kombu.ui.rememberComingNotice
+import io.github.tycho991.kombu.ui.shopping.RefusalReason
+import io.github.tycho991.kombu.ui.shopping.Refused
+import io.github.tycho991.kombu.ui.sync.SyncPullBox
+import io.github.tycho991.kombu.ui.sync.SyncStatusLight
+import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
+
+/** The household area with its view model (spec household-chores). */
+@Composable
+fun HouseholdRoute(
+    viewModel: HouseholdViewModel,
+    onChooseList: () -> Unit,
+    onOpenConflict: (Long) -> Unit,
+    onFairness: () -> Unit,
+    onSignInAgain: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    HouseholdScreen(
+        state = state,
+        actions = HouseholdActions(
+            onInput = viewModel::input,
+            onTick = viewModel::tick,
+            onEndTick = viewModel::endTick,
+            onAdd = viewModel::add,
+            onChange = viewModel::change,
+            onDelete = viewModel::delete,
+            onRenameRoom = viewModel::renameRoom,
+            onStartFromCatalog = viewModel::startFromCatalog,
+            onEndRefusal = viewModel::endRefusal,
+            onSyncNow = viewModel::syncNow,
+            onChooseList = onChooseList,
+            onOpenConflict = onOpenConflict,
+            onFairness = onFairness,
+            onSignInAgain = onSignInAgain,
+        ),
+    )
+}
+
+/** What the user can do in the household area. */
+data class HouseholdActions(
+    val onInput: (String, Boolean) -> Unit = { _, _ -> },
+    val onTick: (Chore) -> Unit = {},
+    /** Ends the undo offer of a tick: `true` takes it back. */
+    val onEndTick: (Boolean) -> Unit = {},
+    val onAdd: (ChoreValues) -> Unit = {},
+    val onChange: (Chore, ChoreValues) -> Unit = { _, _ -> },
+    val onDelete: (Chore) -> Unit = {},
+    val onRenameRoom: (String?, String) -> Unit = { _, _ -> },
+    val onStartFromCatalog: (List<CatalogRoom>) -> Unit = {},
+    val onEndRefusal: (Refused) -> Unit = {},
+    val onSyncNow: () -> Unit = {},
+    val onChooseList: () -> Unit = {},
+    val onOpenConflict: (Long) -> Unit = {},
+    val onFairness: () -> Unit = {},
+    val onSignInAgain: () -> Unit = {},
+)
+
+/** The test tag value of the room without a name, which the open room is saved as. */
+private const val NO_ROOM = ""
+
+/** What the household screen keeps open: a room, the chore sheet, the room renaming and the catalog picker. */
+private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boolean) {
+    /** The open room: `null` for the room list, [NO_ROOM] for the tasks without a room. */
+    var openRoom by mutableStateOf(openRoom)
+    var sheet by mutableStateOf<SheetRequest?>(null)
+    var renaming by mutableStateOf(renaming)
+    var picking by mutableStateOf(picking)
+
+    /** The open room among [rooms], or `null`. */
+    fun room(rooms: List<ChoreRoom>): ChoreRoom? = openRoom?.let { key ->
+        rooms.firstOrNull {
+            (it.name ?: NO_ROOM) ==
+                key
+        }
+    }
+
+    companion object {
+        /** Keeps the open room and dialogs across configuration changes; the sheet starts closed again. */
+        val Saver: Saver<HouseholdPanels, Any> = listSaver(
+            save = { listOf(it.openRoom, it.renaming, it.picking) },
+            restore = { HouseholdPanels(it[0] as String?, it[1] as Boolean, it[2] as Boolean) },
+        )
+    }
+}
+
+/**
+ * The rooms of the chore list, or one room's chores, with the status light at the top and the field that adds chores
+ * at the bottom (design D12 of household-chores). Without a chore list, the area explains the chores and offers the
+ * choice.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier: Modifier = Modifier) {
+    val snackbars = remember { SnackbarHostState() }
+    val panels = rememberSaveable(saver = HouseholdPanels.Saver) { HouseholdPanels(null, false, false) }
+    val room = panels.room(state.rooms)
+    BackHandler(enabled = panels.openRoom != null) { panels.openRoom = null }
+    TickSnackbar(state, actions, snackbars)
+    RefusalSnackbar(state, actions, snackbars)
+    val onComing = rememberComingNotice(snackbars)
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            HouseholdTopBar(
+                state = state,
+                // The open room keeps its title also when its last task has left it.
+                roomName = panels.openRoom?.let { key ->
+                    if (key == NO_ROOM) stringResource(R.string.household_no_room) else key
+                },
+                actions = actions,
+                onCloseRoom = { panels.openRoom = null },
+                onRename = { panels.renaming = true },
+            )
+        },
+        bottomBar = {
+            if (state.editable) {
+                ChoreField(
+                    suggestions = state.suggestions,
+                    onInput = actions.onInput,
+                    onAdd = { name -> panels.sheet = SheetRequest.New(name, null, room?.name) },
+                    onChoose = { chosen -> panels.sheet = SheetRequest.New(chosen.name, chosen, room?.name) },
+                    onComing = onComing,
+                )
+            }
+        },
+        snackbarHost = { AreaSnackbarHost(snackbars) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            HouseholdNotices(state, actions)
+            HouseholdBody(state, actions, panels, room)
+        }
+    }
+    HouseholdDialogs(state, actions, panels, room)
+}
+
+@Composable
+private fun HouseholdBody(
+    state: HouseholdUiState,
+    actions: HouseholdActions,
+    panels: HouseholdPanels,
+    room: ChoreRoom?,
+) {
+    when {
+        state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+
+        state.list == null -> HouseholdIntro(actions.onChooseList)
+
+        else -> SyncPullBox(running = state.running, onSyncNow = actions.onSyncNow, modifier = Modifier.fillMaxSize()) {
+            val onOpen = { chore: Chore ->
+                when {
+                    chore.conflict != null -> actions.onOpenConflict(chore.localId)
+                    state.editable -> panels.sheet = SheetRequest.Edit(chore.localId)
+                }
+            }
+            if (panels.openRoom != null) {
+                RoomChores(state, room?.chores.orEmpty(), actions.onTick, onOpen)
+            } else {
+                Rooms(state, onOpenRoom = { panels.openRoom = it ?: NO_ROOM }, onStart = { panels.picking = true })
+            }
+        }
+    }
+}
+
+@Composable
+private fun HouseholdDialogs(
+    state: HouseholdUiState,
+    actions: HouseholdActions,
+    panels: HouseholdPanels,
+    room: ChoreRoom?,
+) {
+    ChoreSheetFor(state, panels.sheet, actions, onDismiss = { panels.sheet = null })
+    if (panels.renaming && room != null) {
+        RenameDialog(
+            current = room.name.orEmpty(),
+            onRename = { name ->
+                panels.renaming = false
+                actions.onRenameRoom(room.name, name)
+                panels.openRoom = name.trim()
+            },
+            onDismiss = { panels.renaming = false },
+        )
+    }
+    if (panels.picking) {
+        CatalogPicker(
+            rooms = state.catalogRooms,
+            onStart = { chosen ->
+                panels.picking = false
+                actions.onStartFromCatalog(chosen)
+            },
+            onDismiss = { panels.picking = false },
+        )
+    }
+}
+
+/** What the chore sheet was opened for. */
+private sealed interface SheetRequest {
+    /** A new chore named [name], prefilled from the catalog chore [from] or with the open room [room]. */
+    data class New(val name: String, val from: CatalogChore?, val room: String?) : SheetRequest
+
+    /** The chore [localId]. */
+    data class Edit(val localId: Long) : SheetRequest
+}
+
+@Composable
+private fun ChoreSheetFor(
+    state: HouseholdUiState,
+    request: SheetRequest?,
+    actions: HouseholdActions,
+    onDismiss: () -> Unit,
+) {
+    when (request) {
+        null -> Unit
+
+        is SheetRequest.New -> ChoreSheet(
+            initial = ChoreDraft.new(request.name, request.from, request.room),
+            chore = null,
+            today = state.today,
+            rooms = state.roomNames,
+            onSave = { values ->
+                onDismiss()
+                actions.onAdd(values)
+            },
+            onDelete = null,
+            onDismiss = onDismiss,
+        )
+
+        is SheetRequest.Edit -> {
+            val chore = state.rooms.flatMap { it.chores }.firstOrNull { it.localId == request.localId }
+            // A chore the sync removed meanwhile keeps its sheet, so that saving points out that it is gone.
+            val shown = remember(request.localId) { chore }
+            if (shown != null) {
+                ChoreSheet(
+                    initial = ChoreDraft.of(shown),
+                    chore = shown,
+                    today = state.today,
+                    rooms = state.roomNames,
+                    onSave = { values ->
+                        onDismiss()
+                        actions.onChange(shown, values)
+                    },
+                    onDelete = {
+                        onDismiss()
+                        actions.onDelete(shown)
+                    },
+                    onDismiss = onDismiss,
+                )
+            }
+        }
+    }
+}
+
+/** The title with the list or room name, the fairness view and the status light (spec "Sync status"). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HouseholdTopBar(
+    state: HouseholdUiState,
+    roomName: String?,
+    actions: HouseholdActions,
+    onCloseRoom: () -> Unit,
+    onRename: () -> Unit,
+) {
+    var status by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    TopAppBar(
+        title = { Text(roomName ?: state.list?.name ?: stringResource(R.string.household_title)) },
+        navigationIcon = {
+            if (roomName != null) {
+                IconButton(onClick = onCloseRoom) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.household_rooms))
+                }
+            }
+        },
+        actions = {
+            if (roomName != null && state.editable) {
+                IconButton(onClick = onRename) {
+                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.household_rename_room))
+                }
+            }
+            if (state.list != null) {
+                IconButton(onClick = actions.onFairness) {
+                    Icon(painterResource(R.drawable.ic_account_circle), stringResource(R.string.fairness_title))
+                }
+                SyncStatusLight(state.light, onClick = { status = true })
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.household_menu))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.household_choose_list)) },
+                        onClick = {
+                            menu = false
+                            actions.onChooseList()
+                        },
+                    )
+                }
+            }
+        },
+    )
+    if (status && state.list != null) {
+        SyncStatusSheet(
+            light = state.light,
+            lastSuccessAt = state.lastSuccessAt,
+            onDismiss = { status = false },
+            onSyncNow = actions.onSyncNow,
+            onSignInAgain = actions.onSignInAgain,
+        ) {
+            val conflicts = state.counts?.conflicts ?: 0
+            if (conflicts > 0) {
+                Text(
+                    pluralStringResource(R.plurals.household_conflicts, conflicts, conflicts),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The field that adds chores (spec input-bar "Same input bar in every area"): typing suggests catalog chores not yet
+ * in the list, and adding or choosing one opens the chore sheet (spec "Adding a chore").
+ */
+@Composable
+private fun ChoreField(
+    suggestions: List<CatalogChore>,
+    onInput: (String, Boolean) -> Unit,
+    onAdd: (String) -> Unit,
+    onChoose: (CatalogChore) -> Unit,
+    onComing: (ComingFunction) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    val update = { newText: String, newFocused: Boolean ->
+        text = newText
+        focused = newFocused
+        onInput(newText, newFocused)
+    }
+    val submit = {
+        if (text.isNotBlank()) {
+            onAdd(text.trim())
+            update("", focused)
+        }
+    }
+    BottomInputBar(
+        text = text,
+        onText = { update(it, focused) },
+        field = InputField(
+            hint = stringResource(R.string.household_add_hint),
+            leading = R.drawable.ic_add,
+            textAction = TextAction(R.drawable.ic_arrow_upward, stringResource(R.string.household_add), submit),
+            coming = listOf(ComingFunction.VOICE),
+            onSubmit = submit,
+        ),
+        suggestions = InputSuggestions(
+            rows = suggestions,
+            label = stringResource(R.string.household_suggestions),
+            key = { it.room + "/" + it.name },
+            name = { it.name },
+            leading = { Icon(painterResource(R.drawable.ic_cleaning_services), contentDescription = null) },
+            onChoose = { chosen ->
+                onChoose(chosen)
+                update("", focused)
+            },
+        ),
+        onComing = onComing,
+        onFocus = { update(text, it) },
+    )
+}
+
+/** Offers to undo the latest tick for a few seconds (spec "Ticking off a chore", scenario "Undo"). */
+@Composable
+private fun TickSnackbar(state: HouseholdUiState, actions: HouseholdActions, snackbars: SnackbarHostState) {
+    val ticked = state.ticked ?: return
+    val message = stringResource(R.string.household_ticked, ticked.name)
+    val undo = stringResource(R.string.household_undo)
+    LaunchedEffect(ticked) {
+        val result = snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)
+        actions.onEndTick(result == SnackbarResult.ActionPerformed)
+    }
+}
+
+/** Points out an edit Kombu did not store, naming the chore and the reason (spec "Refused chore edits"). */
+@Composable
+private fun RefusalSnackbar(state: HouseholdUiState, actions: HouseholdActions, snackbars: SnackbarHostState) {
+    val refused = state.refused ?: return
+    val message = stringResource(
+        when (refused.reason) {
+            RefusalReason.CONFLICT -> R.string.household_refused_conflict
+            RefusalReason.READ_ONLY -> R.string.household_refused_read_only
+            RefusalReason.LIST_GONE -> R.string.household_refused_list_gone
+            RefusalReason.NOT_FOUND -> R.string.household_refused_not_found
+        },
+        refused.name,
+    )
+    LaunchedEffect(refused) {
+        snackbars.showSnackbar(message, duration = SnackbarDuration.Short)
+        actions.onEndRefusal(refused)
+    }
+}
+
+/** Asks for the new name of a room (spec "Renaming a room"). */
+@Composable
+private fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.household_rename_room)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.chore_room)) },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.household_rename))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.household_cancel)) } },
+    )
+}

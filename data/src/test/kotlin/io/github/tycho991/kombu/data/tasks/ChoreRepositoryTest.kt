@@ -303,6 +303,17 @@ class ChoreRepositoryTest {
         assertNull(entry?.donePerson)
     }
 
+    @Test
+    fun theStatusCountsATickOnceByItsChore() = runTest {
+        val haushalt = list()
+        val sink = syncedChore(haushalt, "sink", "Clean the sink", today)
+
+        repository.tick(sink, null)
+
+        val counts = database.taskViewDao().counts().first().single { it.listId == haushalt }
+        assertEquals(1 to 1, counts.open to counts.pending)
+    }
+
     // Editing and deleting a chore
 
     @Test

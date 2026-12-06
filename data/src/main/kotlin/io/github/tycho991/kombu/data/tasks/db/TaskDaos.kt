@@ -95,7 +95,9 @@ internal interface TaskViewDao {
     @Query(
         "SELECT listId, " +
             "SUM(CASE WHEN state != 'DELETED' AND readable = 1 AND completed = 0 THEN 1 ELSE 0 END) AS open, " +
-            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') THEN 1 ELSE 0 END) AS pending, " +
+            // A tick changes its chore and adds a completion entry: it counts once, by its chore.
+            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') AND (kind IS NULL OR kind != 'DONE') " +
+            "THEN 1 ELSE 0 END) AS pending, " +
             "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts, " +
             "SUM(CASE WHEN uploadError IS NOT NULL AND state != 'CONFLICT' THEN 1 ELSE 0 END) AS refused " +
             "FROM tasks GROUP BY listId",

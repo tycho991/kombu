@@ -14,6 +14,8 @@ import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.tasks.ChoreListRepository
+import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
@@ -90,6 +92,9 @@ class TestApp(
         { zone },
     )
     val planCalendars = PlanCalendarRepository(database, calendars)
+    private var choreUids = 0
+    val chores = ChoreRepository(database, taskClock, { zone }) { "chore-${++choreUids}" }
+    val choreLists = ChoreListRepository(database, lists)
     val mealStore = RoomMealStore(database) { zone }
     val links = FakeLinkImports()
     val dependencies = KombuDependencies(
@@ -103,6 +108,8 @@ class TestApp(
         shopping = shopping,
         meals = meals,
         planCalendars = planCalendars,
+        chores = chores,
+        choreLists = choreLists,
         status = status ?: recipes.status(),
         clock = { now },
         zone = { zone },

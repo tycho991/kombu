@@ -21,9 +21,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Task 4.1 of unified-input-bar: the bottom field looks the same in the recipe list, the plan and the shopping list,
- * each with its own hint and symbols (spec input-bar "Same input bar in every area" and "Symbols of coming
- * functions").
+ * Task 4.1 of unified-input-bar and task 6.3 of household-chores: the bottom field looks the same in the recipe
+ * list, the plan, the shopping list and the household area, each with its own hint and symbols (spec input-bar "Same
+ * input bar in every area" and "Symbols of coming functions").
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w411dp-h1400dp")
@@ -75,6 +75,7 @@ class InputBarLookTest : PlanTestBase() {
             plan()
             recipe("Linsensuppe")
             runBlocking { taskLists.choose(lists.add("einkauf", "Einkauf", true)) }
+            runBlocking { choreLists.choose(lists.add("haushalt", "Haushalt", true)) }
         }
 
         val recipes = open("Recipes", "Search recipes")
@@ -92,9 +93,15 @@ class InputBarLookTest : PlanTestBase() {
         assertEquals(0, count("Recipe from a photo"))
         assertEquals(1, count("Voice input"))
 
+        val household = open("Household", "Add a chore")
+        assertEquals(0, count("Recipe from a link"))
+        assertEquals(0, count("Recipe from a photo"))
+        assertEquals(1, count("Voice input"))
+
         assertEquals(recipes, plan)
         assertEquals(recipes, shopping)
-        // 16 dp to the sides and 8 dp above the area bar, in all three.
+        assertEquals(recipes, household)
+        // 16 dp to the sides and 8 dp above the area bar, in all four.
         assertEquals(16f, recipes.left, 0.5f)
         assertEquals(411f - 16f, recipes.right, 0.5f)
         assertEquals(8f, recipes.gapToBar, 0.5f)

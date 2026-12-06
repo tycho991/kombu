@@ -26,6 +26,8 @@ import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.tasks.CalDavTaskListsApi
+import io.github.tycho991.kombu.data.tasks.ChoreListRepository
+import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
@@ -123,6 +125,13 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** Which task lists Kombu uses on this device (design D3 of task-sync). */
     val taskLists: TaskListRepository =
         TaskListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
+
+    /** The chores of the chore list (design D5 of household-chores). */
+    val chores: ChoreRepository = ChoreRepository(database)
+
+    /** Which task list holds the chores (design D1 of household-chores). */
+    val choreLists: ChoreListRepository =
+        ChoreListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
 
     /** The meals of the plan (design D5 of meal-plan); servings are written in the app's language. */
     val meals: MealRepository =

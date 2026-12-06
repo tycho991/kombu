@@ -78,6 +78,18 @@ sealed interface Route : NavKey {
     @Serializable
     data object SlotTimes : Route
 
+    /** The household area with its rooms, the root of the back stack there (design D12 of household-chores). */
+    @Serializable
+    data object Household : Route
+
+    /** Choosing, creating and stopping the chore list (spec household-chores, "Choosing the chore list"). */
+    @Serializable
+    data object ChoreLists : Route
+
+    /** How the chores of the last 28 days were shared (spec household-chores, "Fairness view"). */
+    @Serializable
+    data object Fairness : Route
+
     /** The account screen with logout. */
     @Serializable
     data object Account : Route

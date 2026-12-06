@@ -7,12 +7,15 @@ import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.SyncStatus
+import io.github.tycho991.kombu.data.tasks.ChoreListRepository
+import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
+import io.github.tycho991.kombu.ui.household.ChoreCatalogs
 import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
@@ -40,6 +43,12 @@ class KombuDependencies(
     val meals: MealRepository,
     /** Which calendar holds the plan (design D8 of meal-plan). */
     val planCalendars: PlanCalendarRepository,
+    /** The chores of the chore list (design D5 and D10 of household-chores). */
+    val chores: ChoreRepository,
+    /** Which task list holds the chores (design D1 of household-chores). */
+    val choreLists: ChoreListRepository,
+    /** The chore starter catalogs, loaded once (design D11 of household-chores). */
+    val choreCatalogs: ChoreCatalogs = ChoreCatalogs(),
     /** The starter catalogs, loaded once (design D8 of shopping-suggestions). */
     val catalogs: ShoppingCatalogs = ShoppingCatalogs(),
     /** The stored sync status; tests may replace it to show a state directly. */

@@ -110,6 +110,7 @@ private fun SignedIn(
         Route.RecipeList -> Area.RECIPES
         is Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING
+        Route.Household -> Area.HOUSEHOLD
         else -> null
     }
     val open: (Area) -> Unit = { target ->
@@ -168,6 +169,7 @@ private val Area.root: Route
         Area.RECIPES -> Route.RecipeList
         Area.PLAN -> Route.Plan()
         Area.SHOPPING -> Route.ShoppingList
+        Area.HOUSEHOLD -> Route.Household
     }
 
 @Composable
@@ -214,6 +216,9 @@ private fun SignedInScreens(
             entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
             entry<Route.ManageLists> { ManageListsEntry(dependencies, back) }
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }
+            entry<Route.Household> { HouseholdEntry(dependencies, backStack) }
+            entry<Route.ChoreLists> { ChoreListsEntry(dependencies, back) }
+            entry<Route.Fairness> { FairnessEntry(dependencies, back) }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.LinkImport> { key -> LinkImportEntry(key, dependencies, backStack, showAppMessage) }

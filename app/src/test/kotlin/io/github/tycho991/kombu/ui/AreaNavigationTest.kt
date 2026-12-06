@@ -124,7 +124,7 @@ class AreaNavigationTest {
 
         val labels = composeRule.onAllNodes(isSelectable()).fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
-        assertEquals(listOf("Recipes", "Plan", "Shopping"), labels)
+        assertEquals(listOf("Recipes", "Plan", "Shopping", "Household"), labels)
         barItem("Plan").performClick()
         waitFor("Plan your meals together")
         assertEquals(Area.PLAN, runBlocking { app.shopping.lastArea.first() })

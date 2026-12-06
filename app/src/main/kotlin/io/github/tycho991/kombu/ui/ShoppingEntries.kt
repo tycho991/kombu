@@ -30,7 +30,7 @@ internal fun ManageListsEntry(dependencies: KombuDependencies, back: () -> Unit)
 internal fun TaskConflictEntry(key: Route.TaskConflict, dependencies: KombuDependencies, back: () -> Unit) {
     val conflict = viewModel<TaskConflictViewModel>(
         factory = viewModelFactory {
-            initializer { TaskConflictViewModel(key.localId, dependencies.tasks, dependencies.sync) }
+            initializer { TaskConflictViewModel(key.localId, dependencies.tasks, dependencies.sync, dependencies.zone) }
         },
     )
     TaskConflictRoute(conflict, onClose = back)

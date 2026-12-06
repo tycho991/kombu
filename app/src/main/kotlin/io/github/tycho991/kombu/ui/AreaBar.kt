@@ -38,6 +38,7 @@ private val Area.icon: Int
         Area.RECIPES -> R.drawable.ic_restaurant
         Area.PLAN -> R.drawable.ic_calendar_month
         Area.SHOPPING -> R.drawable.ic_shopping_cart
+        Area.HOUSEHOLD -> R.drawable.ic_cleaning_services
     }
 
 private val Area.label: Int
@@ -45,4 +46,5 @@ private val Area.label: Int
         Area.RECIPES -> R.string.area_recipes
         Area.PLAN -> R.string.area_plan
         Area.SHOPPING -> R.string.area_shopping
+        Area.HOUSEHOLD -> R.string.area_household
     }

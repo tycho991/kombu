@@ -25,6 +25,9 @@ enum class Area {
 
     /** The shopping list. */
     SHOPPING,
+
+    /** The household chores, last so that stored values stay valid (design D12 of household-chores). */
+    HOUSEHOLD,
 }
 
 /** What Kombu remembers between starts for the navigation and the shopping list (design D1 of shopping-list). */

@@ -93,21 +93,21 @@
 
 ## 6. Household area (`app`)
 
-- [ ] 6.1 Add `Area.HOUSEHOLD` at the end with its icon and label, the area route, and the chore list choice screen (design D12). Add the strings in `values/` and `values-de/`. Verify with Robolectric:
+- [x] 6.1 Add `Area.HOUSEHOLD` at the end with its icon and label, the area route, and the chore list choice screen (design D12). Add the strings in `values/` and `values-de/`. Verify with Robolectric:
   - spec shopping-list "Areas of the app": four areas, at most 64 dp, back to the household;
   - household-chores "First open", "Choosing a shared list", "A shopping list is not offered" and "Choosing offline";
   - shopping-list "The chore list is not offered" and "Only the chore list";
   - the existing area and navigation tests stay green.
-- [ ] 6.2 Add the room list and the room screen with urgency bars and level names, tick-off with undo snackbar, the status light and pull to sync. Add the strings in `values/` and `values-de/`. Verify with Robolectric compose tests:
+- [x] 6.2 Add the room list and the room screen with urgency bars and level names, tick-off with undo snackbar, the status light and pull to sync. Add the strings in `values/` and `values-de/`. Verify with Robolectric compose tests:
   - "Rooms with progress", "Ticking off a chore" (done, undo, one-off);
   - "A task without a room";
   - "Read-only and gone chore lists";
   - "Sync status of the household area".
-- [ ] 6.3 Add the bottom field with catalog suggestions and the chore sheet for adding and editing: name, room (existing rooms offered), interval as number plus unit, effort, next due, and delete. Also add room renaming, the catalog room picker for an empty list, and refused-edit notices. Add the strings in `values/` and `values-de/`. Verify with Robolectric compose tests:
+- [x] 6.3 Add the bottom field with catalog suggestions and the chore sheet for adding and editing: name, room (existing rooms offered), interval as number plus unit, effort, next due, and delete. Also add room renaming, the catalog room picker for an empty list, and refused-edit notices. Add the strings in `values/` and `values-de/`. Verify with Robolectric compose tests:
   - input-bar "Same input bar in every area" (look, hint);
   - household-chores "Adding a chore" (from a suggestion, due now), "Editing and deleting a chore", "Renaming a room", "Starting from the catalog";
   - "Refused chore edits are pointed out".
-- [ ] 6.4 Add the fairness view from the area's top bar, and open conflicts in the generalized `TaskConflictScreen` with chore labels (interval, effort, due date). Add the strings in `values/` and `values-de/`. Verify with Robolectric compose tests:
+- [x] 6.4 Add the fairness view from the area's top bar, and open conflicts in the generalized `TaskConflictScreen` with chore labels (interval, effort, due date). Add the strings in `values/` and `values-de/`. Verify with Robolectric compose tests:
   - "Fairness view" (two people, older completions, other apps);
   - "Conflicts on chores";
   - the shopping conflict tests stay green.

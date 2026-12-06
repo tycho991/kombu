@@ -34,20 +34,42 @@ import androidx.lifecycle.viewModelScope
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.caldavclient.TaskStatus
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.dueDate
+import io.github.tycho991.kombu.caldavclient.effort
+import io.github.tycho991.kombu.caldavclient.interval
+import io.github.tycho991.kombu.chores.ChoreInterval
+import io.github.tycho991.kombu.chores.Effort
 import io.github.tycho991.kombu.data.recipes.Resolution
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.sync.SyncControl
+import io.github.tycho991.kombu.ui.household.dueDateText
+import io.github.tycho991.kombu.ui.household.effortText
+import io.github.tycho991.kombu.ui.household.intervalText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
 
-/** One side of an item conflict: the fields the shopping list shows. */
-data class ItemVersion(val name: String, val category: String?, val done: Boolean, val quantity: String? = null)
+/** The chore fields of one side of a conflict (spec household-chores, "Conflicts on chores"). */
+data class ChoreFields(val interval: ChoreInterval, val effort: Effort, val due: LocalDate?)
+
+/**
+ * One side of a task conflict: the fields the shopping list shows, and for a chore its [chore] fields instead of the
+ * quantity and the done state.
+ */
+data class ItemVersion(
+    val name: String,
+    val category: String?,
+    val done: Boolean,
+    val quantity: String? = null,
+    val chore: ChoreFields? = null,
+)
 
 /** What the item conflict view shows (design D6 of shopping-list). */
 sealed interface TaskConflictUiState {
@@ -73,6 +95,7 @@ class TaskConflictViewModel(
     private val localId: Long,
     private val tasks: TaskRepository,
     private val sync: SyncControl,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ViewModel() {
     private val current = MutableStateFlow<TaskConflictUiState>(TaskConflictUiState.Loading)
 
@@ -111,7 +134,16 @@ class TaskConflictViewModel(
     }
 
     private fun version(ics: String?): ItemVersion? = ics?.let { VTodo.parse(it) }?.let {
-        ItemVersion(it.summary.orEmpty(), it.categories.firstOrNull(), it.status == TaskStatus.COMPLETED, it.quantity)
+        val chore = ChoreInterval.parse(it.interval)?.let { interval ->
+            ChoreFields(interval, Effort.parse(it.effort), it.dueDate(zone()))
+        }
+        ItemVersion(
+            it.summary.orEmpty(),
+            it.categories.firstOrNull(),
+            it.status == TaskStatus.COMPLETED,
+            it.quantity,
+            chore,
+        )
     }
 }
 
@@ -186,9 +218,18 @@ private fun VersionCard(title: String, version: ItemVersion?, modifier: Modifier
                 Text(stringResource(R.string.item_conflict_deleted))
             } else {
                 Text(version.name, style = MaterialTheme.typography.bodyLarge)
-                Text(version.quantity?.let { quantityText(it) } ?: stringResource(R.string.item_conflict_no_quantity))
-                Text(version.category ?: stringResource(R.string.shopping_no_category))
-                Text(stringResource(if (version.done) R.string.item_conflict_done else R.string.item_conflict_open))
+                val chore = version.chore
+                if (chore == null) {
+                    val none = stringResource(R.string.item_conflict_no_quantity)
+                    Text(version.quantity?.let { quantityText(it) } ?: none)
+                    Text(version.category ?: stringResource(R.string.shopping_no_category))
+                    Text(stringResource(if (version.done) R.string.item_conflict_done else R.string.item_conflict_open))
+                } else {
+                    Text(version.category ?: stringResource(R.string.household_no_room))
+                    Text(intervalText(chore.interval))
+                    Text(effortText(chore.effort))
+                    Text(chore.due?.let { dueDateText(it) } ?: stringResource(R.string.chore_no_due))
+                }
             }
         }
     }

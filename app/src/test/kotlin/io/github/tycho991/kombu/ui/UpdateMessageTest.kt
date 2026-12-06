@@ -58,7 +58,8 @@ class UpdateMessageTest {
         val app = apps.create()
         val dependencies = with(app) {
             KombuDependencies(
-                accounts, recipes, browse, sync, timers, tasks, taskLists, shopping, meals, planCalendars,
+                accounts, recipes, browse, sync, timers, tasks, taskLists, shopping, meals, planCalendars, chores,
+                choreLists,
                 clock = { now },
                 links = FakeLinkImports(),
                 updates = updates,

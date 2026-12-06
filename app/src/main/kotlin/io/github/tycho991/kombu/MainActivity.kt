@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
             container.shopping,
             container.meals,
             container.planCalendars,
-            container.catalogs,
+            chores = container.chores,
+            choreLists = container.choreLists,
+            catalogs = container.catalogs,
             links = container.links,
             updates = container.updates,
         )
