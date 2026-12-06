@@ -25,10 +25,10 @@
 
 ## 2. Chore properties in CalDAV (`caldav-client`)
 
-- [ ] 2.1 Add `VTodo.due` (read `DATE` and `DATE-TIME` in a given zone, write `DUE;VALUE=DATE`, and drop a `DTSTART` that is not before it), `relations` and `addRelation(uid, SIBLING)`, and `interval`, `effort`, `doneMarker`, `doneBy` (login name + `CN`), with KDoc (spec caldav-tasks "Task due date", "Task relations", "Chore and completion properties"). Verify with JVM tests for every scenario of these requirements and of the modified "Tasks keep what Kombu does not use":
+- [x] 2.1 Add `VTodo.due` (read `DATE` and `DATE-TIME` in a given zone, write `DUE;VALUE=DATE`, and drop a `DTSTART` that is not before it), `relations` and `addRelation(uid, SIBLING)`, and `interval`, `effort`, `doneMarker`, `doneBy` (login name + `CN`), with KDoc (spec caldav-tasks "Task due date", "Task relations", "Chore and completion properties"). Verify with JVM tests for every scenario of these requirements and of the modified "Tasks keep what Kombu does not use":
   - unknown properties, the reminder and `X-OTHER-APP` still survive;
   - a written chore and completion parse again with ical4j.
-- [ ] 2.2 Add the parameter `laterDueWins` to `VTodo.merge` / `TaskMerge.merge` (design D7). Verify with JVM tests:
+- [x] 2.2 Add the parameter `laterDueWins` to `VTodo.merge` / `TaskMerge.merge` (design D7). Verify with JVM tests:
   - a `DUE` collision with `laterDueWins = true` takes the later date and merges the other units;
   - with `false` it stays a collision;
   - the existing merge tests stay green.

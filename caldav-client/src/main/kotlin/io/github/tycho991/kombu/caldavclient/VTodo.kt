@@ -124,18 +124,18 @@ public class VTodo private constructor(internal val calendar: Calendar, internal
 
     private fun now(): Instant = clock.instant().truncatedTo(ChronoUnit.SECONDS)
 
-    private fun text(name: String): String? = task.getProperty<Property>(name).orElse(null)?.value
+    internal fun text(name: String): String? = task.getProperty<Property>(name).orElse(null)?.value
 
     private fun instant(name: String): Instant? =
         task.getProperty<DateProperty<*>>(name).orElse(null)?.date?.let(Instant::from)
 
     /** Replaces the property [name] with [property], or removes it for `null`. */
-    private fun set(name: String, property: Property?) {
+    internal fun set(name: String, property: Property?) {
         if (property == null) task.removeAll<VToDo>(name) else task.replace<VToDo>(property)
     }
 
     /** Applies [edit] and marks the task as changed, as RFC 5545 asks. */
-    private inline fun change(edit: () -> Unit) {
+    internal inline fun change(edit: () -> Unit) {
         edit()
         touch(sequence)
     }
@@ -179,8 +179,12 @@ public class VTodo private constructor(internal val calendar: Calendar, internal
          * unit, and so do all components and calendar properties beside the task's own properties. When a unit
          * was changed differently on both sides, the result is a [MergeResult.Collision]. A [base] of `null`, for a
          * task created on both sides, makes every difference a collision.
+         *
+         * With [laterDueWins], a `DUE` changed differently on both sides takes the later date instead of colliding,
+         * for a chore whose local due date was moved by ticking it off (design D7 of household-chores).
          */
-        public fun merge(base: VTodo?, local: VTodo, server: VTodo): MergeResult = TaskMerge.merge(base, local, server)
+        public fun merge(base: VTodo?, local: VTodo, server: VTodo, laterDueWins: Boolean = false): MergeResult =
+            TaskMerge.merge(base, local, server, laterDueWins)
 
         /** Creates a new task with [uid] and [summary], created and stamped now by [clock]. */
         public fun new(uid: String, summary: String, clock: Clock = Clock.systemUTC()): VTodo {

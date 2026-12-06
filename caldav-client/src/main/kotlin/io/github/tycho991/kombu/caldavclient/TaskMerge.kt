@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.caldavclient
 
 import net.fortuna.ical4j.model.Property
 import net.fortuna.ical4j.model.component.VToDo
+import java.time.ZoneOffset
 
 /** The outcome of [VTodo.merge]. */
 public sealed interface MergeResult {
@@ -58,14 +59,17 @@ internal object TaskMerge {
         todo.task.componentList.all.forEach { append(it) }
     }
 
-    fun merge(base: VTodo?, local: VTodo, server: VTodo): MergeResult {
+    fun merge(base: VTodo?, local: VTodo, server: VTodo, laterDueWins: Boolean = false): MergeResult {
         val baseUnits = base?.let(::units).orEmpty()
         val localUnits = units(local)
         val serverUnits = units(server)
         val names = localUnits.keys + serverUnits.keys
         val localChanged = names.filter { localUnits[it] != baseUnits[it] }.toSet()
         val serverChanged = names.filter { serverUnits[it] != baseUnits[it] }.toSet()
-        val collisions = (localChanged intersect serverChanged).filter { localUnits[it] != serverUnits[it] }.toSet()
+        val allCollisions = (localChanged intersect serverChanged).filter { localUnits[it] != serverUnits[it] }.toSet()
+        // A due date moved by a tick here gives way to the later one (design D7 of household-chores).
+        val laterDue = laterDueWins && Property.DUE in allCollisions
+        val collisions = if (laterDue) allCollisions - Property.DUE else allCollisions
         if (collisions.isNotEmpty()) return MergeResult.Collision(collisions)
 
         // Start from the side whose rest of the object wins, and apply the other side's changed property units.
@@ -76,8 +80,16 @@ internal object TaskMerge {
         val merged = checkNotNull(VTodo.parse(start.toIcs(), local.clock))
         // Units both sides changed alike keep the start's value, such as the server's completion time.
         (otherChanged - MergeResult.REST).forEach { unit -> take(merged.task, other.task, unit) }
+        if (laterDue) take(merged.task, laterDueOf(local, server).task, Property.DUE)
         merged.touch(listOfNotNull(local.sequence, server.sequence).maxOrNull())
         return MergeResult.Merged(merged)
+    }
+
+    /** The one of [local] and [server] with the later due date; [server] when they are equal or unreadable. */
+    private fun laterDueOf(local: VTodo, server: VTodo): VTodo {
+        val localDue = local.dueDate(ZoneOffset.UTC)
+        val serverDue = server.dueDate(ZoneOffset.UTC)
+        return if (localDue != null && (serverDue == null || localDue.isAfter(serverDue))) local else server
     }
 
     /** Replaces the properties of [unit] in [target] by copies of those in [source]. */
