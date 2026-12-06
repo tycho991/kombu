@@ -2,19 +2,19 @@
 
 ## 1. Chore logic and starter catalog (`chores`, pure Kotlin)
 
-- [ ] 1.1 Create the module `chores` (pure Kotlin/JVM, same convention plugin and quality gates as `shopping-catalog`), with `Module.md`, and add it to `settings.gradle.kts` and the module list in README/CONTRIBUTING.md. Verify that `./gradlew :chores:check` runs green on an empty module.
-- [ ] 1.2 Add `ChoreInterval` (parse and format `P<n>D`, `P<n>W`, `P<n>M`; `next(from)`; `lastDone(due)`), `Effort` (1/2/3, unreadable → medium), `Urgency` (value, levels fine/soon/due/overdue at 0.75/1/1.5) and `RoomProgress`, with KDoc (design D3, D11). Verify with JVM tests for every scenario of spec household-chores "Interval and due date", "Urgency of a chore" and "Rooms with progress":
+- [x] 1.1 Create the module `chores` (pure Kotlin/JVM, same convention plugin and quality gates as `shopping-catalog`), with `Module.md`, and add it to `settings.gradle.kts` and the module list in README/CONTRIBUTING.md. Verify that `./gradlew :chores:check` runs green on an empty module.
+- [x] 1.2 Add `ChoreInterval` (parse and format `P<n>D`, `P<n>W`, `P<n>M`; `next(from)`; `lastDone(due)`), `Effort` (1/2/3, unreadable → medium), `Urgency` (value, levels fine/soon/due/overdue at 0.75/1/1.5) and `RoomProgress`, with KDoc (design D3, D11). Verify with JVM tests for every scenario of spec household-chores "Interval and due date", "Urgency of a chore" and "Rooms with progress":
   - weekly, and 31 January plus one month;
   - halfway and overdue;
   - two rooms with 75 % and 25 %;
   - order in a room;
   - also: a chore without a due date counts as due, and an unreadable interval is no chore.
-- [ ] 1.3 Add `Fairness.of(completions, today)` with KDoc (design D11). Verify with JVM tests:
+- [x] 1.3 Add `Fairness.of(completions, today)` with KDoc (design D11). Verify with JVM tests:
   - the spec's two-person example gives 37.5 % and 62.5 %;
   - a 29-day-old completion is not counted;
   - completions without a person are grouped as other apps;
   - the newest display name per login name is shown.
-- [ ] 1.4 Write the starter catalog files `chores-en.txt` and `chores-de.txt`, with Kombu's own wording: at least 8 rooms and 5 chores per room, the same shape in both. Add `ChoreCatalog.load(language)`, `CatalogLanguage.of(tag)` and `find(typed, existing)` with KDoc. Verify with JVM tests for spec chore-catalog:
+- [x] 1.4 Write the starter catalog files `chores-en.txt` and `chores-de.txt`, with Kombu's own wording: at least 8 rooms and 5 chores per room, the same shape in both. Add `ChoreCatalog.load(language)`, `CatalogLanguage.of(tag)` and `find(typed, existing)` with KDoc. Verify with JVM tests for spec chore-catalog:
   - German and French app languages;
   - every chore has a room, an interval ≥ 1 day and an effort;
   - both files have the same shape;

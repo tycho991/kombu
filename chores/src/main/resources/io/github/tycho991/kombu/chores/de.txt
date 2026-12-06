@@ -1,0 +1,73 @@
+# Kombu's starter catalog of household chores, German (spec chore-catalog).
+# A room header per room, then one line per chore: name | interval | effort (1 light, 2 medium, 3 heavy).
+# The English file en.txt has the same rooms and chores in the same order.
+
+[Küche]
+Herd abwischen | P3D | 1
+Arbeitsflächen abwischen | P2D | 1
+Spüle reinigen | P1W | 1
+Müll rausbringen | P3D | 1
+Küchenboden wischen | P1W | 2
+Kühlschrank auswischen | P1M | 2
+Wasserkocher entkalken | P1M | 1
+Backofen reinigen | P2M | 3
+
+[Bad]
+Waschbecken putzen | P1W | 1
+Toilette putzen | P1W | 2
+Dusche putzen | P1W | 2
+Spiegel putzen | P1W | 1
+Handtücher wechseln | P1W | 1
+Badboden wischen | P1W | 2
+Armaturen entkalken | P1M | 2
+
+[Gäste-WC]
+Gäste-WC putzen | P1W | 2
+Handwaschbecken putzen | P1W | 1
+Toilettenpapier auffüllen | P1W | 1
+Gästehandtuch wechseln | P1W | 1
+Boden im Gäste-WC wischen | P2W | 1
+
+[Wohnzimmer]
+Wohnzimmer aufräumen | P3D | 1
+Wohnzimmer saugen | P1W | 2
+Pflanzen gießen | P1W | 1
+Regale abstauben | P2W | 1
+Kissen aufschütteln | P2W | 1
+Wohnzimmerfenster putzen | P2M | 3
+
+[Schlafzimmer]
+Bettwäsche wechseln | P2W | 2
+Schlafzimmer saugen | P1W | 2
+Nachttische abstauben | P2W | 1
+Bettdecken lüften | P1M | 1
+Matratze wenden | P3M | 3
+Kleiderschrank ausmisten | P3M | 2
+
+[Flur]
+Flur saugen | P1W | 1
+Flur wischen | P2W | 2
+Schuhe aufräumen | P1W | 1
+Fußmatte ausschütteln | P1M | 1
+Türklinken abwischen | P2W | 1
+
+[Arbeitszimmer]
+Schreibtisch aufräumen | P1W | 1
+Arbeitszimmer saugen | P1W | 2
+Arbeitszimmer abstauben | P2W | 1
+Papierkorb leeren | P1W | 1
+Bildschirm reinigen | P1M | 1
+
+[Wäsche]
+Wäsche waschen | P3D | 2
+Wäsche zusammenlegen | P3D | 1
+Bügeln | P1W | 2
+Flusensieb reinigen | P1W | 1
+Waschmaschine reinigen | P1M | 2
+
+[Balkon]
+Balkonpflanzen gießen | P3D | 1
+Balkon fegen | P2W | 1
+Balkontisch abwischen | P2W | 1
+Blumenkästen jäten | P1M | 1
+Balkontür putzen | P2M | 2
