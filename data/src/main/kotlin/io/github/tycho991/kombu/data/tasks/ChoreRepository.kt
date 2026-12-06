@@ -125,16 +125,23 @@ class ChoreRepository(
         val zone = zone()
         val oldInterval = ChoreInterval.parse(todo.interval)
         val oldDue = todo.dueDate(zone)
-        val due = values.due ?: if (oldInterval != null && oldDue != null) {
-            values.interval.next(oldInterval.lastDone(oldDue))
-        } else {
-            oldDue ?: values.interval.next(today())
+        val due = values.due ?: when {
+            // The same interval keeps the due date: going back to the day last done and forth again can move a
+            // monthly chore's day, as from 31 March to 28 March.
+            oldDue != null && oldInterval == values.interval -> oldDue
+
+            oldInterval != null && oldDue != null -> values.interval.next(oldInterval.lastDone(oldDue))
+
+            else -> oldDue ?: values.interval.next(today())
         }
         todo.applyValues(values, due, zone)
         val dueChanged = due != oldDue
         save(task, todo, dueFromTick = task.dueFromTick && !dueChanged)
         EditResult.Done(localId)
     }
+
+    /** Whether the chore list [listId] holds changes that are not uploaded yet, as an undo after a sync leaves. */
+    suspend fun hasPending(listId: Long): Boolean = tasks.forList(listId).any { it.toModel().state in PENDING }
 
     /** Deletes the chore [localId]; its completion entries stay (spec "Editing and deleting a chore"). */
     suspend fun delete(localId: Long): EditResult = plainTasks.delete(localId)
@@ -271,6 +278,9 @@ class ChoreRepository(
         else -> lists.byLocalId(task.listId)?.toModel()?.let(::refusal)
     }
 }
+
+/** The states of tasks with changes to upload. */
+private val PENDING = setOf(TaskState.CREATED, TaskState.CHANGED, TaskState.DELETED)
 
 /** Writes [values] into this task, with [due] as its due date. */
 private fun VTodo.applyValues(values: ChoreValues, due: LocalDate, zone: ZoneId) {

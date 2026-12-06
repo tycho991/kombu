@@ -54,7 +54,8 @@ internal class ChoreReconcile(
     private suspend fun recordCompletion(list: LocalTaskList, row: LocalTask, chore: VTodo, hrefs: Set<String>) {
         val interval = ChoreInterval.parse(chore.interval) ?: return
         val choreUid = chore.uid ?: return
-        val at = (chore.completed ?: clock.instant()).truncatedTo(ChronoUnit.SECONDS)
+        // Every device must name the entry alike: without COMPLETED, the server's LAST-MODIFIED stands in for it.
+        val at = (chore.completed ?: chore.lastModified ?: clock.instant()).truncatedTo(ChronoUnit.SECONDS)
         val uid = "$choreUid-done-${UTC_BASIC.format(at)}"
         val href = list.remote().taskHref(uid).toString()
         val entry = VTodo.new(uid, chore.summary.orEmpty(), clock).apply {

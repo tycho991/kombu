@@ -298,7 +298,7 @@ class NextcloudAuthClientTest {
     inner class AccountRequests {
         @Test
         fun `verifies the account with an authenticated OCS request`() = runTest {
-            enqueue(200, """{"ocs":{"data":{"id":"alex","displayname":" Alex "}}}""")
+            enqueue(200, """{"ocs":{"data":{"id":"alex","display-name":" Alex "}}}""")
 
             assertEquals(NextcloudResult.Success(AccountInfo("Alex")), client.verifyAccount(credentials))
             val request = server.takeRequest()
@@ -306,6 +306,13 @@ class NextcloudAuthClientTest {
             assertEquals("json", request.url.queryParameter("format"))
             assertEquals("true", request.headers["OCS-APIRequest"])
             assertEquals(credentials.authorizationHeader(), request.headers["Authorization"])
+        }
+
+        @Test
+        fun `reads the display name also under the key of the other user answers`() = runTest {
+            enqueue(200, """{"ocs":{"data":{"id":"alex","displayname":"Alex"}}}""")
+
+            assertEquals(NextcloudResult.Success(AccountInfo("Alex")), client.verifyAccount(credentials))
         }
 
         @Test

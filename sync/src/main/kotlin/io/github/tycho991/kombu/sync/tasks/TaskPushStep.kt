@@ -124,6 +124,10 @@ internal class TaskPushStep(private val session: TaskSession) {
                     task.base?.let { same(server.ics, it) } == true ->
                         if (deleteOnServer(task, server.etag) !is WriteResult.Conflict) store.remove(task)
 
+                    // No screen shows completion entries, so their conflicts could not be decided: removing one, by an
+                    // undo or by pruning, gives way to a change on the server, which keeps both people's data.
+                    isCompletionEntry(server.ics) -> outcomes.adopt(task, server)
+
                     else -> outcomes.changedOnServer(task, server)
                 }
                 false

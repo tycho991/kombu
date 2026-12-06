@@ -17,6 +17,7 @@ import io.github.tycho991.kombu.chores.ChoreInterval
 import io.github.tycho991.kombu.chores.IntervalUnit
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.tasks.Area
+import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.ui.plan.PlanTestBase
@@ -121,6 +122,46 @@ class HouseholdRoomsTest : HouseholdTestBase() {
         assertEquals(today, todo(ids.single())?.dueDate(berlin))
         assertEquals(listOf(TaskState.SYNCED), tasks().map { it.state })
         assertFalse("afterLocalChange" in app.sync.calls.toList())
+    }
+
+    @Test
+    fun anUndoAfterTheTickWasUploadedSyncsItsRemoval() {
+        lateinit var ids: List<Long>
+        start(Area.HOUSEHOLD) {
+            val list = choreList()
+            ids = listOf(syncedChore(list, "sink", "Clean the sink", "Kitchen", today))
+        }
+        click("Kitchen")
+        tick("Clean the sink")
+        waitFor("“Clean the sink” done")
+        // A sync uploads the tick within the undo time.
+        tasks().forEach { task -> app.update(task.localId) { uploaded(it) } }
+
+        composeRule.onNodeWithText("Undo").performClick()
+
+        waitForGone("“Clean the sink” done")
+        waitForSync()
+        assertEquals(today, todo(ids.single())?.dueDate(berlin))
+        assertEquals(setOf(TaskState.CHANGED, TaskState.DELETED), tasks().map { it.state }.toSet())
+    }
+
+    @Test
+    fun leavingTheAreaDuringTheUndoOfferSyncsTheTick() {
+        start(Area.HOUSEHOLD) {
+            val list = choreList()
+            syncedChore(list, "sink", "Clean the sink", "Kitchen", today)
+        }
+        click("Kitchen")
+        tick("Clean the sink")
+        waitFor("“Clean the sink” done")
+
+        composeRule.onNode(hasContentDescription("Who did what")).performClick()
+
+        waitForSync()
+        waitFor("1 chore done")
+        composeRule.onNode(hasContentDescription("Back")).performClick()
+        waitFor("Clean the sink")
+        assertFalse(shown("“Clean the sink” done"))
     }
 
     @Test
@@ -241,6 +282,15 @@ class HouseholdRoomsTest : HouseholdTestBase() {
 
         waitUntil("a sync asked for") { "syncNow" in app.sync.calls.toList() }
     }
+
+    /** [task] as a sync leaves it after uploading it. */
+    private fun uploaded(task: LocalTask): LocalTask = task.copy(
+        base = task.shown,
+        baseEtag = "\"2\"",
+        local = null,
+        state = TaskState.SYNCED,
+        dueFromTick = false,
+    )
 
     /** The top of the first node with [text], in pixels. */
     private fun top(text: String): Float {

@@ -100,10 +100,15 @@ class HouseholdViewModel(
     locale: Locale,
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
+    /** Runs a block while no sync runs, so that an undo never meets the upload of its own tick. */
+    private val withoutSync: suspend (suspend () -> Unit) -> Unit = { it() },
 ) : ViewModel() {
     private val language = ChoreLanguage.of(locale)
     private val catalog = MutableStateFlow<ChoreCatalog?>(null)
     private val screen = MutableStateFlow(Screen())
+
+    /** The day urgency and due labels are counted from; [refreshDay] moves it on after midnight. */
+    private val day = MutableStateFlow(today())
 
     init {
         viewModelScope.launch { catalog.value = catalogs.catalog(language) }
@@ -111,8 +116,11 @@ class HouseholdViewModel(
 
     private val list: Flow<LocalTaskList?> = choreLists.list()
 
-    private val rooms: Flow<Pair<LocalDate, List<ChoreRoom>>> = list.flatMapLatest { chosen ->
-        val today = today()
+    private val rooms: Flow<Pair<LocalDate, List<ChoreRoom>>> = combine(
+        list,
+        day,
+        ::Pair,
+    ).flatMapLatest { (chosen, today) ->
         chosen?.let { chores.rooms(it.localId, today).map { rooms -> today to rooms } } ?: flowOf(today to emptyList())
     }
 
@@ -167,7 +175,7 @@ class HouseholdViewModel(
      * reaches the sync when the offer ends without undo, so that an undone tick is never uploaded.
      */
     fun tick(chore: Chore) {
-        endTick(undone = false)
+        screen.value.ticked?.let { endTick(it, undone = false) }
         viewModelScope.launch {
             when (val result = chores.tick(chore.localId, person())) {
                 is TickResult.Done -> screen.update { it.copy(ticked = TickNotice(chore.name, result.tick)) }
@@ -176,15 +184,27 @@ class HouseholdViewModel(
         }
     }
 
-    /** Ends the undo offer of the latest tick: [undone] takes it back, otherwise it goes to the sync. */
-    fun endTick(undone: Boolean) {
-        val notice = screen.value.ticked ?: return
+    /**
+     * Ends the undo offer of the tick [shown]: [undone] takes it back, otherwise it goes to the sync. An offer that
+     * already ended, because a newer tick replaced it, stays ended.
+     */
+    fun endTick(shown: TickNotice, undone: Boolean) {
+        if (screen.value.ticked != shown) return
         screen.update { it.copy(ticked = null) }
         if (undone) {
-            viewModelScope.launch { chores.undo(notice.tick) }
+            viewModelScope.launch {
+                withoutSync { chores.undo(shown.tick) }
+                // A tick a sync uploaded before the undo leaves its removal to upload.
+                if (chores.hasPending(shown.tick.after.listId)) sync.afterLocalChange()
+            }
         } else {
             sync.afterLocalChange()
         }
+    }
+
+    /** Counts urgency and due dates from the current day, as after the screen comes back past midnight. */
+    fun refreshDay() {
+        day.value = today()
     }
 
     /** Adds a chore with [values] (spec "Adding a chore"). */

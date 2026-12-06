@@ -164,4 +164,23 @@ class ChorePushTest : TaskSyncTestBase() {
         assertEquals(puts, server.puts.size)
         assertEquals(1, completionsOnServer(path).size)
     }
+
+    @Test
+    fun removingACompletionEntryChangedOnTheServerKeepsTheServerVersion() = runTest {
+        val (path, _) = sink(may5)
+        val at = may5.atStartOfDay().toInstant(ZoneOffset.UTC)
+        server.putObject(path, "done-1.ics", entry("done-1", DonePerson("alex", "Alex"), at).toIcs())
+        sync()
+        val synced = checkNotNull(store.all.single { VTodo.parse(checkNotNull(it.shown))?.isCompletionEntry == true })
+        store.edit(synced, synced.copy(state = TaskState.DELETED, localChangeAt = 1))
+        server.putObject(path, "done-1.ics", entry("done-1", DonePerson("sam", "Sam"), at).toIcs())
+
+        val (result, _) = sync()
+
+        assertEquals(SyncResult.Success, result)
+        assertEquals("sam", onServer(path, "done-1")?.donePerson?.login)
+        val kept = store.all.single { it.href == synced.href }
+        assertEquals(TaskState.SYNCED to null, kept.state to kept.conflict)
+        assertEquals("sam", VTodo.parse(checkNotNull(kept.shown))?.donePerson?.login)
+    }
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.chores.CatalogChore
@@ -66,6 +67,11 @@ fun HouseholdRoute(
     onSignInAgain: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Urgency counts from the current day, also when the area comes back after midnight.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshDay()
+        onPauseOrDispose {}
+    }
     HouseholdScreen(
         state = state,
         actions = HouseholdActions(
@@ -92,7 +98,7 @@ data class HouseholdActions(
     val onInput: (String, Boolean) -> Unit = { _, _ -> },
     val onTick: (Chore) -> Unit = {},
     /** Ends the undo offer of a tick: `true` takes it back. */
-    val onEndTick: (Boolean) -> Unit = {},
+    val onEndTick: (TickNotice, Boolean) -> Unit = { _, _ -> },
     val onAdd: (ChoreValues) -> Unit = {},
     val onChange: (Chore, ChoreValues) -> Unit = { _, _ -> },
     val onDelete: (Chore) -> Unit = {},
@@ -428,8 +434,14 @@ private fun TickSnackbar(state: HouseholdUiState, actions: HouseholdActions, sna
     val message = stringResource(R.string.household_ticked, ticked.name)
     val undo = stringResource(R.string.household_undo)
     LaunchedEffect(ticked) {
-        val result = snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)
-        actions.onEndTick(result == SnackbarResult.ActionPerformed)
+        var undone = false
+        try {
+            undone = snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short) ==
+                SnackbarResult.ActionPerformed
+        } finally {
+            // Leaving the area, for the fairness view for example, ends the offer too, so that the tick is synced.
+            actions.onEndTick(ticked, undone)
+        }
     }
 }
 

@@ -33,6 +33,7 @@ internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackS
                     locale = locale,
                     clock = dependencies.clock,
                     zone = dependencies.zone,
+                    withoutSync = dependencies.withoutSync,
                 )
             }
         },

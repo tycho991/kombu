@@ -25,6 +25,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.tycho991.kombu.R
@@ -33,14 +34,16 @@ import io.github.tycho991.kombu.chores.Fairness
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** How the chores of the last 28 days were shared, or `null` while it loads. */
@@ -51,17 +54,24 @@ data class FairnessUiState(val shares: List<FairShare>? = null)
 class FairnessViewModel(
     choreLists: ChoreListRepository,
     chores: ChoreRepository,
-    clock: () -> Long,
-    zone: () -> ZoneId,
+    private val clock: () -> Long,
+    private val zone: () -> ZoneId,
 ) : ViewModel() {
+    /** The day the 28 days end on; [refreshDay] moves it on after midnight. */
+    private val day = MutableStateFlow(today())
+
     /** The state of the view. */
     val state: StateFlow<FairnessUiState> = choreLists.list()
         .flatMapLatest { list -> list?.let { chores.completions(it.localId) } ?: flowOf(emptyList()) }
-        .map { completions ->
-            val today = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
-            FairnessUiState(Fairness.of(completions, today, zone()))
-        }
+        .combine(day) { completions, today -> FairnessUiState(Fairness.of(completions, today, zone())) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FairnessUiState())
+
+    /** Counts the 28 days up to the current day, as after the view comes back past midnight. */
+    fun refreshDay() {
+        day.value = today()
+    }
+
+    private fun today(): LocalDate = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -72,6 +82,10 @@ class FairnessViewModel(
 @Composable
 fun FairnessRoute(viewModel: FairnessViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshDay()
+        onPauseOrDispose {}
+    }
     FairnessScreen(state, onBack)
 }
 

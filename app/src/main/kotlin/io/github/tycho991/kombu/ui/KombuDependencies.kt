@@ -67,4 +67,6 @@ class KombuDependencies(
     val updates: AppUpdates? = null,
     /** For work that must finish after its screen is gone, such as a removal whose undo offer was cut short. */
     val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** Runs a block while no sync runs or starts, such as the undo of a tick (design D5 of household-chores). */
+    val withoutSync: suspend (suspend () -> Unit) -> Unit = { it() },
 )

@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -120,6 +121,23 @@ class ChoreReconcileTest : TaskSyncTestBase() {
         assertEquals(LocalDate.of(2026, 12, 5), onServer(path, "sink")?.dueDate(ZoneOffset.UTC))
         assertTrue(store.all.all { it.state == TaskState.SYNCED })
         assertTrue(other.all.all { it.state == TaskState.SYNCED })
+    }
+
+    @Test
+    fun withoutACompletionTimeTheLastChangeNamesTheEntryOnEveryDevice() = runTest {
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
+        val chore = VTodo.new("sink", "Clean the sink", Clock.fixed(completedAt, ZoneOffset.UTC)).apply {
+            interval = "P1W"
+            setDueDate(LocalDate.of(2026, 11, 25), ZoneOffset.UTC)
+            complete(completedAt)
+        }
+        // An app that sets the status only, with its LAST-MODIFIED at the time it was ticked off.
+        server.putObject(path, "sink.ics", chore.toIcs().replace(Regex("""COMPLETED:[0-9TZ]+\r?\n"""), ""))
+
+        sync()
+
+        assertEquals(listOf(entryUid), completions(path).map { it.uid })
+        assertEquals(LocalDate.of(2026, 12, 5), onServer(path, "sink")?.dueDate(ZoneOffset.UTC))
     }
 
     @Test

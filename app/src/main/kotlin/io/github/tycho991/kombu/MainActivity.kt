@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
             catalogs = container.catalogs,
             links = container.links,
             updates = container.updates,
+            withoutSync = { block -> container.syncRunner.withoutSync(block) },
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

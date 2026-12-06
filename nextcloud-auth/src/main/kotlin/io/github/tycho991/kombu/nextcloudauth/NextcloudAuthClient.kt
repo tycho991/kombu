@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.nextcloudauth
 
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -99,7 +100,7 @@ public class NextcloudAuthClient(
                 is NextcloudResult.Failure -> checked
 
                 is NextcloudResult.Success -> {
-                    val name = response.decodeJsonOrNull<UserAnswer>()?.ocs?.data?.displayname
+                    val name = response.decodeJsonOrNull<UserAnswer>()?.ocs?.data?.name
                     NextcloudResult.Success(AccountInfo(name?.trim()?.takeIf(String::isNotEmpty)))
                 }
             }
@@ -202,5 +203,14 @@ internal data class UserAnswer(val ocs: UserOcs? = null)
 @Serializable
 internal data class UserOcs(val data: UserData? = null)
 
+/**
+ * The account in the answer of `cloud/user`. Nextcloud names the display name `display-name` in this answer only;
+ * `displayname`, as in its other user answers, is read as well.
+ */
 @Serializable
-internal data class UserData(val displayname: String? = null)
+internal data class UserData(
+    @SerialName("display-name") val displayName: String? = null,
+    val displayname: String? = null,
+) {
+    val name: String? get() = displayName?.takeIf(String::isNotBlank) ?: displayname
+}

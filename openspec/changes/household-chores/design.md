@@ -88,7 +88,7 @@ A task is a completion when it carries `X-KOMBU-DONE`; it is a chore when it car
 - it creates the completion entry (a pending create);
 - it changes the chore's `DUE` to today plus the interval (a pending change) and sets the extracted flag `dueFromTick` on the chore's row.
 
-Undo runs the reverse in one transaction: it deletes the not-yet-uploaded completion, which leaves nothing to upload, and restores the chore's previous local iCalendar text, kept in memory by the view model for the undo time. If the completion was uploaded already (a sync ran within the undo time), undo deletes it like any task and restores the old `DUE` as a normal change.
+Undo runs the reverse in one transaction: it deletes the not-yet-uploaded completion, which leaves nothing to upload, and restores the chore's previous local iCalendar text, kept in memory by the view model for the undo time. If the completion was uploaded already (a sync ran within the undo time), undo deletes it like any task and restores the old `DUE` as a normal change. Undo waits until no sync runs, so that it never meets the upload of its own tick halfway, and asks for a sync when it leaves changes to upload. Leaving the area ends the undo offer, and the tick goes to the sync.
 
 Ticking off a one-off task completes it like a shopping item and also writes a completion entry, so that the fairness view counts it.
 

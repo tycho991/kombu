@@ -61,6 +61,7 @@ class HouseholdEditTest : HouseholdTestBase() {
     @Test
     fun aChoreSetAsDueTodayIsDue() {
         start(Area.HOUSEHOLD) { choreList() }
+        waitFor("Choose rooms")
         composeRule.onNode(hasSetTextAction()).performTextInput("Water the plants")
         composeRule.onNode(hasContentDescription("Add chore")).performClick()
         waitFor("New chore")

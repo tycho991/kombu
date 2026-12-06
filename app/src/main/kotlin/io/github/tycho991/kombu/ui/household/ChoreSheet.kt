@@ -180,6 +180,7 @@ private fun nextDue(chore: Chore?, interval: ChoreInterval, today: LocalDate): L
     val oldInterval = chore?.interval
     val oldDue = chore?.due
     return when {
+        oldDue != null && oldInterval == interval -> oldDue
         oldInterval != null && oldDue != null -> interval.next(oldInterval.lastDone(oldDue))
         oldDue != null -> oldDue
         else -> interval.next(today)

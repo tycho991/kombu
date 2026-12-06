@@ -335,6 +335,18 @@ class ChoreRepositoryTest {
     }
 
     @Test
+    fun renamingAMonthlyChoreKeepsItsDueDateAtTheEndOfAMonth() = runTest {
+        val haushalt = list()
+        val monthly = ChoreInterval(1, IntervalUnit.MONTHS)
+        val oven = add(haushalt, "Clean the oven", "Kitchen", LocalDate.of(2026, 12, 31), monthly)
+
+        repository.change(oven, ChoreValues("Clean the oven well", "Kitchen", monthly, Effort.MEDIUM, null))
+
+        assertEquals(LocalDate.of(2026, 12, 31), todo(oven).dueDate(ZoneOffset.UTC))
+        assertEquals("Clean the oven well", todo(oven).summary)
+    }
+
+    @Test
     fun aChangeWithoutAMovedDueDateKeepsTheTickMarker() = runTest {
         val haushalt = list()
         val sink = syncedChore(haushalt, "sink", "Clean the sink", today)
