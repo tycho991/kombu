@@ -116,7 +116,7 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run `./gradlew check` and CI on `dev` green. Run `openspec validate household-chores --strict`.
+- [x] 7.1 Run `./gradlew check` and CI on `dev` green. Run `openspec validate household-chores --strict`.
 - [ ] 7.2 Device check on the Pixel with a build of this change, only with the maintainer's OK; restore the screen timeout afterwards:
   - choose or create the chore list and start from the catalog;
   - tick off with undo;
