@@ -132,7 +132,8 @@ class HouseholdEditTest : HouseholdTestBase() {
             visible().map { it.categories.firstOrNull() } == listOf("Bathroom", "Bathroom", "Bathroom")
         }
         assertEquals(listOf(TaskState.CHANGED, TaskState.CHANGED, TaskState.CHANGED), tasks().map { it.state })
-        assertTrue(shown("Change the lamp"))
+        // The room shows its tasks once the renamed rows reach the screen, which may be after the database has them.
+        waitFor("Change the lamp")
         waitForSync()
     }
 
