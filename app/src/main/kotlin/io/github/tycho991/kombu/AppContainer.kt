@@ -12,6 +12,7 @@ import io.github.tycho991.kombu.data.account.AccountRepository
 import io.github.tycho991.kombu.data.account.AccountService
 import io.github.tycho991.kombu.data.account.AndroidKeystoreKeySource
 import io.github.tycho991.kombu.data.account.CredentialStore
+import io.github.tycho991.kombu.data.account.DisplayNameSource
 import io.github.tycho991.kombu.data.account.RemoteAccountApi
 import io.github.tycho991.kombu.data.meals.CalDavPlanCalendarsApi
 import io.github.tycho991.kombu.data.meals.MealRepository
@@ -139,7 +140,18 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     val syncRunner: SyncRunner =
         SyncRunner(
             SyncEngine(CookbookClient(httpClient), RoomRecipeStore(database, images), { accounts.account.first() }),
-            TaskSyncEngine(calDav, RoomTaskStore(database), recipes, { accounts.account.first() }),
+            TaskSyncEngine(
+                calDav,
+                RoomTaskStore(database),
+                recipes,
+                { accounts.account.first() },
+                // The account is created after the runner; the chore sync reaches it only while it runs.
+                object : DisplayNameSource {
+                    override suspend fun storedDisplayName(): String? = accounts.storedDisplayName()
+
+                    override suspend fun refreshDisplayName() = accounts.refreshDisplayName()
+                },
+            ),
             MealSyncEngine(
                 calDav,
                 RoomMealStore(database),

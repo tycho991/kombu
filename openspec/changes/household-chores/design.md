@@ -109,7 +109,7 @@ A chore completed elsewhere that has a pending local change goes through the nor
 
 ### D7 Merging due dates: the later wins after a tick
 
-`TaskMerge.merge` gets a parameter `laterDueWins`. When it is true and `DUE` collides, the merge takes the later date instead of reporting a collision. The push step passes `laterDueWins = dueFromTick` of the local row. `dueFromTick` is set by `tick` and cleared by any other edit of `DUE` and by a successful upload. Nothing is lost: the losing side's tick is still recorded in its own completion entry (spec task-sync "Due dates of chores merge to the later date").
+`TaskMerge.merge` gets a parameter `laterDueWins`. When it is true and `DUE` collides, the merge takes the later date instead of reporting a collision. The push step passes `laterDueWins = dueFromTick` of the local row. `dueFromTick` is set by `tick` and by `ChoreReconcile` when it records a completion from another app (D6), and cleared by any other edit of `DUE` and by a successful upload. Nothing is lost: the losing side's tick is still recorded in its own completion entry (spec task-sync "Due dates of chores merge to the later date").
 
 ### D8 The person: login name and display name
 

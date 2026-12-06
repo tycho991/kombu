@@ -11,6 +11,7 @@ import io.github.tycho991.kombu.caldavclient.isCompletionEntry
 import io.github.tycho991.kombu.caldavclient.setDueDate
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.TaskConflict
+import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.sync.SyncResult
 import kotlinx.coroutines.test.runTest
@@ -32,7 +33,7 @@ class ChorePushTest : TaskSyncTestBase() {
 
     /** A chore list with the weekly chore `Clean the sink` due on [due], synced once. */
     private suspend fun sink(due: LocalDate): Pair<String, LocalTask> {
-        val (path, _) = shared("Haushalt")
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
         val chore = VTodo.new("sink", "Clean the sink", clock).apply {
             categories = listOf("Kitchen")
             interval = "P1W"

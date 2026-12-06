@@ -9,6 +9,8 @@ import io.github.tycho991.kombu.data.tasks.db.toModel
 import io.github.tycho991.kombu.data.tasks.db.withProblem
 
 /** [LocalTaskStore] on top of the Room database. */
+// Each function implements one function of LocalTaskStore; the interface defines the count.
+@Suppress("TooManyFunctions")
 class RoomTaskStore(private val database: KombuDatabase) : LocalTaskStore {
     private val lists = database.taskListDao()
     private val tasks = database.taskDao()
@@ -22,6 +24,8 @@ class RoomTaskStore(private val database: KombuDatabase) : LocalTaskStore {
             if (matches) lists.update(updated.copy(localId = expected.localId).toEntity())
             matches
         }
+
+    override suspend fun <T> transaction(block: suspend () -> T): T = database.withTransaction { block() }
 
     override suspend fun tasks(listId: Long): List<LocalTask> = tasks.forList(listId).map { it.toModel() }
 

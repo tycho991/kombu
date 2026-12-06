@@ -78,10 +78,10 @@
   - spec task-sync "Ticked off on two phones" uploads the completion, keeps the later due date, and reports no conflict;
   - "Due date edited on both sides" becomes a conflict;
   - spec household-chores "Two people at once" leaves two completions.
-- [ ] 5.2 Add `ChoreReconcile` after a successful pull of the chore list (design D6, D9):
+- [x] 5.2 Add `ChoreReconcile` after a successful pull of the chore list (design D6, D9):
   - it turns chores completed in another app into a completion with the deterministic UID, reopens them and sets the later due date;
   - it marks completion entries older than 365 days by the app clock as deletes, at most 200 per sync, only in writable lists;
-  - it refreshes the display name when it is missing.
+  - it refreshes the display name when it is missing, through `DisplayNameSource`, which `AccountService` extends.
 
   Verify against `test-caldav-server`:
   - "Ticked off in Nextcloud Tasks";

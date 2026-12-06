@@ -26,8 +26,17 @@ enum class LogoutResult {
     LOCAL_ONLY,
 }
 
+/** The display name of the signed-in account, as the chore sync keeps it up to date (design D8 of household-chores). */
+interface DisplayNameSource {
+    /** The stored display name, or `null` when it is unknown. */
+    suspend fun storedDisplayName(): String?
+
+    /** Asks the server for the display name and stores it; failures change nothing. */
+    suspend fun refreshDisplayName()
+}
+
 /** Signing in and out, as the app uses it; [AccountRepository] is the implementation. */
-interface AccountService {
+interface AccountService : DisplayNameSource {
     /** The signed-in account, or `null`. */
     val account: Flow<NextcloudCredentials?>
 
@@ -51,6 +60,10 @@ interface AccountService {
 
     /** The display name of the signed-in account, or `null` when it is unknown (design D8 of household-chores). */
     val displayName: Flow<String?> get() = flowOf(null)
+
+    override suspend fun storedDisplayName(): String? = displayName.first()
+
+    override suspend fun refreshDisplayName() = Unit
 }
 
 /** Signs the user in and out and exposes the current account. */
@@ -59,7 +72,8 @@ class AccountRepository(
     private val store: CredentialStore,
     private val localData: AccountLocalData,
     private val revokeTimeout: Duration = REVOKE_TIMEOUT,
-) : AccountService {
+) : AccountService,
+    DisplayNameSource {
     override val account: Flow<NextcloudCredentials?> = store.credentials
 
     override val displayName: Flow<String?> = store.displayName
@@ -68,7 +82,7 @@ class AccountRepository(
      * Asks the server for the display name of the signed-in account and stores it, for accounts signed in before
      * Kombu stored it (design D8 of household-chores). Failures change nothing.
      */
-    suspend fun refreshDisplayName() {
+    override suspend fun refreshDisplayName() {
         val credentials = store.credentials.first() ?: return
         val info = api.verifyAccount(credentials) as? NextcloudResult.Success ?: return
         if (store.credentials.first() == credentials) store.saveDisplayName(info.value.displayName)
