@@ -52,9 +52,9 @@
   Fill the new columns in `TaskMapping` whenever a row is written. Verify:
   - a Room migration test from 6 with existing lists, tasks, pending changes and purchases keeps all of them, with the use `SHOPPING`;
   - a test that inserting a completed task in a chore list adds no purchase, while a shopping tick still does.
-- [ ] 4.2 Filter every shopping query and the per-list status by `purpose = SHOPPING`. Add choosing, creating and changing the chore list with the asking rule (spec household-chores "Choosing the chore list", "Changing the chore list asks first", spec task-sync "Choosing task lists"). Verify with Robolectric tests:
+- [x] 4.2 Filter every shopping query and the per-list status by `purpose = SHOPPING`. Add choosing, creating and changing the chore list with the asking rule (spec household-chores "Choosing the chore list", "Changing the chore list asks first", spec task-sync "Choosing task lists"). Verify with Robolectric tests:
   - the chore list never appears in `items`, `purchases`, the list menu or the shopping status;
-  - choosing a second chore list is refused;
+  - choosing another chore list replaces the first, so there is never a second one, and a shopping list is refused as the chore list;
   - changing with two pending changes reports 2 and keeps the list until confirmed;
   - existing `TaskListRepository` tests stay green.
 - [ ] 4.3 Add `ChoreRepository` (design D5, D10):

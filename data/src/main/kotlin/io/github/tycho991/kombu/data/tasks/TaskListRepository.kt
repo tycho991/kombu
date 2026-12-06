@@ -5,6 +5,7 @@ import io.github.tycho991.kombu.caldavclient.CalDavClient
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.tasks.db.TaskListEntity
 import io.github.tycho991.kombu.data.tasks.db.problemOrNull
 import io.github.tycho991.kombu.data.tasks.db.toEntity
 import io.github.tycho991.kombu.data.tasks.db.toModel
@@ -36,8 +37,11 @@ class CalDavTaskListsApi(
         credentials()?.let { client.createTaskList(it, name) } ?: NextcloudResult.Failure(NextcloudError.Unauthorized)
 }
 
-/** A task list of the account and whether Kombu uses it on this device. */
-data class AvailableList(val list: TaskList, val chosen: Boolean)
+/**
+ * A task list of the account and whether Kombu uses it on this device: [chosen] for shopping, and [usedFor] the
+ * purpose of a chosen list, `null` when it is not chosen (design D1 of household-chores).
+ */
+data class AvailableList(val list: TaskList, val chosen: Boolean, val usedFor: TaskListPurpose? = null)
 
 /** The outcome of [TaskListRepository.stopUsing]. */
 sealed interface StopResult {
@@ -73,20 +77,20 @@ class TaskListRepository(private val database: KombuDatabase, private val api: T
     private val views = database.taskViewDao()
     private val status = database.taskSyncStatusDao()
 
-    /** The chosen lists, by name. */
-    fun lists(): Flow<List<LocalTaskList>> = lists.observeAll().map { rows -> rows.map { it.toModel() } }
+    /** The lists chosen for [purpose], by name; the shopping lists by default (design D1 of household-chores). */
+    fun lists(purpose: TaskListPurpose = TaskListPurpose.SHOPPING): Flow<List<LocalTaskList>> =
+        lists.observeWithPurpose(purpose).map { rows -> rows.map { it.toModel() } }
 
-    /** The account's task lists from the server, each marked whether it is chosen; needs the network. */
-    suspend fun availableLists(): NextcloudResult<List<AvailableList>> = when (val result = api.taskLists()) {
-        is NextcloudResult.Failure -> result
+    /**
+     * The account's task lists from the server, each marked whether it is chosen for shopping and what a chosen one
+     * is used for; needs the network.
+     */
+    suspend fun availableLists(): NextcloudResult<List<AvailableList>> = availableTaskLists(api, lists.all())
 
-        is NextcloudResult.Success -> {
-            val chosen = lists.all().map { it.href }.toSet()
-            NextcloudResult.Success(result.value.map { AvailableList(it, it.href.toString() in chosen) })
-        }
-    }
-
-    /** Uses [list] from now on; the next sync downloads its tasks. Choosing a chosen list changes nothing. */
+    /**
+     * Uses [list] as a shopping list from now on; the next sync downloads its tasks. Choosing a chosen list changes
+     * nothing, also when it is the chore list.
+     */
     suspend fun choose(list: TaskList): LocalTaskList = database.withTransaction {
         val href = list.href.toString()
         lists.byHref(href)?.toModel() ?: LocalTaskList(
@@ -140,6 +144,24 @@ class TaskListRepository(private val database: KombuDatabase, private val api: T
                     count?.conflicts ?: 0,
                     count?.refused ?: 0,
                 )
+            },
+        )
+    }
+}
+
+/** The account's task lists from [api], each marked by the purpose of the [chosen] list with its address. */
+internal suspend fun availableTaskLists(
+    api: TaskListsApi,
+    chosen: List<TaskListEntity>,
+): NextcloudResult<List<AvailableList>> = when (val result = api.taskLists()) {
+    is NextcloudResult.Failure -> result
+
+    is NextcloudResult.Success -> {
+        val purposes = chosen.associate { it.href to it.purpose }
+        NextcloudResult.Success(
+            result.value.map { list ->
+                val purpose = purposes[list.href.toString()]
+                AvailableList(list, chosen = purpose == TaskListPurpose.SHOPPING, usedFor = purpose)
             },
         )
     }
