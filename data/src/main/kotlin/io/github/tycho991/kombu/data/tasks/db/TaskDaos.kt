@@ -102,6 +102,20 @@ internal interface TaskViewDao {
     )
     fun counts(): Flow<List<ListCounts>>
 
+    /** The chores and one-off tasks of the chore list [listId] the app shows (design D10 of household-chores). */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 " +
+            "AND (kind IS NULL OR kind != 'DONE') ORDER BY summary COLLATE NOCASE, localId",
+    )
+    fun choresOf(listId: Long): Flow<List<TaskEntity>>
+
+    /** The completion entries of the chore list [listId], oldest first. */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 AND kind = 'DONE' " +
+            "ORDER BY completedAt, localId",
+    )
+    fun completionsOf(listId: Long): Flow<List<TaskEntity>>
+
     @Query("SELECT COUNT(*) FROM tasks WHERE state != 'SYNCED'")
     suspend fun countUnsynced(): Int
 

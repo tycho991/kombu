@@ -220,15 +220,6 @@ class TaskRepository(
     }
 
     private companion object {
-        fun refusal(list: LocalTaskList): EditResult? = when {
-            list.state == TaskListState.GONE -> EditResult.ListGone
-            !list.writable -> EditResult.ReadOnly
-            else -> null
-        }
-
-        fun LocalTaskList.taskHref(uid: String): String =
-            TaskList(href.toHttpUrl(), name, color, ctag, null, writable).taskHref(uid).toString()
-
         /** The conflict as the server's side has it now: gone means deleted there, present means changed there. */
         fun kindOf(seen: LocalTask): TaskConflict? = when {
             seen.server == null && seen.conflict == TaskConflict.BOTH_CHANGED -> TaskConflict.DELETED_ON_SERVER
@@ -281,3 +272,14 @@ private fun VTodo.reuse(edit: TaskEdit.Reuse) {
     quantity = edit.quantity
     if (categories.isEmpty() && edit.category != null) categories = listOf(edit.category)
 }
+
+/** Why tasks of [list] may not be edited now, or `null` if they may. */
+internal fun refusal(list: LocalTaskList): EditResult? = when {
+    list.state == TaskListState.GONE -> EditResult.ListGone
+    !list.writable -> EditResult.ReadOnly
+    else -> null
+}
+
+/** The address of the task with [uid] in this list. */
+internal fun LocalTaskList.taskHref(uid: String): String =
+    TaskList(href.toHttpUrl(), name, color, ctag, null, writable).taskHref(uid).toString()

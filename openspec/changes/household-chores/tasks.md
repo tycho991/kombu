@@ -57,8 +57,8 @@
   - choosing another chore list replaces the first, so there is never a second one, and a shopping list is refused as the chore list;
   - changing with two pending changes reports 2 and keeps the list until confirmed;
   - existing `TaskListRepository` tests stay green.
-- [ ] 4.3 Add `ChoreRepository` (design D5, D10):
-  - `rooms()`, `chores(room)` with urgency from the `chores` module, and `completions(since)`;
+- [x] 4.3 Add `ChoreRepository` (design D5, D10):
+  - `rooms(list, today)`, each room with its chores and urgency from the `chores` module, and `completions(list)` for the fairness view, which picks its own window;
   - `add`, `change` (name, room, interval, effort, due), `delete`, `renameRoom`;
   - `tick` and `undo` in one transaction with `dueFromTick`;
   - ticking off one-off tasks;
