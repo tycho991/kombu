@@ -157,6 +157,17 @@ class ItemDetailsLogicTest {
     }
 
     @Test
+    fun clearingTheFieldBringsBackThePositionBetweenTheSteps() {
+        val typedAnotherUnit = editor("0.4 l", ShoppingUnit.LITER).slide(5).type("1")
+        assertNull(typedAnotherUnit.between)
+
+        val cleared = typedAnotherUnit.type("")
+        assertEquals("0.5 l" to ShoppingUnit.LITER, cleared.quantity to cleared.unit)
+        assertEquals("0.4 l", cleared.between)
+        assertEquals("0.4 l", ItemDetailsEditor.restore(ItemDetailsEditor.save(typedAnotherUnit)).untypedBetween)
+    }
+
+    @Test
     fun anUnreadableQuantityIsAtTheFirstPosition() {
         val unreadable = editor("etwa zwei", null)
         assertEquals(0, unreadable.position)

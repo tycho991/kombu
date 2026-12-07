@@ -10,7 +10,8 @@ import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
  * [quantity] in its stored form or as Kombu found it, and the [unit] of the wheel. [typed] is the text of the field
  * for a typed quantity, and [unreadable] says that Kombu cannot read it. [untypedQuantity] and [untypedUnit] are the
  * quantity and unit from before the user started typing, which come back while the text cannot be read. [between]
- * is the stored form of a quantity in [unit] that is no step and has its own position in the wheel.
+ * is the stored form of a quantity in [unit] that is no step and has its own position in the wheel, and
+ * [untypedBetween] the one from before typing.
  *
  * The quantity changes only through [slide], [chooseUnit] and [type], so a value that is not a step, or one Kombu
  * cannot read, stays as it is until the user acts (spec "Setting a quantity with a wheel", "Quantities between the
@@ -26,6 +27,7 @@ internal data class ItemDetailsEditor(
     val untypedQuantity: String? = quantity,
     val untypedUnit: ShoppingUnit? = unit,
     val between: String? = betweenSteps(quantity, unit),
+    val untypedBetween: String? = between,
 ) {
     /** The name, category and quantity to store. */
     val values: ItemValues get() = ItemValues(name, category, quantity)
@@ -72,13 +74,22 @@ internal data class ItemDetailsEditor(
      * value such as the `1` of `1,5 kg` is never kept. A quantity between the steps gets its own position.
      */
     fun type(text: String): ItemDetailsEditor {
-        val start = if (typed.isEmpty()) copy(untypedQuantity = quantity, untypedUnit = unit) else this
+        val start = if (typed.isEmpty()) {
+            copy(untypedQuantity = quantity, untypedUnit = unit, untypedBetween = between)
+        } else {
+            this
+        }
         val read = ShoppingQuantity.fromEntry(text)
         return if (read != null) {
             start.withQuantity(read.toStored(), read.unit).copy(typed = text, unreadable = false)
         } else {
-            start.withQuantity(start.untypedQuantity, start.untypedUnit)
-                .copy(typed = text, unreadable = text.isNotBlank())
+            start.copy(
+                typed = text,
+                quantity = start.untypedQuantity,
+                unit = start.untypedUnit,
+                between = start.untypedBetween,
+                unreadable = text.isNotBlank(),
+            )
         }
     }
 
@@ -114,7 +125,18 @@ internal data class ItemDetailsEditor(
 
         /** The fields as a list of saveable values, for `rememberSaveable`. */
         fun save(editor: ItemDetailsEditor): List<Any?> = with(editor) {
-            listOf(name, category, quantity, unit?.name, typed, unreadable, untypedQuantity, untypedUnit?.name, between)
+            listOf(
+                name,
+                category,
+                quantity,
+                unit?.name,
+                typed,
+                unreadable,
+                untypedQuantity,
+                untypedUnit?.name,
+                between,
+                untypedBetween,
+            )
         }
 
         /** The details saved by [save]; a unit Kombu no longer knows is read as none. */
@@ -131,6 +153,7 @@ internal data class ItemDetailsEditor(
                 untypedQuantity = next.next() as String?,
                 untypedUnit = unitNamed(next.next() as String?),
                 between = next.next() as String?,
+                untypedBetween = next.next() as String?,
             )
         }
 

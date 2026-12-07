@@ -135,6 +135,25 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
     }
 
     @Test
+    fun turningTheWheelKeepsTheOtherEdits() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Batterien")
+        }
+
+        open("Batterien")
+        cell("Personal care").performClick()
+        // A tap on the wheel after another edit must not bring back the details as they were when they opened.
+        composeRule.onNodeWithTag(wheelCellTag(2)).performClick()
+        waitFor("Personal care")
+        closeDetails()
+
+        waitUntilRead("category and quantity stored", { items(list).single() }) {
+            it.categories == listOf("Personal care") && it.quantity == "2"
+        }
+    }
+
+    @Test
     fun choosingTheChosenCategoryAgainClearsIt() {
         start {
             list = chosen("einkauf", "Einkauf")

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,8 +21,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -95,16 +98,27 @@ internal fun QuantityWheel(
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = position)
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    // Read on every call, so that a turn always edits the details as they are now.
     val choose by rememberUpdatedState(onChoose)
     val centered by remember(state) { derivedStateOf { centeredIndex(state) } }
-    FollowTheCenter(state, position, labels.size, { centered }, choose)
+    val turns = remember { WheelTurns(position, labels.size) }
+    val settle = {
+        val index = centered
+        if (turns.turning && index != turns.last) {
+            turns.last = index
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            choose(index)
+        }
+    }
+    FollowTheCenter(state, position, labels.size, turns, { centered }, settle)
 
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(HEIGHT)
             .testTag(QUANTITY_WHEEL_TAG)
-            .wheelSemantics(label, description, position, labels.lastIndex, enabled, choose),
+            .wheelSemantics(label, description, position, labels.lastIndex, enabled) { choose(it) },
     ) {
         val side = ((maxWidth - CELL) / 2).coerceAtLeast(0.dp)
         CenterMark()
@@ -124,7 +138,19 @@ internal fun QuantityWheel(
                     distance = abs(index - centered),
                     enabled = enabled,
                     tag = wheelCellTag(index),
-                    onClick = { scope.launch { state.animateScrollToItem(index) } },
+                    onClick = {
+                        scope.launch {
+                            turns.turning = true
+                            turns.tapping = true
+                            try {
+                                state.animateScrollToItem(index)
+                            } finally {
+                                turns.tapping = false
+                            }
+                            settle()
+                            turns.turning = false
+                        }
+                    },
                 )
             }
         }
@@ -132,28 +158,46 @@ internal fun QuantityWheel(
 }
 
 /**
- * Chooses each position that a swipe or tap brings to the center, with a light tick, and moves the wheel to a
- * [position] set from outside, without one (design D9 of item-details-redesign).
+ * Whether the user is turning the wheel, and the position and count it showed last: only the user's drags and taps
+ * choose a position, never the wheel moving because its positions changed from outside (design D9 of
+ * item-details-redesign).
+ */
+private class WheelTurns(var last: Int, var count: Int) {
+    /** A drag, the fling after it, or the scroll after a tap is running. */
+    var turning = false
+
+    /** The scroll after a tap is running. */
+    var tapping = false
+}
+
+/**
+ * Lets [settle] choose what comes to the center while the user turns the wheel, and moves the wheel to a [position]
+ * set from outside, such as by another unit, without choosing or ticking.
  */
 @Composable
 private fun FollowTheCenter(
     state: LazyListState,
     position: Int,
     count: Int,
+    turns: WheelTurns,
     centered: () -> Int,
-    choose: (Int) -> Unit,
+    settle: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-    // The position last chosen or set from outside, so that a quick turn back is never missed.
-    val last = remember { intArrayOf(position) }
-    SideEffect { last[0] = position }
+    SideEffect {
+        if (position != turns.last || count != turns.count) {
+            // A change from outside ends any turn, so that the list clamping its scroll is never taken as one.
+            turns.turning = false
+            turns.last = position
+            turns.count = count
+        }
+    }
     LaunchedEffect(state) {
-        snapshotFlow(centered).collect { index ->
-            if (index != last[0]) {
-                last[0] = index
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                choose(index)
-            }
+        launch {
+            state.interactionSource.interactions.collect { if (it is DragInteraction.Start) turns.turning = true }
+        }
+        snapshotFlow { centered() to state.isScrollInProgress }.collect { (_, scrolling) ->
+            settle()
+            if (!scrolling && !turns.tapping) turns.turning = false
         }
     }
     LaunchedEffect(position, count) {
@@ -244,29 +288,37 @@ private fun WheelCell(text: String, distance: Int, enabled: Boolean, tag: String
             Box(Modifier.width(2.dp).height(14.dp).background(colors.outlineVariant, RoundedCornerShape(1.dp)))
             Spacer(Modifier.height(8.dp))
         }
-        Text(
+        val style = when {
+            centered -> typography.titleLarge
+            distance == 1 -> typography.bodyLarge
+            else -> typography.bodyMedium
+        }
+        // A long number such as 5000, or a large font, shrinks to fit the cell instead of being cut.
+        BasicText(
             text = text,
             maxLines = 1,
             softWrap = false,
-            textAlign = TextAlign.Center,
-            style = when {
-                centered -> typography.titleLarge
-                distance == 1 -> typography.bodyLarge
-                else -> typography.bodyMedium
-            },
-            fontWeight = if (centered) FontWeight.Bold else FontWeight.Normal,
-            color = when {
-                !enabled -> colors.onSurface.copy(alpha = DISABLED)
-                centered -> colors.onSurface
-                distance == 1 -> colors.onSurfaceVariant
-                else -> colors.outline
-            },
+            autoSize = TextAutoSize.StepBased(minFontSize = MIN_TEXT, maxFontSize = style.fontSize),
+            style = style.copy(
+                textAlign = TextAlign.Center,
+                fontWeight = if (centered) FontWeight.Bold else FontWeight.Normal,
+                color = when {
+                    !enabled -> colors.onSurface.copy(alpha = DISABLED)
+                    centered -> colors.onSurface
+                    distance == 1 -> colors.onSurfaceVariant
+                    else -> colors.outline
+                },
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
         )
     }
 }
 
 /** The space above the centered number, where the others have their tick. */
 private val TICK_SPACE: Dp = 32.dp
+
+/** The smallest size a number of the wheel shrinks to. */
+private val MIN_TEXT = 10.sp
 
 /** The alpha of disabled content in Material 3. */
 private const val DISABLED = 0.38f

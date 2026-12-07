@@ -37,10 +37,12 @@ class QuantityWheelTest {
 
     private var chosen by mutableIntStateOf(1)
 
+    private var size by mutableIntStateOf(31)
+
     private fun show(enabled: Boolean = true) = composeRule.setContent {
         CompositionLocalProvider(LocalHapticFeedback provides haptics) {
             QuantityWheel(
-                labels = (0..30).map { if (it == 0) "none" else "$it" },
+                labels = (0 until size).map { if (it == 0) "none" else "$it" },
                 position = chosen,
                 label = "Quantity",
                 description = "$chosen",
@@ -92,6 +94,22 @@ class QuantityWheelTest {
 
         assertEquals(20, chosen)
         assertEquals(emptyList<HapticFeedbackType>(), ticks)
+    }
+
+    @Test
+    fun aShorterWheelFromOutsideChoosesNothing() {
+        chosen = 25
+        show()
+        composeRule.waitForIdle()
+
+        // Another unit: fewer positions and no quantity, while the list still sits beyond its new end.
+        size = 10
+        chosen = 0
+        composeRule.waitForIdle()
+
+        assertEquals(0, chosen)
+        assertEquals(emptyList<HapticFeedbackType>(), ticks)
+        composeRule.onNodeWithTag(wheelCellTag(0)).assertExists()
     }
 
     @Test

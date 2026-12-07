@@ -3,6 +3,9 @@ package io.github.tycho991.kombu.ui.shopping
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -105,6 +108,24 @@ class QuantityWheelGermanTest : ShoppingTestBase() {
         val (position, last) = wheelState()
         assertEquals(ShoppingQuantity.steps(null).size + 1, last)
         assertEquals(last, position)
+    }
+
+    @Test
+    fun aShorterUnitWithoutTheNumberClearsTheQuantity() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Servietten", quantity = "100")
+        }
+
+        open("Servietten")
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
+        composeRule.onNode(hasText("Bund") and isSelectable() and !hasTestTag(UNIT_CHIP_TAG)).performClick()
+        waitFor("Keine Menge")
+        // The wheel of bunches is shorter; it must not take the clamped position as a turn.
+        assertHoldsFor("still no quantity") { stateDescription() == "Keine Menge" && wheelState().first == 0 }
+        closeDetails()
+
+        waitUntilRead("quantity cleared", { items(list).single() }) { it.quantity == null }
     }
 
     @Test
