@@ -64,7 +64,12 @@ internal fun QuantitySection(
             unit = unit,
             unitOpen = entryOpen && editable,
             label = stringResource(R.string.shopping_item_quantity),
-            description = heading,
+            // The heading names no unit without a quantity or for a count, so the screen reader hears it here.
+            description = if (editor.quantity == null || editor.unit == null) {
+                stringResource(R.string.shopping_quantity_state_with_unit, heading, unit)
+            } else {
+                heading
+            },
             unitAction = stringResource(R.string.shopping_quantity_choose_unit),
             enabled = editable,
             onChoose = { position -> onEdit { it.slide(position) } },

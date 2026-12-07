@@ -390,6 +390,7 @@
     <!-- Die Details eines Eintrags (item-details-redesign) -->
     <string name="shopping_quantity_empty">Keine Menge</string>
     <string name="shopping_quantity_wheel_none">keine</string>
+    <string name="shopping_quantity_state_with_unit">%1$s, Einheit %2$s</string>
     <string name="shopping_quantity_choose_unit">Einheit wählen</string>
     <string name="shopping_quantity_entry">Menge eingeben</string>
     <string name="shopping_quantity_entry_example">Zum Beispiel 0,7 l oder 3 Dosen</string>

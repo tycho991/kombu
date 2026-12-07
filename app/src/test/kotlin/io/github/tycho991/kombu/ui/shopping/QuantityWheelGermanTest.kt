@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -17,6 +18,7 @@ import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
 import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -125,7 +127,9 @@ class QuantityWheelGermanTest : ShoppingTestBase() {
         composeRule.onNode(hasText("Bund") and isSelectable()).performClick()
         waitFor("Keine Menge")
         // The wheel of bunches is shorter; it must not take the clamped position as a turn.
-        assertHoldsFor("still no quantity") { stateDescription() == "Keine Menge" && wheelState().first == 0 }
+        assertHoldsFor(
+            "still no quantity",
+        ) { stateDescription() == "Keine Menge, Einheit Bund" && wheelState().first == 0 }
         closeDetails()
 
         waitUntilRead("quantity cleared", { items(list).single() }) { it.quantity == null }
@@ -151,6 +155,34 @@ class QuantityWheelGermanTest : ShoppingTestBase() {
         closeDetails()
 
         waitUntilRead("500 g kept", { items(list).single() }) { it.quantity == "500 g" }
+    }
+
+    @Test
+    fun aScreenReaderHearsTheUnitWhereTheHeadingNamesNone() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Eier", quantity = "9")
+            item(list, "Butter", quantity = "2 package")
+        }
+
+        open("Eier")
+        assertEquals("9, Einheit Stück", stateDescription())
+        closeDetails()
+        open("Butter")
+        assertEquals(shown("2 Packungen"), stateDescription())
+    }
+
+    @Test
+    fun aLongUnitStaysWithinTheCenteredNumber() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Kartoffeln", quantity = "1 kg")
+        }
+
+        open("Kartoffeln")
+        val unit = composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Kilogramm").getUnclippedBoundsInRoot()
+        val cell = composeRule.onNodeWithTag(wheelCellTag(wheelState().first)).getUnclippedBoundsInRoot()
+        assertTrue("unit $unit within cell $cell", unit.left >= cell.left && unit.right <= cell.right)
     }
 
     @Test

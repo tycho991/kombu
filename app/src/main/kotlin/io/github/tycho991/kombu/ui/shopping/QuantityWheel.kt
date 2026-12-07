@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -88,9 +88,6 @@ internal fun wheelCellTag(position: Int): String = "quantity_wheel_cell_$positio
 
 /** The width of one position of the wheel. */
 private val CELL = 64.dp
-
-/** The height of the wheel. */
-private val HEIGHT = 84.dp
 
 /** How often a move from outside is made at most before the wheel keeps what the user's scrolls left it at. */
 private const val MOVE_TRIES = 10
@@ -138,7 +135,7 @@ internal fun QuantityWheel(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(HEIGHT)
+            .height(wheelHeight())
             .testTag(QUANTITY_WHEEL_TAG)
             .wheelSemantics(label, description, position, labels.lastIndex, enabled, unitAction, { centerTap() }) {
                 choose(it)
@@ -163,7 +160,13 @@ internal fun QuantityWheel(
                     enabled = enabled,
                     tag = wheelCellTag(index),
                     onClick = {
-                        if (index == centered) centerTap() else scope.launch { state.animateScrollToItem(index) }
+                        // Only a number resting at the center opens the units. A touch stops a running turn, so a
+                        // second tap during it finds the number near the center only, and finishes the turn instead.
+                        if (!state.isScrollInProgress && restsAtCenter(state, index)) {
+                            centerTap()
+                        } else {
+                            scope.launch { state.animateScrollToItem(index) }
+                        }
                     },
                 )
             }
@@ -286,6 +289,14 @@ private fun Modifier.wheelSemantics(
     }
 }
 
+/** Whether the item at [index] has its center at the center of the visible row, give or take a pixel. */
+private fun restsAtCenter(state: LazyListState, index: Int): Boolean {
+    val info = state.layoutInfo
+    val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    return abs(item.offset + item.size / 2 - center) <= 1
+}
+
 /** The index of the item whose center is closest to the center of the visible row. */
 private fun centeredIndex(state: LazyListState): Int {
     val info = state.layoutInfo
@@ -313,21 +324,26 @@ private fun CenterMark(unit: String, open: Boolean, enabled: Boolean) {
                 .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            // No wider than the centered cell, so that a tap on the unit is a tap on that cell: a long name shrinks.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.clearAndSetSemantics {
-                    testTag = WHEEL_UNIT_TAG
-                    text = AnnotatedString(unit)
-                    hideFromAccessibility()
-                },
+                modifier = Modifier
+                    .widthIn(max = CELL - 4.dp)
+                    .clearAndSetSemantics {
+                        testTag = WHEEL_UNIT_TAG
+                        text = AnnotatedString(unit)
+                        hideFromAccessibility()
+                    },
             ) {
-                Text(
-                    unit,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = color,
+                val style = MaterialTheme.typography.labelMedium
+                BasicText(
+                    text = unit,
                     maxLines = 1,
                     softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = MIN_UNIT_TEXT, maxFontSize = style.fontSize),
+                    style = style.copy(color = color),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 Arrow(up = open, color = color)
             }
@@ -413,6 +429,23 @@ private fun WheelCell(text: String, distance: Int, enabled: Boolean, tag: String
         )
     }
 }
+
+/**
+ * The height of the wheel: the space for the ticks, the centered number and the unit below it, which grows with the
+ * font size so that the number and the unit never overlap.
+ */
+@Composable
+private fun wheelHeight(): Dp {
+    val type = MaterialTheme.typography
+    val lines = with(LocalDensity.current) { type.titleLarge.lineHeight.toDp() + type.labelMedium.lineHeight.toDp() }
+    return TICK_SPACE + lines + UNIT_SPACE
+}
+
+/** The space around the unit at the bottom of the center: the gap above it and the padding below it. */
+private val UNIT_SPACE: Dp = 18.dp
+
+/** The smallest size the unit shrinks to. */
+private val MIN_UNIT_TEXT = 8.sp
 
 /** The space above the centered number, where the others have their tick; the unit sits below it. */
 private val TICK_SPACE: Dp = 22.dp
