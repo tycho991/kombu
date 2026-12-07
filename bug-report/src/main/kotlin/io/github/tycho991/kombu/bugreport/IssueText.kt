@@ -97,7 +97,11 @@ public data class IssueText(public val title: String, public val body: String) {
             val entries = log.entries.takeLast(kept)
             val lines = entries.flatMap(::entryLines).ifEmpty { listOf("(empty)") }
             val block = lines.joinToString("\n") { "    $it" }
-            val count = if (kept < log.entries.size) "newest $kept of ${log.entries.size}" else "${log.entries.size}"
+            val count = when {
+                kept == log.entries.size -> "${log.entries.size}"
+                kept == 0 -> "left out: too long"
+                else -> "newest $kept of ${log.entries.size}"
+            }
             return "<details><summary>Error log ($count)</summary>\n\n$block\n\n</details>"
         }
 

@@ -77,5 +77,9 @@ class ReporterSettingsViewModelTest {
         // Signing in again with the next report ends the hint.
         test.reporting.account.save(GitHubAccount(GitHubToken("ghu_new"), "octo"))
         eventually { model.state.value == ReporterSettingsState(signedIn = true, login = "octo") }
+
+        // GitHub refuses that sign-in later and Kombu forgets it: the user did not sign out.
+        test.reporting.account.clear()
+        eventually { model.state.value == ReporterSettingsState() }
     }
 }

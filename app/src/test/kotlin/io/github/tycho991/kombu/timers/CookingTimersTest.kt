@@ -212,6 +212,17 @@ class CookingTimersTest {
     }
 
     @Test
+    fun withoutABootCountATimerStartedRightAfterTheBootSurvivesTheNetworkSettingTheClock() {
+        boot = null
+        uptime = 20_000
+        val timer = timers().started()
+        uptime += 60_000
+
+        bootedAt += 30_000
+        assertEquals(listOf(timer), timers().stored())
+    }
+
+    @Test
     fun aTimerStoredWithoutABootCountOrStartIsDropped() {
         // Kombu before 0.2.0-dev.16 stored no start of the boot and, without a readable count, no count either.
         val stored = """[{"id":"a","localId":7,"recipeName":"Kuchen","step":2,"label":"10 Min.","endsAt":1600000}]"""

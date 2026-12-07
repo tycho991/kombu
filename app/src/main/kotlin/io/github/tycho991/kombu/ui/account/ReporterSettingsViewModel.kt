@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -19,6 +20,11 @@ class ReporterSettingsViewModel(private val reporting: Reporting) : ViewModel() 
         combine(reporting.preferences.enabled, reporting.account.account, signedOut) { on, account, out ->
             ReporterSettingsState(on, account != null, account?.login, signedOut = out && account == null)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReporterSettingsState())
+
+    init {
+        // A new sign-in ends the hint for good, also if GitHub later refuses it and Kombu forgets it.
+        viewModelScope.launch { reporting.account.account.filterNotNull().collect { signedOut.value = false } }
+    }
 
     /** Turns the reporter on or off. */
     fun setEnabled(on: Boolean) {

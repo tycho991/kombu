@@ -139,6 +139,14 @@ class IssueTextTest {
     }
 
     @Test
+    fun `a log that cannot fit at all is said to be left out`() {
+        val body = IssueText.of(report(description = "x".repeat(IssueText.MAX_BODY))).body
+
+        assertTrue(body.contains("Error log (left out: too long)"))
+        assertFalse(body.contains("crash java.lang.RuntimeException"))
+    }
+
+    @Test
     fun `a small report keeps its whole log`() {
         assertTrue(IssueText.of(report()).body.contains("Error log (3)"))
     }

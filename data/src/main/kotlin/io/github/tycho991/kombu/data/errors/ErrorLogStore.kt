@@ -15,7 +15,8 @@ import java.nio.file.StandardCopyOption
  * The app passes a file in `noBackupFilesDir`, which Android never backs up or transfers. Every call is synchronous
  * and holds one lock shared by all stores, so that the crash handler's own store and the app's store never lose an
  * entry to each other, and a crash is on disk before the process ends. Writes go to a temporary file that is renamed
- * into place. A file that cannot be read gives an empty log and is deleted.
+ * into place. A file that holds no usable log is deleted. One that cannot be read at the moment is kept: it counts as
+ * empty for reading, and an entry recorded meanwhile is lost rather than replacing the log.
  *
  * @param clock the time in epoch milliseconds, for [caught].
  */

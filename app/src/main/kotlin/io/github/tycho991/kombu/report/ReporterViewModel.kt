@@ -223,6 +223,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
 
     /** Stops waiting for the GitHub sign-in; the draft stays. */
     fun cancelSignIn() {
+        if (phase.value == ReportPhase.Working) return
         signInCancelled.set(true)
         work?.cancel()
         phase.value = ReportPhase.Draft

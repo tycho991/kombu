@@ -200,6 +200,7 @@ class ReporterViewModelTest {
         eventually { github.calls.contains("issue ghu_stored") }
         model.close()
         model.back()
+        model.cancelSignIn()
 
         assertEquals(ReportPhase.Working, model.phase)
         github.issueGate.complete(Unit)
