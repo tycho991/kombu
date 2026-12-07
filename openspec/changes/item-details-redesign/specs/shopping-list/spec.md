@@ -38,7 +38,7 @@ The item details SHALL offer the quantity as a horizontal wheel of numbers with 
 - **THEN** the heading shows `2 packages`, and after closing the details the list shows `2 packages` in the row of `Butter`
 
 #### Scenario: Tapping a number
-- **WHEN** the wheel of `Eier` is at `6` and the user taps the `10` beside it
+- **WHEN** the wheel of `Eier` is at `9` and the user taps the `10` beside it
 - **THEN** `10` moves to the center, and the heading shows `10`
 
 #### Scenario: Steps of each unit

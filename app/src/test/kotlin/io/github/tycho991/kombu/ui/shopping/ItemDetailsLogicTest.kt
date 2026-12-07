@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ui.shopping
 
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskState
+import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
 import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 import io.github.tycho991.kombu.shoppingcatalog.CatalogGroup
 import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
@@ -16,7 +17,7 @@ import org.junit.Test
 import java.text.Collator
 import java.util.Locale
 
-/** Tasks 3.1 to 3.3 of item-details-redesign: the editor, the unit given in advance and the category grid. */
+/** Tasks 3.1 to 3.3 and 6.2 of item-details-redesign: the editor, the unit given in advance and the category grid. */
 class ItemDetailsLogicTest {
     private val collator = Collator.getInstance(Locale.GERMAN).apply { strength = Collator.PRIMARY }
     private val german = ShoppingCatalog.load(CatalogLanguage.GERMAN)
@@ -46,7 +47,7 @@ class ItemDetailsLogicTest {
     // The editor (task 3.1)
 
     @Test
-    fun theSliderSetsAStepOrClears() {
+    fun theWheelSetsAStepOrClears() {
         val litres = editor(null, ShoppingUnit.LITER)
 
         assertEquals(0, litres.position)
@@ -103,11 +104,63 @@ class ItemDetailsLogicTest {
     fun valuesOffTheStepsStayUntilTheUserActs() {
         val between = editor("0.4 l", ShoppingUnit.LITER)
         assertEquals("0.4 l", between.quantity)
-        assertEquals(3, between.position)
+        assertEquals(listOf("0.33 l", "0.4 l", "0.5 l"), stored(between).subList(3, 6))
+        assertEquals(4, between.position)
 
         val unknown = editor("2 cups", null)
         assertEquals(0, unknown.position)
+        assertNull(unknown.between)
         assertEquals("2 cups", unknown.copy(name = "Mehl").quantity)
+    }
+
+    // The quantity between the steps (task 6.2)
+
+    private fun stored(editor: ItemDetailsEditor): List<String?> = editor.positions.map { it?.toStored() }
+
+    @Test
+    fun aValueBelowOrAboveTheStepsHasItsOwnPosition() {
+        val few = editor("5 g", ShoppingUnit.GRAM)
+        assertEquals(listOf(null, "5 g", "10 g"), stored(few).take(3))
+        assertEquals(1, few.position)
+
+        val many = editor("200", null)
+        assertEquals(listOf("100", "200"), stored(many).takeLast(2))
+        assertEquals(many.positions.lastIndex, many.position)
+    }
+
+    @Test
+    fun turningAwayAndBackKeepsTheValueBetweenTheSteps() {
+        val opened = editor("0.4 l", ShoppingUnit.LITER)
+        val away = opened.slide(5)
+        assertEquals("0.5 l", away.quantity)
+        assertEquals(opened.positions, away.positions)
+        assertEquals("0.4 l", away.slide(4).quantity)
+    }
+
+    @Test
+    fun anotherUnitDropsThePositionBetweenTheSteps() {
+        val grams = editor("0.4 l", ShoppingUnit.LITER).chooseUnit(ShoppingUnit.GRAM)
+        assertNull(grams.between)
+        assertEquals(ShoppingQuantity.steps(ShoppingUnit.GRAM).size + 1, grams.positions.size)
+    }
+
+    @Test
+    fun aTypedValueBetweenTheStepsGetsItsOwnPosition() {
+        val typed = editor(null, ShoppingUnit.LITER).type("0,4 l")
+        assertEquals("0.4 l", typed.between)
+        assertEquals(4, typed.position)
+        val step = editor("0.4 l", ShoppingUnit.LITER).type("0,5 l")
+        assertEquals("0.4 l", step.between)
+        assertEquals(5, step.position)
+        val back = editor("0.4 l", ShoppingUnit.LITER).type("1").type("1,")
+        assertEquals("0.4 l" to "0.4 l", back.quantity to back.between)
+    }
+
+    @Test
+    fun anUnreadableQuantityIsAtTheFirstPosition() {
+        val unreadable = editor("etwa zwei", null)
+        assertEquals(0, unreadable.position)
+        assertEquals(ShoppingQuantity.steps(null).size + 1, unreadable.positions.size)
     }
 
     @Test
@@ -130,6 +183,8 @@ class ItemDetailsLogicTest {
     fun theEditorSurvivesSavingAndRestoring() {
         val edited = editor("0.4 l", ShoppingUnit.LITER, category = "Getränke").type("x")
         assertEquals(edited, ItemDetailsEditor.restore(ItemDetailsEditor.save(edited)))
+        val turned = editor("0.4 l", ShoppingUnit.LITER).slide(5)
+        assertEquals("0.4 l", ItemDetailsEditor.restore(ItemDetailsEditor.save(turned)).between)
         val count = editor("2", null)
         assertEquals(count, ItemDetailsEditor.restore(ItemDetailsEditor.save(count)))
         val counted = editor("500 g", ShoppingUnit.GRAM).type("2").type("2x")

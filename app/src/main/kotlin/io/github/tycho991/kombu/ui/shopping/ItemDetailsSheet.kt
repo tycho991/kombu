@@ -49,7 +49,7 @@ private val EditorSaver = listSaver<ItemDetailsEditor, Any?>(
 
 /**
  * The details of one item (design D3 of item-details-redesign, spec "Layout of the item details"): the name with a
- * delete button beside it, the quantity with its slider in [unit] at first, and the category grid made by
+ * delete button beside it, the quantity with its wheel in [unit] at first, and the category grid made by
  * [choicesFor] for the chosen category. There is no button to finish: closing the sheet calls [onSave] with the
  * values the details opened with and the edited ones, all together (design D1 of atomic-item-edits), so that only what
  * the user changed is stored. The gear stores the details in the same way and then calls [onManageCategories].

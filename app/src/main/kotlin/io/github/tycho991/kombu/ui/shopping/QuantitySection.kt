@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,17 +23,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
-import kotlin.math.roundToInt
 
-/** The test tag of the quantity slider. */
-internal const val QUANTITY_SLIDER_TAG = "quantity_slider"
-
-/** The test tag of the unit chip at the end of the slider. */
+/** The test tag of the unit chip at the end of the wheel. */
 internal const val UNIT_CHIP_TAG = "unit_chip"
 
 /** The test tag of the field for a typed quantity. */
@@ -44,8 +38,8 @@ internal const val QUANTITY_ENTRY_TAG = "quantity_entry"
 private val UNITS: List<ShoppingUnit?> = listOf(null) + ShoppingUnit.entries
 
 /**
- * The quantity of the item details (spec "Setting a quantity with a slider", "The unit chip and typed quantities"):
- * the chosen quantity at the end of the heading, a slider over the steps of [editor]'s unit with the unit chip at its
+ * The quantity of the item details (spec "Setting a quantity with a wheel", "The unit chip and typed quantities"):
+ * the chosen quantity at the end of the heading, a wheel over the positions of [editor] with the unit chip at its
  * end, and, after tapping the chip, the units and a field for a typed quantity. Every change goes to [onChange].
  */
 @Composable
@@ -64,25 +58,17 @@ internal fun QuantitySection(editor: ItemDetailsEditor, editable: Boolean, onCha
             Text(heading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Slider(
-                    value = editor.position.toFloat(),
-                    onValueChange = { onChange(editor.slide(it.roundToInt())) },
-                    valueRange = 0f..editor.steps.size.toFloat(),
-                    steps = editor.steps.size - 1,
-                    enabled = editable,
-                    modifier = Modifier
-                        .testTag(QUANTITY_SLIDER_TAG)
-                        .semantics { stateDescription = heading },
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        stringResource(R.string.shopping_quantity_slider_none),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Text(quantityText(editor.steps.last()), style = MaterialTheme.typography.labelSmall)
-                }
-            }
+            QuantityWheel(
+                labels = editor.positions.map { step ->
+                    step?.let { numberText(it) } ?: stringResource(R.string.shopping_quantity_wheel_none)
+                },
+                position = editor.position,
+                label = stringResource(R.string.shopping_item_quantity),
+                description = heading,
+                enabled = editable,
+                onChoose = { onChange(editor.slide(it)) },
+                modifier = Modifier.weight(1f),
+            )
             FilterChip(
                 selected = entryOpen,
                 onClick = { entryOpen = !entryOpen },

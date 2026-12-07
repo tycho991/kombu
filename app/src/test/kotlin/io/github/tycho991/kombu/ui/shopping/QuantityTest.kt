@@ -90,7 +90,7 @@ class QuantityTest : ShoppingTestBase() {
     /** A unit chip after tapping the unit chip, not the unit chip itself. */
     private fun unit(text: String) = composeRule.onNode(hasText(text) and isSelectable() and !hasTestTag(UNIT_CHIP_TAG))
 
-    private fun slide(position: Int) = composeRule.onNodeWithTag(QUANTITY_SLIDER_TAG)
+    private fun slide(position: Int) = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG)
         .performSemanticsAction(SemanticsActions.SetProgress) { it(position.toFloat()) }
 
     private fun openEntry() = composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
@@ -100,7 +100,7 @@ class QuantityTest : ShoppingTestBase() {
     }
 
     @Test
-    fun twoPackagesAreChosenWithTheUnitAndTheSlider() {
+    fun twoPackagesAreChosenWithTheUnitAndTheWheel() {
         start {
             list = chosen("einkauf", "Einkauf")
             item(list, "Butter")

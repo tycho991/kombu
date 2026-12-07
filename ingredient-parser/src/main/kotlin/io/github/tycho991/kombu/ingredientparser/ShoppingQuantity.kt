@@ -1,8 +1,6 @@
 package io.github.tycho991.kombu.ingredientparser
 
 import java.math.BigDecimal
-import kotlin.math.abs
-import kotlin.math.ln
 
 /**
  * A unit of a shopping quantity (spec shopping-list, "Quantities of items"). A count has no unit.
@@ -90,7 +88,7 @@ public data class ShoppingQuantity(
         }
     }
 
-    /** Reading, typing and the slider steps of shopping quantities. */
+    /** Reading, typing and the wheel steps of shopping quantities. */
     public companion object {
         /** One piece, the quantity an item or an input without quantity counts as when adding up. */
         public val ONE: ShoppingQuantity = ShoppingQuantity(Rational.ONE)
@@ -106,16 +104,18 @@ public data class ShoppingQuantity(
         private val ARTICLE = Regex("^(?:of|a|an)\\s+", RegexOption.IGNORE_CASE)
         private const val ENTRY_NAME = "Item"
 
-        /** The slider steps per unit (design D1 of item-details-redesign): roughly logarithmic, on common sizes. */
+        /** The wheel steps per unit (design D1 of item-details-redesign): fine, then coarse, on common sizes. */
         private val STEPS: Map<ShoppingUnit?, String> = mapOf(
-            null to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 30 40 50",
-            ShoppingUnit.GRAM to "10 20 25 50 75 100 125 150 200 250 300 400 500 750 1000",
-            ShoppingUnit.KILOGRAM to "0.5 1 1.5 2 2.5 3 4 5 7.5 10 15 20 25",
-            ShoppingUnit.MILLILITER to "10 20 50 100 125 150 200 250 300 330 400 500 750 1000",
-            ShoppingUnit.LITER to "0.2 0.25 0.33 0.5 0.7 0.75 1 1.5 2 3 4 5 6 10 12 20",
-            ShoppingUnit.PACKAGE to "1 2 3 4 5 6 8 10 12 15 20 24",
-            ShoppingUnit.CAN to "1 2 3 4 5 6 8 10 12 24",
-            ShoppingUnit.BUNCH to "1 2 3 4 5 6",
+            null to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 25 30 40 50 60 75 100",
+            ShoppingUnit.GRAM to
+                "10 20 25 50 75 100 125 150 200 250 300 400 500 750 1000 1500 2000 2500 3000 4000 5000",
+            ShoppingUnit.KILOGRAM to "0.25 0.5 0.75 1 1.5 2 2.5 3 4 5 7.5 10 15 20 25 30 40 50",
+            ShoppingUnit.MILLILITER to
+                "10 20 50 100 125 150 200 250 300 330 400 500 750 1000 1500 2000 2500 3000 4000 5000",
+            ShoppingUnit.LITER to "0.2 0.25 0.33 0.5 0.7 0.75 1 1.5 2 3 4 5 6 10 12 15 20 25 30 40 50",
+            ShoppingUnit.PACKAGE to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 25 30 40 50",
+            ShoppingUnit.CAN to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 25 30 40 50",
+            ShoppingUnit.BUNCH to "1 2 3 4 5 6 7 8 9 10 12 15 20 25 30 40 50",
         )
 
         /**
@@ -189,21 +189,11 @@ public data class ShoppingQuantity(
                 ?.first
 
         /**
-         * The steps of the quantity slider for [unit], or for a count when `null`, from small to large (design D1 of
-         * item-details-redesign).
+         * The steps of the quantity wheel for [unit], or for a count when `null`, from small to large: fine at first,
+         * coarser later, up to household sizes (design D1 of item-details-redesign).
          */
         public fun steps(unit: ShoppingUnit?): List<ShoppingQuantity> =
             STEPS.getValue(unit).split(' ').map { ShoppingQuantity(checkNotNull(Rational.parse(it)), unit) }
-
-        /**
-         * The index in [steps] closest to [quantity] by ratio, so that a value between two steps sits at the nearer
-         * one on a logarithmic scale; ties go to the smaller step. The unit is not compared.
-         */
-        public fun nearestStep(quantity: ShoppingQuantity, steps: List<ShoppingQuantity>): Int {
-            require(steps.isNotEmpty()) { "There must be at least one step" }
-            val value = quantity.value.toDouble()
-            return steps.indices.minBy { abs(ln(value / steps[it].value.toDouble())) }
-        }
 
         private fun inSmall(quantity: ShoppingQuantity, large: ShoppingUnit): Rational =
             if (quantity.unit == large) quantity.value * THOUSAND else quantity.value

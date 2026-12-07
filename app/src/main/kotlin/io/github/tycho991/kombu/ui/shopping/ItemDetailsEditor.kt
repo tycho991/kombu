@@ -7,12 +7,14 @@ import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 
 /**
  * What the item details edit (design D3 of item-details-redesign): the [name], the [category] or none, the
- * [quantity] in its stored form or as Kombu found it, and the [unit] of the slider. [typed] is the text of the field
+ * [quantity] in its stored form or as Kombu found it, and the [unit] of the wheel. [typed] is the text of the field
  * for a typed quantity, and [unreadable] says that Kombu cannot read it. [untypedQuantity] and [untypedUnit] are the
- * quantity and unit from before the user started typing, which come back while the text cannot be read.
+ * quantity and unit from before the user started typing, which come back while the text cannot be read. [between]
+ * is the stored form of a quantity in [unit] that is no step and has its own position in the wheel.
  *
  * The quantity changes only through [slide], [chooseUnit] and [type], so a value that is not a step, or one Kombu
- * cannot read, stays as it is until the user acts (spec "Setting a quantity with a slider").
+ * cannot read, stays as it is until the user acts (spec "Setting a quantity with a wheel", "Quantities between the
+ * steps of the wheel").
  */
 internal data class ItemDetailsEditor(
     val name: String,
@@ -23,60 +25,72 @@ internal data class ItemDetailsEditor(
     val unreadable: Boolean = false,
     val untypedQuantity: String? = quantity,
     val untypedUnit: ShoppingUnit? = unit,
+    val between: String? = betweenSteps(quantity, unit),
 ) {
     /** The name, category and quantity to store. */
     val values: ItemValues get() = ItemValues(name, category, quantity)
 
-    /** The steps of the slider for [unit]. */
-    val steps: List<ShoppingQuantity> get() = ShoppingQuantity.steps(unit)
-
     /**
-     * The position of the slider: 0 for no quantity, otherwise one more than the index of the step closest to the
-     * quantity. A quantity Kombu cannot read, or one in another unit, sits at 0.
+     * The positions of the wheel: `null` for no quantity, then the steps of [unit] with the quantity [between] them
+     * in order of size.
      */
-    val position: Int
+    val positions: List<ShoppingQuantity?>
         get() {
-            val current = quantity?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit }
-            return current?.let { ShoppingQuantity.nearestStep(it, steps) + 1 } ?: 0
+            val extra = between?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit }
+            val values = ShoppingQuantity.steps(unit) + listOfNotNull(extra)
+            return listOf(null) + values.sortedBy { it.value }
         }
 
-    /** Sets the quantity of the slider [position], or clears it at 0. */
+    /** The position of the quantity in [positions]; 0 without a quantity, or for one Kombu cannot read. */
+    val position: Int
+        get() {
+            val current = quantity?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit } ?: return 0
+            return positions.indexOfFirst { it?.value == current.value }.coerceAtLeast(0)
+        }
+
+    /** Sets the quantity of the wheel's [position], or clears it at 0; the position between the steps stays. */
     fun slide(position: Int): ItemDetailsEditor = copy(
-        quantity = steps.getOrNull(position - 1)?.toStored(),
+        quantity = positions.getOrNull(position)?.toStored(),
         typed = "",
         unreadable = false,
     )
 
     /**
-     * Uses [newUnit] for the slider (spec "The unit chip and typed quantities"): the number stays when it is a step of
+     * Uses [newUnit] for the wheel (spec "The unit chip and typed quantities"): the number stays when it is a step of
      * [newUnit], otherwise the quantity is cleared.
      */
     fun chooseUnit(newUnit: ShoppingUnit?): ItemDetailsEditor {
         if (newUnit == unit) return this
         val value = quantity?.let(ShoppingQuantity::parse)?.value
         val kept = ShoppingQuantity.steps(newUnit).firstOrNull { it.value == value }
-        return copy(unit = newUnit, quantity = kept?.toStored(), typed = "", unreadable = false)
+        return copy(unit = newUnit, quantity = kept?.toStored(), typed = "", unreadable = false, between = null)
     }
 
     /**
-     * Takes [text] typed as a quantity: readable text sets the quantity and the slider's unit. Other text is marked as
+     * Takes [text] typed as a quantity: readable text sets the quantity and the wheel's unit. Other text is marked as
      * not readable, and like an empty field it brings back the quantity from before typing, so that a half-typed
-     * value such as the `1` of `1,5 kg` is never kept.
+     * value such as the `1` of `1,5 kg` is never kept. A quantity between the steps gets its own position.
      */
     fun type(text: String): ItemDetailsEditor {
         val start = if (typed.isEmpty()) copy(untypedQuantity = quantity, untypedUnit = unit) else this
         val read = ShoppingQuantity.fromEntry(text)
         return if (read != null) {
-            start.copy(typed = text, quantity = read.toStored(), unit = read.unit, unreadable = false)
+            start.withQuantity(read.toStored(), read.unit).copy(typed = text, unreadable = false)
         } else {
-            start.copy(
-                typed = text,
-                quantity = start.untypedQuantity,
-                unit = start.untypedUnit,
-                unreadable = text.isNotBlank(),
-            )
+            start.withQuantity(start.untypedQuantity, start.untypedUnit)
+                .copy(typed = text, unreadable = text.isNotBlank())
         }
     }
+
+    /**
+     * The [newQuantity] in [newUnit]: a quantity between the steps takes the position between them; otherwise the
+     * one there stays as long as the unit does.
+     */
+    private fun withQuantity(newQuantity: String?, newUnit: ShoppingUnit?): ItemDetailsEditor = copy(
+        quantity = newQuantity,
+        unit = newUnit,
+        between = betweenSteps(newQuantity, newUnit) ?: between.takeIf { newUnit == unit },
+    )
 
     /** Chooses the category [name] from the grid, or clears it when it is the [chosen] one. */
     fun choose(name: String, chosen: Boolean): ItemDetailsEditor = copy(category = if (chosen) null else name)
@@ -94,13 +108,13 @@ internal data class ItemDetailsEditor(
     /** Opening and restoring the details. */
     companion object {
 
-        /** The details of [item] when they open, with the slider in [unit] (design D4 of item-details-redesign). */
+        /** The details of [item] when they open, with the wheel in [unit] (design D4 of item-details-redesign). */
         fun open(item: ShoppingItem, unit: ShoppingUnit?): ItemDetailsEditor =
             ItemDetailsEditor(name = item.summary, category = item.category, quantity = item.quantity, unit = unit)
 
         /** The fields as a list of saveable values, for `rememberSaveable`. */
         fun save(editor: ItemDetailsEditor): List<Any?> = with(editor) {
-            listOf(name, category, quantity, unit?.name, typed, unreadable, untypedQuantity, untypedUnit?.name)
+            listOf(name, category, quantity, unit?.name, typed, unreadable, untypedQuantity, untypedUnit?.name, between)
         }
 
         /** The details saved by [save]; a unit Kombu no longer knows is read as none. */
@@ -116,9 +130,16 @@ internal data class ItemDetailsEditor(
                 unreadable = next.next() as Boolean,
                 untypedQuantity = next.next() as String?,
                 untypedUnit = unitNamed(next.next() as String?),
+                between = next.next() as String?,
             )
         }
 
         private fun unitNamed(name: String?): ShoppingUnit? = ShoppingUnit.entries.firstOrNull { it.name == name }
+
+        /** The stored form of [quantity] when Kombu reads it in [unit] and it is no step of that unit, else `null`. */
+        fun betweenSteps(quantity: String?, unit: ShoppingUnit?): String? {
+            val read = quantity?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit } ?: return null
+            return read.toStored().takeIf { ShoppingQuantity.steps(unit).none { it.value == read.value } }
+        }
     }
 }

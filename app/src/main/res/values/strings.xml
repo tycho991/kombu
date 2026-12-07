@@ -391,7 +391,7 @@
     <string name="shopping_item_quantity">Quantity</string>
     <!-- The item details (item-details-redesign) -->
     <string name="shopping_quantity_empty">No quantity</string>
-    <string name="shopping_quantity_slider_none">none</string>
+    <string name="shopping_quantity_wheel_none">none</string>
     <string name="shopping_quantity_unit">Unit: %1$s</string>
     <string name="shopping_quantity_entry">Type a quantity</string>
     <string name="shopping_quantity_entry_example">For example 0.7 l or 3 cans</string>

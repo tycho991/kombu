@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ingredientparser
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -10,8 +11,8 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * Task 1.1 of shopping-quantities and tasks 1.1–1.2 of item-details-redesign: the stored form, typed input, adding
- * up, the slider steps and a quantity typed on its own.
+ * Task 1.1 of shopping-quantities and tasks 1.1–1.2 and 6.1 of item-details-redesign: the stored form, typed
+ * input, adding up, the wheel steps and a quantity typed on its own.
  */
 class ShoppingQuantityTest {
     private fun q(stored: String) = checkNotNull(ShoppingQuantity.parse(stored)) { stored }
@@ -148,14 +149,16 @@ class ShoppingQuantityTest {
         @Test
         fun `every unit has the steps of the spec table`() {
             val expected = mapOf(
-                null to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 30 40 50",
-                ShoppingUnit.GRAM to "10 20 25 50 75 100 125 150 200 250 300 400 500 750 1000",
-                ShoppingUnit.KILOGRAM to "0.5 1 1.5 2 2.5 3 4 5 7.5 10 15 20 25",
-                ShoppingUnit.MILLILITER to "10 20 50 100 125 150 200 250 300 330 400 500 750 1000",
-                ShoppingUnit.LITER to "0.2 0.25 0.33 0.5 0.7 0.75 1 1.5 2 3 4 5 6 10 12 20",
-                ShoppingUnit.PACKAGE to "1 2 3 4 5 6 8 10 12 15 20 24",
-                ShoppingUnit.CAN to "1 2 3 4 5 6 8 10 12 24",
-                ShoppingUnit.BUNCH to "1 2 3 4 5 6",
+                null to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 25 30 40 50 60 75 100",
+                ShoppingUnit.GRAM to
+                    "10 20 25 50 75 100 125 150 200 250 300 400 500 750 1000 1500 2000 2500 3000 4000 5000",
+                ShoppingUnit.KILOGRAM to "0.25 0.5 0.75 1 1.5 2 2.5 3 4 5 7.5 10 15 20 25 30 40 50",
+                ShoppingUnit.MILLILITER to
+                    "10 20 50 100 125 150 200 250 300 330 400 500 750 1000 1500 2000 2500 3000 4000 5000",
+                ShoppingUnit.LITER to "0.2 0.25 0.33 0.5 0.7 0.75 1 1.5 2 3 4 5 6 10 12 15 20 25 30 40 50",
+                ShoppingUnit.PACKAGE to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 25 30 40 50",
+                ShoppingUnit.CAN to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 25 30 40 50",
+                ShoppingUnit.BUNCH to "1 2 3 4 5 6 7 8 9 10 12 15 20 25 30 40 50",
             )
             assertEquals(ShoppingUnit.entries.size + 1, expected.size)
             expected.forEach { (unit, values) ->
@@ -166,27 +169,22 @@ class ShoppingQuantityTest {
             }
         }
 
-        @ParameterizedTest(name = "{0} sits at {1}")
-        @CsvSource(
-            delimiter = '|',
-            value = ["0.4 l|0.33", "0.42 l|0.5", "0.1 l|0.2", "50 l|20", "1.5 l|1.5", "5 g|10", "2000 g|1000", "7|7"],
-        )
-        fun `a value sits at the nearest step by ratio`(stored: String, step: String) {
-            val quantity = q(stored)
-            val steps = ShoppingQuantity.steps(quantity.unit)
-            val index = ShoppingQuantity.nearestStep(quantity, steps)
-            assertEquals(step, steps[index].toStored().substringBefore(' '))
-        }
-
         @Test
-        fun `a tie goes to the smaller step`() {
-            val steps = listOf(q("1"), q("4"))
-            assertEquals(0, ShoppingQuantity.nearestStep(q("2"), steps))
-        }
-
-        @Test
-        fun `there must be steps`() {
-            assertThrows<IllegalArgumentException> { ShoppingQuantity.nearestStep(q("2"), emptyList()) }
+        fun `every former step and chip value is still a step`() {
+            val former = mapOf(
+                null to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 30 40 50",
+                ShoppingUnit.GRAM to "10 20 25 50 75 100 125 150 200 250 300 400 500 750 1000",
+                ShoppingUnit.KILOGRAM to "0.5 1 1.5 2 2.5 3 4 5 7.5 10 15 20 25",
+                ShoppingUnit.MILLILITER to "10 20 50 100 125 150 200 250 300 330 400 500 750 1000",
+                ShoppingUnit.LITER to "0.2 0.25 0.33 0.5 0.7 0.75 1 1.5 2 3 4 5 6 10 12 20",
+                ShoppingUnit.PACKAGE to "1 2 3 4 5 6 8 10 12 15 20 24",
+                ShoppingUnit.CAN to "1 2 3 4 5 6 8 10 12 24",
+                ShoppingUnit.BUNCH to "1 2 3 4 5 6 10 12",
+            )
+            former.forEach { (unit, values) ->
+                val steps = ShoppingQuantity.steps(unit).map { it.toStored().substringBefore(' ') }
+                values.split(' ').forEach { assertTrue(it in steps, "$it $unit") }
+            }
         }
     }
 

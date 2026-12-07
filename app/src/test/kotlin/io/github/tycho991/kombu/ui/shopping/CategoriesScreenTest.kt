@@ -7,6 +7,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
@@ -45,7 +46,7 @@ class CategoriesScreenTest : ShoppingTestBase() {
         waitFor(item)
         composeRule.onNodeWithText(item).performClick()
         waitFor("Category")
-        composeRule.onNode(hasContentDescription("Manage categories")).performClick()
+        composeRule.onNode(hasContentDescription("Manage categories")).performScrollTo().performClick()
         waitFor("Own categories")
         waitFor("Kasse")
     }

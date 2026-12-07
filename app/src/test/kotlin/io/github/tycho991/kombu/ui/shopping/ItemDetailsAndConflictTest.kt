@@ -18,6 +18,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -57,11 +58,11 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
     /** The symbol of [category] in the grid of the open details. */
     private fun cell(category: String) = composeRule.onNode(hasContentDescription(category) and isSelectable())
 
-    private fun slider() = composeRule.onNodeWithTag(QUANTITY_SLIDER_TAG)
+    private fun wheel() = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG)
 
     /** Adds [name] as a new category with the button after the grid. */
     private fun addCategory(name: String) {
-        composeRule.onNode(hasContentDescription("New category")).performClick()
+        composeRule.onNode(hasContentDescription("New category")).performScrollTo().performClick()
         composeRule.onNodeWithTag(NEW_CATEGORY_TAG).performTextInput(name)
         composeRule.onNode(hasText("Add") and hasClickAction() and hasAnyAncestor(hasTestTag(DETAILS_TAG)))
             .performClick()
@@ -99,7 +100,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
 
         // A half-open sheet would leave the quantity below the screen, behind the navigation bar on a phone.
         composeRule.onNodeWithTag(DELETE_ITEM_TAG).assertIsDisplayed()
-        composeRule.onNodeWithTag(QUANTITY_SLIDER_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -126,7 +127,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         }
 
         open("Milch")
-        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        wheel().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
         closeDetails()
 
         waitUntilRead("quantity stored", { items(list).single() }) { it.quantity == "2" }
@@ -214,8 +215,8 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         }
 
         open("Milch")
-        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
-        composeRule.onNode(hasContentDescription("Manage categories")).performClick()
+        wheel().performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        composeRule.onNode(hasContentDescription("Manage categories")).performScrollTo().performClick()
 
         waitFor("Own categories")
         waitUntilRead("quantity stored", { items(list).single() }) { it.quantity == "3" }
@@ -259,7 +260,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         composeRule.onNode(hasSetTextAction() and hasText("Name", substring = true)).performTextInput("Hafermilch")
         // Tapping the chosen group clears the category.
         cell("Cold shelf").performClick()
-        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        wheel().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
         closeDetails()
 
         // The typed name shows before it is stored; wait for the stored item, then check that all three came in one

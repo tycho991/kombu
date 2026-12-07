@@ -35,7 +35,7 @@ internal fun newItemCategory(
 }
 
 /**
- * The unit the slider of [item]'s details starts with (design D4 of item-details-redesign, spec "Unit given in
+ * The unit the wheel of [item]'s details starts with (design D4 of item-details-redesign, spec "Unit given in
  * advance"): the unit of its own readable quantity, else that of an item of the same name in [everyList] with a
  * readable quantity, in the order of [newItemCategory]. `null` is a count, also when nothing is known.
  */
