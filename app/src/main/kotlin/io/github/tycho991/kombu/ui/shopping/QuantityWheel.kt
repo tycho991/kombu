@@ -215,8 +215,8 @@ private fun FollowTheCenter(
         } while (again && tries < MOVE_TRIES)
         turns.target = null
         // A scroll by the user that ended right after the jump, such as a screen reader's, stays, and so does one that
-        // kept the wheel from the jump each time: what the wheel shows now is chosen, without a tick, as no position
-        // passed the center since the jump. A scroll that still runs then ticks and chooses as usual.
+        // kept the wheel from the jump each time: what the wheel shows now is chosen, without a tick. Positions that
+        // passed the center while the move was pending get no tick; a scroll that still runs ticks again from here.
         val index = centered()
         if (index != turns.last) {
             turns.last = index
