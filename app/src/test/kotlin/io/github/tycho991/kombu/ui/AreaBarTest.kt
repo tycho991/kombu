@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -12,9 +14,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.theme.KombuTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,4 +59,26 @@ class AreaBarTest {
         composeRule.onNode(hasText("Shopping") and isSelectable()).assertIsSelected()
         composeRule.onNode(hasText("Recipes") and isSelectable()).assertIsNotSelected()
     }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "de-w360dp-h800dp", fontScale = 2.0f)
+    fun atTheLargestFontEveryNameFitsOnOneLine() {
+        composeRule.setContent {
+            KombuTheme { AreaBar(selected = Area.SHOPPING, onSelect = {}) }
+        }
+
+        // "Haushalt" wrapped to two lines at 200 % on a phone; the test's font is narrower than the phone's,
+        // so a narrow phone shows it here.
+        listOf("Rezepte", "Plan", "Einkauf", "Haushalt").forEach { name ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(hasText(name) and hasTextLayoutAction(), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("$name lines", 1, layout.lineCount)
+            assertFalse("$name cut", layout.isLineEllipsized(0) || layout.didOverflowHeight)
+        }
+    }
 }
+
+private fun hasTextLayoutAction() = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
