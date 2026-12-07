@@ -80,7 +80,7 @@ A readable quantity in the wheel's unit that is not a step SHALL get its own pos
 - **THEN** the wheel shows `200` chosen after `100`, its last step
 
 ### Requirement: Feedback of the wheel
-Each position that passes the center while the user turns the wheel, or after a tap on a number, SHALL give a light haptic tick, unless touch feedback is turned off in the system settings. Opening the details, choosing a unit and typing a quantity SHALL NOT tick. Screen readers SHALL announce the wheel as an adjustable control with the chosen quantity and SHALL let the user move it one position at a time.
+Each position that passes the center while the user turns the wheel, or after a tap on a number, SHALL give a light haptic tick, unless touch feedback is turned off in the system settings; positions that pass within one frame MAY share a tick. Opening the details, choosing a unit and typing a quantity SHALL NOT tick. Screen readers SHALL announce the wheel as an adjustable control with the chosen quantity and SHALL let the user move it one position at a time.
 
 #### Scenario: Ticks while turning
 - **WHEN** touch feedback is on and the user turns the wheel of `Eier` from `1` to `4`

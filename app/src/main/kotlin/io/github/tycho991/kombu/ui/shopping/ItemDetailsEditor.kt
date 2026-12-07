@@ -153,15 +153,31 @@ internal data class ItemDetailsEditor(
                 untypedQuantity = next.next() as String?,
                 untypedUnit = unitNamed(next.next() as String?),
             )
-            // Details saved by v0.2.0-dev.13 end here; the positions between the steps then follow from the quantity.
-            if (!next.hasNext()) {
-                return restored.copy(untypedBetween = betweenSteps(restored.untypedQuantity, restored.untypedUnit))
-            }
+            // Details saved by v0.2.0-dev.13 end here.
+            if (!next.hasNext()) return typedAgain(restored)
             val between = next.next() as String?
             return restored.copy(
                 between = between,
                 untypedBetween = if (next.hasNext()) next.next() as String? else between,
             )
+        }
+
+        /**
+         * Details saved without the positions between the steps: these follow from the quantity, and text being typed
+         * is typed again on the state from before, as [type] would have built it.
+         */
+        private fun typedAgain(restored: ItemDetailsEditor): ItemDetailsEditor {
+            if (restored.typed.isEmpty()) return restored
+            val untypedBetween = betweenSteps(restored.untypedQuantity, restored.untypedUnit)
+            val untyped = restored.copy(
+                quantity = restored.untypedQuantity,
+                unit = restored.untypedUnit,
+                typed = "",
+                unreadable = false,
+                between = untypedBetween,
+                untypedBetween = untypedBetween,
+            )
+            return untyped.type(restored.typed)
         }
 
         private fun unitNamed(name: String?): ShoppingUnit? = ShoppingUnit.entries.firstOrNull { it.name == name }

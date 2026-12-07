@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -189,20 +190,21 @@ private fun FollowTheCenter(
         }
     }
     LaunchedEffect(position, count) {
-        // Only a move from outside: the user's own choices are where the wheel already is, or still flinging.
-        var moved = false
-        while (!moved) {
+        // Only a move from outside: the user's own choices are where the wheel already is, or still flinging. While
+        // the user drags or flings, the move waits; it is done once the wheel has shown the target at its center,
+        // which clears the target. A fling that starts in the moment between a drag and its fling only delays that.
+        while (true) {
             val target = turns.target ?: return@LaunchedEffect
-            moved = try {
-                state.scrollToItem(target)
-                true
-            } catch (refused: CancellationException) {
-                // A newer move from outside restarts this effect; anything else is the user's hand on the wheel,
-                // which a scroll from code cannot interrupt. The move follows as soon as the wheel rests.
-                if (!isActive) throw refused
-                snapshotFlow { state.isScrollInProgress }.first { !it }
-                false
+            if (!state.isScrollInProgress) {
+                try {
+                    state.scrollToItem(target)
+                } catch (refused: CancellationException) {
+                    // A newer move from outside restarts this effect; anything else is a drag that began just now.
+                    if (!isActive) throw refused
+                }
             }
+            withFrameNanos { }
+            snapshotFlow { state.isScrollInProgress }.first { !it }
         }
     }
 }

@@ -192,6 +192,9 @@ class ItemDetailsLogicTest {
         val cleared = older.type("")
         assertEquals("0.4 l", cleared.quantity)
         assertEquals("0.4 l", cleared.positions[cleared.position]?.toStored())
+        // Saved while typing a step of the same unit: the position of 0.4 l stays on the wheel.
+        val step = editor("0.4 l", ShoppingUnit.LITER).type("1 l")
+        assertEquals(step, ItemDetailsEditor.restore(ItemDetailsEditor.save(step).take(8)))
     }
 
     @Test
