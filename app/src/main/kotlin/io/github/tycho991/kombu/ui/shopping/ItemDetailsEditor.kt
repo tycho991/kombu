@@ -104,16 +104,20 @@ internal data class ItemDetailsEditor(
         }
 
         /** The details saved by [save]; a unit Kombu no longer knows is read as none. */
-        fun restore(saved: List<Any?>): ItemDetailsEditor = ItemDetailsEditor(
-            name = saved[0] as String,
-            category = saved[1] as String?,
-            quantity = saved[2] as String?,
-            unit = unitNamed(saved[3] as String?),
-            typed = saved[4] as String,
-            unreadable = saved[5] as Boolean,
-            untypedQuantity = saved[6] as String?,
-            untypedUnit = unitNamed(saved[7] as String?),
-        )
+        fun restore(saved: List<Any?>): ItemDetailsEditor {
+            // The arguments are read in the order of save, from top to bottom.
+            val next = saved.iterator()
+            return ItemDetailsEditor(
+                name = next.next() as String,
+                category = next.next() as String?,
+                quantity = next.next() as String?,
+                unit = unitNamed(next.next() as String?),
+                typed = next.next() as String,
+                unreadable = next.next() as Boolean,
+                untypedQuantity = next.next() as String?,
+                untypedUnit = unitNamed(next.next() as String?),
+            )
+        }
 
         private fun unitNamed(name: String?): ShoppingUnit? = ShoppingUnit.entries.firstOrNull { it.name == name }
     }
