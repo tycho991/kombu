@@ -49,6 +49,9 @@ data class Refused(val name: String, val reason: RefusalReason)
 /** A name the input field suggests, with the [category] the item would get (design D3 of thumb-reach-layout). */
 data class ItemSuggestion(val name: String, val category: String?)
 
+/** The name, the category or none, and the stored quantity or none of an item, as its details show them. */
+data class ItemValues(val name: String, val category: String?, val quantity: String?)
+
 /** The open items of one category; [category] is `null` for the items without one. */
 data class ItemGroup(val category: String?, val items: List<ShoppingItem>)
 
@@ -262,17 +265,21 @@ class ShoppingListViewModel(
     }
 
     /**
-     * Stores the details of [item]: its new [name], its only [category] or none, and its stored [quantity] or none,
-     * all in one change, so that they are stored together or not at all (design D1 of atomic-item-edits).
+     * Stores the details of [item] in one change, so that they are stored together or not at all (design D1 of
+     * atomic-item-edits): only what the user changed from the values the details [opened] with to the [edited] ones.
+     * A field the user left alone is not written, so a change a sync brought in meanwhile stays, and so do the further
+     * categories another client gave the item.
      */
-    fun save(item: ShoppingItem, name: String, category: String?, quantity: String? = item.quantity) {
-        val newName = name.trim()
-        val newCategory = category?.trim()?.takeIf { it.isNotEmpty() }
-        val recategorised = newCategory != item.category || (item.categories.size > 1 && newCategory != null)
+    fun save(item: ShoppingItem, opened: ItemValues, edited: ItemValues) {
+        val newName = edited.name.trim()
+        val newCategory = edited.category?.trim()?.takeIf { it.isNotEmpty() }
+        val renamed = edited.name != opened.name && newName.isNotEmpty() && newName != item.summary
         val edits = listOfNotNull(
-            TaskEdit.Rename(newName).takeIf { newName.isNotEmpty() && newName != item.summary },
-            TaskEdit.SetCategories(listOfNotNull(newCategory)).takeIf { recategorised },
-            TaskEdit.SetQuantity(quantity).takeIf { quantity != item.quantity },
+            TaskEdit.Rename(newName).takeIf { renamed },
+            TaskEdit.SetCategories(listOfNotNull(newCategory)).takeIf { edited.category != opened.category },
+            TaskEdit.SetQuantity(edited.quantity).takeIf {
+                edited.quantity != opened.quantity && edited.quantity != item.quantity
+            },
         )
         if (edits.isEmpty()) return
         edit(item.summary) { tasks.change(item.localId, *edits.toTypedArray()) }

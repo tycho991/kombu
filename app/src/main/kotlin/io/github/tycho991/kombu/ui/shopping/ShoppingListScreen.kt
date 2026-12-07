@@ -87,7 +87,8 @@ data class ShoppingActions(
     /** Tells the input field's text and whether it is focused, for the suggestions. */
     val onInput: (String, Boolean) -> Unit = { _, _ -> },
     val onToggle: (ShoppingItem) -> Unit = {},
-    val onSave: (ShoppingItem, String, String?, String?) -> Unit = { _, _, _, _ -> },
+    /** Stores the details of the item: the values they opened with, then the edited ones. */
+    val onSave: (ShoppingItem, ItemValues, ItemValues) -> Unit = { _, _, _ -> },
     val onDelete: (ShoppingItem) -> Unit = {},
     /** Ends a deletion: `true` brings the item back, `false` deletes it for good. */
     val onEndDeletion: (Boolean) -> Unit = {},
@@ -173,7 +174,7 @@ private fun Details(open: ShoppingItem, state: ShoppingUiState, actions: Shoppin
             with(state) { categoryChoices(current, categories, hiddenGroups, catalog, groupOrder, collator) }
         },
         editable = state.editable,
-        onSave = { name, category, quantity -> actions.onSave(open, name, category, quantity) },
+        onSave = { opened, edited -> actions.onSave(open, opened, edited) },
         onDelete = {
             onClose()
             actions.onDelete(open)

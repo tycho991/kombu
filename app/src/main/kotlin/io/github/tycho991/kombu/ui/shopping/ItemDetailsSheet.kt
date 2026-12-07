@@ -50,9 +50,9 @@ private val EditorSaver = listSaver<ItemDetailsEditor, Any?>(
 /**
  * The details of one item (design D3 of item-details-redesign, spec "Layout of the item details"): the name with a
  * delete button beside it, the quantity with its slider in [unit] at first, and the category grid made by
- * [choicesFor] for the chosen category. There is no button to finish: closing the sheet calls [onSave] with the name,
- * the category and the quantity in its stored form, all together (design D1 of atomic-item-edits). The gear stores
- * the details in the same way and then calls [onManageCategories].
+ * [choicesFor] for the chosen category. There is no button to finish: closing the sheet calls [onSave] with the
+ * values the details opened with and the edited ones, all together (design D1 of atomic-item-edits), so that only what
+ * the user changed is stored. The gear stores the details in the same way and then calls [onManageCategories].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,16 +61,16 @@ internal fun ItemDetailsSheet(
     unit: ShoppingUnit?,
     choicesFor: (String?) -> List<CategoryChoice>,
     editable: Boolean,
-    onSave: (String, String?, String?) -> Unit,
+    onSave: (opened: ItemValues, edited: ItemValues) -> Unit,
     onDelete: () -> Unit,
     onManageCategories: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var editor by rememberSaveable(item.localId, stateSaver = EditorSaver) {
-        mutableStateOf(ItemDetailsEditor.open(item, unit))
-    }
+    // The values when the details opened, kept apart from the editor: a sync may change the item meanwhile.
+    val opened = rememberSaveable(item.localId, saver = EditorSaver) { ItemDetailsEditor.open(item, unit) }
+    var editor by rememberSaveable(item.localId, stateSaver = EditorSaver) { mutableStateOf(opened) }
     val close = {
-        if (editable) onSave(editor.name, editor.category, editor.quantity)
+        if (editable) onSave(opened.values, editor.values)
         onDismiss()
     }
     val choices = choicesFor(editor.category)

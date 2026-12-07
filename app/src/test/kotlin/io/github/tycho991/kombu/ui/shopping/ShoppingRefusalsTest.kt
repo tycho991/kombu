@@ -176,7 +176,9 @@ class ShoppingRefusalsTest {
     @Test
     fun savingTheDetailsIsRefusedForEveryReason() = runTest {
         RefusalReason.entries.forEach { reason ->
-            case(reason, Refused("Milch", reason)) { model.save(item("Milch"), "Hafermilch", "Kühlregal", "2") }
+            case(reason, Refused("Milch", reason)) {
+                model.save(item("Milch"), ItemValues("Milch", null, null), ItemValues("Hafermilch", "Kühlregal", "2"))
+            }
         }
     }
 

@@ -8,7 +8,8 @@ import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 /**
  * What the item details edit (design D3 of item-details-redesign): the [name], the [category] or none, the
  * [quantity] in its stored form or as Kombu found it, and the [unit] of the slider. [typed] is the text of the field
- * for a typed quantity, and [unreadable] says that Kombu cannot read it.
+ * for a typed quantity, and [unreadable] says that Kombu cannot read it. [untypedQuantity] and [untypedUnit] are the
+ * quantity and unit from before the user started typing, which come back while the text cannot be read.
  *
  * The quantity changes only through [slide], [chooseUnit] and [type], so a value that is not a step, or one Kombu
  * cannot read, stays as it is until the user acts (spec "Setting a quantity with a slider").
@@ -20,7 +21,12 @@ internal data class ItemDetailsEditor(
     val unit: ShoppingUnit?,
     val typed: String = "",
     val unreadable: Boolean = false,
+    val untypedQuantity: String? = quantity,
+    val untypedUnit: ShoppingUnit? = unit,
 ) {
+    /** The name, category and quantity to store. */
+    val values: ItemValues get() = ItemValues(name, category, quantity)
+
     /** The steps of the slider for [unit]. */
     val steps: List<ShoppingQuantity> get() = ShoppingQuantity.steps(unit)
 
@@ -53,15 +59,22 @@ internal data class ItemDetailsEditor(
     }
 
     /**
-     * Takes [text] typed as a quantity: readable text sets the quantity and the slider's unit; other text is marked as
-     * not readable and leaves the quantity alone. An empty field changes nothing.
+     * Takes [text] typed as a quantity: readable text sets the quantity and the slider's unit. Other text is marked as
+     * not readable, and like an empty field it brings back the quantity from before typing, so that a half-typed
+     * value such as the `1` of `1,5 kg` is never kept.
      */
     fun type(text: String): ItemDetailsEditor {
+        val start = if (typed.isEmpty()) copy(untypedQuantity = quantity, untypedUnit = unit) else this
         val read = ShoppingQuantity.fromEntry(text)
-        return when {
-            read != null -> copy(typed = text, quantity = read.toStored(), unit = read.unit, unreadable = false)
-            text.isBlank() -> copy(typed = text, unreadable = false)
-            else -> copy(typed = text, unreadable = true)
+        return if (read != null) {
+            start.copy(typed = text, quantity = read.toStored(), unit = read.unit, unreadable = false)
+        } else {
+            start.copy(
+                typed = text,
+                quantity = start.untypedQuantity,
+                unit = start.untypedUnit,
+                unreadable = text.isNotBlank(),
+            )
         }
     }
 
@@ -86,7 +99,7 @@ internal data class ItemDetailsEditor(
 
         /** The fields as a list of saveable values, for `rememberSaveable`. */
         fun save(editor: ItemDetailsEditor): List<Any?> = with(editor) {
-            listOf(name, category, quantity, unit?.name, typed, unreadable)
+            listOf(name, category, quantity, unit?.name, typed, unreadable, untypedQuantity, untypedUnit?.name)
         }
 
         /** The details saved by [save]. */
@@ -97,6 +110,8 @@ internal data class ItemDetailsEditor(
             unit = (saved[3] as String?)?.let(ShoppingUnit::valueOf),
             typed = saved[4] as String,
             unreadable = saved[5] as Boolean,
+            untypedQuantity = saved[6] as String?,
+            untypedUnit = (saved[7] as String?)?.let(ShoppingUnit::valueOf),
         )
     }
 }

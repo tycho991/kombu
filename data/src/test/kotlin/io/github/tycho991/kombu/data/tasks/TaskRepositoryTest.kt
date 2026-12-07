@@ -467,6 +467,9 @@ class TaskRepositoryTest {
         assertEquals(listOf("A", "B"), replacedCategory(listOf("A", "x", "B", "a"), "X", "a"))
         assertTrue(sameCategory("Kühlregal", "KÜHLREGAL"))
         assertFalse(sameCategory("Kasse", "Kassen"))
+        // Another client may have written spaces around a category (review finding of item-details-redesign).
+        assertTrue(sameCategory("Kasse ", " kasse"))
+        assertEquals(listOf("Checkout", "B"), replacedCategory(listOf(" Kasse ", "B", "kasse"), "Kasse", "Checkout"))
     }
 
     // Conflicts

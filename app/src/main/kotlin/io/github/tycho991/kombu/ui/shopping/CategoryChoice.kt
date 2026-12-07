@@ -27,7 +27,7 @@ internal fun ownCategories(categories: List<String>, order: GroupOrder?, collato
  * The symbols of the grid for an item with the category [current] (design D5 of item-details-redesign): the catalog
  * groups in store order with their names from [catalog], the app language's, leaving out the [hidden] ones unless
  * [current] names it; then the own categories of [categories] and [current]. While the catalogs load ([catalog] or
- * [order] is `null`), only the own categories are shown.
+ * [order] is `null`), the grid is empty: without them, a group name would look like an own category for a moment.
  */
 internal fun categoryChoices(
     current: String?,
@@ -37,14 +37,11 @@ internal fun categoryChoices(
     order: GroupOrder?,
     collator: Collator,
 ): List<CategoryChoice> {
-    val currentGroup = current?.let { order?.group(it) }
-    val groups = if (catalog == null || order == null) {
-        emptyList()
-    } else {
-        CatalogGroup.entries
-            .filter { it !in hidden || it == currentGroup }
-            .map { CategoryChoice(catalog.groupName(it), CategoryLook.Group(it), chosen = it == currentGroup) }
-    }
+    if (catalog == null || order == null) return emptyList()
+    val currentGroup = current?.let { order.group(it) }
+    val groups = CatalogGroup.entries
+        .filter { it !in hidden || it == currentGroup }
+        .map { CategoryChoice(catalog.groupName(it), CategoryLook.Group(it), chosen = it == currentGroup) }
     val own = ownCategories(categories + listOfNotNull(current), order, collator).map { category ->
         CategoryChoice(
             name = category,

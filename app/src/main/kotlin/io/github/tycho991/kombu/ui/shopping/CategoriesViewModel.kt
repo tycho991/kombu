@@ -40,6 +40,8 @@ data class CategoriesUiState(
     val groups: List<GroupRow> = emptyList(),
     /** The outcome of the latest rename or removal, to point out once. */
     val result: CategoryEditResult.Done? = null,
+    /** Counts the outcomes, so that a second one equal to the first is still pointed out. */
+    val resultNumber: Int = 0,
     /** Why the latest rename or removal was refused for the whole list, to point out once. */
     val refused: RefusalReason? = null,
 ) {
@@ -108,9 +110,9 @@ class CategoriesViewModel(
         viewModelScope.launch { preferences.setGroupHidden(group, hidden) }
     }
 
-    /** Ends pointing out the outcome [shown], once its notice was shown. */
-    fun endResult(shown: CategoryEditResult.Done) {
-        screen.update { if (it.result == shown) it.copy(result = null) else it }
+    /** Ends pointing out the outcome [shown] with the number [number], once its notice was shown. */
+    fun endResult(shown: CategoryEditResult.Done, number: Int) {
+        screen.update { if (it.result == shown && it.resultNumber == number) it.copy(result = null) else it }
     }
 
     /** Ends pointing out a refusal, once its notice was shown. */
@@ -123,7 +125,7 @@ class CategoriesViewModel(
             when (val result = tasks.renameCategory(listId, from, to)) {
                 is CategoryEditResult.Done -> {
                     if (result.changed > 0) sync.afterLocalChange()
-                    screen.update { it.copy(result = result) }
+                    screen.update { it.copy(result = result, resultNumber = it.resultNumber + 1) }
                 }
 
                 is CategoryEditResult.Refused -> screen.update {

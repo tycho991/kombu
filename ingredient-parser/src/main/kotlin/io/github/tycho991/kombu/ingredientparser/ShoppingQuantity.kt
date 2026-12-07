@@ -152,8 +152,11 @@ public data class ShoppingQuantity(
             val name = line?.let { nameAfter(text, it) }
             val value = line?.amount?.min
             val fits = when {
-                value == null || name.isNullOrEmpty() -> false
+                // Nothing to buy is no quantity: "0" and "0 g" stay text instead of failing the check below.
+                value == null || !value.isPositive || name.isNullOrEmpty() -> false
+
                 counted -> value.isWhole && value <= Rational.of(MAX_TYPED_COUNT)
+
                 else -> unit != null && fitsDecimals(value)
             }
             return if (fits) ShoppingQuantity(checkNotNull(value), unit) to checkNotNull(name) else null

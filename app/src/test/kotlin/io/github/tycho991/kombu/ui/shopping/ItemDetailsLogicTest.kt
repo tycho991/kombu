@@ -83,6 +83,23 @@ class ItemDetailsLogicTest {
     }
 
     @Test
+    fun aHalfTypedQuantityIsNotKept() {
+        val one = editor("500 g", ShoppingUnit.GRAM).type("1")
+        assertEquals("1" to null, one.quantity to one.unit)
+
+        val oneAndAHalf = one.type("1,5")
+        assertEquals("500 g" to ShoppingUnit.GRAM, oneAndAHalf.quantity to oneAndAHalf.unit)
+        assertTrue(oneAndAHalf.unreadable)
+        val kilograms = oneAndAHalf.type("1,5 kg")
+        assertEquals("1.5 kg" to ShoppingUnit.KILOGRAM, kilograms.quantity to kilograms.unit)
+
+        val emptied = one.type("")
+        assertEquals("500 g" to ShoppingUnit.GRAM, emptied.quantity to emptied.unit)
+        val slidThenTyped = editor("500 g", ShoppingUnit.GRAM).slide(2).type("x")
+        assertEquals("20 g", slidThenTyped.quantity)
+    }
+
+    @Test
     fun valuesOffTheStepsStayUntilTheUserActs() {
         val between = editor("0.4 l", ShoppingUnit.LITER)
         assertEquals("0.4 l", between.quantity)
@@ -196,8 +213,8 @@ class ItemDetailsLogicTest {
     }
 
     @Test
-    fun whileTheCatalogsLoadOnlyOwnCategoriesShow() {
-        val loading = categoryChoices("Kasse", listOf("Kasse", "Kühlregal"), emptySet(), null, null, collator)
-        assertEquals(listOf("Kasse", "Kühlregal"), loading.map { it.name })
+    fun whileTheCatalogsLoadTheGridIsEmpty() {
+        assertTrue(categoryChoices("Kasse", listOf("Kasse", "Kühlregal"), emptySet(), null, null, collator).isEmpty())
+        assertTrue(categoryChoices("Kasse", listOf("Kasse"), emptySet(), german, null, collator).isEmpty())
     }
 }

@@ -98,6 +98,7 @@ class ShoppingQuantityTest {
         fun `the name is trimmed and empty input gives an empty name`() {
             assertEquals(null to "Milch", ShoppingQuantity.fromInput("  Milch "))
             assertEquals(null to "", ShoppingQuantity.fromInput("   "))
+            assertEquals(null to "0 Äpfel", ShoppingQuantity.fromInput("0 Äpfel"))
         }
     }
 
@@ -212,7 +213,10 @@ class ShoppingQuantityTest {
 
         @ParameterizedTest
         @ValueSource(
-            strings = ["etwa zwei", "2-3", "ca. 200 g", "150", "0,1234 l", "2 l Milch", "", "  ", "Milch", "1,5"],
+            strings = [
+                "etwa zwei", "2-3", "ca. 200 g", "150", "0,1234 l", "2 l Milch", "", "  ", "Milch", "1,5", "0", "0 g",
+                "0,0 l",
+            ],
         )
         fun `anything else is not read`(text: String) {
             assertNull(ShoppingQuantity.fromEntry(text))

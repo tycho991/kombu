@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
@@ -218,6 +219,32 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
 
         waitFor("Own categories")
         waitUntilRead("quantity stored", { items(list).single() }) { it.quantity == "3" }
+    }
+
+    @Test
+    fun closingWithoutChangesKeepsFurtherCategoriesAndWhatASyncBrought() {
+        lateinit var milch: LocalTask
+        start {
+            list = chosen("einkauf", "Einkauf")
+            milch = item(list, "Milch", quantity = "1 l") {
+                val todo = checkNotNull(VTodo.parse(checkNotNull(base))).apply { categories = listOf("Kasse", "Bio") }
+                copy(base = todo.toIcs())
+            }
+        }
+
+        open("Milch")
+        waitFor("Category")
+        // A sync brings a new quantity from another member of the household while the details are open.
+        val synced = checkNotNull(VTodo.parse(checkNotNull(milch.base))).apply { quantity = "2 l" }
+        check(runBlocking { app.taskStore.replace(milch, milch.copy(base = synced.toIcs(), baseEtag = "\"2\"")) })
+        waitUntilRead("the synced quantity", { items(list).single() }) { it.quantity == "2 l" }
+        closeDetails()
+
+        assertHoldsFor("nothing written") {
+            val stored = items(list).single()
+            stored.state == TaskState.SYNCED && stored.quantity == "2 l" && stored.categories == listOf("Kasse", "Bio")
+        }
+        assertTrue("a sync was asked for", "afterLocalChange" !in app.sync.calls)
     }
 
     @Test

@@ -69,7 +69,7 @@ data class CategoriesActions(
     val onRemove: (String) -> Unit = {},
     /** Hides the group from the grid on this device when `true`, shows it again when `false`. */
     val onSetHidden: (CatalogGroup, Boolean) -> Unit = { _, _ -> },
-    val onEndResult: (CategoryEditResult.Done) -> Unit = {},
+    val onEndResult: (CategoryEditResult.Done, Int) -> Unit = { _, _ -> },
     val onEndRefusal: () -> Unit = {},
 )
 
@@ -239,13 +239,20 @@ private fun ResultSnackbar(state: CategoriesUiState, actions: CategoriesActions,
         changed != null && leftOut != null -> stringResource(R.string.categories_result_with_left_out, changed, leftOut)
         else -> changed
     }
-    LaunchedEffect(result) {
+    LaunchedEffect(result, state.resultNumber) {
         if (result != null && message != null) {
             snackbars.showSnackbar(message)
-            actions.onEndResult(result)
+            actions.onEndResult(result, state.resultNumber)
         }
     }
-    val refused = state.refused?.let { stringResource(R.string.categories_read_only) }
+    val refused = when (state.refused) {
+        null -> null
+
+        RefusalReason.READ_ONLY -> stringResource(R.string.categories_read_only)
+
+        // The view model refuses only for these two reasons.
+        else -> stringResource(R.string.shopping_list_gone)
+    }
     LaunchedEffect(state.refused) {
         if (refused != null) {
             snackbars.showSnackbar(refused)

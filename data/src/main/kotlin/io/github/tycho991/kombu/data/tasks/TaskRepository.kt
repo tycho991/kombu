@@ -68,15 +68,18 @@ sealed interface CategoryEditResult {
     data class Refused(val reason: EditResult) : CategoryEditResult
 }
 
-/** Whether [a] and [b] name the same category: equal ignoring case, the same on every device. */
-fun sameCategory(a: String, b: String): Boolean = a.lowercase(Locale.ROOT) == b.lowercase(Locale.ROOT)
+/**
+ * Whether [a] and [b] name the same category: equal ignoring case and surrounding spaces, which another client may
+ * have written, the same on every device.
+ */
+fun sameCategory(a: String, b: String): Boolean = a.trim().lowercase(Locale.ROOT) == b.trim().lowercase(Locale.ROOT)
 
 /**
  * [categories] with every category that is [sameCategory] as [from] replaced by [to], or dropped when [to] is `null`;
  * a category that appears twice afterwards, as after a merge, is kept once, at its first place.
  */
 fun replacedCategory(categories: List<String>, from: String, to: String?): List<String> =
-    categories.mapNotNull { if (sameCategory(it, from)) to else it }.distinctBy { it.lowercase(Locale.ROOT) }
+    categories.mapNotNull { if (sameCategory(it, from)) to else it }.distinctBy { it.trim().lowercase(Locale.ROOT) }
 
 /**
  * The tasks of the chosen lists on the device: offline edits with at most one pending change per task, and
