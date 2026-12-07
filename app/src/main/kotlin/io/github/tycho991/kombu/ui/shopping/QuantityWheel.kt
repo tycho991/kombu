@@ -154,7 +154,7 @@ internal fun QuantityWheel(
 private class WheelTurns(var last: Int, var count: Int) {
     /**
      * A position set from outside, such as by another unit; until the jump is made with no scroll still running, or
-     * [MOVE_TRIES] tries are used up and the wheel rests, nothing is chosen.
+     * [MOVE_TRIES] tries are used up, nothing is chosen.
      */
     var target: Int? = null
 }
@@ -163,8 +163,8 @@ private class WheelTurns(var last: Int, var count: Int) {
  * Calls [turned] for each position that comes to the center by the user's hand: a drag, a fling, a tap, a mouse or a
  * keyboard. A [position] set from outside moves the wheel there without a call, also when the list first clamps its
  * scroll to fewer positions; it waits for a scroll that still runs. If a scroll of the user moves the wheel away right
- * after the jump, or the user's scrolls keep it from the jump [MOVE_TRIES] times, the move ends once the wheel rests
- * with a call of [kept], without a tick, for what the wheel then shows.
+ * after the jump, or the user's scrolls keep it from the jump [MOVE_TRIES] times, the move ends with a call of [kept],
+ * without a tick, for what the wheel then shows.
  */
 @Composable
 private fun FollowTheCenter(
@@ -213,10 +213,10 @@ private fun FollowTheCenter(
             tries++
             val again = !jumped || state.isScrollInProgress
         } while (again && tries < MOVE_TRIES)
-        snapshotFlow { state.isScrollInProgress }.first { !it }
         turns.target = null
-        // A scroll by the user that ended right after the jump, such as a screen reader's, stays: what the wheel
-        // shows is chosen, without a tick, as the scroll did not turn the wheel by hand.
+        // A scroll by the user that ended right after the jump, such as a screen reader's, stays, and so does one that
+        // kept the wheel from the jump each time: what the wheel shows now is chosen, without a tick, as no position
+        // passed the center since the jump. A scroll that still runs then ticks and chooses as usual.
         val index = centered()
         if (index != turns.last) {
             turns.last = index
