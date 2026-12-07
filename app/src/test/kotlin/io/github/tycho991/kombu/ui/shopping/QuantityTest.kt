@@ -1,22 +1,23 @@
 package io.github.tycho991.kombu.ui.shopping
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Tasks 3.1 to 3.4 of shopping-quantities in English. */
+/** Tasks 3.1 to 3.4 of shopping-quantities and tasks 3.2 and 4.3 of item-details-redesign in English. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w411dp-h1400dp")
 class QuantityTest : ShoppingTestBase() {
@@ -86,43 +87,62 @@ class QuantityTest : ShoppingTestBase() {
         waitFor("Quantity")
     }
 
-    private fun chip(text: String) = composeRule.onNode(hasText(text) and isSelectable())
+    /** A unit chip after tapping the unit chip, not the unit chip itself. */
+    private fun unit(text: String) = composeRule.onNode(hasText(text) and isSelectable() and !hasTestTag(UNIT_CHIP_TAG))
+
+    private fun slide(position: Int) = composeRule.onNodeWithTag(QUANTITY_SLIDER_TAG)
+        .performSemanticsAction(SemanticsActions.SetProgress) { it(position.toFloat()) }
+
+    private fun openEntry() = composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
+
+    private fun assertUnchangedAfterClosing(quantity: String) = assertHoldsFor("no sync call and the value unchanged") {
+        app.sync.calls.none { it == "afterLocalChange" } && items(list).single().quantity == quantity
+    }
 
     @Test
-    fun twoPackagesAreChosenWithTwoTaps() {
+    fun twoPackagesAreChosenWithTheUnitAndTheSlider() {
         start {
             list = chosen("einkauf", "Einkauf")
             item(list, "Butter")
         }
 
         open("Butter")
-        chip("Package").performClick()
-        chip(shown("2 packages")).performClick()
-        composeRule.onNodeWithText("Done").performClick()
-
+        openEntry()
+        unit("Packages").performClick()
+        slide(2)
         waitFor(shown("2 packages"))
-        assertEquals("2 package", items(list).single().quantity)
+        closeDetails()
+
+        waitUntilRead("2 packages stored", { items(list).single() }) { it.quantity == "2 package" }
+        waitFor(shown("2 packages"))
         waitForSyncCalls()
     }
 
     @Test
-    fun aValueWithoutChipIsShownSelectedBesideTheTypicalOnes() {
+    fun theUnitChipShowsTheUnitSpelledOut() {
         start {
             list = chosen("einkauf", "Einkauf")
-            item(list, "Mehl", quantity = "300 g")
+            item(list, "Milch", quantity = "1.5 l")
         }
 
-        open("Mehl")
+        open("Milch")
 
-        chip("g").assertIsSelected()
-        chip(shown("300 g")).assertIsSelected()
-        chip(shown("250 g")).assertExists()
-        val selected = composeRule.onAllNodes(isSelectable() and isSelected()).fetchSemanticsNodes()
-        assertEquals(
-            listOf("g", shown("300 g")),
-            // The navigation bar's "Shopping" is selected as well.
-            selected.map { node -> node.config[SemanticsProperties.Text].joinToString() } - "Shopping",
-        )
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Litres")
+    }
+
+    @Test
+    fun aValueWithoutStepStaysWhenTheDetailsClose() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Saft", quantity = "0.4 l")
+        }
+
+        open("Saft")
+        // The heading shows it, besides the row behind the sheet.
+        waitUntil("0.4 l in the heading") { count(hasText(shown("0.4 l"))) >= 2 }
+        closeDetails()
+
+        assertUnchangedAfterClosing("0.4 l")
     }
 
     @Test
@@ -133,11 +153,11 @@ class QuantityTest : ShoppingTestBase() {
         }
 
         open("Milch")
-        chip("None").performClick()
-        composeRule.onNodeWithText("Done").performClick()
+        slide(0)
+        waitFor("No quantity")
+        closeDetails()
 
-        waitUntilGone("2")
-        assertNull(items(list).single().quantity)
+        waitUntilRead("quantity cleared", { items(list).single() }) { it.quantity == null }
     }
 
     @Test
@@ -148,14 +168,87 @@ class QuantityTest : ShoppingTestBase() {
         }
 
         open("Mehl")
-        composeRule.onNodeWithText("Done").performClick()
+        waitUntil("2 cups in the heading") { count(hasText("2 cups")) >= 2 }
+        closeDetails()
 
-        waitUntilGone("Done")
         waitFor("2 cups")
         // Nothing is stored and no sync is asked for, also a moment after the details closed.
-        assertHoldsFor("no sync call and the value unchanged") {
-            app.sync.calls.none { it == "afterLocalChange" } && items(list).single().quantity == "2 cups"
+        assertUnchangedAfterClosing("2 cups")
+    }
+
+    @Test
+    fun aTypedQuantitySetsTheQuantityAndItsUnit() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Quittensaft")
         }
+
+        open("Quittensaft")
+        openEntry()
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).performTextInput("0.7 l")
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Litres")
+        closeDetails()
+
+        waitUntilRead("0.7 l stored", { items(list).single() }) { it.quantity == "0.7 l" }
+    }
+
+    @Test
+    fun typedTextThatIsNotAQuantityIsMarkedAndChangesNothing() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Mehl", quantity = "500 g")
+        }
+
+        open("Mehl")
+        openEntry()
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).performTextInput("about two")
+        waitFor("Kombu cannot read this quantity.")
+        closeDetails()
+
+        assertUnchangedAfterClosing("500 g")
+    }
+
+    @Test
+    fun anotherUnitKeepsTheNumberOnlyWhenItIsAStep() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Butter", quantity = "2")
+            item(list, "Saft", quantity = "1.5 l")
+        }
+
+        open("Butter")
+        openEntry()
+        unit("Packages").performClick()
+        waitFor(shown("2 packages"))
+        closeDetails()
+        waitUntilRead("2 packages stored", { items(list).single { it.summary == "Butter" } }) {
+            it.quantity == "2 package"
+        }
+
+        open("Saft")
+        openEntry()
+        unit("Grams").performClick()
+        waitFor("No quantity")
+        closeDetails()
+        waitUntilRead("quantity cleared", { items(list).single { it.summary == "Saft" } }) { it.quantity == null }
+    }
+
+    @Test
+    fun theUnitIsLearnedFromAnItemOfTheSameName() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            bought(list, "Milch", at = app.now - 60_000, quantity = "1 l")
+            item(list, "Hafermilch")
+            item(list, "milch", category = null) { copy(href = "${list.href}milch-2.ics") }
+        }
+
+        open("milch")
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Litres")
+        waitFor("No quantity")
+        closeDetails()
+
+        open("Hafermilch")
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Pieces")
     }
 
     private fun add(text: String) {

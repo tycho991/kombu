@@ -364,7 +364,6 @@
         <item quantity="one">%1$d conflict</item>
         <item quantity="other">%1$d conflicts</item>
     </plurals>
-    <string name="shopping_item_done">Done</string>
     <string name="shopping_unit_g">%1$s\u00A0g</string>
     <string name="shopping_unit_kg">%1$s\u00A0kg</string>
     <string name="shopping_unit_ml">%1$s\u00A0ml</string>
@@ -381,16 +380,55 @@
         <item quantity="one">%1$s\u00A0bunch</item>
         <item quantity="other">%1$s\u00A0bunches</item>
     </plurals>
-    <string name="shopping_unit_piece_name">Piece</string>
-    <string name="shopping_unit_g_name">g</string>
-    <string name="shopping_unit_kg_name">kg</string>
-    <string name="shopping_unit_ml_name">ml</string>
-    <string name="shopping_unit_l_name">l</string>
-    <string name="shopping_unit_package_name">Package</string>
-    <string name="shopping_unit_can_name">Can</string>
-    <string name="shopping_unit_bunch_name">Bunch</string>
+    <string name="shopping_unit_piece_name">Pieces</string>
+    <string name="shopping_unit_g_name">Grams</string>
+    <string name="shopping_unit_kg_name">Kilograms</string>
+    <string name="shopping_unit_ml_name">Millilitres</string>
+    <string name="shopping_unit_l_name">Litres</string>
+    <string name="shopping_unit_package_name">Packages</string>
+    <string name="shopping_unit_can_name">Cans</string>
+    <string name="shopping_unit_bunch_name">Bunches</string>
     <string name="shopping_item_quantity">Quantity</string>
-    <string name="shopping_quantity_none">None</string>
+    <!-- The item details (item-details-redesign) -->
+    <string name="shopping_quantity_empty">No quantity</string>
+    <string name="shopping_quantity_slider_none">none</string>
+    <string name="shopping_quantity_unit">Unit: %1$s</string>
+    <string name="shopping_quantity_entry">Type a quantity</string>
+    <string name="shopping_quantity_entry_example">For example 0.7 l or 3 cans</string>
+    <string name="shopping_quantity_unreadable">Kombu cannot read this quantity.</string>
+    <string name="shopping_category_new">New category</string>
+    <string name="shopping_category_manage">Manage categories</string>
+    <!-- Managing the categories of a list (item-details-redesign) -->
+    <string name="categories_title">Categories</string>
+    <string name="categories_list">List “%1$s”</string>
+    <string name="categories_own">Own categories</string>
+    <string name="categories_own_note">Renaming changes the category on every item of this list, for everyone in the household.</string>
+    <string name="categories_own_none">This list has no own categories yet.</string>
+    <string name="categories_read_only">This list can only be read, so its categories cannot be changed.</string>
+    <plurals name="categories_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="categories_rename">Rename</string>
+    <string name="categories_remove">Remove</string>
+    <string name="categories_cancel">Cancel</string>
+    <string name="categories_rename_title">Rename “%1$s”</string>
+    <string name="categories_rename_merge">“%1$s” exists already. Both become one category.</string>
+    <plurals name="categories_remove_question">
+        <item quantity="one">Remove “%2$s” from %1$d item?</item>
+        <item quantity="other">Remove “%2$s” from %1$d items?</item>
+    </plurals>
+    <string name="categories_groups">Groups in the grid</string>
+    <string name="categories_groups_note">Hidden groups are left out when choosing a category on this device. Items keep them.</string>
+    <plurals name="categories_changed">
+        <item quantity="one">%1$d item changed</item>
+        <item quantity="other">%1$d items changed</item>
+    </plurals>
+    <plurals name="categories_left_out">
+        <item quantity="one">%1$d item left out because of a conflict</item>
+        <item quantity="other">%1$d items left out because of a conflict</item>
+    </plurals>
+    <string name="categories_result_with_left_out">%1$s, %2$s</string>
     <string name="shopping_add_quantity">Add %1$s</string>
     <string name="item_conflict_no_quantity">No quantity</string>
     <!-- Recipe ingredients on the shopping list (recipe-shopping) -->

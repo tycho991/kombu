@@ -55,7 +55,7 @@ class ShoppingGermanTest : ShoppingTestBase() {
             milch = item(list, "Milch")
         }
 
-        renameAfterAConflict(milch, "Milch", done = "Fertig")
+        renameAfterAConflict(milch, "Milch", opened = "Menge")
 
         waitFor("Milch nicht gespeichert: Es gibt einen Konflikt zu lösen.")
         assertKeptAfterTheRefusal(list, "Milch")

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 
@@ -26,13 +27,26 @@ private const val DONE_ALPHA = 0.38f
 /** Surfaces darker than this are a dark theme. */
 private const val HALF = 0.5f
 
+/** The size of the badge in a row of the list. */
+private val BADGE_SIZE = 36.dp
+
+/** How much of the badge the symbol fills: 20 dp of 36 dp. */
+private const val SYMBOL_SHARE = 20f / 36f
+
 /**
- * The 36 dp circle at the start of an item's row (design D2 and D4 of shopping-list-layout): the symbol of a catalog
+ * The circle at the start of an item's row, 36 dp unless [size] says otherwise, as in the category grid of the item
+ * details (design D2 and D4 of shopping-list-layout, design D5 of item-details-redesign): the symbol of a catalog
  * group, the first letter of another category, or the neutral symbol, dimmed for a [done] item. Screen readers hear
  * [category], or that the item has none.
  */
 @Composable
-internal fun CategoryBadge(look: CategoryLook, category: String?, done: Boolean, modifier: Modifier = Modifier) {
+internal fun CategoryBadge(
+    look: CategoryLook,
+    category: String?,
+    done: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = BADGE_SIZE,
+) {
     val description = category?.trim()?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.shopping_no_category)
     val (background, content) = when (look) {
         is CategoryLook.Group -> CategoryColors.groups.getValue(look.group).second to CategoryColors.content
@@ -49,7 +63,7 @@ internal fun CategoryBadge(look: CategoryLook, category: String?, done: Boolean,
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(36.dp)
+            .size(size)
             .alpha(if (done) DONE_ALPHA else 1f)
             .background(background, CircleShape)
             .clearAndSetSemantics { contentDescription = description },
@@ -59,7 +73,7 @@ internal fun CategoryBadge(look: CategoryLook, category: String?, done: Boolean,
                 painterResource(CategoryColors.groups.getValue(look.group).first),
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(size * SYMBOL_SHARE),
             )
 
             is CategoryLook.Letter -> Text(
@@ -73,7 +87,7 @@ internal fun CategoryBadge(look: CategoryLook, category: String?, done: Boolean,
                 painterResource(CategoryColors.noneSymbol),
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(size * SYMBOL_SHARE),
             )
         }
     }

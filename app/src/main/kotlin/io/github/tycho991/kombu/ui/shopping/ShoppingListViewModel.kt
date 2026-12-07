@@ -15,6 +15,7 @@ import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
+import io.github.tycho991.kombu.shoppingcatalog.CatalogGroup
 import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
 import io.github.tycho991.kombu.shoppingcatalog.PastItem
@@ -86,6 +87,12 @@ data class ShoppingUiState(
     val light: SyncLight = SyncLight(),
     /** The catalog groups' order, for the category symbols; `null` while the catalogs load. */
     val groupOrder: GroupOrder? = null,
+    /** The catalog of the app language, for the group names in the category grid; `null` while it loads. */
+    val catalog: ShoppingCatalog? = null,
+    /** The items of every chosen list, to learn the unit of a quantity (design D4 of item-details-redesign). */
+    val everyList: List<ShoppingItem> = emptyList(),
+    /** The groups hidden from the category grid on this device (design D7 of item-details-redesign). */
+    val hiddenGroups: Set<CatalogGroup> = emptySet(),
 ) {
     /** Whether the user may add, tick off and edit items. */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -144,6 +151,7 @@ class ShoppingListViewModel(
         val order: GroupOrder?,
         val past: List<PastItem>,
         val everyList: List<ShoppingItem>,
+        val hidden: Set<CatalogGroup>,
     )
 
     private val sources: Flow<Sources> = combine(
@@ -151,8 +159,9 @@ class ShoppingListViewModel(
         order,
         open.flatMapLatest { list -> list?.let { tasks.purchases(it.localId) } ?: flowOf(emptyList()) },
         tasks.items(null),
-    ) { catalog, order, purchases, everyList ->
-        Sources(catalog, order, pastItems(purchases, clock(), collator), everyList)
+        preferences.hiddenGroups,
+    ) { catalog, order, purchases, everyList, hidden ->
+        Sources(catalog, order, pastItems(purchases, clock(), collator), everyList, hidden)
     }
 
     /** The state of the screen. */
@@ -196,6 +205,9 @@ class ShoppingListViewModel(
                 confirmStop = current.confirmStop,
                 refused = current.refused,
                 groupOrder = order,
+                catalog = sources.catalog,
+                everyList = sources.everyList,
+                hiddenGroups = sources.hidden,
             ).let { shown ->
                 val typed = ShoppingQuantity.fromInput(current.input).second
                 val offered = current.focused && shown.editable

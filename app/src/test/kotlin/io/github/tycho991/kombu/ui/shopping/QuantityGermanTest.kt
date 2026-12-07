@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -40,7 +42,7 @@ class QuantityGermanTest : ShoppingTestBase() {
     }
 
     @Test
-    fun theChipsTheAdditionAndTheConflictViewAreInGerman() {
+    fun theUnitsTheAdditionAndTheConflictViewAreInGerman() {
         lateinit var list: io.github.tycho991.kombu.data.tasks.LocalTaskList
         start {
             list = chosen("einkauf", "Einkauf")
@@ -70,12 +72,17 @@ class QuantityGermanTest : ShoppingTestBase() {
 
         composeRule.onNodeWithText("Mehl").performClick()
         waitFor("Menge")
-        waitFor("Stück")
-        waitFor("Packung")
-        waitFor("Dose")
-        waitFor("Bund")
-        waitFor("Keine")
-        composeRule.onNodeWithText("Fertig").performClick()
+        // The unit spelled out on its chip, and the units and the typed quantity behind it.
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Kilogramm")
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
+        listOf("Stück", "Gramm", "Liter", "Packungen", "Dosen", "Bund").forEach(::waitFor)
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).performTextInput("0,7 l")
+        waitFor(shown("0,7 l"))
+        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Liter")
+        closeDetails()
+        waitUntilRead("0,7 l stored", { runBlocking { app.tasks.items(list.localId).first() } }) { items ->
+            items.single { it.summary == "Mehl" }.quantity == "0.7 l"
+        }
 
         composeRule.onNodeWithText("Bergkäse").performClick()
         waitFor(shown("1 Packung"))

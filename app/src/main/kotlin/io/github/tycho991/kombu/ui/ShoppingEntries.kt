@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.shopping.CategoriesRoute
+import io.github.tycho991.kombu.ui.shopping.CategoriesViewModel
 import io.github.tycho991.kombu.ui.shopping.ManageListsRoute
 import io.github.tycho991.kombu.ui.shopping.ManageListsViewModel
 import io.github.tycho991.kombu.ui.shopping.ShoppingListRoute
@@ -24,6 +26,27 @@ internal fun ManageListsEntry(dependencies: KombuDependencies, back: () -> Unit)
         factory = viewModelFactory { initializer { ManageListsViewModel(dependencies.taskLists, dependencies.sync) } },
     )
     ManageListsRoute(lists, onBack = back)
+}
+
+@Composable
+internal fun CategoriesEntry(key: Route.Categories, dependencies: KombuDependencies, back: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val categories = viewModel<CategoriesViewModel>(
+        factory = viewModelFactory {
+            initializer {
+                CategoriesViewModel(
+                    listId = key.listId,
+                    tasks = dependencies.tasks,
+                    taskLists = dependencies.taskLists,
+                    preferences = dependencies.shopping,
+                    catalogs = dependencies.catalogs,
+                    locale = locale,
+                    sync = dependencies.sync,
+                )
+            }
+        },
+    )
+    CategoriesRoute(categories, onBack = back)
 }
 
 @Composable
@@ -58,6 +81,7 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
     ShoppingListRoute(
         viewModel = shopping,
         onManageLists = { backStack.add(Route.ManageLists) },
+        onManageCategories = { backStack.add(Route.Categories(it)) },
         onOpenConflict = { backStack.add(Route.TaskConflict(it)) },
         onSignInAgain = { backStack.add(Route.SignInAgain) },
     )

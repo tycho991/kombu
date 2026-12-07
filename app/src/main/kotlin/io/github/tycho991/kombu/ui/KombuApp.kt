@@ -215,6 +215,7 @@ private fun SignedInScreens(
             entry<Route.SlotTimes> { SlotTimesEntry(dependencies, back) }
             entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
             entry<Route.ManageLists> { ManageListsEntry(dependencies, back) }
+            entry<Route.Categories> { key -> CategoriesEntry(key, dependencies, back) }
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }
             entry<Route.Household> { HouseholdEntry(dependencies, backStack) }
             entry<Route.ChoreLists> { ChoreListsEntry(dependencies, back) }

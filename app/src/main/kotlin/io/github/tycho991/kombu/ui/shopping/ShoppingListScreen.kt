@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,12 +44,14 @@ import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
+import java.text.Collator
 
 /** The shopping list with its view model (spec shopping-list). */
 @Composable
 fun ShoppingListRoute(
     viewModel: ShoppingListViewModel,
     onManageLists: () -> Unit,
+    onManageCategories: (Long) -> Unit,
     onOpenConflict: (Long) -> Unit,
     onSignInAgain: () -> Unit,
 ) {
@@ -69,6 +72,7 @@ fun ShoppingListRoute(
             onStopUsing = viewModel::stopUsing,
             onAnswerStop = viewModel::answerStop,
             onManageLists = onManageLists,
+            onManageCategories = onManageCategories,
             onOpenConflict = onOpenConflict,
             onSignInAgain = onSignInAgain,
         ),
@@ -96,6 +100,8 @@ data class ShoppingActions(
     /** Answers the confirmation to stop using a gone list. */
     val onAnswerStop: (Boolean) -> Unit = {},
     val onManageLists: () -> Unit = {},
+    /** Opens the categories of the list with this id (design D8 of item-details-redesign). */
+    val onManageCategories: (Long) -> Unit = {},
     val onOpenConflict: (Long) -> Unit = {},
     val onSignInAgain: () -> Unit = {},
 )
@@ -148,20 +154,33 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
         }
     }
     val open = details?.let { id -> (state.groups.flatMap { it.items } + state.done).firstOrNull { it.localId == id } }
-    if (open != null) {
-        ItemDetailsSheet(
-            item = open,
-            categories = state.categories,
-            editable = state.editable,
-            onSave = { name, category, quantity -> actions.onSave(open, name, category, quantity) },
-            onDelete = {
-                details = null
-                actions.onDelete(open)
-            },
-            onDismiss = { details = null },
-        )
-    }
+    if (open != null) Details(open, state, actions, onClose = { details = null })
     StopDialog(state, actions)
+}
+
+/**
+ * The details of the [open] item, with the unit given in advance and the category grid (design D4 and D5 of
+ * item-details-redesign); [onClose] hides them.
+ */
+@Composable
+private fun Details(open: ShoppingItem, state: ShoppingUiState, actions: ShoppingActions, onClose: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val collator = remember(locale) { Collator.getInstance(locale).apply { strength = Collator.PRIMARY } }
+    ItemDetailsSheet(
+        item = open,
+        unit = remember(open.localId) { presetUnit(open, state.everyList, collator) },
+        choicesFor = { current ->
+            with(state) { categoryChoices(current, categories, hiddenGroups, catalog, groupOrder, collator) }
+        },
+        editable = state.editable,
+        onSave = { name, category, quantity -> actions.onSave(open, name, category, quantity) },
+        onDelete = {
+            onClose()
+            actions.onDelete(open)
+        },
+        onManageCategories = { actions.onManageCategories(open.listId) },
+        onDismiss = onClose,
+    )
 }
 
 /** Asks before a list with pending changes is stopped being used. */

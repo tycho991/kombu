@@ -1,17 +1,24 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import io.github.tycho991.kombu.data.tasks.LocalTask
@@ -20,9 +27,11 @@ import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
+import io.github.tycho991.kombu.shoppingcatalog.CatalogGroup
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,7 +39,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Tasks 3.3 and 3.4 of shopping-list: item details, read-only and gone lists, and item conflicts; task 2.1 of
- * atomic-item-edits: the details in one write.
+ * atomic-item-edits: the details in one write; tasks 4.2, 4.4 and 5.1 of item-details-redesign: the new layout, the
+ * category grid and the gear.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w411dp-h1400dp")
@@ -43,6 +53,19 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         composeRule.waitForIdle()
     }
 
+    /** The symbol of [category] in the grid of the open details. */
+    private fun cell(category: String) = composeRule.onNode(hasContentDescription(category) and isSelectable())
+
+    private fun slider() = composeRule.onNodeWithTag(QUANTITY_SLIDER_TAG)
+
+    /** Adds [name] as a new category with the button after the grid. */
+    private fun addCategory(name: String) {
+        composeRule.onNode(hasContentDescription("New category")).performClick()
+        composeRule.onNodeWithTag(NEW_CATEGORY_TAG).performTextInput(name)
+        composeRule.onNode(hasText("Add") and hasClickAction() and hasAnyAncestor(hasTestTag(DETAILS_TAG)))
+            .performClick()
+    }
+
     @Test
     fun givingACategoryMovesTheItemIntoItsGroup() {
         start {
@@ -53,22 +76,19 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
 
         open("Batterien")
         waitFor("Category")
-        composeRule.onNode(hasSetTextAction() and hasText("Category", substring = true)).performTextInput("Drog")
-        // The category field offers "Drogerie" in its menu, a popup; the list behind the sheet shows it as a badge.
-        val offer = hasText("Drogerie") and hasClickAction() and hasAnyAncestor(isPopup())
-        waitUntil("Drogerie offered") { composeRule.onAllNodes(offer).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNode(offer).performClick()
-        composeRule.onNodeWithText("Done").performClick()
+        // The grid names the group in the app language and stores that name (spec "Choosing a category in the grid").
+        cell("Personal care").performClick()
+        closeDetails()
 
         // The badge, not a group header, names the category now (design D5 of shopping-list-layout).
-        waitForCategory("Batterien", "Drogerie")
-        assertEquals(listOf("Drogerie"), items(list).single { it.summary == "Batterien" }.categories)
+        waitForCategory("Batterien", "Personal care")
+        assertEquals(listOf("Personal care"), items(list).single { it.summary == "Batterien" }.categories)
         waitForSyncCalls()
     }
 
     @Test
     @Config(qualifiers = "en-w400dp-h640dp")
-    fun onASmallScreenTheDetailsOpenWithTheirButtonsInView() {
+    fun onASmallScreenTheDetailsOpenFully() {
         start {
             list = chosen("einkauf", "Einkauf")
             item(list, "Batterien")
@@ -76,9 +96,128 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
 
         open("Batterien")
 
-        // A half-open sheet would leave "Delete" and "Done" below the screen, behind the navigation bar on a phone.
-        composeRule.onNodeWithText("Delete").assertIsDisplayed()
-        composeRule.onNodeWithText("Done").assertIsDisplayed()
+        // A half-open sheet would leave the quantity below the screen, behind the navigation bar on a phone.
+        composeRule.onNodeWithTag(DELETE_ITEM_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(QUANTITY_SLIDER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun theDeleteButtonIsBesideTheNameAndThereIsNoDoneButton() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Brot")
+        }
+
+        open("Brot")
+
+        val name = composeRule.onNode(hasSetTextAction() and hasText("Brot")).getBoundsInRoot()
+        val delete = composeRule.onNodeWithTag(DELETE_ITEM_TAG).getBoundsInRoot()
+        assertTrue("delete after the name", delete.left >= name.right)
+        assertTrue("delete in the name's row", delete.top < name.bottom && delete.bottom > name.top)
+        assertEquals(0, count(hasText("Done")))
+    }
+
+    @Test
+    fun closingTheDetailsStoresThem() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Milch")
+        }
+
+        open("Milch")
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        closeDetails()
+
+        waitUntilRead("quantity stored", { items(list).single() }) { it.quantity == "2" }
+        waitForSyncCalls()
+    }
+
+    @Test
+    fun choosingTheChosenCategoryAgainClearsIt() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Apfelsaft")
+        }
+
+        open("Apfelsaft")
+        cell("Drinks").performClick()
+        cell("Drinks").assertIsSelected()
+        waitFor("Drinks")
+        cell("Drinks").performClick()
+        cell("Drinks").assertIsNotSelected()
+        // The heading says that there is no category; the item's badge says so as well.
+        assertTrue(count(hasText("Without category")) >= 1)
+    }
+
+    @Test
+    fun aGroupNameInTheOtherLanguageMarksItsGroupAndStays() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Joghurt", "Kühlregal")
+        }
+
+        open("Joghurt")
+        cell("Cold shelf").assertIsSelected()
+        closeDetails()
+
+        assertHoldsFor("the category unchanged") { items(list).single().categories == listOf("Kühlregal") }
+    }
+
+    @Test
+    fun aNewCategoryIsChosenAndAnExistingOneIsReused() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Wechselgeld", "Kasse")
+            item(list, "Schrauben")
+            item(list, "Batterien")
+        }
+
+        open("Schrauben")
+        addCategory("Baumarkt")
+        cell("Baumarkt").assertIsSelected()
+        closeDetails()
+        waitUntilRead("Baumarkt stored", { items(list).single { it.summary == "Schrauben" } }) {
+            it.categories == listOf("Baumarkt")
+        }
+
+        open("Batterien")
+        addCategory("kasse")
+        cell("Kasse").assertIsSelected()
+        assertEquals(1, count(hasContentDescription("Kasse") and isSelectable()))
+        assertEquals(0, count(hasContentDescription("kasse") and isSelectable()))
+    }
+
+    @Test
+    fun aHiddenGroupIsLeftOutUnlessItIsTheItemsGroup() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Brot")
+            item(list, "Hackfleisch", "Meat & fish")
+            runBlocking { shopping.setGroupHidden(CatalogGroup.MEAT_FISH, hidden = true) }
+        }
+
+        open("Brot")
+        waitFor("Category")
+        assertEquals(0, count(hasContentDescription("Meat & fish") and isSelectable()))
+        closeDetails()
+
+        open("Hackfleisch")
+        cell("Meat & fish").assertIsSelected()
+    }
+
+    @Test
+    fun theGearStoresTheDetailsAndOpensTheCategories() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Milch")
+        }
+
+        open("Milch")
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        composeRule.onNode(hasContentDescription("Manage categories")).performClick()
+
+        waitFor("Own categories")
+        waitUntilRead("quantity stored", { items(list).single() }) { it.quantity == "3" }
     }
 
     @Test
@@ -91,13 +230,13 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         open("Milch")
         composeRule.onNode(hasSetTextAction() and hasText("Milch")).performTextClearance()
         composeRule.onNode(hasSetTextAction() and hasText("Name", substring = true)).performTextInput("Hafermilch")
-        composeRule.onNode(hasSetTextAction() and hasText("Kühlregal")).performTextClearance()
-        composeRule.onNode(hasText("2") and isSelectable()).performClick()
-        composeRule.onNodeWithText("Done").performClick()
+        // Tapping the chosen group clears the category.
+        cell("Cold shelf").performClick()
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        closeDetails()
 
         // The typed name shows before it is stored; wait for the stored item, then check that all three came in one
         // write (spec "Name, category and quantity at once").
-        waitUntilGone("Done")
         waitUntilRead("Hafermilch stored", { items(list).single() }) { it.summary == "Hafermilch" }
         val stored = items(list).single()
         assertEquals("Hafermilch", stored.summary)
@@ -115,7 +254,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
             milch = item(list, "Milch")
         }
 
-        renameAfterAConflict(milch, "Milch", done = "Done")
+        renameAfterAConflict(milch, "Milch", opened = "Quantity")
 
         waitFor("Milch not saved: it has a conflict to resolve.")
         assertKeptAfterTheRefusal(list, "Milch")
@@ -130,7 +269,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         }
 
         open("Eier")
-        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onNodeWithTag(DELETE_ITEM_TAG).performClick()
         waitFor("Eier deleted")
         // Another member deleted it, and a sync removed it while the undo time runs.
         runBlocking { app.taskStore.remove(eier) }
@@ -148,7 +287,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         }
 
         open("Brot")
-        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onNodeWithTag(DELETE_ITEM_TAG).performClick()
         waitFor("Brot deleted")
         composeRule.onNodeWithText("Undo").performClick()
 
@@ -164,7 +303,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         }
 
         open("Brot")
-        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onNodeWithTag(DELETE_ITEM_TAG).performClick()
         waitUntilGone("Brot deleted")
 
         waitUntil("no item left", 10_000) { items(list).isEmpty() }
@@ -182,7 +321,7 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         assertEquals(0, count(hasText("Add an item")))
         composeRule.onNode(isToggleable() and hasParent(hasText("Spülmittel"))).assertIsNotEnabled()
         open("Spülmittel")
-        assertEquals(0, count(hasText("Delete")))
+        assertEquals(0, count(hasTestTag(DELETE_ITEM_TAG)))
     }
 
     @Test

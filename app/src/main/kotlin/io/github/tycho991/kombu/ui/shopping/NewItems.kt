@@ -2,6 +2,8 @@ package io.github.tycho991.kombu.ui.shopping
 
 import io.github.tycho991.kombu.data.tasks.Purchase
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
+import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 import io.github.tycho991.kombu.shoppingcatalog.PastItem
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
 import io.github.tycho991.kombu.shoppingcatalog.Suggestions
@@ -30,6 +32,27 @@ internal fun newItemCategory(
                 .thenByDescending { it.localId },
         )
     return named.firstOrNull()?.category ?: catalog?.groupOf(name)?.let(catalog::groupName)
+}
+
+/**
+ * The unit the slider of [item]'s details starts with (design D4 of item-details-redesign, spec "Unit given in
+ * advance"): the unit of its own readable quantity, else that of an item of the same name in [everyList] with a
+ * readable quantity, in the order of [newItemCategory]. `null` is a count, also when nothing is known.
+ */
+internal fun presetUnit(item: ShoppingItem, everyList: List<ShoppingItem>, collator: Collator): ShoppingUnit? {
+    val own = item.quantity?.let(ShoppingQuantity::parse)
+    val learned = everyList
+        .filter { it.localId != item.localId && collator.equals(it.summary, item.summary) }
+        .mapNotNull { other -> other.quantity?.let(ShoppingQuantity::parse)?.let { other to it } }
+        .sortedWith(
+            compareBy<Pair<ShoppingItem, ShoppingQuantity>> { (other, _) -> other.listId != item.listId }
+                .thenBy { (other, _) -> other.completed }
+                .thenByDescending { (other, _) -> other.completedAt ?: 0L }
+                .thenByDescending { (other, _) -> other.localId },
+        )
+        .firstOrNull()
+        ?.second
+    return (own ?: learned)?.unit
 }
 
 /**

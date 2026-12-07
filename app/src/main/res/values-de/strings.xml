@@ -362,7 +362,6 @@
         <item quantity="one">%1$d Konflikt</item>
         <item quantity="other">%1$d Konflikte</item>
     </plurals>
-    <string name="shopping_item_done">Fertig</string>
     <string name="shopping_unit_g">%1$s\u00A0g</string>
     <string name="shopping_unit_kg">%1$s\u00A0kg</string>
     <string name="shopping_unit_ml">%1$s\u00A0ml</string>
@@ -380,15 +379,54 @@
         <item quantity="other">%1$s\u00A0Bund</item>
     </plurals>
     <string name="shopping_unit_piece_name">Stück</string>
-    <string name="shopping_unit_g_name">g</string>
-    <string name="shopping_unit_kg_name">kg</string>
-    <string name="shopping_unit_ml_name">ml</string>
-    <string name="shopping_unit_l_name">l</string>
-    <string name="shopping_unit_package_name">Packung</string>
-    <string name="shopping_unit_can_name">Dose</string>
+    <string name="shopping_unit_g_name">Gramm</string>
+    <string name="shopping_unit_kg_name">Kilogramm</string>
+    <string name="shopping_unit_ml_name">Milliliter</string>
+    <string name="shopping_unit_l_name">Liter</string>
+    <string name="shopping_unit_package_name">Packungen</string>
+    <string name="shopping_unit_can_name">Dosen</string>
     <string name="shopping_unit_bunch_name">Bund</string>
     <string name="shopping_item_quantity">Menge</string>
-    <string name="shopping_quantity_none">Keine</string>
+    <!-- Die Details eines Eintrags (item-details-redesign) -->
+    <string name="shopping_quantity_empty">Keine Menge</string>
+    <string name="shopping_quantity_slider_none">keine</string>
+    <string name="shopping_quantity_unit">Einheit: %1$s</string>
+    <string name="shopping_quantity_entry">Menge eingeben</string>
+    <string name="shopping_quantity_entry_example">Zum Beispiel 0,7 l oder 3 Dosen</string>
+    <string name="shopping_quantity_unreadable">Diese Menge kann Kombu nicht lesen.</string>
+    <string name="shopping_category_new">Neue Kategorie</string>
+    <string name="shopping_category_manage">Kategorien verwalten</string>
+    <!-- Die Kategorien einer Liste verwalten (item-details-redesign) -->
+    <string name="categories_title">Kategorien</string>
+    <string name="categories_list">Liste „%1$s“</string>
+    <string name="categories_own">Eigene Kategorien</string>
+    <string name="categories_own_note">Umbenennen ändert die Kategorie bei allen Einträgen dieser Liste, für alle im Haushalt.</string>
+    <string name="categories_own_none">Diese Liste hat noch keine eigenen Kategorien.</string>
+    <string name="categories_read_only">Diese Liste kann nur gelesen werden, ihre Kategorien lassen sich daher nicht ändern.</string>
+    <plurals name="categories_items">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <string name="categories_rename">Umbenennen</string>
+    <string name="categories_remove">Entfernen</string>
+    <string name="categories_cancel">Abbrechen</string>
+    <string name="categories_rename_title">„%1$s“ umbenennen</string>
+    <string name="categories_rename_merge">„%1$s“ gibt es schon. Beide werden zu einer Kategorie.</string>
+    <plurals name="categories_remove_question">
+        <item quantity="one">„%2$s“ von %1$d Eintrag entfernen?</item>
+        <item quantity="other">„%2$s“ von %1$d Einträgen entfernen?</item>
+    </plurals>
+    <string name="categories_groups">Gruppen im Auswahlraster</string>
+    <string name="categories_groups_note">Ausgeblendete Gruppen fehlen nur beim Auswählen auf diesem Gerät. Einträge behalten sie.</string>
+    <plurals name="categories_changed">
+        <item quantity="one">%1$d Eintrag geändert</item>
+        <item quantity="other">%1$d Einträge geändert</item>
+    </plurals>
+    <plurals name="categories_left_out">
+        <item quantity="one">%1$d Eintrag wegen eines Konflikts ausgelassen</item>
+        <item quantity="other">%1$d Einträge wegen eines Konflikts ausgelassen</item>
+    </plurals>
+    <string name="categories_result_with_left_out">%1$s, %2$s</string>
     <string name="shopping_add_quantity">%1$s hinzufügen</string>
     <string name="item_conflict_no_quantity">Keine Menge</string>
     <!-- Rezeptzutaten auf der Einkaufsliste (recipe-shopping) -->

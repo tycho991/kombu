@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui.shopping
 import android.content.Context
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -110,17 +112,28 @@ abstract class ShoppingTestBase {
 
     /**
      * Opens the details of [task], named [name], turns it into a conflict as a sync would while they are open, and
-     * saves a new name with the details' [done] button (spec "Conflict while editing"). The caller checks the notice.
+     * saves a new name by closing the details (spec "Conflict while editing"); [opened] is a text the open details
+     * show, such as the quantity heading. The caller checks the notice.
      */
-    protected fun renameAfterAConflict(task: LocalTask, name: String, done: String) {
+    protected fun renameAfterAConflict(task: LocalTask, name: String, opened: String) {
         waitFor(name)
         composeRule.onNodeWithText(name).performClick()
-        waitFor(done)
+        waitFor(opened)
         turnIntoConflict(task)
         composeRule.onNode(hasSetTextAction() and hasText(name)).performTextClearance()
         // The empty name field shows its label, "Name" in English and German.
         composeRule.onNode(hasSetTextAction() and hasText("Name", substring = true)).performTextInput("Hafermilch")
-        composeRule.onNodeWithText(done).performClick()
+        closeDetails()
+    }
+
+    /**
+     * Closes the open item details as swiping them away does, which stores them (spec "Layout of the item details"):
+     * through the dismiss action the sheet's drag handle offers to screen readers.
+     */
+    protected fun closeDetails() {
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .performSemanticsAction(SemanticsActions.Dismiss)
+        composeRule.waitForIdle()
     }
 
     /** Checks that the conflict item [name] kept its name and that nothing asked for a sync. */

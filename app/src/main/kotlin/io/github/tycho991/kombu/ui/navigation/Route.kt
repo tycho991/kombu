@@ -21,6 +21,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object ManageLists : Route
 
+    /** The categories of the shopping list with [listId] (design D8 of item-details-redesign). */
+    @Serializable
+    data class Categories(val listId: Long) : Route
+
     /** The conflict view of the shopping item with [localId] (design D6 of shopping-list). */
     @Serializable
     data class TaskConflict(val localId: Long) : Route

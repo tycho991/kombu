@@ -356,6 +356,119 @@ class TaskRepositoryTest {
         assertEquals(0L, store.localChangeSeq())
     }
 
+    // Renaming and removing a category in a whole list (task 2.1 of item-details-redesign)
+
+    private fun categorized(listId: Long, uid: String, vararg categories: String, done: Boolean = false): LocalTask {
+        val todo = VTodo.new(uid, uid, taskClock).apply {
+            this.categories = categories.toList()
+            if (done) complete()
+        }
+        return synced(listId, uid, uid).copy(base = todo.toIcs())
+    }
+
+    private suspend fun categoriesOf(localId: Long): List<String> =
+        checkNotNull(VTodo.parse(checkNotNull(task(localId).shown))).categories
+
+    @Test
+    fun renamingChangesOpenAndDoneTasksIgnoringCaseEachAsAChange() = runTest {
+        val list = lists.choose(einkauf)
+        val open = checkNotNull(store.insert(categorized(list.localId, "a", "Kasse")))
+        val done = checkNotNull(store.insert(categorized(list.localId, "b", "kasse", done = true)))
+        val second = checkNotNull(store.insert(categorized(list.localId, "c", "Getränke", "KASSE")))
+        val other = checkNotNull(store.insert(categorized(list.localId, "d", "Kühlregal")))
+        val new = categorized(list.localId, "e", "Kasse")
+        val created = checkNotNull(
+            store.insert(new.copy(local = new.base, base = null, baseEtag = null, state = TaskState.CREATED)),
+        )
+
+        val result = repository.renameCategory(list.localId, "Kasse", "An der Kasse")
+
+        assertEquals(CategoryEditResult.Done(changed = 4, leftOut = 0), result)
+        assertEquals(listOf("An der Kasse"), categoriesOf(open.localId))
+        assertEquals(listOf("An der Kasse"), categoriesOf(done.localId))
+        assertEquals(listOf("Getränke", "An der Kasse"), categoriesOf(second.localId))
+        assertEquals(other, task(other.localId))
+        assertEquals(TaskState.CHANGED, task(open.localId).state)
+        assertEquals(TaskState.CREATED, task(created.localId).state)
+        assertEquals(1L, store.localChangeSeq())
+    }
+
+    @Test
+    fun renamingToAnExistingCategoryMergesWithoutDuplicates() = runTest {
+        val list = lists.choose(einkauf)
+        val both = checkNotNull(store.insert(categorized(list.localId, "a", "Kasse", "Baumarkt")))
+
+        repository.renameCategory(list.localId, "Baumarkt", "kasse")
+
+        assertEquals(listOf("Kasse"), categoriesOf(both.localId))
+    }
+
+    @Test
+    fun removingDropsTheCategory() = runTest {
+        val list = lists.choose(einkauf)
+        val only = checkNotNull(store.insert(categorized(list.localId, "a", "Baumarkt")))
+        val two = checkNotNull(store.insert(categorized(list.localId, "b", "Baumarkt", "Kasse")))
+
+        val result = repository.renameCategory(list.localId, "baumarkt", null)
+
+        assertEquals(CategoryEditResult.Done(changed = 2, leftOut = 0), result)
+        assertEquals(emptyList<String>(), categoriesOf(only.localId))
+        assertEquals(listOf("Kasse"), categoriesOf(two.localId))
+    }
+
+    @Test
+    fun tasksInConflictKeepTheCategoryAndAreCountedAsLeftOut() = runTest {
+        val list = lists.choose(einkauf)
+        val renamed = checkNotNull(store.insert(categorized(list.localId, "a", "Kühlregal")))
+        val conflict = checkNotNull(store.insert(conflict(list.localId, TaskConflict.BOTH_CHANGED)))
+
+        val result = repository.renameCategory(list.localId, "Kühlregal", "Kühlung")
+
+        assertEquals(CategoryEditResult.Done(changed = 1, leftOut = 1), result)
+        assertEquals(listOf("Kühlung"), categoriesOf(renamed.localId))
+        assertEquals(conflict, task(conflict.localId))
+    }
+
+    @Test
+    fun aListWithoutTheCategoryChangesNothing() = runTest {
+        val list = lists.choose(einkauf)
+        checkNotNull(store.insert(categorized(list.localId, "a", "Kühlregal")))
+
+        assertEquals(
+            CategoryEditResult.Done(changed = 0, leftOut = 0),
+            repository.renameCategory(list.localId, "X", "Y"),
+        )
+        assertEquals(0L, store.localChangeSeq())
+    }
+
+    @Test
+    fun readOnlyAndGoneListsAreRefusedWithoutWriting() = runTest {
+        val readOnly = lists.choose(remote("geteilt", "Geteilt", writable = false))
+        val gone = lists.choose(todo).let { list ->
+            list.copy(state = TaskListState.GONE).also { store.replaceList(list, it) }
+        }
+        val shared = checkNotNull(store.insert(categorized(readOnly.localId, "a", "Kasse")))
+
+        assertEquals(
+            CategoryEditResult.Refused(EditResult.ReadOnly),
+            repository.renameCategory(readOnly.localId, "Kasse", "Neu"),
+        )
+        assertEquals(
+            CategoryEditResult.Refused(EditResult.ListGone),
+            repository.renameCategory(gone.localId, "Kasse", null),
+        )
+        assertEquals(CategoryEditResult.Refused(EditResult.ListGone), repository.renameCategory(999, "Kasse", null))
+        assertEquals(shared, task(shared.localId))
+        assertEquals(0L, store.localChangeSeq())
+    }
+
+    @Test
+    fun replacedCategoryKeepsTheFirstOfTwoAfterAMerge() {
+        assertEquals(listOf("A", "B"), replacedCategory(listOf("A", "x", "B", "a"), "X", "a"))
+        assertTrue(sameCategory("Kühlregal", "KÜHLREGAL"))
+        assertFalse(sameCategory("Kasse", "Kassen"))
+    }
+
     // Conflicts
 
     private fun conflict(listId: Long, kind: TaskConflict, serverGone: Boolean = false): LocalTask {

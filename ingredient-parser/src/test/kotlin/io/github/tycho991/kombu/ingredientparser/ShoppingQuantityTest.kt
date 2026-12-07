@@ -9,7 +9,10 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
-/** Task 1.1 of shopping-quantities: the stored form, typed input, adding up and the chips (design D1, D2). */
+/**
+ * Task 1.1 of shopping-quantities and tasks 1.1–1.2 of item-details-redesign: the stored form, typed input, adding
+ * up, the slider steps and a quantity typed on its own.
+ */
 class ShoppingQuantityTest {
     private fun q(stored: String) = checkNotNull(ShoppingQuantity.parse(stored)) { stored }
 
@@ -140,24 +143,79 @@ class ShoppingQuantityTest {
     }
 
     @Nested
-    inner class Chips {
+    inner class Steps {
         @Test
-        fun `every unit offers its typical values`() {
+        fun `every unit has the steps of the spec table`() {
             val expected = mapOf(
-                null to "1 2 3 4 5 6 10 12",
-                ShoppingUnit.PACKAGE to "1 2 3 4 5 6 10 12",
-                ShoppingUnit.CAN to "1 2 3 4 5 6 10 12",
-                ShoppingUnit.BUNCH to "1 2 3 4 5 6 10 12",
-                ShoppingUnit.GRAM to "100 125 200 250 500 750",
-                ShoppingUnit.KILOGRAM to "0.5 1 1.5 2 2.5 5",
-                ShoppingUnit.MILLILITER to "100 200 250 500 750",
-                ShoppingUnit.LITER to "0.5 1 1.5 2 3 6",
+                null to "1 2 3 4 5 6 7 8 9 10 12 15 18 20 24 30 40 50",
+                ShoppingUnit.GRAM to "10 20 25 50 75 100 125 150 200 250 300 400 500 750 1000",
+                ShoppingUnit.KILOGRAM to "0.5 1 1.5 2 2.5 3 4 5 7.5 10 15 20 25",
+                ShoppingUnit.MILLILITER to "10 20 50 100 125 150 200 250 300 330 400 500 750 1000",
+                ShoppingUnit.LITER to "0.2 0.25 0.33 0.5 0.7 0.75 1 1.5 2 3 4 5 6 10 12 20",
+                ShoppingUnit.PACKAGE to "1 2 3 4 5 6 8 10 12 15 20 24",
+                ShoppingUnit.CAN to "1 2 3 4 5 6 8 10 12 24",
+                ShoppingUnit.BUNCH to "1 2 3 4 5 6",
             )
+            assertEquals(ShoppingUnit.entries.size + 1, expected.size)
             expected.forEach { (unit, values) ->
-                val chips = ShoppingQuantity.chips(unit)
-                assertEquals(values, chips.joinToString(" ") { it.toStored().substringBefore(' ') }, "$unit")
-                assertEquals(setOf(unit), chips.map { it.unit }.toSet())
+                val steps = ShoppingQuantity.steps(unit)
+                assertEquals(values, steps.joinToString(" ") { it.toStored().substringBefore(' ') }, "$unit")
+                assertEquals(setOf(unit), steps.map { it.unit }.toSet())
+                steps.forEach { assertEquals(it, ShoppingQuantity.parse(it.toStored())) }
             }
+        }
+
+        @ParameterizedTest(name = "{0} sits at {1}")
+        @CsvSource(
+            delimiter = '|',
+            value = ["0.4 l|0.33", "0.42 l|0.5", "0.1 l|0.2", "50 l|20", "1.5 l|1.5", "5 g|10", "2000 g|1000", "7|7"],
+        )
+        fun `a value sits at the nearest step by ratio`(stored: String, step: String) {
+            val quantity = q(stored)
+            val steps = ShoppingQuantity.steps(quantity.unit)
+            val index = ShoppingQuantity.nearestStep(quantity, steps)
+            assertEquals(step, steps[index].toStored().substringBefore(' '))
+        }
+
+        @Test
+        fun `a tie goes to the smaller step`() {
+            val steps = listOf(q("1"), q("4"))
+            assertEquals(0, ShoppingQuantity.nearestStep(q("2"), steps))
+        }
+
+        @Test
+        fun `there must be steps`() {
+            assertThrows<IllegalArgumentException> { ShoppingQuantity.nearestStep(q("2"), emptyList()) }
+        }
+    }
+
+    @Nested
+    inner class Entry {
+        @ParameterizedTest(name = "{0} is {1}")
+        @CsvSource(
+            delimiter = '|',
+            value = [
+                "0,7 l|0.7 l",
+                "0.7 l|0.7 l",
+                "500g|500 g",
+                "3 Dosen|3 can",
+                "2 packages|2 package",
+                "2|2",
+                "  1,5 kg |1.5 kg",
+                "1 Bund|1 bunch",
+                "99|99",
+            ],
+        )
+        fun `a quantity on its own is read`(text: String, stored: String) {
+            assertEquals(q(stored), ShoppingQuantity.fromEntry(text))
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+            strings = ["etwa zwei", "2-3", "ca. 200 g", "150", "0,1234 l", "2 l Milch", "", "  ", "Milch", "1,5"],
+        )
+        fun `anything else is not read`(text: String) {
+            assertNull(ShoppingQuantity.fromEntry(text))
         }
     }
 }
