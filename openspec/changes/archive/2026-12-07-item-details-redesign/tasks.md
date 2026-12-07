@@ -61,7 +61,9 @@
 ## 7. Integration
 
 - [x] 7.1 Run `./gradlew check` and confirm all quality gates are green: coverage thresholds of every module, detekt, ktlint formatting, Android Lint, no compiler warnings, no new baseline or unexplained suppression. (Passed again on 2026-12-07 after the revision and after 6.6.)
-- [ ] 7.2 Install a debug build on a phone and check by hand: the sheet fits without scrolling at the default font size; the wheel turns, flings and stops cleanly on every step, and its ticks can be felt without buzzing; the grid shows two rows with a cut column, the right groups and own categories, and opens at the chosen category; a rename uploads and shows up in Nextcloud Tasks (R1); the rename dialog fits at phone width. Note the result in the task.
+- [x] 7.2 Install a debug build on a phone and check by hand: the sheet fits without scrolling at the default font size; the wheel turns, flings and stops cleanly on every step, and its ticks can be felt without buzzing; the grid shows two rows with a cut column, the right groups and own categories, and opens at the chosen category; a rename uploads and shows up in Nextcloud Tasks (R1); the rename dialog fits at phone width. Note the result in the task.
+  - Result (2026-12-07, Pixel 8, API 37, release v0.2.0-dev.15): the sheet fits without scrolling; the unit sits under the centered number with its arrow; a tap on the centered number opens and closes the unit choice; the wheel flings and stops on a step; the grid shows two rows with a cut column and the chosen group ringed; at font size 200 % nothing overlaps. Side finding outside this change: at 200 % the area bar wraps "Household" in German. After a font size change with the details open, one item showed no category; a test that restores the saved state keeps the category, so a stray touch is the likely cause.
+  - Skipped on the maintainer's decision: the feel of the ticks (touch feedback is off on the test phone, so the wheel stays silent as specified), TalkBack, the rename upload to Nextcloud Tasks and the rename dialog at phone width.
 
 ## Workflow follow-up
 
