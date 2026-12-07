@@ -118,7 +118,7 @@ Failures map to the reasons in the spec "A failed send keeps the draft":
 | `422` | GitHub refused the report (validation or spam) |
 | `5xx`, unreadable answer | GitHub could not be reached |
 
-- **Size limit:** GitHub caps the issue text at 65 536 characters. The sheet limits the description to 10 000 characters. The app state is under 2 KB, and 50 log entries stay under 30 KB.
+- **Size limit:** GitHub caps the issue text at 65 536 characters. The sheet limits the description to 10 000 characters, and the app state is under 2 KB. 50 log entries with eight long frames each can come close to the limit, so `IssueText` leaves out the oldest entries until the body fits, and the log heading says how many it kept ("newest 40 of 50").
 - **No automatic retry:** Kombu never resends by itself. A retry is always the user's tap, so a timeout after GitHub created the issue can at worst lead to a duplicate the user sees, never a silent one.
 
 ### D5 The issue text is English, made in code

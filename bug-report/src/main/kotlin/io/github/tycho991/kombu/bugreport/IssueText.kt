@@ -34,25 +34,40 @@ public data class Report(
 /**
  * The [title] and Markdown [body] of the GitHub issue for a report (spec bug-reporting, "The issue text", design D5):
  * the description as written, then the app state and the error log, each folded, and on the last line a hidden marker
- * naming the kind. Apart from what the user wrote, the text is English, whatever the app language.
+ * naming the kind. Apart from what the user wrote, the text is English, whatever the app language. The body never
+ * exceeds [MAX_BODY]: the oldest log entries are left out until it fits.
  */
 public data class IssueText(public val title: String, public val body: String) {
     /** Rendering reports. */
     public companion object {
-        /** The issue text of [report]. */
+        /** The most characters GitHub takes for the body of an issue. */
+        public const val MAX_BODY: Int = 65_536
+
+        /** The issue text of [report]; see [MAX_BODY]. */
         public fun of(report: Report): IssueText {
-            val parts = buildList {
-                add(report.description.trim())
-                report.state?.let { add(stateSection(it)) }
-                report.log?.let { add(logSection(it)) }
-                add(marker(report))
+            var kept = report.log?.entries?.size ?: 0
+            var body = body(report, kept)
+            while (body.length > MAX_BODY && kept > 0) {
+                kept--
+                body = body(report, kept)
             }
-            return IssueText(report.title.trim(), parts.filter { it.isNotEmpty() }.joinToString("\n\n") + "\n")
+            return IssueText(report.title.trim(), body)
         }
 
         /** The hidden last line that the repository's workflow reads to label the issue (design D10). */
         public fun marker(report: Report): String =
             "<!-- kombu-report: ${report.kind.key}; app ${inline(report.appVersion)} -->"
+
+        /** The body of [report] with the newest [kept] entries of its log. */
+        private fun body(report: Report, kept: Int): String {
+            val parts = buildList {
+                add(report.description.trim())
+                report.state?.let { add(stateSection(it)) }
+                report.log?.let { add(logSection(it, kept)) }
+                add(marker(report))
+            }
+            return parts.filter { it.isNotEmpty() }.joinToString("\n\n") + "\n"
+        }
 
         private fun stateSection(state: AppState): String {
             val rows = listOf(
@@ -78,10 +93,12 @@ public data class IssueText(public val title: String, public val body: String) {
             sync.at?.let { append(' ').append(MINUTES.format(Instant.ofEpochMilli(it))) }
         }
 
-        private fun logSection(log: ErrorLog): String {
-            val lines = log.entries.flatMap(::entryLines).ifEmpty { listOf("(empty)") }
+        private fun logSection(log: ErrorLog, kept: Int): String {
+            val entries = log.entries.takeLast(kept)
+            val lines = entries.flatMap(::entryLines).ifEmpty { listOf("(empty)") }
             val block = lines.joinToString("\n") { "    $it" }
-            return "<details><summary>Error log (${log.entries.size})</summary>\n\n$block\n\n</details>"
+            val count = if (kept < log.entries.size) "newest $kept of ${log.entries.size}" else "${log.entries.size}"
+            return "<details><summary>Error log ($count)</summary>\n\n$block\n\n</details>"
         }
 
         private fun entryLines(entry: ErrorEntry): List<String> {
@@ -97,8 +114,8 @@ public data class IssueText(public val title: String, public val body: String) {
         /** [value] fit for a table cell: on one line, with no pipe that would split the cell. */
         private fun cell(value: String): String = inline(value).replace("|", "\\|")
 
-        /** [value] on one line, without anything that could end the marker comment. */
-        private fun inline(value: String): String = value.replace(Regex("\\s+"), " ").replace("--", "- -")
+        /** [value] on one line, without anything that could end the marker comment: no two hyphens in a row. */
+        private fun inline(value: String): String = value.replace(Regex("\\s+"), " ").replace(Regex("-(?=-)"), "- ")
 
         private val MINUTES = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm'Z'").withZone(ZoneOffset.UTC)
     }

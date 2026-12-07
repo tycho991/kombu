@@ -113,6 +113,34 @@ class IssueTextTest {
 
         assertTrue("| Device | Google Pixel \\| 8 Pro |" in text.body.lines(), text.body)
         assertEquals("<!-- kombu-report: bug; app 1.0 - -> x -->", text.body.trimEnd().lines().last())
+        val arrows = IssueText.of(report().copy(appVersion = "1.0--->x")).body.trimEnd().lines().last()
+        assertEquals("<!-- kombu-report: bug; app 1.0- - ->x -->", arrows)
+    }
+
+    @Test
+    fun `a full log with a long description is cut to fit GitHub's limit, oldest entries first`() {
+        val frame = "io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel\$saveRecipe\$1\$invokeSuspend" +
+            "\$\$inlined\$map\$1\$2.emit"
+        val frames = List(ErrorEntry.MAX_FRAMES) { "$frame(RecipeEditorViewModel.kt:$it)" }
+        val caught = ErrorKind.Caught(listOf("java.io.IOException"))
+        val entries = List(ErrorLog.MAX_ENTRIES) {
+            ErrorEntry(1_765_100_000_000 + it * 1_000L, Area.RECIPES, caught, frames)
+        }
+        val full = report(description = "x".repeat(10_000)).copy(log = ErrorLog(entries))
+
+        val body = IssueText.of(full).body
+
+        assertTrue(body.length <= IssueText.MAX_BODY, "${body.length}")
+        val kept = Regex("Error log \\(newest (\\d+) of 50\\)").find(body)?.groupValues?.get(1)?.toInt()
+        assertTrue(kept != null && kept in 1 until ErrorLog.MAX_ENTRIES, body.take(200))
+        assertTrue(body.contains("2025-12-07T09:34:09Z recipes"), "the newest entry is kept")
+        assertFalse(body.contains("2025-12-07T09:33:20Z recipes"), "the oldest entry is left out")
+        assertEquals("<!-- kombu-report: bug; app 0.2.0-dev.12 -->", body.trimEnd().lines().last())
+    }
+
+    @Test
+    fun `a small report keeps its whole log`() {
+        assertTrue(IssueText.of(report()).body.contains("Error log (3)"))
     }
 
     @Test
