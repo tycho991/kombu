@@ -1,0 +1,231 @@
+package io.github.tycho991.kombu.report
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.tycho991.kombu.bugreport.AppState
+import io.github.tycho991.kombu.bugreport.ErrorLog
+import io.github.tycho991.kombu.bugreport.IssueText
+import io.github.tycho991.kombu.bugreport.Report
+import io.github.tycho991.kombu.bugreport.ReportKind
+import io.github.tycho991.kombu.bugreport.Screen
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Where the report UI is (design D8 of in-app-bug-reporter). */
+sealed interface ReportPhase {
+    /** Nothing open. */
+    data object Closed : ReportPhase
+
+    /** The report sheet with the draft. */
+    data object Draft : ReportPhase
+
+    /**
+     * The preview of exactly what is sent.
+     *
+     * @property text the issue's title and body.
+     */
+    data class Preview(val text: IssueText) : ReportPhase
+
+    /** Talking to GitHub: asking for a code, renewing the sign-in or sending. */
+    data object Working : ReportPhase
+
+    /**
+     * Waiting for the user to allow Kombu on GitHub.
+     *
+     * @property userCode the code to enter there.
+     * @property verificationUri the page where it is entered.
+     */
+    data class SigningIn(val userCode: String, val verificationUri: String) : ReportPhase
+
+    /**
+     * The issue was created.
+     *
+     * @property number its number.
+     * @property url its page.
+     */
+    data class Sent(val number: Int, val url: String) : ReportPhase
+
+    /**
+     * The report could not be sent; the draft is kept.
+     *
+     * @property reason why.
+     */
+    data class Failed(val reason: ReportFailure) : ReportPhase
+
+    /** Kombu ended with a crash last time: asks whether to report it (spec "Crash prompt at the next start"). */
+    data object CrashPrompt : ReportPhase
+}
+
+/** Why a report was not sent (spec bug-reporting, "A failed send keeps the draft", "Signing in to GitHub"). */
+enum class ReportFailure {
+    /** There is no network. */
+    OFFLINE,
+
+    /** GitHub refused the report. */
+    REFUSED,
+
+    /** The repository takes no issues. */
+    ISSUES_DISABLED,
+
+    /** GitHub could not be reached or answered with an error of its own. */
+    UNREACHABLE,
+
+    /** The user refused Kombu's access on GitHub. */
+    SIGN_IN_DENIED,
+
+    /** The code expired before the user entered it. */
+    CODE_EXPIRED,
+
+    /** GitHub refused the sign-in, such as for a configuration error of the GitHub App. */
+    SIGN_IN_REFUSED,
+
+    /** The stored sign-in is no longer accepted: the user must sign in again. */
+    SIGN_IN_AGAIN,
+}
+
+/**
+ * What the report UI shows.
+ *
+ * @property enabled whether the reporter is on.
+ * @property phase where the report UI is.
+ * @property draft the report being written.
+ */
+data class ReporterUiState(
+    val enabled: Boolean = false,
+    val phase: ReportPhase = ReportPhase.Closed,
+    val draft: ReportDraft = ReportDraft(),
+)
+
+/**
+ * The report flow (design D2, D4, D8 and D9 of in-app-bug-reporter): the draft, the preview, the GitHub sign-in when
+ * needed, and sending. Nothing is sent without the user's confirmation in the preview, and nothing is ever retried in
+ * the background.
+ */
+class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
+    private val phase = MutableStateFlow<ReportPhase>(ReportPhase.Closed)
+    private val draft = MutableStateFlow(ReportDraft())
+    private var snapshot: Deferred<AppState>? = null
+    private var work: Job? = null
+    private var lastText: IssueText? = null
+    private val signInCancelled = AtomicBoolean(false)
+    private val sender = ReportSender(reporting, { phase.value = it }, signInCancelled::get)
+
+    /** What the report UI shows. */
+    val state: StateFlow<ReporterUiState> =
+        combine(reporting.preferences.enabled, phase, draft, ::ReporterUiState)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ReporterUiState())
+
+    /** Opens the report sheet for [screen], the screen the button was tapped on, with the stored draft. */
+    fun open(screen: Screen) {
+        start(screen) { reporting.drafts.current() ?: ReportDraft() }
+    }
+
+    /**
+     * Asks once per crash whether to report it: when the reporter is on and the log's newest crash is newer than
+     * the prompted one. The prompted time is stored as soon as the prompt shows (design D9).
+     */
+    fun checkCrash() {
+        viewModelScope.launch {
+            val crash = reporting.errorLog.newestCrash() ?: return@launch
+            val prompted = reporting.preferences.promptedCrashAt.first()
+            if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
+            reporting.preferences.setPromptedCrashAt(crash.time)
+            if (phase.value == ReportPhase.Closed) phase.value = ReportPhase.CrashPrompt
+        }
+    }
+
+    /** Opens the sheet for the crash as a bug with the app state and the error log. */
+    fun reportCrash(screen: Screen) {
+        start(screen) {
+            (reporting.drafts.current() ?: ReportDraft()).copy(
+                kind = ReportKind.BUG,
+                includeState = true,
+                includeLog = true,
+            )
+        }
+    }
+
+    /** Changes the draft to [changed] and saves it. */
+    fun edit(changed: ReportDraft) {
+        val limited = changed.copy(description = changed.description.take(ReportDraft.MAX_DESCRIPTION))
+        draft.value = limited
+        viewModelScope.launch { reporting.drafts.save(limited) }
+    }
+
+    /** Shows the preview of exactly what is sent, if the title is not blank. */
+    fun preview() {
+        val current = draft.value
+        if (!current.sendable) return
+        viewModelScope.launch {
+            val report = Report(
+                kind = current.kind,
+                title = current.title,
+                description = current.description,
+                appVersion = reporting.state.system.version,
+                state = if (current.includeState) snapshot?.await() else null,
+                log = if (current.includeLog) ErrorLog(reporting.errorLog.entries()) else null,
+            )
+            phase.value = ReportPhase.Preview(IssueText.of(report))
+        }
+    }
+
+    /** Back from the preview or a failure to the draft, unchanged. */
+    fun back() {
+        work?.cancel()
+        phase.value = ReportPhase.Draft
+    }
+
+    /** Sends the previewed report, signing in to GitHub first when needed; also the retry after a failure. */
+    fun confirm() {
+        val text = (phase.value as? ReportPhase.Preview)?.text ?: lastText ?: return
+        lastText = text
+        work?.cancel()
+        signInCancelled.set(false)
+        phase.value = ReportPhase.Working
+        work = viewModelScope.launch {
+            val result = sender.send(text)
+            if (result is ReportPhase.Sent) draft.value = ReportDraft()
+            phase.value = result
+        }
+    }
+
+    /** Stops waiting for the GitHub sign-in; the draft stays. */
+    fun cancelSignIn() {
+        signInCancelled.set(true)
+        work?.cancel()
+        phase.value = ReportPhase.Draft
+    }
+
+    /** Closes the report UI; an unsent draft stays. */
+    fun close() {
+        signInCancelled.set(true)
+        work?.cancel()
+        phase.value = ReportPhase.Closed
+    }
+
+    /** Discards the draft. */
+    fun discard() {
+        draft.value = ReportDraft()
+        viewModelScope.launch { reporting.drafts.clear() }
+    }
+
+    private fun start(screen: Screen, initial: suspend () -> ReportDraft) {
+        lastText = null
+        snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
+        viewModelScope.launch {
+            val loaded = initial()
+            draft.value = loaded
+            reporting.drafts.save(loaded)
+            phase.value = ReportPhase.Draft
+        }
+    }
+}

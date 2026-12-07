@@ -35,6 +35,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.Area
+import io.github.tycho991.kombu.report.TrackScreen
+import io.github.tycho991.kombu.report.screen
 import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
 import io.github.tycho991.kombu.ui.login.LoginRoute
@@ -51,10 +53,12 @@ import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
+import io.github.tycho991.kombu.ui.report.ReporterHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.tycho991.kombu.bugreport.Area as ReportArea
+import io.github.tycho991.kombu.bugreport.Screen as ReportScreen
 
 /**
  * The top level of the UI: loading, login, or the signed-in screens, following the account state. Signing out
@@ -76,20 +80,29 @@ fun KombuApp(dependencies: KombuDependencies, link: AppLink? = null, onLinkHandl
         }
     val main: MainViewModel = viewModel(factory = factory)
     val state by main.state.collectAsStateWithLifecycle()
-    when (val current = state) {
-        MainUiState.Loading ->
-            Surface(modifier = Modifier.fillMaxSize()) {
-                Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    // The reporter wraps the login and the signed-in screens alike (design D8 of in-app-bug-reporter).
+    ReporterHost(dependencies.reporting) {
+        when (val current = state) {
+            MainUiState.Loading -> {
+                TrackScreen(ReportScreen.STARTING)
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
             }
 
-        is MainUiState.SignedOut ->
-            LoginRoute(
-                viewModel = viewModel<LoginViewModel>(factory = factory),
-                offlineLogoutNotice = current.offlineLogoutNotice,
-                onDismissNotice = main::dismissOfflineLogoutNotice,
-            )
+            is MainUiState.SignedOut -> {
+                val login = viewModel<LoginViewModel>(factory = factory)
+                val loginState by login.state.collectAsStateWithLifecycle()
+                TrackScreen(loginState.step.screen())
+                LoginRoute(
+                    viewModel = login,
+                    offlineLogoutNotice = current.offlineLogoutNotice,
+                    onDismissNotice = main::dismissOfflineLogoutNotice,
+                )
+            }
 
-        is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
+            is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
+        }
     }
 }
 
@@ -106,6 +119,7 @@ private fun SignedIn(
     onLinkHandled: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(current.startArea.root)
+    TrackScreen((backStack.lastOrNull() as? Route).screen())
     val scope = rememberCoroutineScope()
     val area = when (backStack.lastOrNull()) {
         Route.RecipeList -> Area.RECIPES

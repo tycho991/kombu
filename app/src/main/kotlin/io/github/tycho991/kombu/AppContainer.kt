@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
@@ -34,14 +35,20 @@ import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
+import io.github.tycho991.kombu.githubclient.GitHubClient
 import io.github.tycho991.kombu.nextcloudauth.KOMBU_USER_AGENT
 import io.github.tycho991.kombu.nextcloudauth.NextcloudAuthClient
+import io.github.tycho991.kombu.report.AppStateSource
 import io.github.tycho991.kombu.report.GITHUB_ACCOUNT_DATASTORE_NAME
 import io.github.tycho991.kombu.report.GITHUB_KEY_ALIAS
 import io.github.tycho991.kombu.report.GitHubAccountStore
+import io.github.tycho991.kombu.report.GitHubReportBackend
+import io.github.tycho991.kombu.report.REPORT_DRAFT_DATASTORE_NAME
 import io.github.tycho991.kombu.report.REPORT_PREFERENCES_DATASTORE_NAME
+import io.github.tycho991.kombu.report.ReportDraftStore
 import io.github.tycho991.kombu.report.ReportPreferences
 import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.report.SystemFacts
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.sync.SyncEngine
 import io.github.tycho991.kombu.sync.SyncRunner
@@ -204,24 +211,47 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
      * The bug reporter, only in builds with a report target (design D11 of in-app-bug-reporter). Its GitHub sign-in
      * is apart from the Nextcloud account (design D3).
      */
-    val reporting: Reporting? =
-        if (BuildConfig.REPORTER) {
-            Reporting(
-                preferences = ReportPreferences(
-                    PreferenceDataStoreFactory.create(
-                        produceFile = { context.preferencesDataStoreFile(REPORT_PREFERENCES_DATASTORE_NAME) },
-                    ),
-                ),
-                account = GitHubAccountStore(
-                    PreferenceDataStoreFactory.create(
-                        produceFile = { context.preferencesDataStoreFile(GITHUB_ACCOUNT_DATASTORE_NAME) },
-                    ),
-                    AndroidKeystoreKeySource(GITHUB_KEY_ALIAS),
-                ),
-            )
-        } else {
-            null
-        }
+    val reporting: Reporting? = if (BuildConfig.REPORTER) reporting(context) else null
+
+    private fun reporting(context: Context): Reporting = Reporting(
+        preferences = ReportPreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(REPORT_PREFERENCES_DATASTORE_NAME) },
+            ),
+        ),
+        account = GitHubAccountStore(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(GITHUB_ACCOUNT_DATASTORE_NAME) },
+            ),
+            AndroidKeystoreKeySource(GITHUB_KEY_ALIAS),
+        ),
+        drafts = ReportDraftStore(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(REPORT_DRAFT_DATASTORE_NAME) },
+            ),
+        ),
+        github = GitHubReportBackend(
+            GitHubClient(httpClient),
+            BuildConfig.REPORT_CLIENT_ID,
+            BuildConfig.REPORT_REPOSITORY,
+        ),
+        errorLog = errorLog,
+        state = AppStateSource(
+            SystemFacts(
+                version = BuildConfig.VERSION_NAME,
+                debug = BuildConfig.DEBUG,
+                androidRelease = Build.VERSION.RELEASE,
+                apiLevel = Build.VERSION.SDK_INT,
+                manufacturer = Build.MANUFACTURER,
+                model = Build.MODEL,
+            ),
+            language = { context.resources.configuration.locales[0].toLanguageTag() },
+            signedIn = accounts.account.map { it != null },
+            recipes = recipes.status(),
+            tasks = taskLists.status(),
+            meals = planCalendars.status(),
+        ),
+    )
 
     /** Loading recipe pages and asking Cookbook to import them (designs D3–D5 of recipe-from-link). */
     val links: LinkImports = AndroidLinkImports(context, httpClient, accounts)

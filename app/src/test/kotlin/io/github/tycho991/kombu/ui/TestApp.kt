@@ -20,6 +20,7 @@ import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
+import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.timers.Boot
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,7 @@ import java.time.ZoneOffset
 class TestApp(
     val accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials),
     status: Flow<SyncStatus>? = null,
+    reporting: Reporting? = null,
 ) : AutoCloseable {
     private val directory: File = Files.createTempDirectory("kombu-test").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -115,6 +117,7 @@ class TestApp(
         clock = { now },
         zone = { zone },
         links = links,
+        reporting = reporting,
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */
