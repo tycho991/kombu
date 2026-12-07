@@ -79,6 +79,9 @@ private val CELL = 56.dp
 /** The height of the wheel. */
 private val HEIGHT = 76.dp
 
+/** How often a move from outside is made before the wheel keeps what the user's scrolls left it at. */
+private const val MOVE_TRIES = 10
+
 /** The share of the width at each edge over which the numbers fade out. */
 private const val FADE = 0.18f
 
@@ -87,8 +90,8 @@ private const val FADE = 0.18f
  * wheel"): a row of [labels], one per position, that the user swipes sideways and that rests with the chosen
  * [position] at its center. A tap on a number centers it. Each position that the user's swipe or tap brings to the
  * center goes to [onChoose] with a light haptic tick; a change of [position] from outside, such as another unit,
- * moves the wheel without a tick. For screen readers the wheel is one adjustable control named [label], with
- * [description] as its state.
+ * moves the wheel without a tick and wins over a turn that is still running. For screen readers the wheel is one
+ * adjustable control named [label], with [description] as its state.
  */
 @Composable
 internal fun QuantityWheel(
@@ -188,7 +191,8 @@ private fun FollowTheCenter(
         // Only a move from outside: the user's own choices are where the wheel already is, or still flinging.
         val target = turns.target ?: return@LaunchedEffect
         // The move waits while the user drags or flings, or a tap still turns the wheel, and is made again if a
-        // fling starts in the moment between a drag and its fling; it ends once the wheel rests at the target.
+        // scroll moves the wheel right after it; it ends once the wheel rests at the target.
+        var tries = 0
         do {
             snapshotFlow { state.isScrollInProgress }.first { !it }
             val jumped = try {
@@ -200,8 +204,16 @@ private fun FollowTheCenter(
                 false
             }
             withFrameNanos { }
-        } while (!jumped || state.isScrollInProgress)
+            tries++
+            val resting = jumped && !state.isScrollInProgress && centered() == target
+        } while (!resting && tries < MOVE_TRIES)
         turns.target = null
+        // Whatever kept the wheel from the target was a scroll by the user: what the wheel shows is chosen.
+        val index = centered()
+        if (index != turns.last) {
+            turns.last = index
+            turned(index)
+        }
     }
 }
 

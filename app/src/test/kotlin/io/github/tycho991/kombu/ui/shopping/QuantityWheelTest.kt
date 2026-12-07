@@ -131,6 +131,22 @@ class QuantityWheelTest {
     }
 
     @Test
+    fun aScrollRightAfterAMoveFromOutsideLeavesTheWheelOnWhatIsChosen() {
+        show()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        // Another unit, and right after it a scroll without animation, as a screen reader's scroll to an index.
+        chosen = 20
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertEquals(centeredCell(), chosen)
+    }
+
+    @Test
     fun aShorterWheelFromOutsideChoosesNothing() {
         chosen = 25
         show()

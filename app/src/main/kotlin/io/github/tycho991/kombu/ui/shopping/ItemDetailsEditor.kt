@@ -156,7 +156,7 @@ internal data class ItemDetailsEditor(
                 untypedQuantity = next.next() as String?,
                 untypedUnit = unitNamed(next.next() as String?),
             )
-            // Details saved by v0.2.0-dev.13 end here; those of untagged builds in between hold only one more.
+            // Details saved by v0.2.0-dev.13 end here; shorter saves of untagged builds are read the same way.
             if (saved.size < SAVED_SIZE) return typedAgain(restored)
             return restored.copy(between = next.next() as String?, untypedBetween = next.next() as String?)
         }
