@@ -32,6 +32,7 @@ include(":caldav-client")
 include(":shopping-catalog")
 include(":chores")
 include(":release-client")
+include(":bug-report")
 
 // Test support (pure Kotlin/JVM, used only by tests)
 include(":test-cookbook-server")

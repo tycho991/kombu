@@ -2,8 +2,8 @@
 
 ## 1. Report model and error log entries (`bug-report`, pure Kotlin)
 
-- [ ] 1.1 Create the module `bug-report` (pure Kotlin/JVM, the same convention plugins and quality gates as `release-client`, with kotlinx.serialization), with `Module.md`. Add it to `settings.gradle.kts` and the module layers in `build-logic`. Verify that `./gradlew :bug-report:check` runs green on the empty module.
-- [ ] 1.2 Add `AppState` with only enums, numbers and system strings (design D6), with KDoc. It covers:
+- [x] 1.1 Create the module `bug-report` (pure Kotlin/JVM, the same convention plugins and quality gates as `release-client`, with kotlinx.serialization), with `Module.md`. Add it to `settings.gradle.kts` and the module layers in `build-logic`. Verify that `./gradlew :bug-report:check` runs green on the empty module.
+- [x] 1.2 Add `AppState` with only enums, numbers and system strings (design D6), with KDoc. It covers:
   - areas;
   - screen keys for every route type and the login flow;
   - channel and build type;
@@ -13,16 +13,16 @@
   Verify with JVM tests:
   - every screen key and area has a stable English text;
   - the type has no field that takes free text from user data, checked by a test that lists the declared properties and their types.
-- [ ] 1.3 Add `ErrorEntry` (time, area, kind as Problem, Exception or Crash, frames) and `ErrorEntry.of(throwable, area, kind, time)`, with KDoc (design D7). Verify with JVM tests for spec error-log "Contents of an entry" and "No personal data in the log":
+- [x] 1.3 Add `ErrorEntry` (time, area, kind as Problem, Exception or Crash, frames) and `ErrorEntry.of(throwable, area, kind, time)`, with KDoc (design D7). Verify with JVM tests for spec error-log "Contents of an entry" and "No personal data in the log":
   - only frames under `io.github.tycho991.kombu.`, at most 8, also from causes;
   - at most 5 cause classes;
   - a problem with status 503;
   - exceptions whose messages hold `cloud.example.org` and `Lentil soup` leave neither in the serialized entry.
-- [ ] 1.4 Add `ErrorLog` (ring of 50, newest last, newest crash) and its JSON form with `decode` that yields an empty log for unreadable input, with KDoc. Verify with JVM tests:
+- [x] 1.4 Add `ErrorLog` (ring of 50, newest last, newest crash) and its JSON form with `decode` that yields an empty log for unreadable input, with KDoc. Verify with JVM tests:
   - the 51st entry drops the oldest;
   - a round trip keeps all fields;
   - broken, empty and foreign JSON give an empty log.
-- [ ] 1.5 Add `Report` (kind, title, description, optional state, optional log) and `IssueText.of(report)` → title and Markdown body, in English, with the layout and the last-line marker of design D5, and KDoc. Verify with JVM tests for spec bug-reporting "The issue text":
+- [x] 1.5 Add `Report` (kind, title, description, optional state, optional log) and `IssueText.of(report)` → title and Markdown body, in English, with the layout and the last-line marker of design D5, and KDoc. Verify with JVM tests for spec bug-reporting "The issue text":
   - bug with state and log: the order of the sections, folded, and the marker `bug`;
   - wish without either: the marker `wish`;
   - user text with `<details>` and a fake marker in the middle leaves the real marker last;
