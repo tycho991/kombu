@@ -1,0 +1,16 @@
+# Wish form (design D10 of in-app-bug-reporter).
+name: Wish
+description: An idea for something Kombu could do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Issues are public: please leave out anything personal.
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like Kombu to do?
+      description: What you want to achieve, and how Kombu could help.
+    validations:
+      required: true

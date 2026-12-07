@@ -61,16 +61,16 @@
 
 ## 3. Build configuration and repository side
 
-- [ ] 3.1 Read `kombu.reportRepository` and `kombu.reportClientId` in build-logic next to `kombu.updateRepository`, giving `BuildConfig.REPORT_REPOSITORY`, `REPORT_CLIENT_ID` and `REPORTER` (true only when both are non-blank, in debug and release; design D11). Set `kombu.reportRepository=tycho991/kombu` in `gradle.properties`, and leave the client ID empty for now. Verify:
+- [x] 3.1 Read `kombu.reportRepository` and `kombu.reportClientId` in build-logic next to `kombu.updateRepository`, giving `BuildConfig.REPORT_REPOSITORY`, `REPORT_CLIENT_ID` and `REPORTER` (true only when both are non-blank, in debug and release; design D11). Set `kombu.reportRepository=tycho991/kombu` in `gradle.properties`, and leave the client ID empty for now. Verify:
   - a build-logic test, or the existing build-logic test approach, shows `REPORTER` false without a client ID and true with both;
   - `./gradlew assembleDebug` succeeds.
-- [ ] 3.2 Add `.github/ISSUE_TEMPLATE/bug.yml`, `feature.yml` and `config.yml` (`blank_issues_enabled: true`) with the fields of design D10 and the labels `bug` and `enhancement`. Verify:
+- [x] 3.2 Add `.github/ISSUE_TEMPLATE/bug.yml`, `feature.yml` and `config.yml` (`blank_issues_enabled: true`) with the fields of design D10 and the labels `bug` and `enhancement`. Verify:
   - the YAML parses (`python3 -c "import yaml; …"`);
   - after the push, the "New issue" page on github.com offers both forms and a blank issue.
-- [ ] 3.3 Add `.github/workflows/label-reports.yml` (`on: issues: types: [opened]`, `permissions: issues: write`, body through an environment variable, matching the last-line marker, `gh issue edit --add-label`; design D10). Verify:
+- [x] 3.3 Add `.github/workflows/label-reports.yml` (`on: issues: types: [opened]`, `permissions: issues: write`, body through an environment variable, matching the last-line marker, `gh issue edit --add-label`; design D10). Verify:
   - `actionlint`, or the repository's existing workflow lint if any, passes;
   - the script is shown by a local dry run against sample bodies: `bug`, `wish`, no marker, and a marker not on the last line.
-- [ ] 3.4 Update CONTRIBUTING.md with:
+- [x] 3.4 Update CONTRIBUTING.md with:
   - the two Gradle properties;
   - how a fork sets up its own GitHub App (Issues read and write, device flow on, install on the repository);
   - that without a client ID there is no reporter.

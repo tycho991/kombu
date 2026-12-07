@@ -1,0 +1,36 @@
+# Bug report form (design D10 of in-app-bug-reporter). Reports sent from inside Kombu do not use it; the workflow
+# label-reports.yml labels those.
+name: Bug report
+description: Something in Kombu does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Issues are public: please leave out server addresses, account names and anything
+        else personal. Kombu can send reports itself, with the app state filled in: turn on reports in the
+        section "App" of the account screen.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Kombu version
+      description: Shown in Settings, such as 0.2.0 or 0.2.0-dev.12.
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      placeholder: "15"
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: Manufacturer and model

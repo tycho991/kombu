@@ -1,0 +1,37 @@
+# Labels the issues that Kombu's in-app reporter creates (design D10 of in-app-bug-reporter). Users without push
+# access cannot set labels, so the app writes a hidden marker on the body's last line instead, such as
+# "<!-- kombu-report: bug; app 0.2.0 -->", and this workflow turns it into a label. The body reaches the script only
+# through an environment variable, never interpolated into it.
+name: Label reports
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    name: Label from the report marker
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Add the label the marker names
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          last=$(printf '%s\n' "$BODY" | tr -d '\r' | sed '/^[[:space:]]*$/d' | tail -n 1)
+          marker='^<!-- kombu-report: (bug|wish);'
+          if [[ $last =~ $marker ]]; then
+            case "${BASH_REMATCH[1]}" in
+              bug) label=bug ;;
+              wish) label=enhancement ;;
+            esac
+            gh issue edit "$NUMBER" --add-label "$label"
+          else
+            echo "No report marker on the last line; nothing to label."
+          fi

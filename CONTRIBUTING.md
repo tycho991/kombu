@@ -93,6 +93,24 @@ A release is a tag. The workflow [`release.yml`](.github/workflows/release.yml) 
 
    `gh api repos/{owner}/{repo}/rulesets` and `gh api repos/{owner}/{repo}/environments` show what is set up.
 
+### Setting up the bug reporter
+
+Kombu can send bug reports and wishes as GitHub issues, signed in with the user's own GitHub account through a GitHub App (change `in-app-bug-reporter`). Two Gradle properties in `gradle.properties` configure it:
+
+- `kombu.reportRepository`: the repository the issues go to, `owner/name`;
+- `kombu.reportClientId`: the client ID of the GitHub App that signs in.
+
+**Without a client ID there is no reporter:** `BuildConfig.REPORTER` is false, the account screen shows no switch for reports, and Kombu never contacts GitHub for them. A fork that wants its own reporter sets both properties and creates its own GitHub App once:
+
+1. On github.com, open Settings → Developer settings → GitHub Apps → New GitHub App.
+2. Give it a name and a homepage URL (the repository will do). Leave the callback URL empty and switch the webhook off.
+3. Tick **Enable Device Flow**.
+4. Under repository permissions, set **Issues** to **Read and write**. Nothing else is needed.
+5. Create the app, then **install it on the report repository only**.
+6. Copy the client ID (it starts with `Iv`) into `kombu.reportClientId`. The device flow needs no client secret, so none is created or committed.
+
+The issue forms in `.github/ISSUE_TEMPLATE/` and the workflow `label-reports.yml` label reports by the hidden marker on their last line, since users without push access cannot set labels themselves.
+
 ## Quality gates
 
 | Gate | Rule | Enforced by |

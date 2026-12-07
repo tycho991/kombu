@@ -1,0 +1,2 @@
+# Issue forms for bugs and wishes; a blank issue stays possible (design D10 of in-app-bug-reporter).
+blank_issues_enabled: true
