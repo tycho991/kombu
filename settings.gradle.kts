@@ -33,6 +33,7 @@ include(":shopping-catalog")
 include(":chores")
 include(":release-client")
 include(":bug-report")
+include(":github-client")
 
 // Test support (pure Kotlin/JVM, used only by tests)
 include(":test-cookbook-server")

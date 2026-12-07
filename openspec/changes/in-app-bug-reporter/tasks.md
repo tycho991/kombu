@@ -32,8 +32,8 @@
 
 ## 2. GitHub protocol (`github-client`, pure Kotlin)
 
-- [ ] 2.1 Create the module `github-client` (pure Kotlin/JVM, like `release-client`: OkHttp in the API, kotlinx.serialization, MockWebServer for tests), with `Module.md`. Add it to `settings.gradle.kts` and the module layers. Verify that `./gradlew :github-client:check` runs green on the empty module.
-- [ ] 2.2 Add the device flow (design D2), with KDoc:
+- [x] 2.1 Create the module `github-client` (pure Kotlin/JVM, like `release-client`: OkHttp in the API, kotlinx.serialization, MockWebServer for tests), with `Module.md`. Add it to `settings.gradle.kts` and the module layers. Verify that `./gradlew :github-client:check` runs green on the empty module.
+- [x] 2.2 Add the device flow (design D2), with KDoc:
   - `requestCode(clientId)`;
   - `awaitToken(clientId, code, repositoryId, clock, delay, cancelled)`, with the outcomes Token, Denied, Expired, Refused and Unreachable;
   - `refresh(clientId, refreshToken)`.
@@ -50,7 +50,7 @@
   - token answers with and without expiration;
   - a successful refresh, and `bad_refresh_token`;
   - IOException → Unreachable.
-- [ ] 2.3 Add `repositoryId(owner/name)` (unauthenticated), `login(token)` (`GET /user`) and `createIssue(token, repository, title, body)` with the outcome mapping of design D4 (Created(number, url), Unauthorized, Refused, IssuesDisabled, Unreachable, Offline), the pinned `X-GitHub-Api-Version`, and KDoc. Verify with MockWebServer tests:
+- [x] 2.3 Add `repositoryId(owner/name)` (unauthenticated), `login(token)` (`GET /user`) and `createIssue(token, repository, title, body)` with the outcome mapping of design D4 (Created(number, url), Unauthorized, Refused, IssuesDisabled, Unreachable, Offline), the pinned `X-GitHub-Api-Version`, and KDoc. Verify with MockWebServer tests:
   - 201 with `number` and `html_url`;
   - 401, 403, 404, 410, 422, 500 and 503;
   - an unreadable body;

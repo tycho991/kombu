@@ -27,6 +27,7 @@ internal val MODULE_LAYERS: Map<String, ModuleLayer> =
         "chores" to ModuleLayer.PURE,
         "release-client" to ModuleLayer.PURE,
         "bug-report" to ModuleLayer.PURE,
+        "github-client" to ModuleLayer.PURE,
         // Test support: pure Kotlin, held to the pure thresholds, used only through test configurations.
         "test-cookbook-server" to ModuleLayer.PURE,
         "test-caldav-server" to ModuleLayer.PURE,
