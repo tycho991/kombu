@@ -101,6 +101,14 @@ The wheel SHALL show the unit's name, spelled out in the app language, with an a
 - **WHEN** the user opens `Mehl` with the quantity `500 g` and taps `500` at the center of the wheel
 - **THEN** the choice of units and the field for a typed quantity open, and the quantity stays `500 g`
 
+#### Scenario: A tap during a turn
+- **WHEN** the wheel of `Mehl` still turns towards `500` and the user taps `500`
+- **THEN** the wheel finishes the turn at `500`, and the choice of units stays closed until a tap on `500` at rest
+
+#### Scenario: The unit for a screen reader
+- **WHEN** a screen reader user focuses the wheel of `Eier` with the quantity `9`
+- **THEN** the screen reader announces `9` with the unit `Stück`, and offers to choose the unit
+
 #### Scenario: Typing a bottle size
 - **WHEN** the app language is German and the user taps the center of the wheel of `Quittensaft` and types `0,7 l`
 - **THEN** the quantity is `0.7 l`, and the wheel shows `Liter`

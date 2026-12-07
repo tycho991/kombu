@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -289,13 +290,19 @@ private fun Modifier.wheelSemantics(
     }
 }
 
-/** Whether the item at [index] has its center at the center of the visible row, give or take a pixel. */
+/**
+ * Whether the item at [index] has its center within a quarter of its width of the center of the visible row, as after
+ * a snap, a mouse or a keyboard scroll, but not on the way there.
+ */
 private fun restsAtCenter(state: LazyListState, index: Int): Boolean {
     val info = state.layoutInfo
     val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
     val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
-    return abs(item.offset + item.size / 2 - center) <= 1
+    return abs(item.offset + item.size / 2 - center) <= item.size / CENTER_SHARE
 }
+
+/** The share of a cell's width by which a number at the center may lie off it. */
+private const val CENTER_SHARE = 4
 
 /** The index of the item whose center is closest to the center of the visible row. */
 private fun centeredIndex(state: LazyListState): Int {
@@ -306,9 +313,9 @@ private fun centeredIndex(state: LazyListState): Int {
 }
 
 /**
- * The light background and the mark at the center of the wheel, with the [unit] and an arrow at the bottom, pointing up
- * while the unit choice is [open]. The background grows to the width of the unit. The unit is hidden from screen
- * readers: the wheel's state already holds it, and its click action opens the choice.
+ * The light background and the mark at the center of the wheel, with the [unit] and an arrow at the bottom, pointing
+ * up while the unit choice is [open]. A long unit shrinks to the width of the centered cell. The unit is hidden from
+ * screen readers: the wheel's state names it where the heading does not, and its click action opens the choice.
  */
 @Composable
 private fun CenterMark(unit: String, open: Boolean, enabled: Boolean) {
@@ -337,11 +344,14 @@ private fun CenterMark(unit: String, open: Boolean, enabled: Boolean) {
                     },
             ) {
                 val style = MaterialTheme.typography.labelMedium
+                // The smallest size does not grow with the font size, so that a long name fits a large font too.
+                val smallest = with(LocalDensity.current) { MIN_UNIT_TEXT.toSp() }
                 BasicText(
                     text = unit,
                     maxLines = 1,
                     softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = MIN_UNIT_TEXT, maxFontSize = style.fontSize),
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = style.fontSize),
                     style = style.copy(color = color),
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -444,8 +454,8 @@ private fun wheelHeight(): Dp {
 /** The space around the unit at the bottom of the center: the gap above it and the padding below it. */
 private val UNIT_SPACE: Dp = 18.dp
 
-/** The smallest size the unit shrinks to. */
-private val MIN_UNIT_TEXT = 8.sp
+/** The smallest size the unit shrinks to, whatever the font size. */
+private val MIN_UNIT_TEXT = 8.dp
 
 /** The space above the centered number, where the others have their tick; the unit sits below it. */
 private val TICK_SPACE: Dp = 22.dp

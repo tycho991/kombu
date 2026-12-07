@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
 import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 
 /** The test tag of the field for a typed quantity. */
@@ -64,8 +65,9 @@ internal fun QuantitySection(
             unit = unit,
             unitOpen = entryOpen && editable,
             label = stringResource(R.string.shopping_item_quantity),
-            // The heading names no unit without a quantity or for a count, so the screen reader hears it here.
-            description = if (editor.quantity == null || editor.unit == null) {
+            // Where the heading names no unit or another one (no quantity, a count, unreadable text), the screen
+            // reader hears the wheel's unit here.
+            description = if (namesNoUnit(editor)) {
                 stringResource(R.string.shopping_quantity_state_with_unit, heading, unit)
             } else {
                 heading
@@ -115,3 +117,7 @@ private fun QuantityEntry(editor: ItemDetailsEditor, onEdit: ((ItemDetailsEditor
         }
     }
 }
+
+/** Whether the quantity heading of [editor] names no unit, or another one than the wheel's. */
+private fun namesNoUnit(editor: ItemDetailsEditor): Boolean =
+    editor.unit == null || editor.quantity?.let(ShoppingQuantity::parse)?.unit != editor.unit

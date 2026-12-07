@@ -173,6 +173,20 @@ class QuantityWheelGermanTest : ShoppingTestBase() {
     }
 
     @Test
+    fun aScreenReaderHearsTheUnitBesideUnreadableText() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Mehl", quantity = "etwa zwei")
+            // A namesake in another chosen list gives the wheel its unit.
+            item(chosen("vorrat", "Vorrat"), "mehl", quantity = "1 kg")
+        }
+
+        open("Mehl")
+        val state = stateDescription()
+        assertTrue("state $state", state.orEmpty().endsWith("Einheit Kilogramm"))
+    }
+
+    @Test
     fun aLongUnitStaysWithinTheCenteredNumber() {
         start {
             list = chosen("einkauf", "Einkauf")
