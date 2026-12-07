@@ -143,7 +143,8 @@ class QuantityWheelTest {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
-        assertEquals(centeredCell(), chosen)
+        assertEquals(7, chosen)
+        assertEquals(7, centeredCell())
     }
 
     @Test

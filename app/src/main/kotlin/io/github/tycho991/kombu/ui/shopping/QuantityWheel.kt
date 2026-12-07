@@ -79,7 +79,7 @@ private val CELL = 56.dp
 /** The height of the wheel. */
 private val HEIGHT = 76.dp
 
-/** How often a move from outside is made again before the wheel keeps what the user's scrolls left it at. */
+/** How often a move from outside is made at most before the wheel keeps what the user's scrolls left it at. */
 private const val MOVE_TRIES = 10
 
 /** The share of the width at each edge over which the numbers fade out. */
@@ -148,19 +148,21 @@ internal fun QuantityWheel(
 }
 
 /**
- * The position the wheel showed last and its number of positions, and the [target] of a move from outside that the
- * wheel has not reached yet (design D9 of item-details-redesign).
+ * The position the wheel showed last and its number of positions, and the [target] of a move from outside that is not
+ * done yet (design D9 of item-details-redesign).
  */
 private class WheelTurns(var last: Int, var count: Int) {
-    /** A position set from outside, such as by another unit; until the wheel rests there, nothing is chosen. */
+    /** A position set from outside, such as by another unit; until the jump is made with no scroll still running,
+     * nothing is chosen. */
     var target: Int? = null
 }
 
 /**
  * Calls [turned] for each position that comes to the center by the user's hand: a drag, a fling, a tap, a mouse or a
  * keyboard. A [position] set from outside moves the wheel there without a call, also when the list first clamps its
- * scroll to fewer positions; it waits for a scroll that still runs. Only if a scroll of the user moves the wheel away
- * right after the jump does the move end with a call for what the wheel then shows.
+ * scroll to fewer positions; it waits for a scroll that still runs. If a scroll of the user moves the wheel away right
+ * after the jump, or the user's scrolls keep it from the jump [MOVE_TRIES] times, the move ends with a call for what
+ * the wheel then shows.
  */
 @Composable
 private fun FollowTheCenter(
