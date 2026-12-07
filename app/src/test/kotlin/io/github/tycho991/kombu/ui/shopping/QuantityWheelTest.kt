@@ -240,6 +240,38 @@ class QuantityWheelTest {
     }
 
     @Test
+    fun aScreenReaderScrollOfTheRowLandsOnANumber() {
+        show()
+        composeRule.waitForIdle()
+        val row = composeRule.onNode(hasScrollToIndexAction())
+        val cell = composeRule.onNodeWithTag(wheelCellTag(1)).getUnclippedBoundsInRoot().let { it.right - it.left }
+        val cellPixels = with(composeRule.density) { cell.toPx() }
+
+        // TalkBack's "scroll forward" on the row asks for a page, which ends between two numbers.
+        row.performSemanticsAction(SemanticsActions.ScrollBy) { it(cellPixels * 2.6f, 0f) }
+        composeRule.waitForIdle()
+
+        assertEquals(4, chosen)
+        assertEquals(4, centeredCell())
+        assertCenteredExactly(4)
+
+        row.performSemanticsAction(SemanticsActions.ScrollBy) { it(-cellPixels * 0.4f, 0f) }
+        composeRule.waitForIdle()
+
+        // Less than a number still moves by one, so that the action never does nothing.
+        assertEquals(3, chosen)
+        assertCenteredExactly(3)
+    }
+
+    /** Checks that the cell of [position] rests with its center on the wheel's center. */
+    private fun assertCenteredExactly(position: Int) {
+        val wheel = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG).getBoundsInRoot()
+        val cell = composeRule.onNodeWithTag(wheelCellTag(position)).getUnclippedBoundsInRoot()
+        val off = ((cell.left + cell.right) / 2 - (wheel.left + wheel.right) / 2).value
+        assertTrue("cell $position is $off dp off the center", abs(off) < 1f)
+    }
+
+    @Test
     fun aDisabledWheelChoosesNothing() {
         show(enabled = false)
         composeRule.waitForIdle()

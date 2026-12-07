@@ -154,6 +154,9 @@ internal fun QuantityWheel(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
+                .wholeNumberScrolls(enabled, labels.lastIndex, CELL, { centered }) { target ->
+                    scope.launch { state.animateScrollToItem(target) }
+                }
                 .fadingEdges(),
         ) {
             itemsIndexed(labels) { index, text ->
