@@ -8,7 +8,7 @@ Editing an item takes too long. Today the item details stack a name field, two r
 
 - **New layout of the item details** (bottom sheet, always fully open):
   - the name field, with a delete button beside it; deleting stays without confirmation and with undo;
-  - the quantity as a horizontal wheel with a unit chip at its right end;
+  - the quantity as a horizontal wheel with the unit spelled out under its center;
   - the category as a grid of round symbols in two rows that scroll sideways;
   - no "Done" button: closing the sheet (swipe, back, tap outside) stores all changes together, as today.
 - **Quantity wheel** (replaces the quantity chips; **BREAKING**: the requirement "Setting a quantity by touch" is removed):
@@ -17,7 +17,7 @@ Editing an item takes too long. Today the item details stack a name field, two r
   - the chosen quantity is shown at the end of the "Quantity" heading, in the app language;
   - a value that is not a step (for example 0.4 l, or one written by another app) gets its own position in the wheel and stays unchanged until the user chooses another;
   - a light haptic tick for each position passed, following the system setting; screen readers can move the wheel one position at a time.
-- **Unit chip**: shows only the unit, spelled out ("Litre", "Packages"). Tapping it opens the unit choice and a free entry field for any quantity Kombu can read, such as `0,7 l` or `3 Dosen`.
+- **Unit in the wheel**: the unit, spelled out ("Litre", "Packages"), with a small arrow under the number at the center. Tapping the center opens the unit choice and a free entry field for any quantity Kombu can read, such as `0,7 l` or `3 Dosen`.
 - **Unit given in advance**: the unit of the item's quantity, else that of an item with the same name in the chosen lists, else a count.
 - **Category grid**:
   - the thirteen catalog groups with their symbols and colors, then the household's own categories as letter circles, then "…" for a new category and a gear for managing categories;
@@ -54,7 +54,7 @@ None.
 
 ### Modified Capabilities
 
-- `shopping-list`: the item details get a new layout (new requirement "Layout of the item details"; "Editing and deleting items" gets new scenarios), the quantity is set with a wheel, a unit chip and a free entry field instead of chips ("Setting a quantity by touch" is removed and replaced), and new requirements cover the wheel's steps, values between them and its feedback, the two-row category grid, the unit given in advance and managing the categories of a list.
+- `shopping-list`: the item details get a new layout (new requirement "Layout of the item details"; "Editing and deleting items" gets new scenarios), the quantity is set with a wheel that shows the unit under its center and a free entry field instead of chips ("Setting a quantity by touch" is removed and replaced), and new requirements cover the wheel's steps, values between them and its feedback, the two-row category grid, the unit given in advance and managing the categories of a list.
 
 ## Impact
 

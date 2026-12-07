@@ -31,7 +31,7 @@ The item details SHALL show, from top to bottom, the name with a delete button b
 - **THEN** the delete button is beside the name field, and the details show no "Done" button
 
 ### Requirement: Setting a quantity with a wheel
-The item details SHALL offer the quantity as a horizontal wheel of numbers with the unit chip at its end. Swiping SHALL turn the wheel, which comes to rest with the chosen position at its center; tapping a number SHALL center and choose it. The first position SHALL mean no quantity, the others the steps of the unit, growing from fine to coarse. Choosing a position SHALL set or clear the quantity, shown in the app language at the end of the quantity heading.
+The item details SHALL offer the quantity as a horizontal wheel of numbers. Swiping SHALL turn the wheel, which comes to rest with the chosen position at its center; tapping another number SHALL center and choose it. The first position SHALL mean no quantity, the others the steps of the unit, growing from fine to coarse. Choosing a position SHALL set or clear the quantity, shown in the app language at the end of the quantity heading.
 
 #### Scenario: Two packages
 - **WHEN** the user opens `Butter` with the unit "package" and turns the wheel to `2`
@@ -90,23 +90,27 @@ Each position that passes the center while the user turns the wheel, or after a 
 - **WHEN** a screen reader user focuses the wheel of `Butter` at `2 packages` and increases it once
 - **THEN** the wheel is at `3`, and the screen reader announces `3 packages`
 
-### Requirement: The unit chip and typed quantities
-The unit chip SHALL show only the unit's name, spelled out in the app language. Tapping it SHALL open the choice of units and a field for a typed quantity. A typed count from 1 to 99 or an amount in one of the units SHALL set the quantity and its unit; other text SHALL be marked as not readable and SHALL NOT change the quantity. Choosing another unit SHALL keep the number when it is a step of that unit and clear the quantity otherwise.
+### Requirement: The unit and typed quantities
+The wheel SHALL show the unit's name, spelled out in the app language, with an arrow under its center. Tapping the center SHALL open the choice of units and a field for a typed quantity. A typed count from 1 to 99 or an amount in one of the units SHALL set the quantity and its unit; other text SHALL be marked as not readable and SHALL NOT change the quantity. Choosing another unit SHALL keep the number when it is a step of that unit and clear the quantity otherwise.
 
 #### Scenario: The unit spelled out
 - **WHEN** the app language is German and the user opens an item with the quantity `1.5 l`
-- **THEN** the unit chip shows `Liter`, and the heading shows `1,5 l`
+- **THEN** the wheel shows `Liter` under its center, and the heading shows `1,5 l`
+
+#### Scenario: Opening the unit choice
+- **WHEN** the user opens `Mehl` with the quantity `500 g` and taps `500` at the center of the wheel
+- **THEN** the choice of units and the field for a typed quantity open, and the quantity stays `500 g`
 
 #### Scenario: Typing a bottle size
-- **WHEN** the app language is German and the user taps the unit chip of `Quittensaft` and types `0,7 l`
-- **THEN** the quantity is `0.7 l`, and the unit chip shows `Liter`
+- **WHEN** the app language is German and the user taps the center of the wheel of `Quittensaft` and types `0,7 l`
+- **THEN** the quantity is `0.7 l`, and the wheel shows `Liter`
 
 #### Scenario: Typing a value without step
-- **WHEN** the user taps the unit chip of `Saft` and types `0,4 l`
+- **WHEN** the user taps the center of the wheel of `Saft` and types `0,4 l`
 - **THEN** the quantity is `0.4 l`, and the wheel shows `0.4` chosen between `0.33` and `0.5`
 
 #### Scenario: Text that is not a quantity
-- **WHEN** the user opens `Mehl` with the quantity `500 g`, taps the unit chip and types `etwa zwei`
+- **WHEN** the user opens `Mehl` with the quantity `500 g`, taps the center of the wheel and types `etwa zwei`
 - **THEN** the field is marked as not readable, and `Mehl` keeps `500 g`
 
 #### Scenario: Another unit with the same number
@@ -122,11 +126,11 @@ When the details open, the wheel SHALL use the unit of the item's readable quant
 
 #### Scenario: From the item
 - **WHEN** the user opens `Mehl` with the quantity `500 g`
-- **THEN** the unit chip shows "g" spelled out, and the wheel has the steps of grams
+- **THEN** the wheel shows "g" spelled out and has the steps of grams
 
 #### Scenario: Learned from the list
 - **WHEN** a done item `Milch` in the open list had the quantity `1 l`, and the user opens a new item `milch` without quantity
-- **THEN** the unit chip shows "litre" spelled out, and `milch` has no quantity until the user sets one
+- **THEN** the wheel shows "litre" spelled out, and `milch` has no quantity until the user sets one
 
 #### Scenario: Nothing to learn from
 - **WHEN** the user opens `Geburtstagskarte`, which has no quantity and no namesake with one
@@ -227,5 +231,5 @@ A group hidden with its switch SHALL NOT appear in the grid of the item details 
 ## REMOVED Requirements
 
 ### Requirement: Setting a quantity by touch
-**Reason**: The quantity chips are replaced by a wheel with more steps per unit, a unit chip and a field for a typed quantity.
-**Migration**: See the requirements "Setting a quantity with a wheel" and "The unit chip and typed quantities". Stored quantities keep their format; every former chip value is a step of the wheel.
+**Reason**: The quantity chips are replaced by a wheel with more steps per unit, the unit under its center and a field for a typed quantity.
+**Migration**: See the requirements "Setting a quantity with a wheel" and "The unit and typed quantities". Stored quantities keep their format; every former chip value is a step of the wheel.

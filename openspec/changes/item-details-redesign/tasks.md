@@ -56,9 +56,11 @@
 - [x] 6.4 Lay out the category grid in two rows that scroll sideways, with the cut column and the scroll to the chosen category on opening (design D5). Verify with Robolectric Compose tests at a width of 411 dp (spec "Two rows of the category grid"): "Two rows that scroll" (the first column holds `Obst & Gemüse` above `Brot & Backwaren`, a later symbol is reached by swiping) and "The chosen category out of view" (`Baumarkt` is displayed after opening). The grid tests of 4.2 stay green.
 - [x] 6.5 Update the string resources in `values/` and `values-de/` for the wheel (its label for screen readers and the label of the first position), remove the slider strings no longer used, and check that Android Lint shows no unused or missing translations.
 
+- [x] 6.6 Move the unit from the chip into the wheel (design D9, "Unit"): the spelled-out name with a drawn arrow fixed under the center, a tap on the centered number opens or closes the unit choice and the typed field, a click action for screen readers; remove the chip and its strings, add the action's string in `values/` and `values-de/`. Verify with Robolectric Compose tests (spec "The unit and typed quantities"): "The unit spelled out" by the label under the center, "Opening the unit choice" by a tap on the center that keeps `500 g`, a tap on another number still only turns the wheel, and the screen reader's click opens the choice; adapt the tests that used the chip.
+
 ## 7. Integration
 
-- [x] 7.1 Run `./gradlew check` and confirm all quality gates are green: coverage thresholds of every module, detekt, ktlint formatting, Android Lint, no compiler warnings, no new baseline or unexplained suppression. (Passed again on 2026-12-07 after the revision.)
+- [x] 7.1 Run `./gradlew check` and confirm all quality gates are green: coverage thresholds of every module, detekt, ktlint formatting, Android Lint, no compiler warnings, no new baseline or unexplained suppression. (Passed again on 2026-12-07 after the revision and after 6.6.)
 - [ ] 7.2 Install a debug build on a phone and check by hand: the sheet fits without scrolling at the default font size; the wheel turns, flings and stops cleanly on every step, and its ticks can be felt without buzzing; the grid shows two rows with a cut column, the right groups and own categories, and opens at the chosen category; a rename uploads and shows up in Nextcloud Tasks (R1); the rename dialog fits at phone width. Note the result in the task.
 
 ## Workflow follow-up
