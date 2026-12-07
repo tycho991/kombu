@@ -48,15 +48,21 @@ class QuantityWheelTest {
 
     private var size by mutableIntStateOf(31)
 
+    private var centerTaps = 0
+
     private fun show(enabled: Boolean = true) = composeRule.setContent {
         CompositionLocalProvider(LocalHapticFeedback provides haptics) {
             QuantityWheel(
                 labels = (0 until size).map { if (it == 0) "none" else "$it" },
                 position = chosen,
+                unit = "Pieces",
+                unitOpen = false,
                 label = "Quantity",
                 description = "$chosen",
+                unitAction = "Choose unit",
                 enabled = enabled,
                 onChoose = { chosen = it },
+                onCenterTap = { centerTaps++ },
             )
         }
     }
@@ -91,6 +97,20 @@ class QuantityWheelTest {
         assertEquals(3, chosen)
         // One tick a frame at most: when the scroll passes 2 and 3 within one frame, both share a tick.
         assertTrue("ticks: $ticks", ticks.size in 1..2)
+    }
+
+    @Test
+    fun aTapOnTheCenterOpensTheUnitsAndTurnsNothing() {
+        show()
+        composeRule.waitForIdle()
+
+        tap(1)
+        assertEquals(1, centerTaps)
+        tap(2)
+
+        assertEquals(1, centerTaps)
+        assertEquals(2, chosen)
+        assertEquals(List(1) { HapticFeedbackType.SegmentFrequentTick }, ticks)
     }
 
     @Test
@@ -223,8 +243,10 @@ class QuantityWheelTest {
         composeRule.waitForIdle()
 
         tap(2)
+        tap(1)
 
         assertEquals(1, chosen)
+        assertEquals(0, centerTaps)
         assertEquals(emptyList<HapticFeedbackType>(), ticks)
     }
 }

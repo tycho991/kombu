@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -9,12 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -41,6 +46,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -49,11 +55,15 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -70,14 +80,17 @@ import kotlin.math.roundToInt
 /** The test tag of the quantity wheel. */
 internal const val QUANTITY_WHEEL_TAG = "quantity_wheel"
 
+/** The test tag of the unit under the center of the wheel. */
+internal const val WHEEL_UNIT_TAG = "quantity_wheel_unit"
+
 /** The test tag of the wheel's cell at [position]. */
 internal fun wheelCellTag(position: Int): String = "quantity_wheel_cell_$position"
 
 /** The width of one position of the wheel. */
-private val CELL = 56.dp
+private val CELL = 64.dp
 
 /** The height of the wheel. */
-private val HEIGHT = 76.dp
+private val HEIGHT = 84.dp
 
 /** How often a move from outside is made at most before the wheel keeps what the user's scrolls left it at. */
 private const val MOVE_TRIES = 10
@@ -88,19 +101,25 @@ private const val FADE = 0.18f
 /**
  * The quantity wheel (design D9 of item-details-redesign, spec "Setting a quantity with a wheel", "Feedback of the
  * wheel"): a row of [labels], one per position, that the user swipes sideways and that rests with the chosen
- * [position] at its center. A tap on a number centers it. Each position that the user's swipe or tap brings to the
- * center goes to [onChoose] with a light haptic tick; a change of [position] from outside, such as another unit,
- * moves the wheel without a tick, after a turn that is still running. For screen readers the wheel is one
- * adjustable control named [label], with [description] as its state.
+ * [position] at its center, and the [unit] spelled out under it with an arrow. A tap on a number centers it; a tap on
+ * the centered one calls [onCenterTap], which opens or closes the unit choice, as [unitOpen] tells. Each position
+ * that the user's swipe or tap brings to the center goes to [onChoose] with a light haptic tick; a change of
+ * [position] from outside, such as another unit, moves the wheel without a tick, after a turn that is still running.
+ * For screen readers the wheel is one adjustable control named [label], with [description] as its state and a click
+ * action named [unitAction].
  */
 @Composable
 internal fun QuantityWheel(
     labels: List<String>,
     position: Int,
+    unit: String,
+    unitOpen: Boolean,
     label: String,
     description: String,
+    unitAction: String,
     enabled: Boolean,
     onChoose: (Int) -> Unit,
+    onCenterTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = position)
@@ -108,6 +127,7 @@ internal fun QuantityWheel(
     // Read on every call, so that a turn always uses the current callback and haptics.
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val choose by rememberUpdatedState(onChoose)
+    val centerTap by rememberUpdatedState(onCenterTap)
     val centered by remember(state) { derivedStateOf { centeredIndex(state) } }
     val turns = remember { WheelTurns(position, labels.size) }
     FollowTheCenter(state, position, labels.size, turns, { centered }, kept = { choose(it) }) { index ->
@@ -120,10 +140,12 @@ internal fun QuantityWheel(
             .fillMaxWidth()
             .height(HEIGHT)
             .testTag(QUANTITY_WHEEL_TAG)
-            .wheelSemantics(label, description, position, labels.lastIndex, enabled) { choose(it) },
+            .wheelSemantics(label, description, position, labels.lastIndex, enabled, unitAction, { centerTap() }) {
+                choose(it)
+            },
     ) {
         val side = ((maxWidth - CELL) / 2).coerceAtLeast(0.dp)
-        CenterMark()
+        CenterMark(unit, unitOpen, enabled)
         LazyRow(
             state = state,
             flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),
@@ -140,7 +162,9 @@ internal fun QuantityWheel(
                     distance = abs(index - centered),
                     enabled = enabled,
                     tag = wheelCellTag(index),
-                    onClick = { scope.launch { state.animateScrollToItem(index) } },
+                    onClick = {
+                        if (index == centered) centerTap() else scope.launch { state.animateScrollToItem(index) }
+                    },
                 )
             }
         }
@@ -227,7 +251,8 @@ private fun FollowTheCenter(
 
 /**
  * The wheel as one adjustable control for screen readers: named [label], with [description] as its state, at
- * [position] of the positions up to [last]; moving it calls [choose] unless it is not [enabled].
+ * [position] of the positions up to [last]; moving it calls [choose] and clicking it, named [unitAction], calls
+ * [centerTap], unless it is not [enabled].
  */
 private fun Modifier.wheelSemantics(
     label: String,
@@ -235,6 +260,8 @@ private fun Modifier.wheelSemantics(
     position: Int,
     last: Int,
     enabled: Boolean,
+    unitAction: String,
+    centerTap: () -> Unit,
     choose: (Int) -> Unit,
 ): Modifier = semantics {
     contentDescription = label
@@ -250,6 +277,10 @@ private fun Modifier.wheelSemantics(
             if (target != position) choose(target)
             true
         }
+        onClick(label = unitAction) {
+            centerTap()
+            true
+        }
     } else {
         disabled()
     }
@@ -263,25 +294,74 @@ private fun centeredIndex(state: LazyListState): Int {
         ?: state.firstVisibleItemIndex
 }
 
-/** The light background and the mark at the center of the wheel. */
+/**
+ * The light background and the mark at the center of the wheel, with the [unit] and an arrow at the bottom, pointing up
+ * while the unit choice is [open]. The background grows to the width of the unit. The unit is hidden from screen
+ * readers: the wheel's state already holds it, and its click action opens the choice.
+ */
 @Composable
-private fun CenterMark() {
+private fun CenterMark(unit: String, open: Boolean, enabled: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val color = if (enabled) colors.primary else colors.onSurface.copy(alpha = DISABLED)
     Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .width(CELL + 8.dp)
+                .widthIn(min = CELL + 8.dp)
                 .padding(vertical = 6.dp)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), RoundedCornerShape(16.dp)),
-        )
+                .background(colors.primary.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.clearAndSetSemantics {
+                    testTag = WHEEL_UNIT_TAG
+                    text = AnnotatedString(unit)
+                    hideFromAccessibility()
+                },
+            ) {
+                Text(
+                    unit,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Arrow(up = open, color = color)
+            }
+        }
         Box(
             Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 2.dp)
                 .width(2.dp)
-                .height(26.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp)),
+                .height(MARK)
+                .background(colors.primary, RoundedCornerShape(1.dp)),
         )
+    }
+}
+
+/** A small filled triangle, pointing [up] or down. */
+@Composable
+private fun Arrow(up: Boolean, color: Color) {
+    Canvas(Modifier.size(ARROW)) {
+        val top = size.height * 0.3f
+        val bottom = size.height * 0.7f
+        val path = Path().apply {
+            if (up) {
+                moveTo(0f, bottom)
+                lineTo(size.width, bottom)
+                lineTo(size.width / 2, top)
+            } else {
+                moveTo(0f, top)
+                lineTo(size.width, top)
+                lineTo(size.width / 2, bottom)
+            }
+            close()
+        }
+        drawPath(path, color)
     }
 }
 
@@ -334,8 +414,14 @@ private fun WheelCell(text: String, distance: Int, enabled: Boolean, tag: String
     }
 }
 
-/** The space above the centered number, where the others have their tick. */
-private val TICK_SPACE: Dp = 32.dp
+/** The space above the centered number, where the others have their tick; the unit sits below it. */
+private val TICK_SPACE: Dp = 22.dp
+
+/** The height of the mark at the top of the center, which ends above the centered number. */
+private val MARK: Dp = 14.dp
+
+/** The size of the arrow beside the unit. */
+private val ARROW: Dp = 10.dp
 
 /** The smallest size a number of the wheel shrinks to. */
 private val MIN_TEXT = 10.sp

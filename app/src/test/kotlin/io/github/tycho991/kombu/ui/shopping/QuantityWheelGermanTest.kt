@@ -3,7 +3,10 @@ package io.github.tycho991.kombu.ui.shopping
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithTag
@@ -118,14 +121,54 @@ class QuantityWheelGermanTest : ShoppingTestBase() {
         }
 
         open("Servietten")
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
-        composeRule.onNode(hasText("Bund") and isSelectable() and !hasTestTag(UNIT_CHIP_TAG)).performClick()
+        wheel().performClick()
+        composeRule.onNode(hasText("Bund") and isSelectable()).performClick()
         waitFor("Keine Menge")
         // The wheel of bunches is shorter; it must not take the clamped position as a turn.
         assertHoldsFor("still no quantity") { stateDescription() == "Keine Menge" && wheelState().first == 0 }
         closeDetails()
 
         waitUntilRead("quantity cleared", { items(list).single() }) { it.quantity == null }
+    }
+
+    @Test
+    fun tappingTheCenterOpensTheUnitChoiceAndKeepsTheQuantity() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Mehl", quantity = "500 g")
+        }
+
+        open("Mehl")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Gramm")
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertDoesNotExist()
+        wheel().performClick()
+
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertExists()
+        assertEquals(shown("500 g"), stateDescription())
+        // A second tap closes the choice again.
+        wheel().performClick()
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertDoesNotExist()
+        closeDetails()
+
+        waitUntilRead("500 g kept", { items(list).single() }) { it.quantity == "500 g" }
+    }
+
+    @Test
+    fun aScreenReaderOpensTheUnitChoiceByItsClick() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Mehl", quantity = "500 g")
+        }
+
+        open("Mehl")
+        wheel().assert(hasClickAction())
+        wheel().performSemanticsAction(SemanticsActions.OnClick)
+
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertExists()
+        // The unit under the center is not read out on its own; the wheel's state holds it.
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assert(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility),
+        )
     }
 
     @Test

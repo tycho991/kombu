@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithTag
@@ -87,13 +86,13 @@ class QuantityTest : ShoppingTestBase() {
         waitFor("Quantity")
     }
 
-    /** A unit chip after tapping the unit chip, not the unit chip itself. */
-    private fun unit(text: String) = composeRule.onNode(hasText(text) and isSelectable() and !hasTestTag(UNIT_CHIP_TAG))
+    /** A unit chip after tapping the center of the wheel. */
+    private fun unit(text: String) = composeRule.onNode(hasText(text) and isSelectable())
 
     private fun slide(position: Int) = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG)
         .performSemanticsAction(SemanticsActions.SetProgress) { it(position.toFloat()) }
 
-    private fun openEntry() = composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
+    private fun openEntry() = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG).performClick()
 
     private fun assertUnchangedAfterClosing(quantity: String) = assertHoldsFor("no sync call and the value unchanged") {
         app.sync.calls.none { it == "afterLocalChange" } && items(list).single().quantity == quantity
@@ -127,7 +126,7 @@ class QuantityTest : ShoppingTestBase() {
 
         open("Milch")
 
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Litres")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Litres")
     }
 
     @Test
@@ -186,7 +185,7 @@ class QuantityTest : ShoppingTestBase() {
         open("Quittensaft")
         openEntry()
         composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).performTextInput("0.7 l")
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Litres")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Litres")
         closeDetails()
 
         waitUntilRead("0.7 l stored", { items(list).single() }) { it.quantity == "0.7 l" }
@@ -243,12 +242,12 @@ class QuantityTest : ShoppingTestBase() {
         }
 
         open("milch")
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Litres")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Litres")
         waitFor("No quantity")
         closeDetails()
 
         open("Hafermilch")
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Pieces")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Pieces")
     }
 
     private fun add(text: String) {

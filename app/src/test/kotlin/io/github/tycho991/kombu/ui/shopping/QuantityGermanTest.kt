@@ -72,13 +72,13 @@ class QuantityGermanTest : ShoppingTestBase() {
 
         composeRule.onNodeWithText("Mehl").performClick()
         waitFor("Menge")
-        // The unit spelled out on its chip, and the units and the typed quantity behind it.
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Kilogramm")
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).performClick()
+        // The unit spelled out under the center of the wheel, and the units and the typed quantity behind it.
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Kilogramm")
+        composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG).performClick()
         listOf("Stück", "Gramm", "Liter", "Packungen", "Dosen", "Bund").forEach(::waitFor)
         composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).performTextInput("0,7 l")
         waitFor(shown("0,7 l"))
-        composeRule.onNodeWithTag(UNIT_CHIP_TAG).assertTextEquals("Liter")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Liter")
         closeDetails()
         waitUntilRead("0,7 l stored", { runBlocking { app.tasks.items(list.localId).first() } }) { items ->
             items.single { it.summary == "Mehl" }.quantity == "0.7 l"
