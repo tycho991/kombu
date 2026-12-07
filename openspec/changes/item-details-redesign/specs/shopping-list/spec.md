@@ -103,7 +103,7 @@ The wheel SHALL show the unit's name, spelled out in the app language, with an a
 
 #### Scenario: A tap during a turn
 - **WHEN** the wheel of `Mehl` still turns towards `500` and the user taps `500`
-- **THEN** the wheel finishes the turn at `500`, and the choice of units stays closed until a tap on `500` at rest
+- **THEN** the choice of units stays closed, and the wheel comes to rest on a number, which is chosen; only a tap on the number resting at the center opens the choice
 
 #### Scenario: The unit for a screen reader
 - **WHEN** a screen reader user focuses the wheel of `Eier` with the quantity `9`

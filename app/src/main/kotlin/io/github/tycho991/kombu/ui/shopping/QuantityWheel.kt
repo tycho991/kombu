@@ -99,9 +99,9 @@ private const val FADE = 0.18f
 /**
  * The quantity wheel (design D9 of item-details-redesign, spec "Setting a quantity with a wheel", "Feedback of the
  * wheel"): a row of [labels], one per position, that the user swipes sideways and that rests with the chosen
- * [position] at its center, and the [unit] spelled out under it with an arrow. A tap on a number centers it; a tap on
- * the one resting at the center calls [onCenterTap], which opens or closes the unit choice, as [unitOpen] tells; one
- * only near the center is centered first. Each position
+ * [position] at its center, and the [unit] spelled out under it with an arrow. A tap on a number centers it. A tap on
+ * the number resting at the center calls [onCenterTap], which opens or closes the unit choice, as [unitOpen] tells; a
+ * tap on a number only near the center, as after a touch stopped a turn, centers it first. Each position
  * that the user's swipe or tap brings to the center goes to [onChoose] with a light haptic tick; a change of
  * [position] from outside, such as another unit, moves the wheel without a tick, after a turn that is still running.
  * For screen readers the wheel is one adjustable control named [label], with [description] as its state and a click
