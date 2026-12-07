@@ -91,7 +91,7 @@ Each position that passes the center while the user turns the wheel, or after a 
 - **THEN** the wheel is at `3`, and the screen reader announces `3 packages`
 
 ### Requirement: The unit and typed quantities
-The wheel SHALL show the unit's name, spelled out in the app language, with an arrow under its center. Tapping the center SHALL open the choice of units and a field for a typed quantity. A typed count from 1 to 99 or an amount in one of the units SHALL set the quantity and its unit; other text SHALL be marked as not readable and SHALL NOT change the quantity. Choosing another unit SHALL keep the number when it is a step of that unit and clear the quantity otherwise.
+The wheel SHALL show the unit's name, spelled out in the app language, with an arrow under its center. Tapping the number resting at the center SHALL open the choice of units and a field for a typed quantity. A typed count from 1 to 99 or an amount in one of the units SHALL set the quantity and its unit; other text SHALL be marked as not readable and SHALL NOT change the quantity. Choosing another unit SHALL keep the number when it is a step of that unit and clear the quantity otherwise.
 
 #### Scenario: The unit spelled out
 - **WHEN** the app language is German and the user opens an item with the quantity `1.5 l`
@@ -103,7 +103,7 @@ The wheel SHALL show the unit's name, spelled out in the app language, with an a
 
 #### Scenario: A tap during a turn
 - **WHEN** the wheel of `Mehl` still turns towards `500` and the user taps `500`
-- **THEN** the choice of units stays closed, and the wheel comes to rest on a number, which is chosen; only a tap on the number resting at the center opens the choice
+- **THEN** the touch stops the turn, the choice of units stays closed, and the number nearest the center is chosen; only a tap on the number resting at the center opens the choice
 
 #### Scenario: The unit for a screen reader
 - **WHEN** a screen reader user focuses the wheel of `Eier` with the quantity `9`
