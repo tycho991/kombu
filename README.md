@@ -154,6 +154,25 @@ The area "Household" shows the rooms of your chore list by name, each with its n
 
 A recipe changed in Kombu and in Nextcloud before they synced is a conflict; so is a recipe changed on one side and deleted on the other. Kombu overwrites neither version. Open the recipe and tap "Resolve" to see the conflict view: it lists each differing field with the value in Kombu and in Nextcloud, or shows the version that still exists. You keep one whole version, and Kombu says what the choice discards before applying it. To combine both, keep one version and edit it afterwards. A recipe in conflict cannot be edited or deleted until it is resolved.
 
+## Reporting bugs and wishes
+
+Kombu can send a bug or a wish from the app straight to the [issues of its repository](https://github.com/tycho991/kombu/issues). The reporter is **off by default**. Turn on "Report bugs and wishes" on the account screen, under "App"; a small button then appears at the right edge of every screen.
+
+- **Writing a report.** The button opens a sheet with the kind (bug or wish), a title and a description of up to 10 000 characters. Two checkboxes add the app state and the error log; both are on for a bug and off for a wish, and you can change them. The draft stays on the phone while you write, also when you close the sheet or Kombu, until you send or discard it.
+- **Preview.** Before anything is sent, Kombu shows the complete text of the issue exactly as it will appear on GitHub. Issues on GitHub are public: anyone can read them.
+- **GitHub account.** Sending needs a GitHub account. The first time, Kombu shows a short code, copies it and opens GitHub, where you enter it and allow Kombu. Kombu never sees your GitHub password. Its access is limited to creating issues in this one repository, and the issue is created under your name. Kombu keeps the sign-in encrypted on the phone and leaves it out of backups. "Sign out of GitHub" on the account screen removes it from the phone; to revoke Kombu's access on GitHub as well, open [your authorized GitHub Apps](https://github.com/settings/apps/authorizations).
+- **After a crash.** When the reporter is on and Kombu ended unexpectedly, the next start asks once whether you want to report it. You still see the report before it is sent.
+- **When sending fails,** Kombu says why and keeps the draft. It never retries in the background; you choose when to try again.
+
+**What a report contains:** your title and description, and, if you include them,
+
+- the app state: Kombu's version, channel and build type, the Android version and API level, the device's manufacturer and model as the system names them, the app language, the screen you started the report on, whether a Nextcloud account is signed in, and for recipes, shopping, meal plan and household how the last sync ended, when, and how many changes and conflicts are waiting;
+- the error log: the last errors on the phone (at most 50), each with its time, its area, the kind of problem or the class names of the exception, and the places in Kombu's own code it passed through.
+
+**What a report never contains:** the address of your Nextcloud, account or user names, passwords or tokens, the names of recipes, lists, items, meals, rooms or chores, error messages or any text from a server. The app state and the error log have no field that could hold them. Only what you write yourself in the title and the description is up to you.
+
+The error log is kept on the phone only, outside backups, and is sent nowhere unless you include it in a report. Builds without a configured GitHub App, such as forks, have no reporter at all; see [CONTRIBUTING.md](CONTRIBUTING.md) to set one up.
+
 ## Building
 
 You need a JDK 21 and the Android SDK. No IDE is required.

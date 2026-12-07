@@ -140,11 +140,11 @@
   - a refused refresh asks to sign in again.
 - [x] 6.6 Add sending and the result: the issue number and "Open issue", draft removed; every failure reason of design D4 shown, with the draft kept and a retry; nothing in the background. Add the strings. Verify with compose tests and a fake client for "Sending a report" and "A failed send keeps the draft": success; offline; 410; 422; 503; and that no work is scheduled after a failure.
 - [x] 6.7 Add the crash prompt: checked once per start in `MainActivity` (reporter on, newest crash newer than the prompted time). Store the prompted time when it is shown; accepting opens the sheet as a bug with state and log. Add the strings. Verify with compose tests for "Crash prompt at the next start": after a crash; declined and not shown again; reporter off → no prompt.
-- [ ] 6.8 Update the README: the feature, that it is off by default, what a report contains and never contains, and that a GitHub account is needed. Run `./gradlew check` green (coverage, detekt, ktlint, Android Lint, warnings as errors, no new baseline).
+- [x] 6.8 Update the README: the feature, that it is off by default, what a report contains and never contains, and that a GitHub account is needed. Run `./gradlew check` green (coverage, detekt, ktlint, Android Lint, warnings as errors, no new baseline).
 
 ## 7. Integration checks
 
-- [ ] 7.1 Run `./gradlew check` and `openspec validate in-app-bug-reporter --strict`; both are green.
+- [x] 7.1 Run `./gradlew check` and `openspec validate in-app-bug-reporter --strict`; both are green.
 - [ ] 7.2 The maintainer creates the GitHub App (Issues read and write, device flow on, installed on this repository only) and gives the client ID. Then put it into `gradle.properties` and check on the Pixel, with the maintainer's OK:
   - a real device-flow sign-in;
   - send a bug with state and log, and a wish; check the text, folding and labels on github.com, then close the test issues;
