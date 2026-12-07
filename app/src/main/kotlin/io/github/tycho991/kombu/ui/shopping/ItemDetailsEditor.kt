@@ -80,16 +80,16 @@ internal data class ItemDetailsEditor(
             this
         }
         val read = ShoppingQuantity.fromEntry(text)
+        // Built on the state from before typing, so that the result does not depend on the keys on the way.
+        val untyped = start.copy(
+            quantity = start.untypedQuantity,
+            unit = start.untypedUnit,
+            between = start.untypedBetween,
+        )
         return if (read != null) {
-            start.withQuantity(read.toStored(), read.unit).copy(typed = text, unreadable = false)
+            untyped.withQuantity(read.toStored(), read.unit).copy(typed = text, unreadable = false)
         } else {
-            start.copy(
-                typed = text,
-                quantity = start.untypedQuantity,
-                unit = start.untypedUnit,
-                between = start.untypedBetween,
-                unreadable = text.isNotBlank(),
-            )
+            untyped.copy(typed = text, unreadable = text.isNotBlank())
         }
     }
 
@@ -143,7 +143,7 @@ internal data class ItemDetailsEditor(
         fun restore(saved: List<Any?>): ItemDetailsEditor {
             // The arguments are read in the order of save, from top to bottom.
             val next = saved.iterator()
-            return ItemDetailsEditor(
+            val restored = ItemDetailsEditor(
                 name = next.next() as String,
                 category = next.next() as String?,
                 quantity = next.next() as String?,
@@ -152,8 +152,13 @@ internal data class ItemDetailsEditor(
                 unreadable = next.next() as Boolean,
                 untypedQuantity = next.next() as String?,
                 untypedUnit = unitNamed(next.next() as String?),
-                between = next.next() as String?,
-                untypedBetween = next.next() as String?,
+            )
+            // Details saved by v0.2.0-dev.13 end here; the positions between the steps then follow from the quantity.
+            if (!next.hasNext()) return restored
+            val between = next.next() as String?
+            return restored.copy(
+                between = between,
+                untypedBetween = if (next.hasNext()) next.next() as String? else between,
             )
         }
 

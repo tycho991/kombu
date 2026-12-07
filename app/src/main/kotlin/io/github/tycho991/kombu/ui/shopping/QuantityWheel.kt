@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -98,20 +97,15 @@ internal fun QuantityWheel(
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = position)
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    // Read on every call, so that a turn always edits the details as they are now.
+    // Read on every call, so that a turn always uses the current callback and haptics.
+    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val choose by rememberUpdatedState(onChoose)
     val centered by remember(state) { derivedStateOf { centeredIndex(state) } }
     val turns = remember { WheelTurns(position, labels.size) }
-    val settle = {
-        val index = centered
-        if (turns.turning && index != turns.last) {
-            turns.last = index
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-            choose(index)
-        }
+    FollowTheCenter(state, position, labels.size, turns, { centered }) { index ->
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        choose(index)
     }
-    FollowTheCenter(state, position, labels.size, turns, { centered }, settle)
 
     BoxWithConstraints(
         modifier
@@ -138,19 +132,7 @@ internal fun QuantityWheel(
                     distance = abs(index - centered),
                     enabled = enabled,
                     tag = wheelCellTag(index),
-                    onClick = {
-                        scope.launch {
-                            turns.turning = true
-                            turns.tapping = true
-                            try {
-                                state.animateScrollToItem(index)
-                            } finally {
-                                turns.tapping = false
-                            }
-                            settle()
-                            turns.turning = false
-                        }
-                    },
+                    onClick = { scope.launch { state.animateScrollToItem(index) } },
                 )
             }
         }
@@ -158,21 +140,18 @@ internal fun QuantityWheel(
 }
 
 /**
- * Whether the user is turning the wheel, and the position and count it showed last: only the user's drags and taps
- * choose a position, never the wheel moving because its positions changed from outside (design D9 of
- * item-details-redesign).
+ * The position the wheel showed last and its number of positions, and the [target] of a move from outside that the
+ * wheel has not reached yet (design D9 of item-details-redesign).
  */
 private class WheelTurns(var last: Int, var count: Int) {
-    /** A drag, the fling after it, or the scroll after a tap is running. */
-    var turning = false
-
-    /** The scroll after a tap is running. */
-    var tapping = false
+    /** A position set from outside, such as by another unit; until the wheel is there, nothing is chosen. */
+    var target: Int? = null
 }
 
 /**
- * Lets [settle] choose what comes to the center while the user turns the wheel, and moves the wheel to a [position]
- * set from outside, such as by another unit, without choosing or ticking.
+ * Calls [turned] for each position that comes to the center by the user's hand: a drag, a fling, a tap, a mouse or a
+ * keyboard. A [position] set from outside moves the wheel there without a call, also when the list first clamps its
+ * scroll to fewer positions.
  */
 @Composable
 private fun FollowTheCenter(
@@ -181,27 +160,31 @@ private fun FollowTheCenter(
     count: Int,
     turns: WheelTurns,
     centered: () -> Int,
-    settle: () -> Unit,
+    turned: (Int) -> Unit,
 ) {
     SideEffect {
         if (position != turns.last || count != turns.count) {
-            // A change from outside ends any turn, so that the list clamping its scroll is never taken as one.
-            turns.turning = false
             turns.last = position
             turns.count = count
+            turns.target = position.takeIf { it != centered() }
         }
     }
     LaunchedEffect(state) {
-        launch {
-            state.interactionSource.interactions.collect { if (it is DragInteraction.Start) turns.turning = true }
-        }
-        snapshotFlow { centered() to state.isScrollInProgress }.collect { (_, scrolling) ->
-            settle()
-            if (!scrolling && !turns.tapping) turns.turning = false
+        snapshotFlow(centered).collect { index ->
+            val target = turns.target
+            when {
+                target != null -> if (index == target) turns.target = null
+
+                index != turns.last -> {
+                    turns.last = index
+                    turned(index)
+                }
+            }
         }
     }
     LaunchedEffect(position, count) {
-        if (position != centered() && !state.isScrollInProgress) state.scrollToItem(position)
+        // Only a move from outside: the user's own choices are where the wheel already is, or still flinging.
+        turns.target?.let { state.scrollToItem(it) }
     }
 }
 

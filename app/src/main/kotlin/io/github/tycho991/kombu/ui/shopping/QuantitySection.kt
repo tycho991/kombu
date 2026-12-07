@@ -40,10 +40,15 @@ private val UNITS: List<ShoppingUnit?> = listOf(null) + ShoppingUnit.entries
 /**
  * The quantity of the item details (spec "Setting a quantity with a wheel", "The unit chip and typed quantities"):
  * the chosen quantity at the end of the heading, a wheel over the positions of [editor] with the unit chip at its
- * end, and, after tapping the chip, the units and a field for a typed quantity. Every change goes to [onChange].
+ * end, and, after tapping the chip, the units and a field for a typed quantity. Every change goes to [onEdit] as an
+ * edit of the details as they are then, so that a late callback never brings back older values.
  */
 @Composable
-internal fun QuantitySection(editor: ItemDetailsEditor, editable: Boolean, onChange: (ItemDetailsEditor) -> Unit) {
+internal fun QuantitySection(
+    editor: ItemDetailsEditor,
+    editable: Boolean,
+    onEdit: ((ItemDetailsEditor) -> ItemDetailsEditor) -> Unit,
+) {
     var entryOpen by rememberSaveable { mutableStateOf(false) }
     val heading = editor.quantity?.let { quantityText(it) } ?: stringResource(R.string.shopping_quantity_empty)
     val unit = unitName(editor.unit)
@@ -66,7 +71,7 @@ internal fun QuantitySection(editor: ItemDetailsEditor, editable: Boolean, onCha
                 label = stringResource(R.string.shopping_item_quantity),
                 description = heading,
                 enabled = editable,
-                onChoose = { onChange(editor.slide(it)) },
+                onChoose = { position -> onEdit { it.slide(position) } },
                 modifier = Modifier.weight(1f),
             )
             FilterChip(
@@ -79,13 +84,13 @@ internal fun QuantitySection(editor: ItemDetailsEditor, editable: Boolean, onCha
                     .semantics { contentDescription = unitDescription },
             )
         }
-        if (entryOpen && editable) QuantityEntry(editor, onChange)
+        if (entryOpen && editable) QuantityEntry(editor, onEdit)
     }
 }
 
 /** The units and the field for a typed quantity, shown after tapping the unit chip. */
 @Composable
-private fun QuantityEntry(editor: ItemDetailsEditor, onChange: (ItemDetailsEditor) -> Unit) {
+private fun QuantityEntry(editor: ItemDetailsEditor, onEdit: ((ItemDetailsEditor) -> ItemDetailsEditor) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -96,7 +101,7 @@ private fun QuantityEntry(editor: ItemDetailsEditor, onChange: (ItemDetailsEdito
     ) {
         OutlinedTextField(
             value = editor.typed,
-            onValueChange = { onChange(editor.type(it)) },
+            onValueChange = { text -> onEdit { it.type(text) } },
             label = { Text(stringResource(R.string.shopping_quantity_entry)) },
             placeholder = { Text(stringResource(R.string.shopping_quantity_entry_example)) },
             isError = editor.unreadable,
@@ -112,7 +117,7 @@ private fun QuantityEntry(editor: ItemDetailsEditor, onChange: (ItemDetailsEdito
             UNITS.forEach { option ->
                 FilterChip(
                     selected = option == editor.unit,
-                    onClick = { onChange(editor.chooseUnit(option)) },
+                    onClick = { onEdit { it.chooseUnit(option) } },
                     label = { Text(unitName(option)) },
                 )
             }

@@ -168,6 +168,27 @@ class ItemDetailsLogicTest {
     }
 
     @Test
+    fun typingKeyByKeyGivesTheSameAsPasting() {
+        val opened = editor("0.4 l", ShoppingUnit.LITER)
+        val keyByKey = "0,5 l".indices.fold(opened) { state, end -> state.type("0,5 l".substring(0, end + 1)) }
+        assertEquals(opened.type("0,5 l"), keyByKey.copy(typed = "0,5 l"))
+        assertEquals("0.4 l", keyByKey.between)
+
+        val grams = editor("500 g", ShoppingUnit.GRAM).type("1,3 kg").type("1,5 kg")
+        assertNull(grams.between)
+    }
+
+    @Test
+    fun detailsSavedByAnOlderVersionAreRestored() {
+        val saved = ItemDetailsEditor.save(editor("0.4 l", ShoppingUnit.LITER)).take(8)
+        val restored = ItemDetailsEditor.restore(saved)
+        assertEquals("0.4 l", restored.between)
+        assertEquals("0.4 l", restored.untypedBetween)
+        val nine = ItemDetailsEditor.restore(ItemDetailsEditor.save(editor("0.4 l", ShoppingUnit.LITER)).take(9))
+        assertEquals("0.4 l", nine.untypedBetween)
+    }
+
+    @Test
     fun anUnreadableQuantityIsAtTheFirstPosition() {
         val unreadable = editor("etwa zwei", null)
         assertEquals(0, unreadable.position)

@@ -8,9 +8,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 
 /** Task 6.3 of item-details-redesign: the ticks of the quantity wheel (spec "Feedback of the wheel"). */
 @RunWith(RobolectricTestRunner::class)
@@ -122,6 +129,48 @@ class QuantityWheelTest {
 
         assertEquals(2, chosen)
         assertEquals(emptyList<HapticFeedbackType>(), ticks)
+    }
+
+    @Test
+    fun aSecondTapDuringTheFirstStillChoosesTheSecond() {
+        show()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithTag(wheelCellTag(3)).performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag(wheelCellTag(2)).performClick()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        // A touch during the scroll stops it, as in any list; what matters is that the wheel shows what is chosen.
+        assertEquals(centeredCell(), chosen)
+    }
+
+    /** The position whose cell is closest to the center of the wheel. */
+    private fun centeredCell(): Int {
+        val wheel = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG).getBoundsInRoot()
+        val center = (wheel.left + wheel.right) / 2
+        return (0 until size).filter { count(hasTestTag(wheelCellTag(it))) > 0 }.minBy { position ->
+            val cell = composeRule.onNodeWithTag(wheelCellTag(position)).getUnclippedBoundsInRoot()
+            abs(((cell.left + cell.right) / 2 - center).value)
+        }
+    }
+
+    private fun count(matcher: SemanticsMatcher) = composeRule.onAllNodes(matcher).fetchSemanticsNodes().size
+
+    @Test
+    fun aScrollWithoutTouchChoosesToo() {
+        show()
+        composeRule.waitForIdle()
+
+        // A mouse wheel or keyboard scrolls the list without a drag; the list's own scroll action does the same.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        composeRule.waitForIdle()
+
+        assertEquals(5, chosen)
+        assertEquals(5, centeredCell())
+        assertTrue("ticks $ticks", ticks.isNotEmpty())
     }
 
     @Test

@@ -89,7 +89,7 @@ internal fun ItemDetailsSheet(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             NameRow(editor.name, editable, onName = { editor = editor.copy(name = it) }, onDelete = onDelete)
-            QuantitySection(editor, editable, onChange = { editor = it })
+            QuantitySection(editor, editable, onEdit = { edit -> editor = edit(editor) })
             CategorySection(
                 choices = choices,
                 editable = editable,
