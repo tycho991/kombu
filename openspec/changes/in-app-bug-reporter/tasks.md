@@ -109,14 +109,14 @@
 
 ## 6. Report button, sheet, preview and sending (`app`)
 
-- [ ] 6.1 Add `ReporterHost` around the content of `KombuApp`, above the switch between login and navigation. It draws the button (40 dp, right edge at half height, 60 % opacity, content description) while the reporter is on, and captures the screen key from the top route type or the login step when tapped (design D6, D8). Add the strings. Verify with compose tests:
+- [x] 6.1 Add `ReporterHost` around the content of `KombuApp`, above the switch between login and navigation. It draws the button (40 dp, right edge at half height, 60 % opacity, content description) while the reporter is on, and captures the screen key from the top route type or the login step when tapped (design D6, D8). Add the strings. Verify with compose tests:
   - the button on a signed-in screen, in cooking mode and on the login screen;
   - no button with the switch off;
   - the captured screen key for the shopping list and the recipe editor.
-- [ ] 6.2 Add the snapshot sources that fill `AppState`: `BuildConfig`, `Build`, the app locale, the sign-in state, and the last sync outcome, time and counts per area from the sources of the status light. Verify with a Robolectric test:
+- [x] 6.2 Add the snapshot sources that fill `AppState`: `BuildConfig`, `Build`, the app locale, the sign-in state, and the last sync outcome, time and counts per area from the sources of the status light. Verify with a Robolectric test:
   - two pending shopping items and an offline shopping sync appear in the state;
   - with fixture account `alex` on `cloud.example.org` and the list `Weekly`, none of these strings appears in the rendered state.
-- [ ] 6.3 Add `ReportDraftStore` (DataStore `report_draft`, saved on every change, removed after sending or discarding) and the report sheet as a full-screen dialog:
+- [x] 6.3 Add `ReportDraftStore` (DataStore `report_draft`, saved on every change, removed after sending or discarding) and the report sheet as a full-screen dialog:
   - kind, title, description (at most 10 000 characters);
   - checkboxes for state and log, defaulting per kind;
   - discard.
@@ -126,8 +126,8 @@
   - wish → both off;
   - draft kept after closing and after a recreated view model;
   - discard empties it.
-- [ ] 6.4 Add the preview with the full issue text from `IssueText` and the public note, and back to the draft. Verify with compose tests for "Preview before sending": the preview shows the title, the description, "App state" and "Error log", and back sends nothing and keeps the draft.
-- [ ] 6.5 Add the sign-in step in `ReporterViewModel` (design D2, D8):
+- [x] 6.4 Add the preview with the full issue text from `IssueText` and the public note, and back to the draft. Verify with compose tests for "Preview before sending": the preview shows the title, the description, "App state" and "Error log", and back sends nothing and keeps the draft.
+- [x] 6.5 Add the sign-in step in `ReporterViewModel` (design D2, D8):
   - repository ID, code request, copy to clipboard, open the verification page;
   - polling with cancel;
   - then read the login and store the account.
@@ -138,8 +138,8 @@
   - denied and expired keep the draft;
   - a stored account sends without signing in;
   - a refused refresh asks to sign in again.
-- [ ] 6.6 Add sending and the result: the issue number and "Open issue", draft removed; every failure reason of design D4 shown, with the draft kept and a retry; nothing in the background. Add the strings. Verify with compose tests and a fake client for "Sending a report" and "A failed send keeps the draft": success; offline; 410; 422; 503; and that no work is scheduled after a failure.
-- [ ] 6.7 Add the crash prompt: checked once per start in `MainActivity` (reporter on, newest crash newer than the prompted time). Store the prompted time when it is shown; accepting opens the sheet as a bug with state and log. Add the strings. Verify with compose tests for "Crash prompt at the next start": after a crash; declined and not shown again; reporter off → no prompt.
+- [x] 6.6 Add sending and the result: the issue number and "Open issue", draft removed; every failure reason of design D4 shown, with the draft kept and a retry; nothing in the background. Add the strings. Verify with compose tests and a fake client for "Sending a report" and "A failed send keeps the draft": success; offline; 410; 422; 503; and that no work is scheduled after a failure.
+- [x] 6.7 Add the crash prompt: checked once per start in `MainActivity` (reporter on, newest crash newer than the prompted time). Store the prompted time when it is shown; accepting opens the sheet as a bug with state and log. Add the strings. Verify with compose tests for "Crash prompt at the next start": after a crash; declined and not shown again; reporter off → no prompt.
 - [ ] 6.8 Update the README: the feature, that it is off by default, what a report contains and never contains, and that a GitHub account is needed. Run `./gradlew check` green (coverage, detekt, ktlint, Android Lint, warnings as errors, no new baseline).
 
 ## 7. Integration checks
