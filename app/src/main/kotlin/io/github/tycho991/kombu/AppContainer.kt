@@ -1,7 +1,6 @@
 package io.github.tycho991.kombu
 
 import android.content.Context
-import android.provider.Settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
@@ -44,6 +43,7 @@ import io.github.tycho991.kombu.sync.tasks.TaskSyncEngine
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
+import io.github.tycho991.kombu.timers.currentBoot
 import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
@@ -111,7 +111,7 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
                 produceFile = { context.preferencesDataStoreFile(TIMERS_DATASTORE_NAME) },
             ),
             system = AndroidTimerSystem(context),
-            bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
+            boot = { currentBoot(context) },
         ).also { scope.launch { it.dropStale() } }
 
     /** Starts and stops syncs through WorkManager. */

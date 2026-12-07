@@ -20,6 +20,7 @@ import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
+import io.github.tycho991.kombu.timers.Boot
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,7 @@ class TestApp(
     val timers = CookingTimers(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "timers.preferences_pb") }),
         timerSystem,
-        bootCount = { 1 },
+        boot = { Boot(count = 1, bootedAt = 0) },
         clock = { now },
     )
     val lists = FakeTaskListsApi()

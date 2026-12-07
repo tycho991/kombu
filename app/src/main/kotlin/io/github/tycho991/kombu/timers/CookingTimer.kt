@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.timers
 
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /**
  * A cooking timer started from a step (spec cooking-mode, "Running timers", design D5). It runs while [endsAt] is
@@ -15,7 +16,10 @@ import kotlinx.serialization.Serializable
  * @property endsAt the wall-clock time in milliseconds when a running timer ends, `null` while paused.
  * @property remainingMillis what is left while paused, `null` while running.
  * @property ringing whether the alarm went off and the user has not dismissed it yet.
- * @property bootCount the device's boot count when the timer started; alarms do not survive a reboot.
+ * @property bootCount the device's boot count when the timer started, `null` where the system does not tell it;
+ *   alarms do not survive a reboot.
+ * @property bootedAt the wall-clock time in milliseconds of the boot the timer started in, `null` for timers stored
+ *   before Kombu kept it.
  */
 @Serializable
 data class CookingTimer(
@@ -28,8 +32,16 @@ data class CookingTimer(
     val endsAt: Long? = null,
     val remainingMillis: Long? = null,
     val ringing: Boolean = false,
-    val bootCount: Int = 0,
+    val bootCount: Int? = null,
+    val bootedAt: Long? = null,
 ) {
+    /** Whether the timer started in [boot]; see [Boot]. */
+    fun startedIn(boot: Boot): Boolean = when {
+        bootCount != null && boot.count != null -> bootCount == boot.count
+        bootedAt != null -> abs(bootedAt - boot.bootedAt) <= Boot.SLACK_MILLIS
+        else -> false
+    }
+
     /** Whether the timer waits paused. */
     val paused: Boolean get() = endsAt == null && !ringing
 
@@ -45,4 +57,17 @@ data class CookingTimer(
 
     /** Whether the timer is over at [now], also before its alarm was delivered. */
     fun ended(now: Long): Boolean = ringing || (endsAt != null && endsAt <= now)
+}
+
+/**
+ * A boot of the device, to drop timers whose alarms a reboot removed (design D5 of cooking-mode): its [count] from the
+ * system where readable, and the wall-clock time [bootedAt] it started, which stands in for the count where the system
+ * does not tell it. That time moves with a change of the clock, so it only counts as the same boot within
+ * [SLACK_MILLIS].
+ */
+data class Boot(val count: Int?, val bootedAt: Long) {
+    companion object {
+        /** How far the start of the same boot may seem to move, as the clock is set by the network. */
+        const val SLACK_MILLIS = 60_000L
+    }
 }
