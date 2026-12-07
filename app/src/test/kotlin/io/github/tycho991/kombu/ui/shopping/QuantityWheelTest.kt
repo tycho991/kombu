@@ -207,8 +207,10 @@ class QuantityWheelTest {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
-        // A touch during the scroll stops it, as in any list; what matters is that the wheel shows what is chosen.
+        // A touch during the scroll stops it, as in any list; what matters is that the wheel shows what is chosen,
+        // and that the tap during the turn did not open the units.
         assertEquals(centeredCell(), chosen)
+        assertEquals(0, centerTaps)
     }
 
     /** The position whose cell is closest to the center of the wheel. */
