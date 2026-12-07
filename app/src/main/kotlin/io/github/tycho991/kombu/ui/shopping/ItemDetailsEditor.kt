@@ -139,6 +139,9 @@ internal data class ItemDetailsEditor(
             )
         }
 
+        /** The number of entries [save] writes. */
+        private const val SAVED_SIZE = 10
+
         /** The details saved by [save]; a unit Kombu no longer knows is read as none. */
         fun restore(saved: List<Any?>): ItemDetailsEditor {
             // The arguments are read in the order of save, from top to bottom.
@@ -153,13 +156,9 @@ internal data class ItemDetailsEditor(
                 untypedQuantity = next.next() as String?,
                 untypedUnit = unitNamed(next.next() as String?),
             )
-            // Details saved by v0.2.0-dev.13 end here.
-            if (!next.hasNext()) return typedAgain(restored)
-            val between = next.next() as String?
-            return restored.copy(
-                between = between,
-                untypedBetween = if (next.hasNext()) next.next() as String? else between,
-            )
+            // Details saved by v0.2.0-dev.13 end here; those of untagged builds in between hold only one more.
+            if (saved.size < SAVED_SIZE) return typedAgain(restored)
+            return restored.copy(between = next.next() as String?, untypedBetween = next.next() as String?)
         }
 
         /**

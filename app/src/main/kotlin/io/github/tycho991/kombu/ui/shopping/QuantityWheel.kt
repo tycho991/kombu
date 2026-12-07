@@ -149,7 +149,7 @@ internal fun QuantityWheel(
  * wheel has not reached yet (design D9 of item-details-redesign).
  */
 private class WheelTurns(var last: Int, var count: Int) {
-    /** A position set from outside, such as by another unit; until the wheel is there, nothing is chosen. */
+    /** A position set from outside, such as by another unit; until the wheel rests there, nothing is chosen. */
     var target: Int? = null
 }
 
@@ -178,34 +178,30 @@ private fun FollowTheCenter(
         // Before the first layout the list only knows its first item, which is not yet the one at the center.
         val laidOut = snapshotFlow { centered().takeIf { state.layoutInfo.visibleItemsInfo.isNotEmpty() } }
         laidOut.filterNotNull().collect { index ->
-            val target = turns.target
-            when {
-                target != null -> if (index == target) turns.target = null
-
-                index != turns.last -> {
-                    turns.last = index
-                    turned(index)
-                }
+            if (turns.target == null && index != turns.last) {
+                turns.last = index
+                turned(index)
             }
         }
     }
     LaunchedEffect(position, count) {
-        // Only a move from outside: the user's own choices are where the wheel already is, or still flinging. While
-        // the user drags or flings, the move waits; it is done once the wheel has shown the target at its center,
-        // which clears the target. A fling that starts in the moment between a drag and its fling only delays that.
-        while (true) {
-            val target = turns.target ?: return@LaunchedEffect
-            if (!state.isScrollInProgress) {
-                try {
-                    state.scrollToItem(target)
-                } catch (refused: CancellationException) {
-                    // A newer move from outside restarts this effect; anything else is a drag that began just now.
-                    if (!isActive) throw refused
-                }
+        // Only a move from outside: the user's own choices are where the wheel already is, or still flinging.
+        val target = turns.target ?: return@LaunchedEffect
+        // The move waits while the user drags or flings, or a tap still turns the wheel, and is made again if a
+        // fling starts in the moment between a drag and its fling; it ends once the wheel rests at the target.
+        do {
+            snapshotFlow { state.isScrollInProgress }.first { !it }
+            val jumped = try {
+                state.scrollToItem(target)
+                true
+            } catch (refused: CancellationException) {
+                // A newer move from outside restarts this effect; anything else is a scroll that began just now.
+                if (!isActive) throw refused
+                false
             }
             withFrameNanos { }
-            snapshotFlow { state.isScrollInProgress }.first { !it }
-        }
+        } while (!jumped || state.isScrollInProgress)
+        turns.target = null
     }
 }
 
