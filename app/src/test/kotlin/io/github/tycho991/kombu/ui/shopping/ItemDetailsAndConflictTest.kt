@@ -101,7 +101,8 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
         cell("Personal care").performClick()
         // A change of the font size rebuilds the screen from its saved state while the details are open.
         restoration.emulateSavedInstanceStateRestore()
-        composeRule.waitForIdle()
+        // The rebuilt screen loads the catalogs again; until then the grid is empty.
+        waitUntil("grid shown again") { count(hasContentDescription("Personal care") and isSelectable()) > 0 }
 
         cell("Personal care").assertIsSelected()
         cell("Fruit & vegetables").assertIsNotSelected()
