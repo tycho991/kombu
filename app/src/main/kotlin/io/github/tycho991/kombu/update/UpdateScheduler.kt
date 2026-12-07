@@ -14,6 +14,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import io.github.tycho991.kombu.recordUpdateError
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -231,15 +232,17 @@ class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : Corout
         val manual = inputData.getBoolean(UpdateScheduler.KEY_MANUAL, false)
         val outcome = try {
             components.check.run(manual)
-        } catch (ignored: IOException) {
+        } catch (failure: IOException) {
+            recordUpdateError(applicationContext, failure)
             CheckOutcome.Failed(CheckFailure.STORAGE)
         }
         // Also after a manual check: once the user has left the app, a confirmation Android needs is offered by
         // notification. The installer does nothing on its own while automatic updates are off.
         try {
             if (outcome is CheckOutcome.Ready) components.installer.installWhenIdle()
-        } catch (ignored: IOException) {
+        } catch (failure: IOException) {
             // The check's outcome still counts; the next attempt installs.
+            recordUpdateError(applicationContext, failure)
         }
         // Failures are not retried: the next periodic check tries again (design D4).
         return with(UpdateScheduler) { Result.success(outcome.toData()) }
@@ -251,8 +254,9 @@ class InstallWorker(context: Context, parameters: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         try {
             (applicationContext as UpdateComponentsProvider).updateComponents.installer.installWhenIdle()
-        } catch (ignored: IOException) {
+        } catch (failure: IOException) {
             // The updater's state cannot be read; the next check or leave tries again.
+            recordUpdateError(applicationContext, failure)
         }
         return Result.success()
     }

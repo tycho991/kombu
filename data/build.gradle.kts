@@ -20,6 +20,7 @@ dependencies {
     api(project(":caldav-client"))
     api(project(":chores"))
     api(project(":shopping-catalog"))
+    api(project(":bug-report"))
     api(libs.androidx.datastore.preferences)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

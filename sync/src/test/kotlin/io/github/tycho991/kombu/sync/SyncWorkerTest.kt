@@ -28,7 +28,7 @@ class TestSyncApplication :
             NextcloudCredentials(ServerAddress.of("https://cloud.example.com".toHttpUrl()), "alex", "secret")
                 .takeIf { signedIn }
         })
-    override val syncRunner: SyncRunner = SyncRunner(recipes, { SyncResult.NotSignedIn }) { SyncResult.NotSignedIn }
+    override val syncRunner: SyncRunner = SyncRunner(recipes, { SyncResult.NotSignedIn }, { SyncResult.NotSignedIn })
 }
 
 @RunWith(RobolectricTestRunner::class)

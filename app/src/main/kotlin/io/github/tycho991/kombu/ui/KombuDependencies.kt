@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui
 
 import io.github.tycho991.kombu.data.account.AccountService
+import io.github.tycho991.kombu.data.errors.ErrorLogStore
 import io.github.tycho991.kombu.data.meals.MealRepository
 import io.github.tycho991.kombu.data.meals.MealSyncStatus
 import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
@@ -69,4 +70,6 @@ class KombuDependencies(
     val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     /** Runs a block while no sync runs or starts, such as the undo of a tick (design D5 of household-chores). */
     val withoutSync: suspend (suspend () -> Unit) -> Unit = { it() },
+    /** The error log on the device (spec error-log); `null` in tests that do not need it. */
+    val errorLog: ErrorLogStore? = null,
 )

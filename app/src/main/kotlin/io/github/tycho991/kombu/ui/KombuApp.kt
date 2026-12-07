@@ -54,6 +54,7 @@ import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import io.github.tycho991.kombu.bugreport.Area as ReportArea
 
 /**
  * The top level of the UI: loading, login, or the signed-in screens, following the account state. Signing out
@@ -347,6 +348,7 @@ private fun CookingEntry(key: Route.Cooking, dependencies: KombuDependencies, ba
                     createSavedStateHandle(),
                     locale,
                     clock = dependencies.clock,
+                    recordError = { dependencies.errorLog?.caught(it, ReportArea.RECIPES) },
                 )
             }
         },
@@ -380,6 +382,7 @@ private fun RecipeEditorEntry(
                     locale,
                     key.sharedText,
                     key.linkDraft,
+                    recordError = { dependencies.errorLog?.caught(it, ReportArea.RECIPES) },
                 )
             }
         },

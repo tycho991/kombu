@@ -3,7 +3,8 @@
     Android 12+: the account DataStore (ACCOUNT_DATASTORE_NAME in :data), the shopping preferences
     (SHOPPING_DATASTORE_NAME in :data, design D8 of shopping-list) and the recipe database
     (RECIPE_DATABASE_NAME in :data) never leave the device (design D9 of nextcloud-login, spec recipe-sync
-    "Local recipe data stays on the device"). Recipe images live in noBackupFilesDir, which is never transferred.
+    "Local recipe data stays on the device"). Recipe images and the error log
+    (ErrorLogStore in :data, spec error-log) live in noBackupFilesDir, which is never transferred.
 -->
 <data-extraction-rules>
     <cloud-backup>

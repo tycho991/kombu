@@ -92,7 +92,8 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
         viewModelScope.launch {
             val start = try {
                 updates.installer.install(byUser = true)
-            } catch (ignored: IOException) {
+            } catch (failure: IOException) {
+                updates.recordError(failure)
                 InstallStart.FAILED
             }
             installFailed.value = start == InstallStart.FAILED
@@ -117,8 +118,9 @@ class AppUpdatesViewModel(private val updates: AppUpdates) : ViewModel() {
     private suspend fun ignoringStorageErrors(block: suspend () -> Unit) {
         try {
             block()
-        } catch (ignored: IOException) {
+        } catch (failure: IOException) {
             // The state flows still show what is stored.
+            updates.recordError(failure)
         }
     }
 

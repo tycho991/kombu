@@ -21,7 +21,7 @@ class SyncRunnerTest : TaskSyncTestBase() {
     fun aMissingCookbookDoesNotStopTheTaskSync() = runTest {
         val (path, _) = shared()
         server.putObject(path, "eier.ics", ics("eier", "Eier"))
-        val runner = SyncRunner({ SyncResult.Failed(SyncProblem.CookbookMissing) }, engine) { SyncResult.Success }
+        val runner = SyncRunner({ SyncResult.Failed(SyncProblem.CookbookMissing) }, engine, { SyncResult.Success })
 
         val result = runner.run()
 
@@ -53,16 +53,20 @@ class SyncRunnerTest : TaskSyncTestBase() {
         val inside = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val order = mutableListOf<String>()
-        val runner = SyncRunner({
-            order += "recipes"
-            SyncResult.Success
-        }, {
-            order += "tasks"
-            SyncResult.Success
-        }) {
-            order += "meals"
-            SyncResult.Success
-        }
+        val runner = SyncRunner(
+            recipes = {
+                order += "recipes"
+                SyncResult.Success
+            },
+            tasks = {
+                order += "tasks"
+                SyncResult.Success
+            },
+            meals = {
+                order += "meals"
+                SyncResult.Success
+            },
+        )
 
         val blocked = async(Dispatchers.IO) {
             runner.withoutSync {

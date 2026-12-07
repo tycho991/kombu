@@ -10,6 +10,9 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.bugreport.Area
+import io.github.tycho991.kombu.bugreport.ErrorKind
+import io.github.tycho991.kombu.errorLogStore
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
@@ -49,9 +52,12 @@ class UpdateInstallerTest {
         UpdateInstaller(context, preferences, notifications, control, ReleaseVersion(0, 2, 0).code, lock) { inUse }
     private val opened = mutableListOf<Intent>()
     private var onScreen = false
-    private val results = InstallResults(preferences, notifications, lock) { confirmation ->
-        if (onScreen) opened += confirmation
-    }
+    private val results = InstallResults(
+        preferences,
+        notifications,
+        lock,
+        openNow = { confirmation -> if (onScreen) opened += confirmation },
+    )
     private val apk = File(directory, "kombu-0.3.0.apk").apply { writeText("apk bytes") }
     private val version = ReleaseVersion(0, 3, 0)
     private val shown get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
@@ -519,6 +525,19 @@ class UpdateInstallerTest {
 
         assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
         assertNull(preferences.rejected.first())
+    }
+
+    @Test
+    fun `a failing install records an entry with area updates`() = runBlocking {
+        ready()
+        apk.setReadable(false)
+
+        assertEquals(InstallStart.FAILED, installer.install(byUser = true))
+
+        val entry = errorLogStore(context).entries().single()
+        assertEquals(Area.UPDATES, entry.area)
+        assertEquals(listOf("java.io.FileNotFoundException"), (entry.kind as ErrorKind.Caught).classes)
+        assertEquals(ReadyUpdate(version, apk), preferences.ready.first())
     }
 
     @Test

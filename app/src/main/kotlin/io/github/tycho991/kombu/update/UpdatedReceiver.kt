@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.tycho991.kombu.BuildConfig
 import io.github.tycho991.kombu.KombuApplication
+import io.github.tycho991.kombu.recordUpdateError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,8 +28,9 @@ class UpdatedReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 provider.updateComponents.results.replaced(BuildConfig.VERSION_CODE.toLong())
-            } catch (ignored: IOException) {
+            } catch (failure: IOException) {
                 // The state could not be read; the next start cleans up.
+                recordUpdateError(context, failure)
             } finally {
                 pending.finish()
             }

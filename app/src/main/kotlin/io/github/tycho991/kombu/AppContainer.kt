@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
+import io.github.tycho991.kombu.bugreport.Area
 import io.github.tycho991.kombu.caldavclient.CalDavClient
 import io.github.tycho991.kombu.cookbookclient.CookbookClient
 import io.github.tycho991.kombu.data.account.ACCOUNT_DATASTORE_NAME
@@ -13,6 +14,7 @@ import io.github.tycho991.kombu.data.account.AndroidKeystoreKeySource
 import io.github.tycho991.kombu.data.account.CredentialStore
 import io.github.tycho991.kombu.data.account.DisplayNameSource
 import io.github.tycho991.kombu.data.account.RemoteAccountApi
+import io.github.tycho991.kombu.data.errors.ErrorLogStore
 import io.github.tycho991.kombu.data.meals.CalDavPlanCalendarsApi
 import io.github.tycho991.kombu.data.meals.MealRepository
 import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
@@ -78,6 +80,9 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val database: KombuDatabase = KombuDatabase.open(context)
     private val images = ImageStore(File(context.noBackupFilesDir, RECIPE_IMAGE_DIRECTORY))
+
+    /** The error log on the device, recorded whether or not the reporter is on (spec error-log). */
+    val errorLog: ErrorLogStore = errorLogStore(context)
 
     /** The local recipe copy; its images live in the no-backup directory (design D8). */
     val recipes: RecipeRepository = RecipeRepository(database, images)
@@ -168,6 +173,7 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
                 { accounts.account.first() },
                 RoomRecipeIds(database),
             ),
+            record = { errorLog.record(it) },
         )
 
     /** On logout, no sync may run or start while recipes and tasks are deleted (design D11 of task-sync). */
@@ -217,4 +223,16 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
         const val READ_TIMEOUT_SECONDS = 30L
         const val RECIPE_IMAGE_DIRECTORY = "recipe-images"
     }
+}
+
+/**
+ * The error log in `noBackupFilesDir`. The crash handler creates its own with this, without the [AppContainer], which
+ * may itself be what failed (design D7 of in-app-bug-reporter).
+ */
+fun errorLogStore(context: Context): ErrorLogStore =
+    ErrorLogStore(File(context.noBackupFilesDir, ErrorLogStore.FILE_NAME))
+
+/** Records [throwable], caught where an update gives up, in the error log (task 4.3 of in-app-bug-reporter). */
+fun recordUpdateError(context: Context, throwable: Throwable) {
+    errorLogStore(context).caught(throwable, Area.UPDATES)
 }

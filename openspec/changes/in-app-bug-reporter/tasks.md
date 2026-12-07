@@ -79,17 +79,17 @@
 
 ## 4. Error log on the device (`data`, `sync`, `app`)
 
-- [ ] 4.1 Add `ErrorLogStore` in `data`: a JSON file in `noBackupFilesDir`, synchronous temp-file-and-rename writes under a lock, an unreadable file → empty and deleted, `record(entry)`, `entries()` and `newestCrash()` (design D7). Exclude the file from backups the same way as the credentials. Verify with Robolectric tests:
+- [x] 4.1 Add `ErrorLogStore` in `data`: a JSON file in `noBackupFilesDir`, synchronous temp-file-and-rename writes under a lock, an unreadable file → empty and deleted, `record(entry)`, `entries()` and `newestCrash()` (design D7). Exclude the file from backups the same way as the credentials. Verify with Robolectric tests:
   - entries survive a new store instance;
   - an unreadable file gives an empty log;
   - 51 records keep 50;
   - concurrent records from two threads lose nothing.
-- [ ] 4.2 Record failed sync runs: `SyncRunner.run()` records one entry per area result that is `Failed`, with the problem kind and status. Verify with `sync` tests:
+- [x] 4.2 Record failed sync runs: `SyncRunner.run()` records one entry per area result that is `Failed`, with the problem kind and status. Verify with `sync` tests:
   - offline shopping → one entry, area shopping, kind offline;
   - recipe server error 503 → area recipes with status 503;
   - a successful run → no entry.
-- [ ] 4.3 Review the existing `catch` blocks in `app`, `data` and `sync`. Record an Exception entry where Kombu gives up an action (examples in design D7), and leave catches that are normal control flow alone. Note each decision in the commit message. Verify with a test per recorded site that is already under test. For example, a failing update install records an entry with area updates.
-- [ ] 4.4 Install the crash handler in `KombuApplication.onCreate`. It records a Crash entry synchronously through a store created without the `AppContainer`, swallows its own failures, and calls the previous handler. Verify with a Robolectric test that calls the handler directly with a fake previous handler:
+- [x] 4.3 Review the existing `catch` blocks in `app`, `data` and `sync`. Record an Exception entry where Kombu gives up an action (examples in design D7), and leave catches that are normal control flow alone. Note each decision in the commit message. Verify with a test per recorded site that is already under test. For example, a failing update install records an entry with area updates.
+- [x] 4.4 Install the crash handler in `KombuApplication.onCreate`. It records a Crash entry synchronously through a store created without the `AppContainer`, swallows its own failures, and calls the previous handler. Verify with a Robolectric test that calls the handler directly with a fake previous handler:
   - the crash entry is on disk;
   - the previous handler is called;
   - a failing store still calls the previous handler.

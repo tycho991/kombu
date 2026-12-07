@@ -86,6 +86,8 @@ class CookingViewModel(
     private val locale: Locale,
     computation: CoroutineDispatcher = Dispatchers.IO,
     clock: () -> Long = System::currentTimeMillis,
+    /** Records an error where Kombu gives up an action in the error log (spec error-log). */
+    recordError: (Throwable) -> Unit = {},
 ) : ViewModel() {
     init {
         if (!saved.contains(PAGE)) saved[PAGE] = startStep ?: OVERVIEW
@@ -98,6 +100,7 @@ class CookingViewModel(
                     recipes.recordCooking(localId, at)
                 } catch (e: SQLException) {
                     Log.w(LOG_TAG, "Could not record the cooking start", e)
+                    recordError(e)
                 }
             }
         }

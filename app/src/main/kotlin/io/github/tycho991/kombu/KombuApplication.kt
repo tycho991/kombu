@@ -36,6 +36,7 @@ class KombuApplication :
 
     override fun onCreate() {
         super.onCreate()
+        CrashRecorder.install { errorLogStore(this) }
         registerActivityLifecycleCallbacks(use)
     }
 }

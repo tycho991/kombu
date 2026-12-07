@@ -71,6 +71,8 @@ class RecipeEditorViewModel(
     private val sharedText: String? = null,
     /** A recipe read from a page, encoded by [LinkDraft.encode] (design D4 of recipe-from-link). */
     linkDraft: String? = null,
+    /** Records an error where Kombu gives up an action in the error log (spec error-log). */
+    private val recordError: (Throwable) -> Unit = {},
 ) : ViewModel() {
     private val draft: LinkDraft? = linkDraft?.takeIf { localId == null }?.let(LinkDraft::decode)
 
@@ -215,8 +217,9 @@ class RecipeEditorViewModel(
         try {
             write()
             if (dialog.value == null) finished.value = true
-        } catch (ignored: SQLException) {
+        } catch (failure: SQLException) {
             // The form stays as it is, so nothing typed is lost (design D10); the screen says that saving failed.
+            recordError(failure)
             saveFailed.value = true
         }
     }
