@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui.shopping
 import android.content.Context
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,7 +54,10 @@ abstract class ShoppingTestBase {
 
     protected lateinit var app: TestApp
 
-    protected fun start(prepare: TestApp.() -> Unit = {}) {
+    /** Rebuilds the app's saved state, as a configuration change does; set by [start] with `restorable`. */
+    protected lateinit var restoration: StateRestorationTester
+
+    protected fun start(restorable: Boolean = false, prepare: TestApp.() -> Unit = {}) {
         // The motif on an empty list would draw a frame for every step of the test clock; these tests check the
         // list, not the motion, so animations are off as with "Remove animations" (design D5 of app-icon).
         Settings.Global.putFloat(
@@ -63,7 +68,13 @@ abstract class ShoppingTestBase {
         app = apps.create()
         runBlocking { app.shopping.setLastArea(Area.SHOPPING) }
         app.prepare()
-        composeRule.setContent { KombuTheme { KombuApp(app.dependencies) } }
+        val content = @Composable { KombuTheme { KombuApp(app.dependencies) } }
+        if (restorable) {
+            restoration = StateRestorationTester(composeRule)
+            restoration.setContent(content)
+        } else {
+            composeRule.setContent(content)
+        }
         composeRule.waitForIdle()
     }
 

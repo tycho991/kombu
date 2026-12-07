@@ -89,6 +89,29 @@ class ItemDetailsAndConflictTest : ShoppingTestBase() {
     }
 
     @Test
+    fun theOpenDetailsKeepAChosenCategoryAcrossAConfigurationChange() {
+        start(restorable = true) {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Ingwer", "Fruit & vegetables", "125 g")
+        }
+
+        open("Ingwer")
+        waitFor("Category")
+        cell("Fruit & vegetables").assertIsSelected()
+        cell("Personal care").performClick()
+        // A change of the font size rebuilds the screen from its saved state while the details are open.
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        cell("Personal care").assertIsSelected()
+        cell("Fruit & vegetables").assertIsNotSelected()
+        closeDetails()
+        waitUntilRead("category stored", { items(list).single() }) { it.categories == listOf("Personal care") }
+        assertEquals("125 g", items(list).single().quantity)
+        waitForSyncCalls()
+    }
+
+    @Test
     @Config(qualifiers = "en-w400dp-h640dp")
     fun onASmallScreenTheDetailsOpenFully() {
         start {
