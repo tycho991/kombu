@@ -12,12 +12,12 @@ Editing an item takes too long. Today the item details stack a name field, two r
   - the category as a grid of round symbols in two rows that scroll sideways;
   - no "Done" button: closing the sheet (swipe, back, tap outside) stores all changes together, as today.
 - **Quantity wheel** (replaces the quantity chips; **BREAKING**: the requirement "Setting a quantity by touch" is removed):
-  - a row of numbers the user swipes sideways; it rests with the chosen number at its center, and tapping a number chooses it;
+  - a row of numbers the user swipes sideways; it rests with the chosen number at its center, and tapping a number chooses it; a touch while it turns only stops it;
   - steps per unit that start fine and grow coarse, hit common package sizes (for example 0.33 l, 0.7 l, 330 ml) and end at household sizes (100 pieces, 50 packages, cans or bunches, 5000 g or ml, 50 kg or l); larger values are typed; the first position means no quantity;
   - the chosen quantity is shown at the end of the "Quantity" heading, in the app language;
   - a value that is not a step (for example 0.4 l, or one written by another app) gets its own position in the wheel and stays unchanged until the user chooses another;
   - a light haptic tick for each position passed, following the system setting; screen readers can move the wheel one position at a time.
-- **Unit in the wheel**: the unit, spelled out ("Litre", "Packages"), with a small arrow under the number at the center. Tapping the center opens the unit choice and a free entry field for any quantity Kombu can read, such as `0,7 l` or `3 Dosen`.
+- **Unit in the wheel**: the unit, spelled out ("Litre", "Packages"), with a small arrow under the number at the center. Tapping the number resting at the center opens the unit choice and a free entry field for any quantity Kombu can read, such as `0,7 l` or `3 Dosen`.
 - **Unit given in advance**: the unit of the item's quantity, else that of an item with the same name in the chosen lists, else a count.
 - **Category grid**:
   - the thirteen catalog groups with their symbols and colors, then the household's own categories as letter circles, then "…" for a new category and a gear for managing categories;

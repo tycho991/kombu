@@ -101,7 +101,8 @@ private const val FADE = 0.18f
  * wheel"): a row of [labels], one per position, that the user swipes sideways and that rests with the chosen
  * [position] at its center, and the [unit] spelled out under it with an arrow. A tap on a number centers it. A tap on
  * the number resting at the center calls [onCenterTap], which opens or closes the unit choice, as [unitOpen] tells; a
- * tap on a number only near the center, as after a touch stopped a turn, centers it first. Each position
+ * tap on a number only near the center, as after a mouse scroll, centers it first. A touch while the wheel turns only
+ * stops it, as in any list. Each position
  * that the user's swipe or tap brings to the center goes to [onChoose] with a light haptic tick; a change of
  * [position] from outside, such as another unit, moves the wheel without a tick, after a turn that is still running.
  * For screen readers the wheel is one adjustable control named [label], with [description] as its state and a click
@@ -162,8 +163,9 @@ internal fun QuantityWheel(
                     enabled = enabled,
                     tag = wheelCellTag(index),
                     onClick = {
-                        // Only a number resting at the center opens the units. A touch stops a running turn, so a
-                        // second tap during it finds the number near the center only, and centers it instead.
+                        // Only a number resting at the center opens the units; one a mouse scroll left near the
+                        // center is centered first. A touch during a turn never gets here: the list takes it to stop
+                        // the turn. The check for a running scroll is a safety net should that ever change.
                         if (!state.isScrollInProgress && restsAtCenter(state, index)) {
                             centerTap()
                         } else {
@@ -293,8 +295,8 @@ private fun Modifier.wheelSemantics(
 
 /**
  * Whether the item at [index] rests with its center at the center of the visible row, give or take [CENTER_SLACK]
- * pixels, as after a snap. A number a touch stopped near the center, or a mouse scroll left there, is not: a tap on it
- * centers it first.
+ * pixels, as after a snap. A number a mouse or keyboard scroll left near the center is not: a tap on it centers it
+ * first.
  */
 private fun restsAtCenter(state: LazyListState, index: Int): Boolean {
     val info = state.layoutInfo

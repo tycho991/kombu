@@ -31,7 +31,7 @@ The item details SHALL show, from top to bottom, the name with a delete button b
 - **THEN** the delete button is beside the name field, and the details show no "Done" button
 
 ### Requirement: Setting a quantity with a wheel
-The item details SHALL offer the quantity as a horizontal wheel of numbers. Swiping SHALL turn the wheel, which comes to rest with the chosen position at its center; tapping another number SHALL center and choose it. The first position SHALL mean no quantity, the others the steps of the unit, growing from fine to coarse. Choosing a position SHALL set or clear the quantity, shown in the app language at the end of the quantity heading.
+The item details SHALL offer the quantity as a horizontal wheel of numbers. Swiping SHALL turn the wheel, which comes to rest with the chosen position at its center; while it rests, tapping another number SHALL center and choose it, and a touch while it turns SHALL only stop it. The first position SHALL mean no quantity, the others the steps of the unit, growing from fine to coarse. Choosing a position SHALL set or clear the quantity, shown in the app language at the end of the quantity heading.
 
 #### Scenario: Two packages
 - **WHEN** the user opens `Butter` with the unit "package" and turns the wheel to `2`
