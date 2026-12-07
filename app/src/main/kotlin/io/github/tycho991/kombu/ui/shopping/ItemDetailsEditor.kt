@@ -154,7 +154,9 @@ internal data class ItemDetailsEditor(
                 untypedUnit = unitNamed(next.next() as String?),
             )
             // Details saved by v0.2.0-dev.13 end here; the positions between the steps then follow from the quantity.
-            if (!next.hasNext()) return restored
+            if (!next.hasNext()) {
+                return restored.copy(untypedBetween = betweenSteps(restored.untypedQuantity, restored.untypedUnit))
+            }
             val between = next.next() as String?
             return restored.copy(
                 between = between,

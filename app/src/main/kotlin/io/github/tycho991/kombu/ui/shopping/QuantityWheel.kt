@@ -58,6 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -170,7 +174,9 @@ private fun FollowTheCenter(
         }
     }
     LaunchedEffect(state) {
-        snapshotFlow(centered).collect { index ->
+        // Before the first layout the list only knows its first item, which is not yet the one at the center.
+        val laidOut = snapshotFlow { centered().takeIf { state.layoutInfo.visibleItemsInfo.isNotEmpty() } }
+        laidOut.filterNotNull().collect { index ->
             val target = turns.target
             when {
                 target != null -> if (index == target) turns.target = null
@@ -184,7 +190,20 @@ private fun FollowTheCenter(
     }
     LaunchedEffect(position, count) {
         // Only a move from outside: the user's own choices are where the wheel already is, or still flinging.
-        turns.target?.let { state.scrollToItem(it) }
+        var moved = false
+        while (!moved) {
+            val target = turns.target ?: return@LaunchedEffect
+            moved = try {
+                state.scrollToItem(target)
+                true
+            } catch (refused: CancellationException) {
+                // A newer move from outside restarts this effect; anything else is the user's hand on the wheel,
+                // which a scroll from code cannot interrupt. The move follows as soon as the wheel rests.
+                if (!isActive) throw refused
+                snapshotFlow { state.isScrollInProgress }.first { !it }
+                false
+            }
+        }
     }
 }
 

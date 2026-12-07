@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -87,6 +89,7 @@ class QuantityWheelTest {
         tap(3)
 
         assertEquals(3, chosen)
+        // One tick a frame at most: when the scroll passes 2 and 3 within one frame, both share a tick.
         assertTrue("ticks: $ticks", ticks.size in 1..2)
     }
 
@@ -101,6 +104,30 @@ class QuantityWheelTest {
 
         assertEquals(20, chosen)
         assertEquals(emptyList<HapticFeedbackType>(), ticks)
+    }
+
+    @Test
+    fun aChangeFromOutsideWhileTheUserHoldsTheWheelFollowsWhenItRests() {
+        show()
+        composeRule.waitForIdle()
+        val wheel = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG)
+
+        wheel.performTouchInput {
+            down(center)
+            moveBy(Offset(-viewConfiguration.touchSlop - 20f, 0f))
+            moveBy(Offset(-40f, 0f))
+        }
+        // Another unit while a finger still holds the wheel: a scroll from code cannot interrupt the hand.
+        chosen = 20
+        composeRule.waitForIdle()
+        wheel.performTouchInput {
+            moveBy(Offset(-40f, 0f))
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(20, chosen)
+        assertEquals(20, centeredCell())
     }
 
     @Test
@@ -132,7 +159,7 @@ class QuantityWheelTest {
     }
 
     @Test
-    fun aSecondTapDuringTheFirstStillChoosesTheSecond() {
+    fun aSecondTapDuringTheFirstLeavesTheWheelOnWhatIsChosen() {
         show()
         composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false

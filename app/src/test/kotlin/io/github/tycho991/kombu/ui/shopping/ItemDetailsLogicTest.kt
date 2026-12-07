@@ -186,6 +186,12 @@ class ItemDetailsLogicTest {
         assertEquals("0.4 l", restored.untypedBetween)
         val nine = ItemDetailsEditor.restore(ItemDetailsEditor.save(editor("0.4 l", ShoppingUnit.LITER)).take(9))
         assertEquals("0.4 l", nine.untypedBetween)
+        // Saved while typing over 0.4 l: clearing the field brings back 0.4 l at its own position.
+        val typing = editor("0.4 l", ShoppingUnit.LITER).type("1 kg")
+        val older = ItemDetailsEditor.restore(ItemDetailsEditor.save(typing).take(8))
+        val cleared = older.type("")
+        assertEquals("0.4 l", cleared.quantity)
+        assertEquals("0.4 l", cleared.positions[cleared.position]?.toStored())
     }
 
     @Test
