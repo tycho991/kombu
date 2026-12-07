@@ -45,6 +45,9 @@ fun AccountScreen(
     /** The section "App" with the version and the updater (spec app-updates); left out when `null`. */
     updates: AppUpdatesUiState? = null,
     updateActions: AppUpdatesActions = AppUpdatesActions(),
+    /** The reporter's part of the section "App" (spec bug-reporting); left out when `null`. */
+    reporter: ReporterSettingsState? = null,
+    reporterActions: ReporterSettingsActions = ReporterSettingsActions(),
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
@@ -59,7 +62,7 @@ fun AccountScreen(
             Button(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.account_sign_out))
             }
-            updates?.let { AppSection(it, updateActions) }
+            updates?.let { AppSection(it, updateActions, reporter, reporterActions) }
         }
     }
     if (confirming) {

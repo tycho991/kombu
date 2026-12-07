@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
             updates = container.updates,
             withoutSync = { block -> container.syncRunner.withoutSync(block) },
             errorLog = container.errorLog,
+            reporting = container.reporting,
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

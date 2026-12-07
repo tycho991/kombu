@@ -25,15 +25,22 @@ import io.github.tycho991.kombu.update.CheckOutcome
 import io.github.tycho991.kombu.update.ManualCheck
 
 /**
- * The account screen's section "App" (design D6 of app-updates): the installed version and, in builds that update
- * themselves, the channel, the switch for automatic updates, a ready update and the manual check.
+ * The account screen's section "App" (design D6 of app-updates): the installed version, in builds with a report target
+ * the [reporter] switch (spec bug-reporting), and in builds that update themselves the channel, the switch for
+ * automatic updates, a ready update and the manual check.
  */
 @Composable
-fun AppSection(state: AppUpdatesUiState, actions: AppUpdatesActions) {
+fun AppSection(
+    state: AppUpdatesUiState,
+    actions: AppUpdatesActions,
+    reporter: ReporterSettingsState? = null,
+    reporterActions: ReporterSettingsActions = ReporterSettingsActions(),
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.account_app_section), style = MaterialTheme.typography.titleMedium)
         KelpBrand(72.dp, Modifier.align(Alignment.CenterHorizontally))
         Text(stringResource(R.string.update_version, state.versionName), style = MaterialTheme.typography.bodyLarge)
+        reporter?.let { ReporterSettings(it, reporterActions) }
         if (!state.enabled) return@Column
         Channel(state, actions.onChoose)
         Automatic(state.automatic, actions.onAutomatic)

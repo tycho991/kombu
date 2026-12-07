@@ -760,4 +760,11 @@
         <item quantity="other">%d chores done</item>
     </plurals>
     <string name="lists_used_for_chores">Used for chores</string>
+    <!-- Bug reporter (spec bug-reporting) -->
+    <string name="report_switch">Report bugs and wishes</string>
+    <string name="report_switch_hint">Shows a button on every screen that sends a bug or a wish to Kombu\'s repository on GitHub, signed in with your GitHub account. Nothing is sent before you have seen and confirmed it.</string>
+    <string name="report_github_login">GitHub: %1$s</string>
+    <string name="report_github_signed_in">Signed in to GitHub</string>
+    <string name="report_github_sign_out">Sign out of GitHub</string>
+    <string name="report_github_signed_out">Signed out of GitHub on this phone. To revoke Kombu\'s access on GitHub as well, open %1$s.</string>
 </resources>

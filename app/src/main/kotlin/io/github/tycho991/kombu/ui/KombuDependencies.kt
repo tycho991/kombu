@@ -14,6 +14,7 @@ import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
+import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.household.ChoreCatalogs
@@ -72,4 +73,6 @@ class KombuDependencies(
     val withoutSync: suspend (suspend () -> Unit) -> Unit = { it() },
     /** The error log on the device (spec error-log); `null` in tests that do not need it. */
     val errorLog: ErrorLogStore? = null,
+    /** The bug reporter; `null` in builds without a report target and in tests that do not need it. */
+    val reporting: Reporting? = null,
 )

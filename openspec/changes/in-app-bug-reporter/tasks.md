@@ -98,11 +98,11 @@
 
 ## 5. GitHub sign-in and the section "App" (`app`)
 
-- [ ] 5.1 Add `GitHubAccountStore`: a DataStore `github_account` excluded from backups, tokens encrypted with AES-GCM under their own Keystore alias through `SecretKeySource`, with expiry times and login, deleted when it cannot be decrypted (design D3). Verify with Robolectric tests:
+- [x] 5.1 Add `GitHubAccountStore`: a DataStore `github_account` excluded from backups, tokens encrypted with AES-GCM under their own Keystore alias through `SecretKeySource`, with expiry times and login, deleted when it cannot be decrypted (design D3). Verify with Robolectric tests:
   - a round trip;
   - an undecryptable value → signed out;
   - signing out of Nextcloud leaves it untouched.
-- [ ] 5.2 Add `ReportPreferences` (switch, prompted crash time) and the switch in `AppSection`, shown only when `BuildConfig.REPORTER` is true. While signed in to GitHub, show the GitHub login and "Sign out of GitHub". Signing out deletes the store and shows the revoke address. Add strings in `values/` and `values-de/`. Verify with compose tests for spec bug-reporting:
+- [x] 5.2 Add `ReportPreferences` (switch, prompted crash time) and the switch in `AppSection`, shown only when `BuildConfig.REPORTER` is true. While signed in to GitHub, show the GitHub login and "Sign out of GitHub". Signing out deletes the store and shows the revoke address. Add strings in `values/` and `values-de/`. Verify with compose tests for spec bug-reporting:
   - "Turning the reporter on": default off, and on → button;
   - "Builds without a report target": no switch;
   - "Signing out of GitHub".

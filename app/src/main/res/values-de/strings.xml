@@ -757,4 +757,11 @@
         <item quantity="other">%d Aufgaben erledigt</item>
     </plurals>
     <string name="lists_used_for_chores">Für den Haushalt genutzt</string>
+    <!-- Fehlermelder (Spec bug-reporting) -->
+    <string name="report_switch">Fehler und Wünsche melden</string>
+    <string name="report_switch_hint">Zeigt auf jedem Bildschirm einen Knopf, der einen Fehler oder Wunsch an Kombus Repository auf GitHub schickt, angemeldet mit deinem GitHub-Konto. Nichts wird gesendet, bevor du es gesehen und bestätigt hast.</string>
+    <string name="report_github_login">GitHub: %1$s</string>
+    <string name="report_github_signed_in">Bei GitHub angemeldet</string>
+    <string name="report_github_sign_out">Von GitHub abmelden</string>
+    <string name="report_github_signed_out">Auf diesem Handy von GitHub abgemeldet. Um Kombus Zugriff auch bei GitHub zu widerrufen, öffne %1$s.</string>
 </resources>
