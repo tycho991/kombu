@@ -93,6 +93,9 @@ internal data class ItemDetailsEditor(
 
     /** Opening and restoring the details. */
     companion object {
+        private const val UNTYPED_QUANTITY = 6
+        private const val UNTYPED_UNIT = 7
+
         /** The details of [item] when they open, with the slider in [unit] (design D4 of item-details-redesign). */
         fun open(item: ShoppingItem, unit: ShoppingUnit?): ItemDetailsEditor =
             ItemDetailsEditor(name = item.summary, category = item.category, quantity = item.quantity, unit = unit)
@@ -103,15 +106,20 @@ internal data class ItemDetailsEditor(
         }
 
         /** The details saved by [save]. */
-        fun restore(saved: List<Any?>): ItemDetailsEditor = ItemDetailsEditor(
-            name = saved[0] as String,
-            category = saved[1] as String?,
-            quantity = saved[2] as String?,
-            unit = (saved[3] as String?)?.let(ShoppingUnit::valueOf),
-            typed = saved[4] as String,
-            unreadable = saved[5] as Boolean,
-            untypedQuantity = saved[6] as String?,
-            untypedUnit = (saved[7] as String?)?.let(ShoppingUnit::valueOf),
-        )
+        fun restore(saved: List<Any?>): ItemDetailsEditor {
+            // State saved before the untyped values existed has six entries: they are the quantity and unit then.
+            val from = if (saved.size > UNTYPED_UNIT) UNTYPED_QUANTITY else 2
+            val untyped = saved.subList(from, from + 2)
+            return ItemDetailsEditor(
+                name = saved[0] as String,
+                category = saved[1] as String?,
+                quantity = saved[2] as String?,
+                unit = (saved[3] as String?)?.let(ShoppingUnit::valueOf),
+                typed = saved[4] as String,
+                unreadable = saved[5] as Boolean,
+                untypedQuantity = untyped[0] as String?,
+                untypedUnit = (untyped[1] as String?)?.let(ShoppingUnit::valueOf),
+            )
+        }
     }
 }

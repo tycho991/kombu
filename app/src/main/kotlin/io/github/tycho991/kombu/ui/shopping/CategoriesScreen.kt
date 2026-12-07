@@ -70,7 +70,7 @@ data class CategoriesActions(
     /** Hides the group from the grid on this device when `true`, shows it again when `false`. */
     val onSetHidden: (CatalogGroup, Boolean) -> Unit = { _, _ -> },
     val onEndResult: (CategoryEditResult.Done, Int) -> Unit = { _, _ -> },
-    val onEndRefusal: () -> Unit = {},
+    val onEndRefusal: (Int) -> Unit = {},
 )
 
 /**
@@ -239,10 +239,10 @@ private fun ResultSnackbar(state: CategoriesUiState, actions: CategoriesActions,
         changed != null && leftOut != null -> stringResource(R.string.categories_result_with_left_out, changed, leftOut)
         else -> changed
     }
-    LaunchedEffect(result, state.resultNumber) {
+    LaunchedEffect(result, state.noticeNumber) {
         if (result != null && message != null) {
             snackbars.showSnackbar(message)
-            actions.onEndResult(result, state.resultNumber)
+            actions.onEndResult(result, state.noticeNumber)
         }
     }
     val refused = when (state.refused) {
@@ -253,10 +253,10 @@ private fun ResultSnackbar(state: CategoriesUiState, actions: CategoriesActions,
         // The view model refuses only for these two reasons.
         else -> stringResource(R.string.shopping_list_gone)
     }
-    LaunchedEffect(state.refused) {
+    LaunchedEffect(state.refused, state.noticeNumber) {
         if (refused != null) {
             snackbars.showSnackbar(refused)
-            actions.onEndRefusal()
+            actions.onEndRefusal(state.noticeNumber)
         }
     }
 }

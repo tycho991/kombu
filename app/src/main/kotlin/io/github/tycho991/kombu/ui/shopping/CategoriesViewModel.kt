@@ -40,8 +40,8 @@ data class CategoriesUiState(
     val groups: List<GroupRow> = emptyList(),
     /** The outcome of the latest rename or removal, to point out once. */
     val result: CategoryEditResult.Done? = null,
-    /** Counts the outcomes, so that a second one equal to the first is still pointed out. */
-    val resultNumber: Int = 0,
+    /** Counts the outcomes and refusals, so that a second one equal to the first is still pointed out. */
+    val noticeNumber: Int = 0,
     /** Why the latest rename or removal was refused for the whole list, to point out once. */
     val refused: RefusalReason? = null,
 ) {
@@ -112,12 +112,12 @@ class CategoriesViewModel(
 
     /** Ends pointing out the outcome [shown] with the number [number], once its notice was shown. */
     fun endResult(shown: CategoryEditResult.Done, number: Int) {
-        screen.update { if (it.result == shown && it.resultNumber == number) it.copy(result = null) else it }
+        screen.update { if (it.result == shown && it.noticeNumber == number) it.copy(result = null) else it }
     }
 
-    /** Ends pointing out a refusal, once its notice was shown. */
-    fun endRefusal() {
-        screen.update { it.copy(refused = null) }
+    /** Ends pointing out the refusal with the number [number], once its notice was shown. */
+    fun endRefusal(number: Int) {
+        screen.update { if (it.noticeNumber == number) it.copy(refused = null) else it }
     }
 
     private fun edit(from: String, to: String?) {
@@ -125,11 +125,12 @@ class CategoriesViewModel(
             when (val result = tasks.renameCategory(listId, from, to)) {
                 is CategoryEditResult.Done -> {
                     if (result.changed > 0) sync.afterLocalChange()
-                    screen.update { it.copy(result = result, resultNumber = it.resultNumber + 1) }
+                    screen.update { it.copy(result = result, noticeNumber = it.noticeNumber + 1) }
                 }
 
                 is CategoryEditResult.Refused -> screen.update {
                     it.copy(
+                        noticeNumber = it.noticeNumber + 1,
                         refused = if (result.reason == EditResult.ReadOnly) {
                             RefusalReason.READ_ONLY
                         } else {

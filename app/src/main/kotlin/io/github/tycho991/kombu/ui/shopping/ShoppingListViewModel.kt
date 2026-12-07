@@ -267,8 +267,9 @@ class ShoppingListViewModel(
     /**
      * Stores the details of [item] in one change, so that they are stored together or not at all (design D1 of
      * atomic-item-edits): only what the user changed from the values the details [opened] with to the [edited] ones.
-     * A field the user left alone is not written, so a change a sync brought in meanwhile stays, and so do the further
-     * categories another client gave the item.
+     * A field the user left alone is not written, so a change a sync brought in meanwhile stays; while the category is
+     * left alone, so do the further categories another client gave the item. A new category replaces all of them, as
+     * Kombu gives an item one category.
      */
     fun save(item: ShoppingItem, opened: ItemValues, edited: ItemValues) {
         val newName = edited.name.trim()
