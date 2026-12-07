@@ -1,0 +1,59 @@
+# Tasks
+
+## 1. Quantities in `ingredient-parser`
+
+- [ ] 1.1 Add `ShoppingQuantity.steps(unit)` with the table of the spec scenario "Steps of each unit" and `ShoppingQuantity.nearestStep(quantity, steps)` (design D1); remove `chips(unit)` and its table. Write KDoc for both. Verify with `ShoppingQuantityTest`:
+  - each unit's steps equal the spec table, and every step's stored form reads back as the same quantity;
+  - `nearestStep` places 0.4 l, 5 g, 2000 g and 7 pieces on the closest step by ratio.
+- [ ] 1.2 Add `ShoppingQuantity.fromEntry(text)` on top of the shared `typed` parsing (design D2), with KDoc. Verify with tests:
+  - `0,7 l`, `0.7 l`, `500g`, `3 Dosen`, `2 packages` and `2` are read;
+  - `etwa zwei`, `2-3`, `ca. 200 g`, `150` as a count, `0,1234 l` and `2 l Milch` give `null`;
+  - `fromInput` behaves as before (existing tests stay green).
+
+  `./gradlew :ingredient-parser:check` passes with the module's coverage threshold.
+
+## 2. Bulk category edits and hidden groups in `data`
+
+- [ ] 2.1 Add `TaskRepository.renameCategory(listId, from, to)` and its result type `CategoryEditResult` (design D6), with KDoc. Verify with Robolectric tests in `TaskRepositoryTest` (spec "Renaming an own category", "Removing an own category"):
+  - open and done items with the category in any case are renamed, each as its own pending change, and the change counter rises once ("Rename");
+  - renaming to an existing category merges without duplicate categories ("Merging");
+  - `to = null` removes the category ("Remove after asking");
+  - items in conflict keep their category and are counted as left out ("An item in conflict");
+  - read-only and gone lists are refused and nothing is written;
+  - an item not yet uploaded stays `CREATED`.
+- [ ] 2.2 Add `hiddenGroups` and `setGroupHidden` to `ShoppingPreferences` (design D7), with KDoc. Verify in `ShoppingPreferencesTest`: groups are stored and read back, showing a group again removes it, unknown stored names are ignored, an unreadable file gives an empty set.
+
+  `./gradlew :data:check` passes with the module's coverage threshold.
+
+## 3. Logic of the details in `app`
+
+- [ ] 3.1 Add `ItemDetailsEditor` (design D3). Verify with JVM tests:
+  - `slide` sets a step or clears; `chooseUnit` keeps the number when it is a step of the new unit and clears it otherwise ("Another unit with the same number", "Another unit without that step");
+  - `type` sets the quantity and unit for readable text and keeps the quantity for other text ("Typing a bottle size", "Text that is not a quantity");
+  - an off-step value and an unreadable stored value stay unchanged without a user action ("A value without step", "A quantity Kombu cannot read");
+  - `choose` sets and clears, and stores a group in the app language ("Choosing and clearing", "A group written in the other language");
+  - `newCategory` picks an existing category ignoring case ("A name that exists").
+- [ ] 3.2 Add `presetUnit` beside `newItemCategory` and expose the items of every list in `ShoppingUiState` (design D4). Verify with JVM tests for "From the item", "Learned from the list" and "Nothing to learn from", and that the open list wins over another list.
+- [ ] 3.3 Add the derivation of own categories and of the grid entries, including hidden groups (design D5). Verify with JVM tests for "Groups first", "Same category in two spellings", "A hidden group" and "The item's own group stays visible".
+
+## 4. The new item details sheet
+
+- [ ] 4.1 Add the string resources in `values/` and `values-de/`: the spelled-out unit names for the chip, the quantity and category headings, "No category" in the heading, the "not readable" message, the field labels for the typed quantity and a new category, "Add", and the content descriptions for delete, new category and manage categories. Remove the strings that are no longer used ("Done" of the details, "None" of the chips). Android Lint shows no unused or missing translations.
+- [ ] 4.2 Give `CategoryBadge` a size parameter and add the category grid composable with the ring for the chosen category, `Role.RadioButton` semantics, the "…" field and the gear button (design D5). Verify with a Robolectric Compose test: choosing and clearing updates the heading, and a screen reader hears the name and the chosen state.
+- [ ] 4.3 Add the quantity slider with the heading value and the unit chip, which opens the unit choice and the typed quantity field; delete `QuantityChips` (spec "Setting a quantity with a slider", "The unit chip and typed quantities"). Verify with Robolectric Compose tests in German: "Two packages", "Clearing", "The unit spelled out" and "Typing a bottle size" through the UI, with the slider's state description in the app language.
+- [ ] 4.4 Rewrite `ItemDetailsSheet` around `ItemDetailsEditor`: the name with the delete button beside it, the quantity, the category grid, no "Done" button, saving on close (spec "Layout of the item details", "Editing and deleting items"). Wire the unit given in advance and the hidden groups from `ShoppingListViewModel`. Adapt `ItemDetailsAndConflictTest` and verify "Giving a category", "Deleting with undo", "Name, category and quantity at once", "Closing stores" and "Delete beside the name"; the read-only list still shows the details disabled.
+
+## 5. Category management
+
+- [ ] 5.1 Add `Route.Categories(listId)`, `CategoriesViewModel` and the entry in `ShoppingEntries`; the gear stores the details and opens the screen, back returns to the list (design D5, D8). Verify with a Robolectric test that tapping the gear saves a changed quantity and shows the screen.
+- [ ] 5.2 Build `CategoriesScreen`: own categories with their item count, rename dialog (with the note when the name exists), removal question naming the count, group switches; no rename or remove for a read-only list (spec "Managing the categories of a list"). Add its strings in `values/` and `values-de/`, including the plurals for item counts and the result snackbar. Verify with Robolectric Compose tests: "Own categories with their items", "A read-only list", "Rename", "Merging", "An item in conflict" (snackbar text), "Remove after asking", "Not confirmed" and hiding a group.
+
+## 6. Integration
+
+- [ ] 6.1 Run `./gradlew check` and confirm all quality gates are green: coverage thresholds of every module, detekt, ktlint formatting, Android Lint, no compiler warnings, no new baseline or unexplained suppression.
+- [ ] 6.2 Install a debug build on a phone and check by hand: the sheet fits without scrolling at the default font size, every slider step can be hit, the grid shows the right groups and own categories, and a rename uploads and shows up in Nextcloud Tasks (R1). Note the result in the task.
+
+## Workflow follow-up
+
+- Run a code review at level high over the change before the next dev tag, as AGENTS.md requires.
+- Archive the change after the device check is accepted.
