@@ -239,10 +239,10 @@ private fun ResultSnackbar(state: CategoriesUiState, actions: CategoriesActions,
         changed != null && leftOut != null -> stringResource(R.string.categories_result_with_left_out, changed, leftOut)
         else -> changed
     }
-    LaunchedEffect(result, state.noticeNumber) {
+    LaunchedEffect(result, state.resultNumber) {
         if (result != null && message != null) {
             snackbars.showSnackbar(message)
-            actions.onEndResult(result, state.noticeNumber)
+            actions.onEndResult(result, state.resultNumber)
         }
     }
     val refused = when (state.refused) {
@@ -253,10 +253,10 @@ private fun ResultSnackbar(state: CategoriesUiState, actions: CategoriesActions,
         // The view model refuses only for these two reasons.
         else -> stringResource(R.string.shopping_list_gone)
     }
-    LaunchedEffect(state.refused, state.noticeNumber) {
+    LaunchedEffect(state.refused, state.refusalNumber) {
         if (refused != null) {
             snackbars.showSnackbar(refused)
-            actions.onEndRefusal(state.noticeNumber)
+            actions.onEndRefusal(state.refusalNumber)
         }
     }
 }

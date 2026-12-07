@@ -134,8 +134,8 @@ class ItemDetailsLogicTest {
         assertEquals(count, ItemDetailsEditor.restore(ItemDetailsEditor.save(count)))
         val counted = editor("500 g", ShoppingUnit.GRAM).type("2").type("2x")
         assertEquals(counted, ItemDetailsEditor.restore(ItemDetailsEditor.save(counted)))
-        val older = ItemDetailsEditor.save(edited).take(6)
-        assertEquals(edited, ItemDetailsEditor.restore(older))
+        val unknownUnit = ItemDetailsEditor.save(edited).toMutableList().apply { this[3] = "BARREL" }
+        assertNull(ItemDetailsEditor.restore(unknownUnit).unit)
     }
 
     @Test
