@@ -67,7 +67,7 @@ internal fun QuantitySection(
             label = stringResource(R.string.shopping_item_quantity),
             // Where the heading names no unit or another one (no quantity, a count, unreadable text), the screen
             // reader hears the wheel's unit here.
-            description = if (namesNoUnit(editor)) {
+            description = if (headingLacksWheelUnit(editor)) {
                 stringResource(R.string.shopping_quantity_state_with_unit, heading, unit)
             } else {
                 heading
@@ -119,5 +119,5 @@ private fun QuantityEntry(editor: ItemDetailsEditor, onEdit: ((ItemDetailsEditor
 }
 
 /** Whether the quantity heading of [editor] names no unit, or another one than the wheel's. */
-private fun namesNoUnit(editor: ItemDetailsEditor): Boolean =
+private fun headingLacksWheelUnit(editor: ItemDetailsEditor): Boolean =
     editor.unit == null || editor.quantity?.let(ShoppingQuantity::parse)?.unit != editor.unit

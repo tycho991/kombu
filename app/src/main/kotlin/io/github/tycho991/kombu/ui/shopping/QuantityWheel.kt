@@ -162,7 +162,7 @@ internal fun QuantityWheel(
                     tag = wheelCellTag(index),
                     onClick = {
                         // Only a number resting at the center opens the units. A touch stops a running turn, so a
-                        // second tap during it finds the number near the center only, and finishes the turn instead.
+                        // second tap during it finds the number near the center only, and centers it instead.
                         if (!state.isScrollInProgress && restsAtCenter(state, index)) {
                             centerTap()
                         } else {
@@ -291,18 +291,19 @@ private fun Modifier.wheelSemantics(
 }
 
 /**
- * Whether the item at [index] has its center within a quarter of its width of the center of the visible row, as after
- * a snap, a mouse or a keyboard scroll, but not on the way there.
+ * Whether the item at [index] rests with its center at the center of the visible row, give or take [CENTER_SLACK]
+ * pixels, as after a snap. A number a touch stopped near the center, or a mouse scroll left there, is not: a tap on it
+ * centers it first.
  */
 private fun restsAtCenter(state: LazyListState, index: Int): Boolean {
     val info = state.layoutInfo
     val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
     val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
-    return abs(item.offset + item.size / 2 - center) <= item.size / CENTER_SHARE
+    return abs(item.offset + item.size / 2 - center) <= CENTER_SLACK
 }
 
-/** The share of a cell's width by which a number at the center may lie off it. */
-private const val CENTER_SHARE = 4
+/** The pixels by which a number at rest may lie off the center, for rounding. */
+private const val CENTER_SLACK = 2
 
 /** The index of the item whose center is closest to the center of the visible row. */
 private fun centeredIndex(state: LazyListState): Int {
