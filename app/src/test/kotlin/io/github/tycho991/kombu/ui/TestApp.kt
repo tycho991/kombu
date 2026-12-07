@@ -64,7 +64,7 @@ class TestApp(
     val timers = CookingTimers(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "timers.preferences_pb") }),
         timerSystem,
-        boot = { Boot(count = 1, bootedAt = 0) },
+        boot = { Boot(count = 1, bootedAt = 0, uptime = 0) },
         clock = { now },
     )
     val lists = FakeTaskListsApi()

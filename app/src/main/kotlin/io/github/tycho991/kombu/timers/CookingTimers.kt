@@ -86,9 +86,10 @@ class CookingTimers(
             label = label,
             extensionMillis = extension?.inWholeMilliseconds,
             endsAt = clock() + duration.inWholeMilliseconds,
-            bootCount = boot().count,
-            bootedAt = boot().bootedAt,
-        )
+        ).let { started ->
+            val current = boot()
+            started.copy(bootCount = current.count, bootedAt = current.bootedAt, uptimeAtStart = current.uptime)
+        }
         update { it + timer }
         running(timer)
         return timer

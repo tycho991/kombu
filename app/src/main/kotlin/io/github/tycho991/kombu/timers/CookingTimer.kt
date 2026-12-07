@@ -1,7 +1,6 @@
 package io.github.tycho991.kombu.timers
 
 import kotlinx.serialization.Serializable
-import kotlin.math.abs
 
 /**
  * A cooking timer started from a step (spec cooking-mode, "Running timers", design D5). It runs while [endsAt] is
@@ -20,6 +19,8 @@ import kotlin.math.abs
  *   alarms do not survive a reboot.
  * @property bootedAt the wall-clock time in milliseconds of the boot the timer started in, `null` for timers stored
  *   before Kombu kept it.
+ * @property uptimeAtStart how long the device had been running when the timer started, in milliseconds, `null` for
+ *   timers stored before Kombu kept it.
  */
 @Serializable
 data class CookingTimer(
@@ -34,11 +35,20 @@ data class CookingTimer(
     val ringing: Boolean = false,
     val bootCount: Int? = null,
     val bootedAt: Long? = null,
+    val uptimeAtStart: Long? = null,
 ) {
-    /** Whether the timer started in [boot]; see [Boot]. */
+    /**
+     * Whether the timer started in [boot]. Where the system tells no boot count, a reboot shows in two ways: the device
+     * has run for less time than when the timer started, or its boot started later than the old boot plus the time
+     * the old boot had run when the timer started. A change of the clock moves the start of the boot as well, but only
+     * by itself, so it counts as the same boot unless it moves the clock forward by more than [uptimeAtStart].
+     */
     fun startedIn(boot: Boot): Boolean = when {
         bootCount != null && boot.count != null -> bootCount == boot.count
-        bootedAt != null -> abs(bootedAt - boot.bootedAt) <= Boot.SLACK_MILLIS
+
+        bootedAt != null && uptimeAtStart != null ->
+            boot.uptime >= uptimeAtStart && boot.bootedAt - bootedAt < uptimeAtStart
+
         else -> false
     }
 
@@ -60,14 +70,11 @@ data class CookingTimer(
 }
 
 /**
- * A boot of the device, to drop timers whose alarms a reboot removed (design D5 of cooking-mode): its [count] from the
- * system where readable, and the wall-clock time [bootedAt] it started, which stands in for the count where the system
- * does not tell it. That time moves with a change of the clock, so it only counts as the same boot within
- * [SLACK_MILLIS].
+ * A boot of the device, to drop timers whose alarms a reboot removed (design D5 of cooking-mode).
+ *
+ * @property count the system's boot count where readable.
+ * @property bootedAt the wall-clock time in milliseconds the boot started; it moves with a change of the clock.
+ * @property uptime how long the device has been running in this boot, in milliseconds; a change of the clock leaves
+ *   it alone.
  */
-data class Boot(val count: Int?, val bootedAt: Long) {
-    companion object {
-        /** How far the start of the same boot may seem to move, as the clock is set by the network. */
-        const val SLACK_MILLIS = 60_000L
-    }
-}
+data class Boot(val count: Int?, val bootedAt: Long, val uptime: Long)
