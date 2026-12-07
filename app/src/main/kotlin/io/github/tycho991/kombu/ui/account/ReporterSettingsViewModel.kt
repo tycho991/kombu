@@ -17,7 +17,7 @@ class ReporterSettingsViewModel(private val reporting: Reporting) : ViewModel() 
     /** The state of the reporter's part. */
     val state: StateFlow<ReporterSettingsState> =
         combine(reporting.preferences.enabled, reporting.account.account, signedOut) { on, account, out ->
-            ReporterSettingsState(on, account != null, account?.login, out)
+            ReporterSettingsState(on, account != null, account?.login, signedOut = out && account == null)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReporterSettingsState())
 
     /** Turns the reporter on or off. */

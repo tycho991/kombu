@@ -6,6 +6,7 @@ import io.github.tycho991.kombu.bugreport.ReportKind
 import io.github.tycho991.kombu.bugreport.Screen
 import io.github.tycho991.kombu.githubclient.GitHubToken
 import io.github.tycho991.kombu.githubclient.IssueResult
+import io.github.tycho991.kombu.githubclient.LookupResult
 import io.github.tycho991.kombu.githubclient.RefreshResult
 import io.github.tycho991.kombu.githubclient.TokenResult
 import io.github.tycho991.kombu.ui.MainDispatcherRule
@@ -56,7 +57,7 @@ class ReporterViewModelTest {
     private fun ReporterViewModel.previewOf(draft: ReportDraft = bug): ReporterViewModel = apply {
         open(Screen.SHOPPING_LIST)
         eventually { phase == ReportPhase.Draft }
-        edit(draft)
+        edit { draft }
         preview()
         eventually { phase is ReportPhase.Preview }
     }
@@ -75,7 +76,7 @@ class ReporterViewModelTest {
         val first = model()
         first.open(Screen.RECIPE_LIST)
         eventually { first.phase == ReportPhase.Draft }
-        first.edit(bug)
+        first.edit { bug }
         first.close()
         eventually { runBlocking { reporting.drafts.current() } == bug }
 
@@ -90,7 +91,7 @@ class ReporterViewModelTest {
         val model = model()
         model.open(Screen.RECIPE_LIST)
         eventually { model.phase == ReportPhase.Draft }
-        model.edit(bug)
+        model.edit { bug }
 
         model.discard()
 
@@ -113,7 +114,7 @@ class ReporterViewModelTest {
         val model = model()
         model.open(Screen.RECIPE_LIST)
         eventually { model.phase == ReportPhase.Draft }
-        model.edit(ReportDraft(title = "  ", description = "Something"))
+        model.edit { ReportDraft(title = "  ", description = "Something") }
 
         model.preview()
 
@@ -127,7 +128,7 @@ class ReporterViewModelTest {
         model.open(Screen.RECIPE_LIST)
         eventually { model.phase == ReportPhase.Draft }
 
-        model.edit(bug.copy(description = "x".repeat(ReportDraft.MAX_DESCRIPTION + 5)))
+        model.edit { bug.copy(description = "x".repeat(ReportDraft.MAX_DESCRIPTION + 5)) }
 
         assertEquals(ReportDraft.MAX_DESCRIPTION, model.state.value.draft.description.length)
     }
@@ -178,6 +179,34 @@ class ReporterViewModelTest {
     }
 
     @Test
+    fun withoutTheRepositoryIdTheSignInStopsBeforeACode() {
+        github.repositoryResult = LookupResult.Unreachable
+
+        val result = model().previewOf().sendAndWait()
+
+        assertEquals(ReportPhase.Failed(ReportFailure.UNREACHABLE), result)
+        assertEquals(listOf("repository"), github.calls)
+        assertEquals(null, runBlocking { reporting.account.current() })
+        eventually { runBlocking { reporting.drafts.current() } == bug }
+    }
+
+    @Test
+    fun whileSendingTheSheetNeitherClosesNorGoesBack() {
+        signedIn()
+        github.issueGate = CompletableDeferred()
+        val model = model().previewOf()
+
+        model.confirm()
+        eventually { github.calls.contains("issue ghu_stored") }
+        model.close()
+        model.back()
+
+        assertEquals(ReportPhase.Working, model.phase)
+        github.issueGate.complete(Unit)
+        eventually { model.phase is ReportPhase.Sent }
+    }
+
+    @Test
     fun aDeniedSignInSendsNothingAndKeepsTheDraft() {
         github.token = CompletableDeferred(TokenResult.Denied)
 
@@ -185,7 +214,7 @@ class ReporterViewModelTest {
 
         assertEquals(ReportPhase.Failed(ReportFailure.SIGN_IN_DENIED), result)
         assertTrue(github.sent.isEmpty())
-        assertEquals(bug, runBlocking { reporting.drafts.current() })
+        eventually { runBlocking { reporting.drafts.current() } == bug }
     }
 
     @Test
@@ -248,7 +277,7 @@ class ReporterViewModelTest {
 
         assertEquals(ReportPhase.Failed(ReportFailure.SIGN_IN_AGAIN), model().previewOf().sendAndWait())
         assertNull(runBlocking { reporting.account.current() })
-        assertEquals(bug, runBlocking { reporting.drafts.current() })
+        eventually { runBlocking { reporting.drafts.current() } == bug }
     }
 
     @Test
@@ -275,7 +304,7 @@ class ReporterViewModelTest {
             val model = model().previewOf()
 
             assertEquals(ReportPhase.Failed(reason), model.sendAndWait())
-            assertEquals(bug, runBlocking { reporting.drafts.current() })
+            eventually { runBlocking { reporting.drafts.current() } == bug }
         }
         val calls = github.calls.size
         Thread.sleep(200)

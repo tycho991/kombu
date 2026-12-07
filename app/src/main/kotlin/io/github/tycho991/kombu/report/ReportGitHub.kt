@@ -16,7 +16,7 @@ interface ReportGitHub {
     suspend fun requestCode(): CodeResult
 
     /** Waits until the user allowed or refused Kombu for [code], or [cancelled] says so. */
-    suspend fun awaitToken(code: CodeResult.Code, repositoryId: Long?, cancelled: () -> Boolean): TokenResult
+    suspend fun awaitToken(code: CodeResult.Code, repositoryId: Long, cancelled: () -> Boolean): TokenResult
 
     /** Renews a token with its [refreshToken]. */
     suspend fun refresh(refreshToken: String): RefreshResult
@@ -38,7 +38,7 @@ class GitHubReportBackend(
 
     override suspend fun requestCode(): CodeResult = client.requestCode(clientId)
 
-    override suspend fun awaitToken(code: CodeResult.Code, repositoryId: Long?, cancelled: () -> Boolean): TokenResult =
+    override suspend fun awaitToken(code: CodeResult.Code, repositoryId: Long, cancelled: () -> Boolean): TokenResult =
         client.awaitToken(clientId, code, repositoryId, cancelled = cancelled)
 
     override suspend fun refresh(refreshToken: String): RefreshResult = client.refresh(clientId, refreshToken)

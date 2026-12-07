@@ -73,5 +73,9 @@ class ReporterSettingsViewModelTest {
 
         eventually { model.state.value == ReporterSettingsState(signedOut = true) }
         assertNull(test.reporting.account.current())
+
+        // Signing in again with the next report ends the hint.
+        test.reporting.account.save(GitHubAccount(GitHubToken("ghu_new"), "octo"))
+        eventually { model.state.value == ReporterSettingsState(signedIn = true, login = "octo") }
     }
 }

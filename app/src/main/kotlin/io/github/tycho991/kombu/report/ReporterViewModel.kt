@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.report
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tycho991.kombu.bugreport.AppState
@@ -9,6 +10,7 @@ import io.github.tycho991.kombu.bugreport.Report
 import io.github.tycho991.kombu.bugreport.ReportKind
 import io.github.tycho991.kombu.bugreport.Screen
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the report UI is (design D8 of in-app-bug-reporter). */
@@ -112,7 +115,8 @@ data class ReporterUiState(
  */
 class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     private val phase = MutableStateFlow<ReportPhase>(ReportPhase.Closed)
-    private val draft = MutableStateFlow(ReportDraft())
+    private val drafts = MutableStateFlow(ReportDraft())
+    private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
     private var lastText: IssueText? = null
@@ -121,8 +125,19 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
 
     /** What the report UI shows. */
     val state: StateFlow<ReporterUiState> =
-        combine(reporting.preferences.enabled, phase, draft, ::ReporterUiState)
+        combine(reporting.preferences.enabled, phase, drafts, ::ReporterUiState)
             .stateIn(viewModelScope, SharingStarted.Eagerly, ReporterUiState())
+
+    /**
+     * The report being written, as Compose state that changes at once: text fields read it rather than [state], which
+     * follows a little later, so that fast typing loses no character.
+     */
+    var draft: ReportDraft
+        get() = draftState.value
+        private set(value) {
+            draftState.value = value
+            drafts.value = value
+        }
 
     /** Opens the report sheet for [screen], the screen the button was tapped on, with the stored draft. */
     fun open(screen: Screen) {
@@ -135,11 +150,13 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
      */
     fun checkCrash() {
         viewModelScope.launch {
-            val crash = reporting.errorLog.newestCrash() ?: return@launch
+            val crash = withContext(Dispatchers.IO) { reporting.errorLog.newestCrash() } ?: return@launch
             val prompted = reporting.preferences.promptedCrashAt.first()
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
-            reporting.preferences.setPromptedCrashAt(crash.time)
-            if (phase.value == ReportPhase.Closed) phase.value = ReportPhase.CrashPrompt
+            if (phase.value == ReportPhase.Closed) {
+                phase.value = ReportPhase.CrashPrompt
+                reporting.preferences.setPromptedCrashAt(crash.time)
+            }
         }
     }
 
@@ -154,32 +171,38 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         }
     }
 
-    /** Changes the draft to [changed] and saves it. */
-    fun edit(changed: ReportDraft) {
+    /** Changes the current draft by [change] and saves it. */
+    fun edit(change: (ReportDraft) -> ReportDraft) {
+        val changed = change(draft)
         val limited = changed.copy(description = changed.description.take(ReportDraft.MAX_DESCRIPTION))
-        draft.value = limited
+        draft = limited
         viewModelScope.launch { reporting.drafts.save(limited) }
     }
 
     /** Shows the preview of exactly what is sent, if the title is not blank. */
     fun preview() {
-        val current = draft.value
+        val current = draft
         if (!current.sendable) return
         viewModelScope.launch {
+            val log = if (current.includeLog) withContext(Dispatchers.IO) { reporting.errorLog.entries() } else null
             val report = Report(
                 kind = current.kind,
                 title = current.title,
                 description = current.description,
                 appVersion = reporting.state.system.version,
                 state = if (current.includeState) snapshot?.await() else null,
-                log = if (current.includeLog) ErrorLog(reporting.errorLog.entries()) else null,
+                log = log?.let(::ErrorLog),
             )
             phase.value = ReportPhase.Preview(IssueText.of(report))
         }
     }
 
-    /** Back from the preview or a failure to the draft, unchanged. */
+    /**
+     * Back from the preview or a failure to the draft, unchanged. Not while Kombu talks to GitHub: an issue might be
+     * created already, and the user would not learn of it (design D4).
+     */
     fun back() {
+        if (phase.value == ReportPhase.Working) return
         work?.cancel()
         phase.value = ReportPhase.Draft
     }
@@ -193,7 +216,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         phase.value = ReportPhase.Working
         work = viewModelScope.launch {
             val result = sender.send(text)
-            if (result is ReportPhase.Sent) draft.value = ReportDraft()
+            if (result is ReportPhase.Sent) draft = ReportDraft()
             phase.value = result
         }
     }
@@ -205,8 +228,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         phase.value = ReportPhase.Draft
     }
 
-    /** Closes the report UI; an unsent draft stays. */
+    /** Closes the report UI; an unsent draft stays. Not while Kombu talks to GitHub; see [back]. */
     fun close() {
+        if (phase.value == ReportPhase.Working) return
         signInCancelled.set(true)
         work?.cancel()
         phase.value = ReportPhase.Closed
@@ -214,7 +238,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
 
     /** Discards the draft. */
     fun discard() {
-        draft.value = ReportDraft()
+        draft = ReportDraft()
         viewModelScope.launch { reporting.drafts.clear() }
     }
 
@@ -223,7 +247,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
         viewModelScope.launch {
             val loaded = initial()
-            draft.value = loaded
+            draft = loaded
             reporting.drafts.save(loaded)
             phase.value = ReportPhase.Draft
         }

@@ -33,7 +33,7 @@ class ErrorLogStoreTest {
     }
 
     @Test
-    fun anUnreadableFileGivesAnEmptyLogAndIsDeleted() {
+    fun aBrokenFileGivesAnEmptyLogAndIsDeleted() {
         file.parentFile?.mkdirs()
         file.writeText("{ not json")
 
@@ -44,6 +44,19 @@ class ErrorLogStoreTest {
 
         store.record(entry(3))
         assertEquals(listOf(3L), store.entries().map { it.time })
+    }
+
+    @Test
+    fun aFileThatCannotBeReadNowIsKept() {
+        val store = ErrorLogStore(file)
+        store.record(entry(1))
+        file.setReadable(false)
+
+        assertEquals(emptyList<ErrorEntry>(), store.entries())
+        assertFalse(store.record(entry(2)))
+
+        file.setReadable(true)
+        assertEquals(listOf(1L), store.entries().map { it.time })
     }
 
     @Test

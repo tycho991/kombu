@@ -53,7 +53,7 @@ internal fun ReportSheet(state: ReporterUiState, model: ReporterViewModel) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = model::close) {
+                    IconButton(onClick = model::close, enabled = state.phase != ReportPhase.Working) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.report_close))
                     }
                     Text(stringResource(R.string.report_sheet_title), style = MaterialTheme.typography.titleLarge)
@@ -64,7 +64,7 @@ internal fun ReportSheet(state: ReporterUiState, model: ReporterViewModel) {
                 ) {
                     when (val phase = state.phase) {
                         is ReportPhase.Preview -> Preview(phase.text, model)
-                        else -> if (phase == ReportPhase.Draft) Draft(state.draft, model) else Progress(phase, model)
+                        else -> if (phase == ReportPhase.Draft) Draft(model.draft, model) else Progress(phase, model)
                     }
                 }
             }
@@ -80,21 +80,21 @@ private fun Draft(draft: ReportDraft, model: ReporterViewModel) {
             .forEach { (kind, label) ->
                 FilterChip(
                     selected = draft.kind == kind,
-                    onClick = { model.edit(draft.withKind(kind)) },
+                    onClick = { model.edit { it.withKind(kind) } },
                     label = { Text(stringResource(label)) },
                 )
             }
     }
     OutlinedTextField(
         value = draft.title,
-        onValueChange = { model.edit(draft.copy(title = it)) },
+        onValueChange = { title -> model.edit { it.copy(title = title) } },
         label = { Text(stringResource(R.string.report_title_label)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
         value = draft.description,
-        onValueChange = { model.edit(draft.copy(description = it)) },
+        onValueChange = { text -> model.edit { it.copy(description = text) } },
         label = { Text(stringResource(R.string.report_description_label)) },
         supportingText = {
             Text(
@@ -112,9 +112,9 @@ private fun Draft(draft: ReportDraft, model: ReporterViewModel) {
         R.string.report_include_state,
         R.string.report_include_state_hint,
         draft.includeState,
-    ) { model.edit(draft.copy(includeState = it)) }
-    Include(R.string.report_include_log, R.string.report_include_log_hint, draft.includeLog) {
-        model.edit(draft.copy(includeLog = it))
+    ) { on -> model.edit { it.copy(includeState = on) } }
+    Include(R.string.report_include_log, R.string.report_include_log_hint, draft.includeLog) { on ->
+        model.edit { it.copy(includeLog = on) }
     }
     Button(onClick = model::preview, enabled = draft.sendable, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.report_preview_action))

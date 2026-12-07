@@ -28,7 +28,8 @@ class ErrorLogStore(private val file: File, private val clock: () -> Long = Syst
 
     /**
      * Adds [entry] as the newest; the oldest entries beyond [ErrorLog.MAX_ENTRIES] are dropped. Recording an error
-     * never causes one: when the file cannot be written, the entry is lost and the result is `false`.
+     * never causes one: when the file cannot be read or written, the entry is lost, the log stays as it was, and the
+     * result is `false`.
      */
     fun record(entry: ErrorEntry): Boolean = synchronized(LOCK) {
         try {
@@ -43,23 +44,29 @@ class ErrorLogStore(private val file: File, private val clock: () -> Long = Syst
         }
     }
 
-    /** The entries, oldest first. */
-    fun entries(): List<ErrorEntry> = synchronized(LOCK) { read().entries }
+    /** The entries, oldest first; none while the file cannot be read. */
+    fun entries(): List<ErrorEntry> = synchronized(LOCK) { readOrEmpty().entries }
 
-    /** The newest crash in the log, or `null`. */
-    fun newestCrash(): ErrorEntry? = synchronized(LOCK) { read().newestCrash }
+    /** The newest crash in the log, or `null`, also while the file cannot be read. */
+    fun newestCrash(): ErrorEntry? = synchronized(LOCK) { readOrEmpty().newestCrash }
 
+    private fun readOrEmpty(): ErrorLog = try {
+        read()
+    } catch (
+        // Swallowed on purpose: the log only helps reports, so a file that cannot be read now counts as empty.
+        @Suppress("SwallowedException") unreadable: IOException,
+    ) {
+        ErrorLog()
+    }
+
+    /**
+     * The log in the file. A file that was read but holds no usable log is deleted; one that cannot be read throws
+     * and is kept, since reading may work again.
+     */
     private fun read(): ErrorLog {
-        val text = try {
-            file.takeIf(File::isFile)?.readText()
-        } catch (
-            // Swallowed on purpose: a file that cannot be read holds nothing usable, so it counts as empty.
-            @Suppress("SwallowedException") unreadable: IOException,
-        ) {
-            ""
-        }
-        val log = text?.let(ErrorLog::decode) ?: ErrorLog()
-        if (text != null && log.entries.isEmpty()) file.delete()
+        val text = file.takeIf(File::isFile)?.readText() ?: return ErrorLog()
+        val log = ErrorLog.decode(text)
+        if (log.entries.isEmpty()) file.delete()
         return log
     }
 

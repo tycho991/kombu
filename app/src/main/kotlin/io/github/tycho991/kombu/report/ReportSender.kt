@@ -90,9 +90,10 @@ internal class ReportSender(
         }
     }
 
+    /** Signs in with a token limited to the repository; without its ID, the sign-in stops (design D2). */
     private suspend fun signIn(): SignIn {
-        // Without the ID, the token is still limited to the repositories the app is installed on: only this one.
         val repositoryId = (reporting.github.repositoryId() as? LookupResult.Found)?.value
+            ?: return SignIn.Stopped(ReportPhase.Failed(ReportFailure.UNREACHABLE))
         return when (val result = reporting.github.requestCode()) {
             is CodeResult.Code -> awaitSignIn(result, repositoryId)
             CodeResult.Refused -> SignIn.Stopped(ReportPhase.Failed(ReportFailure.SIGN_IN_REFUSED))
@@ -100,7 +101,7 @@ internal class ReportSender(
         }
     }
 
-    private suspend fun awaitSignIn(code: CodeResult.Code, repositoryId: Long?): SignIn {
+    private suspend fun awaitSignIn(code: CodeResult.Code, repositoryId: Long): SignIn {
         showPhase(ReportPhase.SigningIn(code.userCode, code.verificationUri))
         return when (val result = reporting.github.awaitToken(code, repositoryId, cancelled)) {
             is TokenResult.Signed -> SignIn.Done(signedIn(result.token))
