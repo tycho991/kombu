@@ -54,8 +54,9 @@ public class GitHubClient(
 
     /**
      * Polls for the token of [code] until the user allows or refuses Kombu, the code expires, or [cancelled] says so.
-     * It waits at least the interval GitHub asks for before each poll, and longer after `slow_down`. A [repositoryId]
-     * limits the token to that repository.
+     * It waits at least the interval GitHub asks for before each poll, longer after `slow_down`, and longer after a
+     * poll that did not reach GitHub, which does not end the polling. A code that runs out while GitHub cannot be
+     * reached gives [TokenResult.Unreachable]. A [repositoryId] limits the token to that repository.
      *
      * @param clock the time in epoch milliseconds.
      * @param delay waits the given milliseconds.
@@ -75,30 +76,48 @@ public class GitHubClient(
             .add("grant_type", DEVICE_GRANT)
             .apply { repositoryId?.let { add("repository_id", it.toString()) } }
             .build()
-        var interval = code.intervalSeconds
+        val polling = Polling(code.intervalSeconds)
         var outcome: TokenResult? = null
         while (outcome == null) {
-            if (!cancelled()) delay(interval * MILLIS)
+            if (!cancelled()) delay(polling.waitMillis())
             outcome = when {
                 cancelled() -> TokenResult.Cancelled
-
-                clock() >= deadline -> TokenResult.Expired
-
-                else -> when (val answer = token(form, clock)) {
-                    is TokenAnswer.Token -> TokenResult.Signed(answer.token)
-
-                    is TokenAnswer.Failed -> answer.result
-
-                    is TokenAnswer.Wait -> {
-                        interval = answer.interval ?: (interval + SLOW_DOWN_SECONDS)
-                        null
-                    }
-
-                    TokenAnswer.Pending -> null
-                }
+                clock() >= deadline -> if (polling.failures > 0) TokenResult.Unreachable else TokenResult.Expired
+                else -> polling.next(token(form, clock))
             }
         }
         return outcome
+    }
+
+    /**
+     * The state of one polling loop. A poll that does not reach GitHub, for example because Android cut the network
+     * of Kombu while the user was in the browser, does not end the sign-in: as RFC 8628 asks, the next poll waits
+     * twice as long, up to [MAX_BACKOFF_SECONDS], until a poll gets an answer again.
+     */
+    private class Polling(var interval: Long) {
+        var failures = 0
+            private set
+
+        fun waitMillis(): Long {
+            val backoff = interval shl minOf(failures, MAX_DOUBLINGS)
+            return maxOf(interval, minOf(backoff, MAX_BACKOFF_SECONDS)) * MILLIS
+        }
+
+        fun next(answer: TokenAnswer): TokenResult? {
+            failures = if (answer == TokenAnswer.Failed(TokenResult.Unreachable)) failures + 1 else 0
+            return when (answer) {
+                is TokenAnswer.Token -> TokenResult.Signed(answer.token)
+
+                is TokenAnswer.Failed -> answer.result.takeUnless { it == TokenResult.Unreachable }
+
+                is TokenAnswer.Wait -> {
+                    interval = answer.interval ?: (interval + SLOW_DOWN_SECONDS)
+                    null
+                }
+
+                TokenAnswer.Pending -> null
+            }
+        }
     }
 
     /** Renews a token with its [refreshToken], which needs no client secret for a token from the device flow. */
@@ -222,6 +241,8 @@ public class GitHubClient(
         const val DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
         const val MILLIS = 1000L
         const val SLOW_DOWN_SECONDS = 5L
+        const val MAX_BACKOFF_SECONDS = 30L
+        const val MAX_DOUBLINGS = 3
         const val HTTP_CREATED = 201
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_FORBIDDEN = 403

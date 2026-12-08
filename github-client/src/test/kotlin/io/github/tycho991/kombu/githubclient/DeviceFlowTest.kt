@@ -169,16 +169,31 @@ class DeviceFlowTest {
     }
 
     @Test
-    fun `a broken connection, a server error or a client error while polling`() = runTest {
+    fun `a broken connection, a server error or a broken answer while polling does not end the sign-in`() = runTest {
         server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
         server.enqueue(MockResponse.Builder().code(502).build())
-        server.enqueue(MockResponse.Builder().code(400).build())
         answer("not json")
+        answer("""{"error":"authorization_pending"}""")
+        answer("""{"access_token":"ghu_x"}""")
+
+        assertEquals(TokenResult.Signed(GitHubToken("ghu_x")), await())
+        // The interval of 5 s doubles after each failed poll and falls back after the next answer.
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 30_000L, 5_000L), waits)
+    }
+
+    @Test
+    fun `a code that runs out while GitHub cannot be reached is unreachable, not expired`() = runTest {
+        repeat(100) { server.enqueue(MockResponse.Builder().code(503).build()) }
 
         assertEquals(TokenResult.Unreachable, await())
-        assertEquals(TokenResult.Unreachable, await())
+        assertTrue(waits.drop(3).all { it == 30_000L })
+    }
+
+    @Test
+    fun `a client error while polling is refused`() = runTest {
+        server.enqueue(MockResponse.Builder().code(400).build())
+
         assertEquals(TokenResult.Refused, await())
-        assertEquals(TokenResult.Unreachable, await())
     }
 
     @Test
