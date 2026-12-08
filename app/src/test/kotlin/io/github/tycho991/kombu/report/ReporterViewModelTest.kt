@@ -338,7 +338,8 @@ class ReporterViewModelTest {
         model.checkCrash()
 
         eventually { model.phase == ReportPhase.CrashPrompt }
-        assertEquals(5_000L, runBlocking { reporting.preferences.promptedCrashAt.first() })
+        // The prompted time is stored right after the prompt shows, so it may land a moment later.
+        eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
         model.reportCrash(Screen.RECIPE_LIST)
         eventually { model.phase == ReportPhase.Draft }
         assertEquals(ReportKind.BUG, model.state.value.draft.kind)
@@ -357,6 +358,7 @@ class ReporterViewModelTest {
         val model = model()
         model.checkCrash()
         eventually { model.phase == ReportPhase.CrashPrompt }
+        eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
 
         model.close()
         model.checkCrash()

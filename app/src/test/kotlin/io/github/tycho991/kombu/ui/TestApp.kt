@@ -151,7 +151,8 @@ class TestAppRule : org.junit.rules.ExternalResource() {
     fun create(
         accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials),
         status: Flow<SyncStatus>? = null,
-    ): TestApp = TestApp(accounts, status).also { created += it }
+        reporting: Reporting? = null,
+    ): TestApp = TestApp(accounts, status, reporting).also { created += it }
 
     override fun after() {
         created.forEach(TestApp::close)

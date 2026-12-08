@@ -12,13 +12,14 @@ import io.github.tycho991.kombu.report.TestReporting
 import io.github.tycho991.kombu.ui.FakeAccountService
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.TestApp
+import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.testCredentials
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,29 +32,31 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w400dp-h2000dp")
 class ReporterHostTest {
-    @get:Rule
-    val composeRule = createComposeRule()
 
-    @get:Rule
+    @get:Rule(order = 0)
     val folder = TemporaryFolder()
 
-    private val test by lazy { TestReporting(folder.root) }
-    private var app: TestApp? = null
-    private val button = hasContentDescription("Report a bug or a wish")
+    // The rules below close the app and the reporting only after the composition that reads them is gone.
+    @get:Rule(order = 1)
+    val apps = TestAppRule()
 
-    @After
-    fun close() {
-        app?.close()
-        test.close()
+    @get:Rule(order = 2)
+    val reportingRule = object : ExternalResource() {
+        override fun after() = test.close()
     }
+
+    @get:Rule(order = 3)
+    val composeRule = createComposeRule()
+
+    private val test by lazy { TestReporting(folder.root) }
+    private val button = hasContentDescription("Report a bug or a wish")
 
     private val cake = """{"name":"Kuchen","recipeIngredient":["Mehl"],"recipeInstructions":["Mehl sieben."]}"""
 
     private fun show(on: Boolean = true, signedIn: Boolean = true, link: (TestApp) -> AppLink? = { null }): TestApp {
         runBlocking { test.reporting.preferences.setEnabled(on, now = 0) }
         val accounts = FakeAccountService(signedIn = testCredentials.takeIf { signedIn })
-        val created = TestApp(accounts, reporting = test.reporting)
-        app = created
+        val created = apps.create(accounts, reporting = test.reporting)
         val opened = link(created)
         composeRule.setContent { KombuTheme { KombuApp(created.dependencies, link = opened) } }
         return created
