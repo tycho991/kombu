@@ -126,7 +126,7 @@ class DeviceFlowTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["expired_token", "token_expired", "bad_verification_code"])
+    @ValueSource(strings = ["expired_token", "token_expired", "bad_verification_code", "incorrect_device_code"])
     fun `an expired code`(error: String) = runTest {
         answer("""{"error":"$error"}""")
 
@@ -184,11 +184,12 @@ class DeviceFlowTest {
     }
 
     @Test
-    fun `polls that fail for five minutes end the sign-in as unreachable`() = runTest {
+    fun `polls that keep failing go on until the code runs out, which is unreachable`() = runTest {
         repeat(100) { server.enqueue(MockResponse.Builder().code(503).build()) }
 
         assertEquals(TokenResult.Unreachable, await())
-        assertTrue(now - 1_000_000L in 300_000L..330_000L)
+        assertTrue(now - 1_000_000L >= 900_000L)
+        assertTrue(waits.drop(2).all { it == 15_000L })
     }
 
     @Test
@@ -205,10 +206,12 @@ class DeviceFlowTest {
     @Test
     fun `an expired answer right after a lost one is unreachable, since the lost poll may have used the code`() =
         runTest {
-            server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
-            answer("""{"error":"bad_verification_code"}""")
+            for (error in listOf("bad_verification_code", "incorrect_device_code")) {
+                server.enqueue(MockResponse.Builder().code(503).build())
+                answer("""{"error":"$error"}""")
 
-            assertEquals(TokenResult.Unreachable, await())
+                assertEquals(TokenResult.Unreachable, await(), error)
+            }
         }
 
     @Test
@@ -220,7 +223,8 @@ class DeviceFlowTest {
     }
 
     @Test
-    fun `failed polls wait at least five seconds even when GitHub asks for no interval`() = runTest {
+    fun `polls wait at least five seconds even when GitHub asks for no interval`() = runTest {
+        answer("""{"error":"authorization_pending"}""")
         server.enqueue(MockResponse.Builder().code(503).build())
         answer("""{"access_token":"ghu_x"}""")
 
@@ -229,7 +233,7 @@ class DeviceFlowTest {
             now += it
         })
 
-        assertEquals(listOf(0L, 10_000L), waits)
+        assertEquals(listOf(5_000L, 5_000L, 10_000L), waits)
     }
 
     @Test

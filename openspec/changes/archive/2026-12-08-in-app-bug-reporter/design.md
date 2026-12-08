@@ -67,10 +67,11 @@ The device flow needs no client secret, so nothing secret is in the APK:
 3. Kombu polls `POST https://github.com/login/oauth/access_token` with `client_id`, `device_code`, `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `repository_id`. It sends `Accept: application/json` and never polls more often than `interval`.
    - `authorization_pending`: keep polling.
    - `slow_down`: use the interval given in the answer, or the current interval plus 5 s.
-   - `expired_token`, `token_expired` or `bad_verification_code`: the code expired.
+   - `expired_token`, `token_expired`, `bad_verification_code` or `incorrect_device_code`: the code expired.
    - `access_denied`: the user refused.
    - `device_flow_disabled`, `incorrect_client_credentials` or `unsupported_grant_type`: a configuration error. Kombu reports that GitHub refused the sign-in.
-   - A poll that does not reach GitHub (no network, a server error, 408 or 429): keep polling, as RFC 8628 asks, and double the wait after each such poll, from at least 5 s up to 15 s. The next answer brings the interval back. Android may cut Kombu's network while the user is in the browser, so one failed poll must not end the sign-in. Kombu says that GitHub could not be reached when the polls have failed for five minutes, when the code runs out while the last poll failed, or when an expired answer follows a failed poll (that poll may have redeemed the code). An answer that is not GitHub's JSON, as from a captive portal, ends the sign-in at once with the same message.
+   - A poll that does not reach GitHub (no network, a server error, 408 or 429): keep polling, as RFC 8628 asks, and double the wait after each such poll, up to 15 s. The next answer brings the interval back. Android may cut Kombu's network for as long as the user stays in the browser, so failed polls never end the sign-in before the code runs out; the user can cancel at any time. Kombu says that GitHub could not be reached when the code runs out while the last poll failed, or when an expired answer follows a failed poll (that poll may have redeemed the code). An answer that is not GitHub's JSON, as from a captive portal, ends the sign-in at once with the same message.
+   - Kombu never polls more often than every 5 s, RFC 8628's default, even if GitHub sends a shorter interval.
 4. The answer holds `access_token` (`ghu_…`), and with token expiration on also `expires_in` (8 h), `refresh_token` (`ghr_…`) and `refresh_token_expires_in` (6 months).
 
 **`repository_id`** limits the token further, to this one repository. Kombu reads the ID with an unauthenticated `GET /repos/{owner}/{repo}` at the start of each sign-in. If that fails, the sign-in fails with "GitHub could not be reached", rather than falling back to a broader token.
@@ -81,7 +82,7 @@ The device flow needs no client secret, so nothing secret is in the APK:
 - It refreshes shortly before `expires_in` runs out, or once after a 401.
 - A refused refresh (`bad_refresh_token`, or an expired refresh token) means signing in again.
 
-The polling loop takes a clock and a delay function, so that the tests run in virtual time. Waiting stops when the user cancels or when `expires_in` has passed.
+The polling loop takes a clock and a delay function, so that the tests run in virtual time. Waiting stops when the user cancels, when `expires_in` has passed, or when an answer ends it (see the list above).
 
 Alternatives:
 
@@ -283,7 +284,7 @@ The report UI is a full-screen dialog owned by the host, not a navigation route:
 |---|---|
 | No network when the button is tapped | the sheet opens normally; the draft is saved |
 | No network at sign-in | "GitHub could not be reached"; draft kept |
-| Network lost while polling, for example while Kombu is in the background | keep polling with a growing wait (D2); after five minutes of failed polls, "GitHub could not be reached" |
+| Network lost while polling, for example while Kombu is in the background | keep polling with a growing wait until the code runs out (D2), then "GitHub could not be reached"; the user can cancel |
 | No network at send | "No network"; draft kept; no retry by itself |
 | App ended during sign-in | the next attempt starts a new device flow; draft kept |
 | App ended during send | draft kept; if GitHub created the issue anyway, the user sees it on GitHub; a retry may duplicate it |
@@ -316,7 +317,7 @@ The report UI is a full-screen dialog owned by the host, not a navigation route:
 
 - **`github-client` (JVM, MockWebServer):**
   - the device code request;
-  - polling through `authorization_pending`, `slow_down` (the interval grows), `expired_token`, `access_denied`, configuration errors, and polls that do not reach GitHub (the wait doubles, and the polling goes on);
+  - polling through `authorization_pending`, `slow_down` (the interval grows), `expired_token`, `access_denied`, configuration errors, polls that do not reach GitHub (the wait doubles, and the polling goes on until the code runs out), and an answer that is not GitHub's JSON (the sign-in ends);
   - the token answer with and without expiration;
   - refresh, and a refused refresh;
   - the repository ID and the user login;
