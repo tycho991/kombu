@@ -145,13 +145,15 @@
 ## 7. Integration checks
 
 - [x] 7.1 Run `./gradlew check` and `openspec validate in-app-bug-reporter --strict`; both are green.
-- [ ] 7.2 The maintainer creates the GitHub App (Issues read and write, device flow on, installed on this repository only) and gives the client ID. Then put it into `gradle.properties` and check on the Pixel, with the maintainer's OK:
+- [x] 7.2 The maintainer creates the GitHub App (Issues read and write, device flow on, installed on this repository only) and gives the client ID. Then put it into `gradle.properties` and check on the Pixel, with the maintainer's OK:
   - a real device-flow sign-in;
   - send a bug with state and log, and a wish; check the text, folding and labels on github.com, then close the test issues;
   - a forced crash in a debug build and the prompt at the next start;
   - sign out and sign in again;
   - the button's look over the input bars and in cooking mode;
   - if an account without push access is available, one send from it, which checks `repository_id` and the workflow labels.
+
+  Result (2026-12-08): the GitHub App exists and its client ID is set. On the Pixel 8 (Android 17), the first sign-in on github.com succeeded, but Kombu said that GitHub could not be reached: one failed poll while Kombu was in the background ended the sign-in. Since f40d11c a poll that does not reach GitHub no longer ends it (design D2, D12). After that fix the sign-in worked, and a bug with app state and error log arrived as issue #2, with the right text and folding and without personal data. Its labels come from the workflow, which runs only from `main`; the workflow's script, run locally on the body of #2, finds the marker `bug`. The maintainer decided to skip the rest: the wish, the forced crash, signing out and in again, the button's look, and a send from an account without push access. The labels and the issue forms are checked on github.com after the next merge into `main`.
 
 ## Workflow follow-up
 
