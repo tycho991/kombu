@@ -169,24 +169,67 @@ class DeviceFlowTest {
     }
 
     @Test
-    fun `a broken connection, a server error or a broken answer while polling does not end the sign-in`() = runTest {
+    fun `a broken connection, a server error or a rate limit while polling does not end the sign-in`() = runTest {
         server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
         server.enqueue(MockResponse.Builder().code(502).build())
-        answer("not json")
+        server.enqueue(MockResponse.Builder().code(429).build())
+        // OkHttp itself repeats a request after one 408, so it takes two to reach Kombu.
+        repeat(2) { server.enqueue(MockResponse.Builder().code(408).build()) }
         answer("""{"error":"authorization_pending"}""")
         answer("""{"access_token":"ghu_x"}""")
 
         assertEquals(TokenResult.Signed(GitHubToken("ghu_x")), await())
-        // The interval of 5 s doubles after each failed poll and falls back after the next answer.
-        assertEquals(listOf(5_000L, 10_000L, 20_000L, 30_000L, 5_000L), waits)
+        // The interval of 5 s doubles after each failed poll, up to 15 s, and falls back after the next answer.
+        assertEquals(listOf(5_000L, 10_000L, 15_000L, 15_000L, 15_000L, 5_000L), waits)
     }
 
     @Test
-    fun `a code that runs out while GitHub cannot be reached is unreachable, not expired`() = runTest {
+    fun `polls that fail for five minutes end the sign-in as unreachable`() = runTest {
         repeat(100) { server.enqueue(MockResponse.Builder().code(503).build()) }
 
         assertEquals(TokenResult.Unreachable, await())
-        assertTrue(waits.drop(3).all { it == 30_000L })
+        assertTrue(now - 1_000_000L in 300_000L..330_000L)
+    }
+
+    @Test
+    fun `a code that runs out while the last poll failed is unreachable, not expired`() = runTest {
+        val short = code.copy(expiresInSeconds = 30)
+        repeat(10) { server.enqueue(MockResponse.Builder().code(503).build()) }
+
+        assertEquals(
+            TokenResult.Unreachable,
+            client.awaitToken("client-1", short, 42, clock = { now }, delay = { now += it }),
+        )
+    }
+
+    @Test
+    fun `an expired answer right after a lost one is unreachable, since the lost poll may have used the code`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
+            answer("""{"error":"bad_verification_code"}""")
+
+            assertEquals(TokenResult.Unreachable, await())
+        }
+
+    @Test
+    fun `an answer that is not GitHub's JSON ends the sign-in at once`() = runTest {
+        answer("<html>Sign in to the hotel network</html>")
+
+        assertEquals(TokenResult.Unreachable, await())
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `failed polls wait at least five seconds even when GitHub asks for no interval`() = runTest {
+        server.enqueue(MockResponse.Builder().code(503).build())
+        answer("""{"access_token":"ghu_x"}""")
+
+        client.awaitToken("client-1", code.copy(intervalSeconds = 0), 42, clock = { now }, delay = {
+            waits += it
+            now += it
+        })
+
+        assertEquals(listOf(0L, 10_000L), waits)
     }
 
     @Test

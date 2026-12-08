@@ -36,14 +36,14 @@ class ReporterHostTest {
     @get:Rule(order = 0)
     val folder = TemporaryFolder()
 
-    // The rules below close the app and the reporting only after the composition that reads them is gone.
+    // The rules below close the app, and then the reporting it uses, only after the composition is gone.
     @get:Rule(order = 1)
-    val apps = TestAppRule()
-
-    @get:Rule(order = 2)
     val reportingRule = object : ExternalResource() {
         override fun after() = test.close()
     }
+
+    @get:Rule(order = 2)
+    val apps = TestAppRule()
 
     @get:Rule(order = 3)
     val composeRule = createComposeRule()

@@ -55,8 +55,9 @@ public class GitHubClient(
     /**
      * Polls for the token of [code] until the user allows or refuses Kombu, the code expires, or [cancelled] says so.
      * It waits at least the interval GitHub asks for before each poll, longer after `slow_down`, and longer after a
-     * poll that did not reach GitHub, which does not end the polling. A code that runs out while GitHub cannot be
-     * reached gives [TokenResult.Unreachable]. A [repositoryId] limits the token to that repository.
+     * poll that did not reach GitHub, which does not end the polling unless GitHub stays out of reach for five
+     * minutes. A [repositoryId] limits the token to that repository. A wait can last 15 seconds, so a caller that
+     * wants to stop at once cancels the coroutine as well as setting [cancelled].
      *
      * @param clock the time in epoch milliseconds.
      * @param delay waits the given milliseconds.
@@ -82,8 +83,8 @@ public class GitHubClient(
             if (!cancelled()) delay(polling.waitMillis())
             outcome = when {
                 cancelled() -> TokenResult.Cancelled
-                clock() >= deadline -> if (polling.failures > 0) TokenResult.Unreachable else TokenResult.Expired
-                else -> polling.next(token(form, clock))
+                clock() >= deadline -> if (polling.failing) TokenResult.Unreachable else TokenResult.Expired
+                else -> polling.next(token(form, clock), clock())
             }
         }
         return outcome
@@ -92,28 +93,45 @@ public class GitHubClient(
     /**
      * The state of one polling loop. A poll that does not reach GitHub, for example because Android cut the network
      * of Kombu while the user was in the browser, does not end the sign-in: as RFC 8628 asks, the next poll waits
-     * twice as long, up to [MAX_BACKOFF_SECONDS], until a poll gets an answer again.
+     * twice as long, up to [MAX_BACKOFF_SECONDS], until a poll gets an answer again. Only when the polls have failed
+     * for [MAX_FAILING_MILLIS] does the sign-in end as unreachable, so that a lasting outage does not leave the user
+     * waiting until the code runs out.
      */
     private class Polling(var interval: Long) {
-        var failures = 0
-            private set
+        private var failures = 0
+        private var failingSince = 0L
+
+        val failing: Boolean get() = failures > 0
 
         fun waitMillis(): Long {
-            val backoff = interval shl minOf(failures, MAX_DOUBLINGS)
-            return maxOf(interval, minOf(backoff, MAX_BACKOFF_SECONDS)) * MILLIS
+            val backoff = maxOf(interval, DEFAULT_INTERVAL_SECONDS) shl minOf(failures, MAX_DOUBLINGS)
+            return maxOf(interval, if (failing) minOf(backoff, MAX_BACKOFF_SECONDS) else 0) * MILLIS
         }
 
-        fun next(answer: TokenAnswer): TokenResult? {
-            failures = if (answer == TokenAnswer.Failed(TokenResult.Unreachable)) failures + 1 else 0
+        fun next(answer: TokenAnswer, now: Long): TokenResult? {
+            val failedBefore = failing
+            if (answer == TokenAnswer.Lost) {
+                if (!failing) failingSince = now
+                failures++
+            } else {
+                failures = 0
+            }
             return when (answer) {
                 is TokenAnswer.Token -> TokenResult.Signed(answer.token)
 
-                is TokenAnswer.Failed -> answer.result.takeUnless { it == TokenResult.Unreachable }
+                // A poll whose answer was lost may have redeemed the code; the next poll then reads as expired.
+                is TokenAnswer.Failed -> if (failedBefore && answer.result == TokenResult.Expired) {
+                    TokenResult.Unreachable
+                } else {
+                    answer.result
+                }
 
                 is TokenAnswer.Wait -> {
                     interval = answer.interval ?: (interval + SLOW_DOWN_SECONDS)
                     null
                 }
+
+                TokenAnswer.Lost -> TokenResult.Unreachable.takeIf { now - failingSince >= MAX_FAILING_MILLIS }
 
                 TokenAnswer.Pending -> null
             }
@@ -139,6 +157,8 @@ public class GitHubClient(
             } else {
                 RefreshResult.Refused
             }
+
+            TokenAnswer.Lost -> RefreshResult.Unreachable
 
             else -> RefreshResult.Refused
         }
@@ -200,16 +220,21 @@ public class GitHubClient(
         LookupResult.Unreachable
     }
 
+    /**
+     * Asks the token endpoint once. A broken connection, a server error, a timeout or a rate limit is [TokenAnswer.Lost],
+     * worth another try. An answer that is not GitHub's JSON, as from a captive portal, is unreachable for good.
+     */
     private suspend fun token(form: FormBody, clock: () -> Long): TokenAnswer = try {
         call(webRequest("login/oauth/access_token", form)) { response ->
             when {
+                response.code in TRANSIENT_CLIENT_ERRORS -> TokenAnswer.Lost
                 response.code in CLIENT_ERRORS -> TokenAnswer.Failed(TokenResult.Refused)
-                !response.isSuccessful -> TokenAnswer.Failed(TokenResult.Unreachable)
+                !response.isSuccessful -> TokenAnswer.Lost
                 else -> json.decodeFromString<AccessTokenAnswer>(response.body.string()).toAnswer(clock())
             }
         }
     } catch (_: IOException) {
-        TokenAnswer.Failed(TokenResult.Unreachable)
+        TokenAnswer.Lost
     } catch (_: IllegalArgumentException) {
         TokenAnswer.Failed(TokenResult.Unreachable)
     }
@@ -241,8 +266,10 @@ public class GitHubClient(
         const val DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
         const val MILLIS = 1000L
         const val SLOW_DOWN_SECONDS = 5L
-        const val MAX_BACKOFF_SECONDS = 30L
-        const val MAX_DOUBLINGS = 3
+        const val DEFAULT_INTERVAL_SECONDS = 5L
+        const val MAX_BACKOFF_SECONDS = 15L
+        const val MAX_DOUBLINGS = 2
+        const val MAX_FAILING_MILLIS = 5 * 60_000L
         const val HTTP_CREATED = 201
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_FORBIDDEN = 403
@@ -250,6 +277,9 @@ public class GitHubClient(
         const val HTTP_GONE = 410
         const val HTTP_UNPROCESSABLE = 422
         val CLIENT_ERRORS = 400..499
+
+        /** Request timeout and too many requests: the next poll may get through. */
+        val TRANSIENT_CLIENT_ERRORS = setOf(408, 429)
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
         val json = Json { ignoreUnknownKeys = true }
     }
@@ -260,6 +290,9 @@ private sealed interface TokenAnswer {
     data class Token(val token: GitHubToken) : TokenAnswer
 
     data object Pending : TokenAnswer
+
+    /** The poll did not get GitHub's answer: no network, a server error, a timeout or a rate limit. */
+    data object Lost : TokenAnswer
 
     data class Wait(val interval: Long?) : TokenAnswer
 

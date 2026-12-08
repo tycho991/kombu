@@ -70,7 +70,7 @@ The device flow needs no client secret, so nothing secret is in the APK:
    - `expired_token`, `token_expired` or `bad_verification_code`: the code expired.
    - `access_denied`: the user refused.
    - `device_flow_disabled`, `incorrect_client_credentials` or `unsupported_grant_type`: a configuration error. Kombu reports that GitHub refused the sign-in.
-   - A poll that does not reach GitHub (no network, a server error or an unreadable answer): keep polling, as RFC 8628 asks, and double the wait after each such poll, up to 30 s. The next answer brings the interval back. Android may cut Kombu's network while the user is in the browser, so one failed poll must not end the sign-in. If the code runs out while the last poll failed, Kombu says that GitHub could not be reached.
+   - A poll that does not reach GitHub (no network, a server error, 408 or 429): keep polling, as RFC 8628 asks, and double the wait after each such poll, from at least 5 s up to 15 s. The next answer brings the interval back. Android may cut Kombu's network while the user is in the browser, so one failed poll must not end the sign-in. Kombu says that GitHub could not be reached when the polls have failed for five minutes, when the code runs out while the last poll failed, or when an expired answer follows a failed poll (that poll may have redeemed the code). An answer that is not GitHub's JSON, as from a captive portal, ends the sign-in at once with the same message.
 4. The answer holds `access_token` (`ghu_…`), and with token expiration on also `expires_in` (8 h), `refresh_token` (`ghr_…`) and `refresh_token_expires_in` (6 months).
 
 **`repository_id`** limits the token further, to this one repository. Kombu reads the ID with an unauthenticated `GET /repos/{owner}/{repo}` at the start of each sign-in. If that fails, the sign-in fails with "GitHub could not be reached", rather than falling back to a broader token.
@@ -283,7 +283,7 @@ The report UI is a full-screen dialog owned by the host, not a navigation route:
 |---|---|
 | No network when the button is tapped | the sheet opens normally; the draft is saved |
 | No network at sign-in | "GitHub could not be reached"; draft kept |
-| Network lost while polling, for example while Kombu is in the background | keep polling with a growing wait (D2); only a code that runs out gives "GitHub could not be reached" |
+| Network lost while polling, for example while Kombu is in the background | keep polling with a growing wait (D2); after five minutes of failed polls, "GitHub could not be reached" |
 | No network at send | "No network"; draft kept; no retry by itself |
 | App ended during sign-in | the next attempt starts a new device flow; draft kept |
 | App ended during send | draft kept; if GitHub created the issue anyway, the user sees it on GitHub; a retry may duplicate it |
