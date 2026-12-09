@@ -206,7 +206,7 @@ class ChoreRepository(
             localChangeAt = clock.millis(),
         )
         val completionId = tasks.insert(completion.toEntity())
-        // The tick of an anytime chore writes only its entry, so a running sync must learn of it here.
+        // The new entry is a change of its own: a running sync must learn of it, also when the chore was not written.
         status.bumpLocalChangeSeq()
         TickResult.Done(Tick(before = task, after = after, completionId = completionId))
     }

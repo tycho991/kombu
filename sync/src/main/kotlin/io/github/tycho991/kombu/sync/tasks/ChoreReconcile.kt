@@ -47,7 +47,8 @@ internal class ChoreReconcile(
         val parsed = rows.mapNotNull { row -> row.base?.let { VTodo.parse(it, clock) }?.let { row to it } }
         val hrefs = all.map { it.href }.toSet()
         val completed = parsed.filter { (_, todo) -> todo.isCompletedChore() }
-        // Read only when a chore was completed elsewhere; an undone entry marked for deletion records nothing.
+        // Read only when a chore was completed elsewhere. An entry marked for deletion records nothing; one at the
+        // same href still blocks through [hrefs], as it is the same completion, undone or pruned.
         val recorded = if (completed.isEmpty()) {
             emptySet()
         } else {

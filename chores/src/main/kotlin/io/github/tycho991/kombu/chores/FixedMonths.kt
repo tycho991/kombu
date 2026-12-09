@@ -11,7 +11,7 @@ import kotlin.math.abs
  * It is stored as month numbers in `X-KOMBU-MONTHS`, such as `4,10`.
  */
 public data class FixedMonths(
-    /** The chosen months; never empty. */
+    /** The chosen months; never empty, and not changed afterwards. */
     public val months: Set<Month>,
 ) {
     init {
@@ -22,7 +22,7 @@ public data class FixedMonths(
 
     /** The month starts of the years [years]. */
     private fun starts(years: IntRange): List<LocalDate> =
-        years.flatMap { year -> sorted.map { LocalDate.of(year, it, 1) } }
+        sorted.let { chosen -> years.flatMap { year -> chosen.map { LocalDate.of(year, it, 1) } } }
 
     /**
      * The month start nearest to [day], looking at the year before, the same year and the year after; on a tie the
