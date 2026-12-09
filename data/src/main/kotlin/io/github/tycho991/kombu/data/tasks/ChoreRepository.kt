@@ -205,7 +205,10 @@ class ChoreRepository(
             state = TaskState.CREATED,
             localChangeAt = clock.millis(),
         )
-        TickResult.Done(Tick(before = task, after = after, completionId = tasks.insert(completion.toEntity())))
+        val completionId = tasks.insert(completion.toEntity())
+        // The tick of an anytime chore writes only its entry, so a running sync must learn of it here.
+        status.bumpLocalChangeSeq()
+        TickResult.Done(Tick(before = task, after = after, completionId = completionId))
     }
 
     /**
@@ -224,7 +227,8 @@ class ChoreRepository(
         val chore = tasks.byLocalId(tick.after.localId)?.toModel()
         val restored = when {
             // The tick of an anytime chore left the chore alone, so there is nothing to restore.
-            tick.after == tick.before -> chore != null && chore.state != TaskState.DELETED
+            tick.after == tick.before ->
+                chore != null && chore.state != TaskState.DELETED && chore.state != TaskState.CONFLICT
 
             chore == tick.after -> {
                 tasks.update(tick.before.toEntity())

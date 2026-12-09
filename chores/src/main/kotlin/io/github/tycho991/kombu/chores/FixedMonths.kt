@@ -18,7 +18,7 @@ public data class FixedMonths(
         require(months.isNotEmpty()) { "Fixed months need at least one month" }
     }
 
-    private val sorted: List<Month> = months.sorted()
+    private val sorted: List<Month> get() = months.sorted()
 
     /** The month starts of the years [years]. */
     private fun starts(years: IntRange): List<LocalDate> =

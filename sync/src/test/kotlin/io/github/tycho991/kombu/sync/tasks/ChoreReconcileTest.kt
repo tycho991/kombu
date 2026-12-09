@@ -177,6 +177,20 @@ class ChoreReconcileTest : TaskSyncTestBase() {
     }
 
     @Test
+    fun anUndoneEntryDoesNotCount() = runTest {
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
+        entryOnServer(path, "undone", completedAt)
+        sync()
+        val undone = store.all.single { it.href.endsWith("undone.ics") }
+        store.edit(undone, undone.copy(local = null, state = TaskState.DELETED, localChangeAt = 1))
+        completedElsewhere(path, LocalDate.of(2026, 11, 25))
+
+        sync()
+
+        assertEquals(listOf(entryUid), completions(path).map { it.uid })
+    }
+
+    @Test
     fun aLaterDueDateStays() = runTest {
         val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
         completedElsewhere(path, LocalDate.of(2026, 12, 20))

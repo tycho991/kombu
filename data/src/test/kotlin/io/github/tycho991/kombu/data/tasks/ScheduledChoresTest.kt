@@ -211,6 +211,29 @@ class ScheduledChoresTest {
     }
 
     @Test
+    fun tickingOffAnAnytimeChoreTellsARunningSync() = runTest {
+        val haushalt = list()
+        val bin = anytime(haushalt, "bin", "Clean the bin")
+        val before = store.localChangeSeq()
+
+        repository.tick(bin, alex)
+
+        assertTrue(store.localChangeSeq() > before)
+    }
+
+    @Test
+    fun undoOfAnAnytimeTickIsRefusedForAChoreInConflict() = runTest {
+        val haushalt = list()
+        val bin = anytime(haushalt, "bin", "Clean the bin")
+        val tick = (repository.tick(bin, alex) as TickResult.Done).tick
+        database.taskDao().update(checkNotNull(task(bin)).copy(state = TaskState.CONFLICT).toEntity())
+
+        assertFalse(repository.undo(tick))
+
+        assertNull(task(tick.completionId))
+    }
+
+    @Test
     fun undoOfAnUploadedAnytimeTickDeletesOnlyTheEntry() = runTest {
         val haushalt = list()
         val bin = anytime(haushalt, "bin", "Clean the bin")

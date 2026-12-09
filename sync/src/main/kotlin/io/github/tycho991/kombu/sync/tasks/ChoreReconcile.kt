@@ -46,13 +46,18 @@ internal class ChoreReconcile(
         val rows = all.filter { it.state == TaskState.SYNCED }
         val parsed = rows.mapNotNull { row -> row.base?.let { VTodo.parse(it, clock) }?.let { row to it } }
         val hrefs = all.map { it.href }.toSet()
-        val recorded = all.mapNotNull { row -> row.shown?.let { VTodo.parse(it, clock) } }
-            .filter { it.isCompletionEntry }
-            .mapNotNull { entry -> entry.completed?.let { it.truncatedTo(ChronoUnit.SECONDS) to entry.choreUid() } }
-            .toSet()
-        parsed.filter { (_, todo) -> todo.isCompletedChore() }.forEach { (row, todo) ->
-            recordCompletion(list, row, todo, hrefs, recorded)
+        val completed = parsed.filter { (_, todo) -> todo.isCompletedChore() }
+        // Read only when a chore was completed elsewhere; an undone entry marked for deletion records nothing.
+        val recorded = if (completed.isEmpty()) {
+            emptySet()
+        } else {
+            all.filter { it.state != TaskState.DELETED }
+                .mapNotNull { row -> row.shown?.let { VTodo.parse(it, clock) } }
+                .filter { it.isCompletionEntry }
+                .mapNotNull { entry -> entry.completed?.let { it.truncatedTo(ChronoUnit.SECONDS) to entry.choreUid() } }
+                .toSet()
         }
+        completed.forEach { (row, todo) -> recordCompletion(list, row, todo, hrefs, recorded) }
         prune(parsed.filter { (_, todo) -> todo.isCompletionEntry })
         if (displayName != null && displayName.storedDisplayName() == null) displayName.refreshDisplayName()
     }
