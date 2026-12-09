@@ -125,6 +125,14 @@
   - the shopping list is unchanged and does not show the chore list;
   - the look of the area and the field with the keyboard open.
 
+  Partly done; the maintainer chose to archive without the rest (2026-12-09). Seen in use:
+  - the chore list was chosen and started from the catalog on the Pixel on 2026-12-07;
+  - on 2026-12-09, on the Pixel, the area showed the rooms with progress and due counts, and a room listed its chores with level, due date and interval;
+  - another household member added a chore of their own and ticked it off. Its completion entry on the server is a plain completed sibling task with `X-KOMBU-DONE-BY` and `CN`, as specified;
+  - on 2026-12-09 the household's chores from the former app were written to the list over CalDAV in Kombu's format, replacing the unmodified catalog chores.
+
+  Skipped: tick off and undo on the device, ticking off in Nextcloud Tasks, the shopping list check, and the keyboard look.
+
 ## Workflow follow-up
 
 - Code review at level high over everything since the previous dev tag; fix or reject every important finding with a reason.
