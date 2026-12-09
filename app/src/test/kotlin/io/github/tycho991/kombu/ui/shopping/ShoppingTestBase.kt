@@ -257,12 +257,14 @@ abstract class ShoppingTestBase {
         app.sync.calls.toList()
     }) { calls -> calls.count { it == "afterLocalChange" } >= count }
 
-    /** Opens "Manage lists" from the empty state or from the title menu. */
+    /** Opens "Manage lists" from the empty state or from the area menu. */
     protected fun openManageLists() {
-        waitUntil("\"Manage lists\" or \"Switch list\" shown") {
-            count(hasText("Manage lists")) > 0 || count(hasContentDescription("Switch list")) > 0
+        waitUntil("\"Manage lists\" or the area menu shown") {
+            count(hasText("Manage lists")) > 0 || count(hasContentDescription("More options")) > 0
         }
-        if (count(hasText("Manage lists")) == 0) composeRule.onNode(hasContentDescription("Switch list")).performClick()
+        if (count(hasText("Manage lists")) == 0) {
+            composeRule.onNode(hasContentDescription("More options")).performClick()
+        }
         waitFor("Manage lists")
         composeRule.onAllNodes(hasText("Manage lists"))[0].performClick()
         composeRule.waitForIdle()

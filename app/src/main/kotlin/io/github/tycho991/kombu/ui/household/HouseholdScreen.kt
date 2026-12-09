@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +42,8 @@ import io.github.tycho991.kombu.chores.CatalogRoom
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.ChoreValues
+import io.github.tycho991.kombu.ui.AreaMenu
+import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.BottomInputBar
 import io.github.tycho991.kombu.ui.ComingFunction
@@ -62,6 +62,7 @@ import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 fun HouseholdRoute(
     viewModel: HouseholdViewModel,
     onChooseList: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenConflict: (Long) -> Unit,
     onFairness: () -> Unit,
     onSignInAgain: () -> Unit,
@@ -86,6 +87,7 @@ fun HouseholdRoute(
             onEndRefusal = viewModel::endRefusal,
             onSyncNow = viewModel::syncNow,
             onChooseList = onChooseList,
+            onOpenSettings = onOpenSettings,
             onOpenConflict = onOpenConflict,
             onFairness = onFairness,
             onSignInAgain = onSignInAgain,
@@ -107,6 +109,7 @@ data class HouseholdActions(
     val onEndRefusal: (Refused) -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onChooseList: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onOpenConflict: (Long) -> Unit = {},
     val onFairness: () -> Unit = {},
     val onSignInAgain: () -> Unit = {},
@@ -308,7 +311,10 @@ private fun ChoreSheetFor(
     }
 }
 
-/** The title with the list or room name, the fairness view and the status light (spec "Sync status"). */
+/**
+ * The title with the list or room name, the fairness view, the status light (spec "Sync status") and the area menu
+ * with the chore list choice and the settings (spec app-settings, "Settings from every area").
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HouseholdTopBar(
@@ -319,7 +325,6 @@ private fun HouseholdTopBar(
     onRename: () -> Unit,
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(roomName ?: state.list?.name ?: stringResource(R.string.household_title)) },
         navigationIcon = {
@@ -341,20 +346,10 @@ private fun HouseholdTopBar(
                 }
                 SyncStatusLight(state.light, onClick = { status = true })
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.household_menu))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.household_choose_list)) },
-                        onClick = {
-                            menu = false
-                            actions.onChooseList()
-                        },
-                    )
-                }
-            }
+            AreaMenu(
+                listOf(AreaMenuEntry(stringResource(R.string.household_choose_list), actions.onChooseList)),
+                actions.onOpenSettings,
+            )
         },
     )
     if (status && state.list != null) {

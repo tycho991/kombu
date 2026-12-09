@@ -30,7 +30,8 @@ private val ContentPadding = 24.dp
 private val ItemSpacing = 16.dp
 
 /**
- * Shows the signed-in [server] and [loginName] and offers logout after a confirmation. The confirmation names the
+ * The settings screen (spec app-settings, "Sections of the settings screen"). Its section "Account" shows the
+ * signed-in [server] and [loginName] and offers logout after a confirmation. The confirmation names the
  * [unsyncedChanges] that a logout would lose (spec nextcloud-account, "Logout revokes the app password"). Below it,
  * the section "App" shows the version and the updater.
  */
@@ -56,7 +57,8 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(ItemSpacing),
         ) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.account_back)) }
-            Text(text = stringResource(R.string.account_title), style = MaterialTheme.typography.headlineMedium)
+            Text(text = stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+            Text(text = stringResource(R.string.settings_account), style = MaterialTheme.typography.titleMedium)
             LabeledValue(stringResource(R.string.account_server), server)
             LabeledValue(stringResource(R.string.account_login_name), loginName)
             Button(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {

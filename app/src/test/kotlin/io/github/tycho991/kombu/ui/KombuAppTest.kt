@@ -3,7 +3,12 @@ package io.github.tycho991.kombu.ui
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -68,13 +73,13 @@ class KombuAppTest {
         composeRule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun openAccount() {
+    /** Opens the settings from the area menu of the open area (spec app-settings, "Settings from every area"). */
+    private fun openSettings() {
         composeRule.waitUntil {
-            composeRule.onAllNodesWithContentDescription(
-                "Account",
-            ).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithContentDescription("Account").performClick()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNode(hasText("Settings") and hasAnyAncestor(isPopup())).performClick()
     }
 
     private fun light(summary: String) = hasContentDescription("Sync: $summary. Show details.")
@@ -107,15 +112,36 @@ class KombuAppTest {
     }
 
     @Test
-    fun opensTheAccountAndReturns() {
+    fun opensTheSettingsFromEveryAreaAndReturnsToIt() {
         show(FakeAccountService(signedIn = testCredentials))
 
-        openAccount()
+        listOf("Recipes", "Plan", "Shopping", "Household").forEach { area ->
+            val item = hasText(area) and isSelectable()
+            val barShown = { composeRule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(condition = barShown)
+            composeRule.onNode(item).performClick()
+            composeRule.waitForIdle()
+
+            openSettings()
+            shows("https://cloud.example.com")
+            composeRule.onNode(item).assertDoesNotExist()
+            pressBack()
+
+            composeRule.waitUntil(condition = barShown)
+            composeRule.onNode(item).assertIsSelected()
+        }
+    }
+
+    @Test
+    fun opensTheSettingsAndReturns() {
+        show(FakeAccountService(signedIn = testCredentials))
+
+        openSettings()
         shows("https://cloud.example.com")
         composeRule.onNodeWithText("Back").performClick()
         shows("Recipes")
 
-        openAccount()
+        openSettings()
         shows("https://cloud.example.com")
         pressBack()
         shows("Recipes")
@@ -136,7 +162,7 @@ class KombuAppTest {
     fun theBackStackSurvivesRecreation() {
         val restoration = StateRestorationTester(composeRule)
         show(FakeAccountService(signedIn = testCredentials), restoration)
-        openAccount()
+        openSettings()
         shows("Sign out")
 
         restoration.emulateSavedInstanceStateRestore()
@@ -180,7 +206,7 @@ class KombuAppTest {
     }
 
     private fun logout() {
-        openAccount()
+        openSettings()
         composeRule.onNodeWithText("Sign out").performClick()
         composeRule.onAllNodesWithText("Sign out")[1].performClick()
         composeRule.waitForIdle()

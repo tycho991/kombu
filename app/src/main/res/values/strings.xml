@@ -2,7 +2,6 @@
 <resources>
     <!-- The product name is not translated. -->
     <string name="app_name" translatable="false">Kombu</string>
-    <string name="start_account">Account</string>
 
     <!-- Login screen -->
     <string name="login_title">Sign in</string>
@@ -35,8 +34,13 @@
     <string name="error_name_missing">The recipe needs a name.</string>
     <string name="error_server">The server reported an error (HTTP %1$d).</string>
 
-    <!-- Account screen -->
-    <string name="account_title">Account</string>
+    <!-- Settings screen -->
+    <!-- The overflow menu at the right of every area's top bar (spec app-settings). -->
+    <string name="area_menu">More options</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_account">Account</string>
+
+    <!-- Account section of the settings screen -->
     <string name="account_back">Back</string>
     <string name="account_server">Server</string>
     <string name="account_login_name">User</string>
@@ -76,9 +80,8 @@
     <string name="recipes_title">Recipes</string>
     <string name="recipes_search">Search recipes</string>
     <string name="recipes_search_clear">Clear search</string>
-    <string name="recipes_sort">Sort</string>
-    <string name="recipes_sort_name">By name</string>
-    <string name="recipes_sort_last_change">By last change</string>
+    <string name="recipes_sort_name">Sort by name</string>
+    <string name="recipes_sort_last_change">Sort by last change</string>
     <string name="recipes_new">New recipe</string>
     <string name="recipes_filter_category">Category</string>
     <string name="recipes_filter_category_all">All categories</string>
@@ -504,7 +507,6 @@
     <string name="plan_marker_conflict">Conflict</string>
     <string name="plan_marker_pending">Not uploaded yet</string>
     <string name="plan_untitled">Untitled</string>
-    <string name="plan_menu">More options</string>
     <string name="plan_menu_calendar">Choose plan calendar</string>
     <string name="plan_menu_times">Meal times</string>
     <string name="plan_intro_title">Plan your meals together</string>
@@ -644,7 +646,6 @@
     <string name="plan_clear">Clear</string>
     <!-- Household area (household-chores) -->
     <string name="area_household">Household</string>
-    <string name="household_menu">More options</string>
     <string name="household_title">Household</string>
     <string name="household_no_room">Without a room</string>
     <string name="household_rooms">Back to the rooms</string>

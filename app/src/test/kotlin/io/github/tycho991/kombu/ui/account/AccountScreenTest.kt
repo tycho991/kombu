@@ -1,12 +1,14 @@
 package io.github.tycho991.kombu.ui.account
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +48,27 @@ class AccountScreenTest {
         composeRule.onNodeWithText("Back").performClick()
 
         assertEquals(listOf("back"), events)
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun theSettingsShowTheAccountAboveTheApp() {
+        composeRule.setContent {
+            KombuTheme {
+                AccountScreen(
+                    server = "https://cloud.example.com",
+                    loginName = "alex",
+                    onBack = {},
+                    onLogout = {},
+                    updates = AppUpdatesUiState(versionName = "1.0"),
+                )
+            }
+        }
+
+        val top = { text: String -> composeRule.onNodeWithText(text).getUnclippedBoundsInRoot().top }
+        assertTrue(top("Settings") < top("Account"))
+        assertTrue(top("Account") < top("Server"))
+        assertTrue(top("Sign out") < top("App"))
     }
 
     @Test
@@ -114,6 +137,7 @@ class AccountScreenTest {
     fun showsGermanTexts() {
         show()
 
+        composeRule.onNodeWithText("Einstellungen").assertIsDisplayed()
         composeRule.onNodeWithText("Konto").assertIsDisplayed()
         composeRule.onNodeWithText("Benutzer").assertIsDisplayed()
         composeRule.onNodeWithText("Abmelden").performClick()

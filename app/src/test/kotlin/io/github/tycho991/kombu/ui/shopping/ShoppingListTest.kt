@@ -2,10 +2,12 @@ package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -62,6 +64,40 @@ class ShoppingListTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Einkauf").assertIsDisplayed()
         val einkauf = runBlocking { app.taskLists.lists().first() }.single { it.name == "Einkauf" }
         assertEquals(einkauf.localId, runBlocking { app.shopping.lastListId.first() })
+    }
+
+    @Test
+    fun theTitleMenuOffersOnlyTheListsAndTheAreaMenuManagesThem() {
+        start {
+            chosen("einkauf", "Einkauf")
+            chosen("drogerie", "Drogerie")
+        }
+        waitFor("Drogerie")
+
+        composeRule.onNode(hasContentDescription("Switch list")).performClick()
+        composeRule.onNode(hasText("Einkauf") and hasAnyAncestor(isPopup())).assertExists()
+        composeRule.onNode(hasText("Manage lists") and hasAnyAncestor(isPopup())).assertDoesNotExist()
+        composeRule.onNode(hasText("Einkauf") and hasAnyAncestor(isPopup())).performClick()
+
+        composeRule.onNode(hasContentDescription("More options")).performClick()
+        val manage = composeRule.onNode(hasText("Manage lists") and hasAnyAncestor(isPopup()))
+        val settings = composeRule.onNode(hasText("Settings") and hasAnyAncestor(isPopup()))
+        assertTrue(manage.getUnclippedBoundsInRoot().top < settings.getUnclippedBoundsInRoot().top)
+        manage.performClick()
+        waitUntil("the screen \"Manage lists\" shown") {
+            count(hasText("Manage lists") and !hasAnyAncestor(isPopup())) > 0
+        }
+    }
+
+    @Test
+    fun withoutAListTheTitleOpensNoMenuAndSettingsAreStillOffered() {
+        start()
+
+        waitFor("No list chosen yet", substring = true)
+        composeRule.onNode(hasContentDescription("Switch list")).assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("More options")).performClick()
+        composeRule.onNode(hasText("Settings") and hasAnyAncestor(isPopup())).performClick()
+        waitFor("Sign out")
     }
 
     @Test

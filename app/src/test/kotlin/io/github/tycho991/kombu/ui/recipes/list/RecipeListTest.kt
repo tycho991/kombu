@@ -11,7 +11,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -123,7 +125,7 @@ class RecipeListTest {
                     viewModel = list,
                     onOpenRecipe = { events += "open $it" },
                     onCreate = { events += "create" },
-                    onOpenAccount = { events += "account" },
+                    onOpenSettings = { events += "settings" },
                     onSyncNow = { events += "syncNow" },
                 )
             }
@@ -168,9 +170,11 @@ class RecipeListTest {
         composeRule.onNodeWithText("Dal").performClick()
         // The merged tree is what screen readers read: the button must carry its label there.
         composeRule.onNode(hasClickAction() and hasContentDescription("New recipe")).performClick()
-        composeRule.onNodeWithContentDescription("Account").performClick()
+        composeRule.onNodeWithContentDescription("Account").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Settings").performClick()
         assertEquals("create", events[1])
-        assertEquals("account", events[2])
+        assertEquals("settings", events[2])
         assertTrue(events[0].startsWith("open "))
     }
 
@@ -379,13 +383,15 @@ class RecipeListTest {
         shows("Linsensuppe")
         assertTrue(top("Chana Masala") < top("Linsensuppe"))
 
-        composeRule.onNodeWithContentDescription("Sort").performClick()
-        composeRule.onNodeWithText("By last change").performClick()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNode(hasText("Sort by name") and isSelected()).assertExists()
+        composeRule.onNode(hasText("Sort by last change") and isNotSelected()).performClick()
 
         composeRule.waitUntil(TIMEOUT) { top("Linsensuppe") < top("Dal") }
         assertTrue(top("Dal") < top("Chana Masala"))
-        composeRule.onNodeWithContentDescription("Sort").performClick()
-        composeRule.onNodeWithText("By name").performClick()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNode(hasText("Sort by last change") and isSelected()).assertExists()
+        composeRule.onNodeWithText("Sort by name").performClick()
         composeRule.waitUntil(TIMEOUT) { top("Chana Masala") < top("Dal") }
     }
 

@@ -286,7 +286,7 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         viewModel = list,
         onOpenRecipe = { backStack.add(Route.RecipeDetail(it)) },
         onCreate = { backStack.add(Route.RecipeEditor()) },
-        onOpenAccount = { backStack.add(Route.Account) },
+        onOpenSettings = { backStack.add(Route.Account) },
         onSyncNow = dependencies.sync::syncNow,
         onSignInAgain = { backStack.add(Route.SignInAgain) },
         onImportLink = { backStack.openLinkImport(it) },

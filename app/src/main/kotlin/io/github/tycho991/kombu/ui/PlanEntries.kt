@@ -71,6 +71,7 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
         viewModel = plan,
         onChooseCalendar = { backStack.add(Route.PlanCalendars) },
         onMealTimes = { backStack.add(Route.SlotTimes) },
+        onOpenSettings = { backStack.add(Route.Account) },
         onOpenConflict = { backStack.add(Route.MealConflict(it)) },
         onOpenRecipe = { localId, servings -> backStack.add(Route.RecipeDetail(localId, servings)) },
         onSignInAgain = { backStack.add(Route.SignInAgain) },

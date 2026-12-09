@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="start_account">Konto</string>
 
     <!-- Anmeldung -->
     <string name="login_title">Anmelden</string>
@@ -33,8 +32,12 @@
     <string name="error_name_missing">Das Rezept braucht einen Namen.</string>
     <string name="error_server">Der Server hat einen Fehler gemeldet (HTTP %1$d).</string>
 
+    <!-- Einstellungen -->
+    <string name="area_menu">Weitere Optionen</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_account">Konto</string>
+
     <!-- Konto -->
-    <string name="account_title">Konto</string>
     <string name="account_back">Zurück</string>
     <string name="account_server">Server</string>
     <string name="account_login_name">Benutzer</string>
@@ -74,9 +77,8 @@
     <string name="recipes_title">Rezepte</string>
     <string name="recipes_search">Rezepte durchsuchen</string>
     <string name="recipes_search_clear">Suche leeren</string>
-    <string name="recipes_sort">Sortieren</string>
-    <string name="recipes_sort_name">Nach Name</string>
-    <string name="recipes_sort_last_change">Nach letzter Änderung</string>
+    <string name="recipes_sort_name">Nach Name sortieren</string>
+    <string name="recipes_sort_last_change">Nach letzter Änderung sortieren</string>
     <string name="recipes_new">Neues Rezept</string>
     <string name="recipes_filter_category">Kategorie</string>
     <string name="recipes_filter_category_all">Alle Kategorien</string>
@@ -502,7 +504,6 @@
     <string name="plan_marker_conflict">Konflikt</string>
     <string name="plan_marker_pending">Noch nicht hochgeladen</string>
     <string name="plan_untitled">Ohne Titel</string>
-    <string name="plan_menu">Weitere Optionen</string>
     <string name="plan_menu_calendar">Plankalender wählen</string>
     <string name="plan_menu_times">Essenszeiten</string>
     <string name="plan_intro_title">Plant eure Mahlzeiten gemeinsam</string>
@@ -641,7 +642,6 @@
     <string name="plan_clear">Leeren</string>
     <!-- Haushalt (household-chores) -->
     <string name="area_household">Haushalt</string>
-    <string name="household_menu">Weitere Optionen</string>
     <string name="household_title">Haushalt</string>
     <string name="household_no_room">Ohne Raum</string>
     <string name="household_rooms">Zurück zu den Räumen</string>

@@ -15,8 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +44,8 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
 import io.github.tycho991.kombu.data.meals.PlanState
 import io.github.tycho991.kombu.data.meals.PlannedMeal
+import io.github.tycho991.kombu.ui.AreaMenu
+import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeHost
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
@@ -68,6 +68,7 @@ fun PlanRoute(
     viewModel: PlanViewModel,
     onChooseCalendar: () -> Unit,
     onMealTimes: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenConflict: (Long) -> Unit,
     onOpenRecipe: (Long, Int?) -> Unit,
     onSignInAgain: () -> Unit,
@@ -102,6 +103,7 @@ fun PlanRoute(
             onEndRefusal = viewModel::endRefusal,
             onChooseCalendar = onChooseCalendar,
             onMealTimes = onMealTimes,
+            onOpenSettings = onOpenSettings,
             onOpenConflict = onOpenConflict,
             onOpenRecipe = onOpenRecipe,
             onSignInAgain = onSignInAgain,
@@ -138,6 +140,7 @@ data class PlanActions(
     val onEndRefusal: (MealRefusal) -> Unit = {},
     val onChooseCalendar: () -> Unit = {},
     val onMealTimes: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onOpenConflict: (Long) -> Unit = {},
     /** Opens the recipe with this local id, at the meal's servings if it has some. */
     val onOpenRecipe: (Long, Int?) -> Unit = { _, _ -> },
@@ -288,29 +291,20 @@ private fun PlanTopBar(state: PlanUiState, actions: PlanActions, onShop: () -> U
     }
 }
 
-/** The menu: choosing the plan calendar, and with one the meal times and shopping for the planned meals. */
+/**
+ * The area menu: choosing the plan calendar, with one the meal times and shopping for the planned meals, and the
+ * settings (spec app-settings, "Settings from every area").
+ */
 @Composable
 private fun PlanMenu(state: PlanUiState, actions: PlanActions, onShop: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { menu = true }) {
-            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.plan_menu))
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            val item = @Composable { label: Int, onClick: () -> Unit ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        menu = false
-                        onClick()
-                    },
-                )
-            }
-            item(R.string.plan_menu_calendar, actions.onChooseCalendar)
-            if (state.calendar != null) item(R.string.plan_menu_times, actions.onMealTimes)
-            if (state.calendar != null && actions.onShop != null) item(R.string.recipe_shopping_action, onShop)
+    val entries = buildList {
+        add(AreaMenuEntry(stringResource(R.string.plan_menu_calendar), actions.onChooseCalendar))
+        if (state.calendar != null) add(AreaMenuEntry(stringResource(R.string.plan_menu_times), actions.onMealTimes))
+        if (state.calendar != null && actions.onShop != null) {
+            add(AreaMenuEntry(stringResource(R.string.recipe_shopping_action), onShop))
         }
     }
+    AreaMenu(entries, actions.onOpenSettings)
 }
 
 /** The arrows to the previous and next week and the way back to the current one. */

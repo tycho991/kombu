@@ -93,7 +93,7 @@ On the first start after an update, Kombu SHALL say once which version it now ru
 - **THEN** a message says that Kombu was updated to 0.3.0, and it does not appear on the next start
 
 ### Requirement: Version and update controls
-The account screen SHALL show the installed version. In release builds it SHALL offer the channel, a switch for automatic updates, on by default, and an action to check for updates now. With the switch off, Kombu SHALL NOT contact the release server nor install an update on its own; a ready update is then offered only on the account screen. A manual check SHALL say whether Kombu is up to date, an update is ready, or the check failed. A ready update SHALL be offered for installing at once.
+The settings screen SHALL show the installed version. In release builds it SHALL offer the channel, a switch for automatic updates, on by default, and an action to check for updates now. With the switch off, Kombu SHALL NOT contact the release server nor install an update on its own; a ready update is then offered only on the settings screen. A manual check SHALL say whether Kombu is up to date, an update is ready, or the check failed. A ready update SHALL be offered for installing at once.
 
 #### Scenario: Automatic updates off
 - **WHEN** the user turns automatic updates off
@@ -108,7 +108,7 @@ The account screen SHALL show the installed version. In release builds it SHALL 
 - **THEN** Kombu downloads and verifies it, says that version 0.3.0 is ready, and offers to install it now
 
 #### Scenario: Installing at once
-- **WHEN** an update is ready and the user chooses to install it on the account screen
+- **WHEN** an update is ready and the user chooses to install it on the settings screen
 - **THEN** Kombu starts the install right away, and Android ends the running app to replace it
 
 #### Scenario: Manual check without network
@@ -116,11 +116,11 @@ The account screen SHALL show the installed version. In release builds it SHALL 
 - **THEN** Kombu says that the check failed and why
 
 ### Requirement: Permission to install
-When Android does not allow Kombu to install apps, Kombu SHALL say so on the account screen and in the notification for a ready update, and SHALL offer to open the system setting where the user allows it. Automatic checks that fail for other reasons, such as a missing network or a server limit, SHALL NOT be shown and SHALL be retried at the next check.
+When Android does not allow Kombu to install apps, Kombu SHALL say so on the settings screen and in the notification for a ready update, and SHALL offer to open the system setting where the user allows it. Automatic checks that fail for other reasons, such as a missing network or a server limit, SHALL NOT be shown and SHALL be retried at the next check.
 
 #### Scenario: Install not allowed
 - **WHEN** an update is ready and Kombu may not install apps
-- **THEN** the notification and the account screen say so, and offer to open the setting
+- **THEN** the notification and the settings screen say so, and offer to open the setting
 
 #### Scenario: Server limit
 - **WHEN** an automatic check is refused by the server

@@ -14,7 +14,7 @@ import io.github.tycho991.kombu.ui.account.ReporterSettingsActions
 import io.github.tycho991.kombu.ui.account.ReporterSettingsViewModel
 
 /**
- * The account screen, with the section "App" when the app has an updater (design D6 of app-updates), and in it the
+ * The settings screen, with the section "App" when the app has an updater (design D6 of app-updates), and in it the
  * reporter switch in builds with a report target (spec bug-reporting).
  */
 @Composable

@@ -41,6 +41,7 @@ internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackS
     HouseholdRoute(
         viewModel = household,
         onChooseList = { backStack.add(Route.ChoreLists) },
+        onOpenSettings = { backStack.add(Route.Account) },
         // A chore in conflict opens the conflict view of tasks (design D12).
         onOpenConflict = { backStack.add(Route.TaskConflict(it)) },
         onFairness = { backStack.add(Route.Fairness) },
