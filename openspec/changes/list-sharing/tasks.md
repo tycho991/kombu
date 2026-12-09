@@ -1,0 +1,34 @@
+# Tasks
+
+## 1. Spike
+
+- [ ] 1.1 On the household Nextcloud, record a `principal-property-search` for a partial user name and a group, an `oc:share` POST for a user and a group, and the `oc:invite` answer with a read-write and a read-only share; check whether user-enumeration settings limit the search; anonymize names and hosts, save the answers as fixtures under `caldav-client/src/test/resources`, and note the findings in design.md (D1 fallback needed or not)
+
+## 2. CalDAV client
+
+- [ ] 2.1 Teach the fake CalDAV server `oc:share` POSTs, `oc:invite` with access levels and `principal-property-search` for users and groups, and verify with its own tests
+- [ ] 2.2 Add reading the shares of a collection with KDoc, and verify with tests for every scenario of "Read the shares of a collection" and the spike fixture
+- [ ] 2.3 Add the search of users and groups without the account itself, and verify with tests for every scenario of "Search users and groups"
+- [ ] 2.4 Add sharing for editing, never sending `oc:remove`, and verify with tests for every scenario of "Add a share for editing" and "Sharing failures are reported, not thrown", including the exact request body
+
+## 3. Data
+
+- [ ] 3.1 Add a sharing repository over the three client calls that sets the stored `sharedByMe` of a list or the plan calendar after a successful share, and verify with repository tests for success, failure and offline
+
+## 4. UI
+
+- [ ] 4.1 Add the strings for the share screen, the share button, the read-only mark, the Nextcloud hint, the offline and failure messages and the "Share now?" dialog in `values/` and `values-de/`, and verify Lint reports no missing translation
+- [ ] 4.2 Add `Route.Share` and the share screen of design D3 with its view model, and verify with Robolectric tests for every scenario of "Finding people to share with", "Shares from Kombu allow editing", "Who a list is shared with" and "Sharing needs network"
+- [ ] 4.3 Show the share button on owned rows of "Manage lists", the chore list choice and the plan calendar choice, and verify with UI tests for every scenario of "Sharing a list from Kombu"
+- [ ] 4.4 Offer "Share now?" after creating on each of the three screens, and verify with UI tests for every scenario of "Sharing a new list"
+
+## 5. Integration
+
+- [ ] 5.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
+- [ ] 5.2 On a device, share a new shopping list with a second real account and a chore list with a group; verify the shares in Nextcloud Calendar and Tasks and in Kombu on the second account
+
+## Workflow follow-up
+
+- Implement after `shared-list-names` is archived.
+- Close issue #6 when the change ships in a dev release.
+- Archive the change after the project's review requirements are satisfied.
