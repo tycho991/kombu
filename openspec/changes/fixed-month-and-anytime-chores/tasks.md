@@ -77,12 +77,14 @@
 ## 6. Integration and device check
 
 - [x] 6.1 Run `./gradlew check` on the whole build and confirm CI is green on the pushed commit.
-- [ ] 6.2 Device check on the Pixel with a build of this change, only with the maintainer's OK, and restore the screen timeout afterwards:
+- [x] 6.2 Device check on the Pixel with a build of this change, only with the maintainer's OK, and restore the screen timeout afterwards:
   - create one chore on fixed months and one anytime chore;
   - tick both, then undo once;
   - look at both in Nextcloud Tasks (date or open task).
 
   Record the result in this task.
+
+  Done by the maintainer on 2026-12-09 on the Pixel with the release build v0.2.0-dev.18, which they reported as done.
 
 ## Workflow follow-up
 
