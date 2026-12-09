@@ -76,7 +76,7 @@
 
 ## 6. Integration and device check
 
-- [ ] 6.1 Run `./gradlew check` on the whole build and confirm CI is green on the pushed commit.
+- [x] 6.1 Run `./gradlew check` on the whole build and confirm CI is green on the pushed commit.
 - [ ] 6.2 Device check on the Pixel with a build of this change, only with the maintainer's OK, and restore the screen timeout afterwards:
   - create one chore on fixed months and one anytime chore;
   - tick both, then undo once;
