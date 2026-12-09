@@ -20,7 +20,8 @@ public enum class UrgencyLevel {
 
 /**
  * How urgent a chore is: the days since it was last done divided by the days of its interval (R3, spec
- * household-chores "Urgency of a chore", design D3). `0` means just done, `1` due.
+ * household-chores "Urgency of a chore", design D3 of household-chores and of fixed-month-and-anytime-chores). `0`
+ * means just done, `1` due. Anytime chores have none.
  */
 @JvmInline
 public value class Urgency(
@@ -49,12 +50,20 @@ public value class Urgency(
         private const val OVERDUE_FROM = 1.5
 
         /**
-         * The urgency [today] of a chore with [interval] that is next due on [due]; a chore without a due date
-         * counts as due today, with urgency `1`.
+         * The urgency [today] of a chore with [schedule] that is next due on [due]; `null` for an anytime chore. A
+         * chore every interval counts as last done one interval before [due], a chore on fixed months on the month
+         * start from [FixedMonths.lastDone]. A chore without a due date counts as due today, with urgency `1`.
          */
-        public fun of(due: LocalDate?, interval: ChoreInterval, today: LocalDate): Urgency {
-            if (due == null) return Urgency(DUE_FROM)
-            val lastDone = interval.lastDone(due)
+        public fun of(due: LocalDate?, schedule: ChoreSchedule, today: LocalDate): Urgency? {
+            val lastDone = due?.let(schedule::lastDone)
+            return when {
+                schedule == ChoreSchedule.Anytime -> null
+                lastDone == null -> Urgency(DUE_FROM)
+                else -> between(lastDone, due, today)
+            }
+        }
+
+        private fun between(lastDone: LocalDate, due: LocalDate, today: LocalDate): Urgency {
             val length = ChronoUnit.DAYS.between(lastDone, due).coerceAtLeast(1)
             val elapsed = ChronoUnit.DAYS.between(lastDone, today)
             return Urgency((elapsed.toDouble() / length).coerceAtLeast(0.0))
@@ -64,14 +73,17 @@ public value class Urgency(
 
 /** The progress of a room (spec household-chores "Rooms with progress"). */
 public data class RoomProgress(
-    /** The average over the room's chores of one minus the urgency, at least zero; `1` for a room without chores. */
+    /**
+     * The average over the room's chores with an urgency of one minus the urgency, at least zero; `1` for a room
+     * without such chores.
+     */
     public val progress: Double,
     /** How many of the room's chores are due or overdue. */
     public val dueCount: Int,
 ) {
     /** Computing a room's progress. */
     public companion object {
-        /** The progress of a room whose chores have the [urgencies]. */
+        /** The progress of a room whose chores have the [urgencies]; anytime chores have none and are left out. */
         public fun of(urgencies: List<Urgency>): RoomProgress = RoomProgress(
             progress = if (urgencies.isEmpty()) 1.0 else urgencies.map { (1 - it.value).coerceAtLeast(0.0) }.average(),
             dueCount = urgencies.count { it.isDue },

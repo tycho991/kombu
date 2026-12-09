@@ -75,6 +75,10 @@ internal data class TaskEntity(
     val dueDay: Long? = null,
     /** The shown raw text of `X-KOMBU-INTERVAL`. */
     val choreInterval: String? = null,
+    /** The shown raw text of `X-KOMBU-MONTHS` (design D5 of fixed-month-and-anytime-chores). */
+    val choreMonths: String? = null,
+    /** Whether the shown version has `X-KOMBU-ANYTIME` (design D5 of fixed-month-and-anytime-chores). */
+    @ColumnInfo(defaultValue = "0") val choreAnytime: Boolean = false,
     /** The shown raw text of `X-KOMBU-EFFORT`. */
     val effort: String? = null,
     /** The unique id of the task a completion entry belongs to: its sibling relation, else its first relation. */
@@ -100,6 +104,9 @@ internal data class TaskSyncStatusEntity(
         const val SINGLE_ROW = 0
     }
 }
+
+/** The newest completion time, in epoch milliseconds, of the task with the unique id [uid]. */
+internal data class LastDone(val uid: String, val completedAt: Long)
 
 /** Counts of one list's tasks for the status (design D10). */
 internal data class ListCounts(val listId: Long, val open: Int, val pending: Int, val conflicts: Int, val refused: Int)

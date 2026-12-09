@@ -95,12 +95,14 @@ internal interface TaskViewDao {
     @Query(
         "SELECT listId, " +
             "SUM(CASE WHEN state != 'DELETED' AND readable = 1 AND completed = 0 THEN 1 ELSE 0 END) AS open, " +
-            // A tick changes its chore and adds a completion entry: it counts once, by its chore.
-            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') AND (kind IS NULL OR kind != 'DONE') " +
-            "THEN 1 ELSE 0 END) AS pending, " +
+            // A tick changes its chore and adds a completion entry: it counts once, by its chore. The tick of an
+            // anytime chore leaves the chore alone and counts by its entry.
+            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') AND (kind IS NULL OR kind != 'DONE' " +
+            "OR NOT EXISTS (SELECT 1 FROM tasks c WHERE c.listId = t.listId AND c.uid = t.relatedUid " +
+            "AND c.state IN ('CREATED', 'CHANGED', 'DELETED'))) THEN 1 ELSE 0 END) AS pending, " +
             "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts, " +
             "SUM(CASE WHEN uploadError IS NOT NULL AND state != 'CONFLICT' THEN 1 ELSE 0 END) AS refused " +
-            "FROM tasks GROUP BY listId",
+            "FROM tasks t GROUP BY listId",
     )
     fun counts(): Flow<List<ListCounts>>
 
@@ -110,6 +112,17 @@ internal interface TaskViewDao {
             "AND (kind IS NULL OR kind != 'DONE') ORDER BY summary COLLATE NOCASE, localId",
     )
     fun choresOf(listId: Long): Flow<List<TaskEntity>>
+
+    /**
+     * The newest completion time of each task of the chore list [listId] with completion entries, by its unique id
+     * (design D5 of fixed-month-and-anytime-chores).
+     */
+    @Query(
+        "SELECT relatedUid AS uid, MAX(completedAt) AS completedAt FROM tasks WHERE listId = :listId " +
+            "AND state != 'DELETED' AND readable = 1 AND kind = 'DONE' AND relatedUid IS NOT NULL " +
+            "AND completedAt IS NOT NULL GROUP BY relatedUid",
+    )
+    fun lastDoneOf(listId: Long): Flow<List<LastDone>>
 
     /** The completion entries of the chore list [listId], oldest first. */
     @Query(

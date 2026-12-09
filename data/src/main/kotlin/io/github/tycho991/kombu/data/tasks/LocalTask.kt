@@ -56,7 +56,7 @@ enum class TaskListPurpose {
 
 /** What a task of a list is, read from its shown version (design D4 and D10 of household-chores). */
 enum class TaskKind {
-    /** A chore: a task with a readable `X-KOMBU-INTERVAL`. */
+    /** A chore: a task with a schedule, a readable `X-KOMBU-INTERVAL` or `X-KOMBU-MONTHS`, or `X-KOMBU-ANYTIME`. */
     CHORE,
 
     /** The entry of a completion: a task with `X-KOMBU-DONE`. */

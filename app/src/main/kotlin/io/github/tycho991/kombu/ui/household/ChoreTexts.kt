@@ -6,14 +6,18 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.chores.ChoreInterval
+import io.github.tycho991.kombu.chores.ChoreSchedule
 import io.github.tycho991.kombu.chores.Effort
+import io.github.tycho991.kombu.chores.FixedMonths
 import io.github.tycho991.kombu.chores.IntervalUnit
 import io.github.tycho991.kombu.chores.UrgencyLevel
 import io.github.tycho991.kombu.data.tasks.EditResult
+import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.RefusalReason
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 
 /** The interval as words, such as "every 2 weeks". */
 @Composable
@@ -21,6 +25,56 @@ internal fun intervalText(interval: ChoreInterval): String = when (interval.unit
     IntervalUnit.DAYS -> pluralStringResource(R.plurals.chore_every_days, interval.count, interval.count)
     IntervalUnit.WEEKS -> pluralStringResource(R.plurals.chore_every_weeks, interval.count, interval.count)
     IntervalUnit.MONTHS -> pluralStringResource(R.plurals.chore_every_months, interval.count, interval.count)
+}
+
+/** The name of a way to plan a chore in the chore sheet's choice. */
+@Composable
+internal fun planText(plan: PlanKind): String = stringResource(
+    when (plan) {
+        PlanKind.EVERY -> R.string.chore_plan_every
+        PlanKind.MONTHS -> R.string.chore_plan_months
+        PlanKind.ANYTIME -> R.string.chore_plan_anytime
+    },
+)
+
+/**
+ * The chosen months as words in the app language, such as "in April and October" (design D9 of
+ * fixed-month-and-anytime-chores).
+ */
+@Composable
+internal fun monthsText(months: FixedMonths): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val names = months.months.sorted().map { it.getDisplayName(TextStyle.FULL_STANDALONE, locale) }
+    val list = if (names.size == 1) {
+        names.single()
+    } else {
+        stringResource(R.string.list_last, joined(names.dropLast(1), R.string.list_separator_comma), names.last())
+    }
+    return stringResource(R.string.chore_in_months, list)
+}
+
+/** How a chore is planned, as words: its interval, its months, or anytime. */
+@Composable
+internal fun scheduleText(schedule: ChoreSchedule): String = when (schedule) {
+    is ChoreSchedule.Every -> intervalText(schedule.interval)
+    is ChoreSchedule.InMonths -> monthsText(schedule.months)
+    ChoreSchedule.Anytime -> stringResource(R.string.chore_anytime)
+}
+
+/** When an anytime chore was last done, relative to [today] where that is shorter, or that it never was. */
+@Composable
+internal fun lastDoneText(lastDone: LocalDate?, today: LocalDate): String = when (lastDone) {
+    null -> stringResource(R.string.chore_never_done)
+
+    today -> stringResource(R.string.chore_last_done_today)
+
+    else -> {
+        val locale = LocalConfiguration.current.locales[0]
+        stringResource(
+            R.string.chore_last_done,
+            lastDone.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)),
+        )
+    }
 }
 
 /** The name of the unit in the chore sheet's choice. */

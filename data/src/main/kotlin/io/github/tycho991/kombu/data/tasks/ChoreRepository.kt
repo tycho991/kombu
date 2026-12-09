@@ -9,10 +9,12 @@ import io.github.tycho991.kombu.caldavclient.donePerson
 import io.github.tycho991.kombu.caldavclient.dueDate
 import io.github.tycho991.kombu.caldavclient.effort
 import io.github.tycho991.kombu.caldavclient.interval
+import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.caldavclient.isCompletionEntry
+import io.github.tycho991.kombu.caldavclient.months
 import io.github.tycho991.kombu.caldavclient.setDueDate
 import io.github.tycho991.kombu.chores.CatalogRoom
-import io.github.tycho991.kombu.chores.ChoreInterval
+import io.github.tycho991.kombu.chores.ChoreSchedule
 import io.github.tycho991.kombu.chores.Completion
 import io.github.tycho991.kombu.chores.Effort
 import io.github.tycho991.kombu.chores.RoomProgress
@@ -23,6 +25,7 @@ import io.github.tycho991.kombu.data.tasks.db.bumpLocalChangeSeq
 import io.github.tycho991.kombu.data.tasks.db.toEntity
 import io.github.tycho991.kombu.data.tasks.db.toModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.text.Collator
 import java.time.Clock
@@ -54,21 +57,29 @@ class ChoreRepository(
 
     /**
      * The rooms of the chore list [listId] on [today], sorted by name with the tasks without a room last; in each
-     * room the chores, the most urgent first, then its open one-off tasks (spec "Rooms with progress").
+     * room the chores with an urgency, the most urgent first, then the anytime chores by name, then its open one-off
+     * tasks (spec "Rooms with progress").
      */
-    fun rooms(listId: Long, today: LocalDate): Flow<List<ChoreRoom>> = views.choresOf(listId).map { rows ->
+    fun rooms(listId: Long, today: LocalDate): Flow<List<ChoreRoom>> = combine(
+        views.choresOf(listId),
+        views.lastDoneOf(listId),
+    ) { rows, lastDone ->
         val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
-        rows.map { it.toChore(today) }
+        val zone = zone()
+        val lastDay = lastDone.associate { it.uid to Instant.ofEpochMilli(it.completedAt).atZone(zone).toLocalDate() }
+        val byName = Comparator<Chore> { a, b -> collator.compare(a.name, b.name) }
+        rows.map { it.toChore(today, lastDay[it.uid]) }
             .filterNot { it.oneOff && it.completed }
             .groupBy { it.room }
             .map { (room, chores) ->
-                val (regular, oneOff) = chores.partition { !it.oneOff }
-                val sorted = regular.sortedWith(
-                    compareByDescending<Chore> { it.urgency?.value }.thenComparator { a, b ->
-                        collator.compare(a.name, b.name)
-                    },
+                val (regular, rest) = chores.partition { it.urgency != null }
+                val (anytime, oneOff) = rest.partition { it.anytime }
+                val sorted = regular.sortedWith(compareByDescending<Chore> { it.urgency?.value }.then(byName))
+                ChoreRoom(
+                    room,
+                    sorted + anytime.sortedWith(byName) + oneOff,
+                    RoomProgress.of(regular.mapNotNull { it.urgency }),
                 )
-                ChoreRoom(room, sorted + oneOff, RoomProgress.of(regular.mapNotNull { it.urgency }))
             }
             .sortedWith { a, b ->
                 when {
@@ -88,11 +99,11 @@ class ChoreRepository(
         }
     }
 
-    /** Adds a chore with [values] to the chore list [listId]; without a due date it is due one interval from today. */
+    /** Adds a chore with [values] to the chore list [listId]; without a due date it gets the one of [defaultDue]. */
     suspend fun add(listId: Long, values: ChoreValues): EditResult = database.withTransaction {
         val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
         refusal(list)?.let { return@withTransaction it }
-        val localId = insertChore(list, values, values.due ?: values.interval.next(today()))
+        val localId = insertChore(list, values, values.due ?: defaultDue(null, null, values.schedule, today()))
         status.bumpLocalChangeSeq()
         EditResult.Done(localId)
     }
@@ -114,26 +125,17 @@ class ChoreRepository(
     }
 
     /**
-     * Changes the chore [localId] to [values]. Without a due date in [values], the chore keeps the day it was last
-     * done, so a new interval moves its due date (spec "Editing and deleting a chore"). A one-off task becomes a
-     * chore.
+     * Changes the chore [localId] to [values]. Without a due date in [values], the chore gets the one of
+     * [defaultDue], so a new interval moves its due date (spec "Editing and deleting a chore"). A one-off task becomes
+     * a chore.
      */
     suspend fun change(localId: Long, values: ChoreValues): EditResult = database.withTransaction {
         val task = tasks.byLocalId(localId)?.toModel()
         refusalOf(task)?.let { return@withTransaction it }
         val todo = task?.shown?.let { VTodo.parse(it, clock) } ?: return@withTransaction EditResult.NotFound
         val zone = zone()
-        val oldInterval = ChoreInterval.parse(todo.interval)
         val oldDue = todo.dueDate(zone)
-        val due = values.due ?: when {
-            // The same interval keeps the due date: going back to the day last done and forth again can move a
-            // monthly chore's day, as from 31 March to 28 March.
-            oldDue != null && oldInterval == values.interval -> oldDue
-
-            oldInterval != null && oldDue != null -> values.interval.next(oldInterval.lastDone(oldDue))
-
-            else -> oldDue ?: values.interval.next(today())
-        }
+        val due = values.due ?: defaultDue(todo.choreSchedule(), oldDue, values.schedule, today())
         todo.applyValues(values, due, zone)
         val dueChanged = due != oldDue
         save(task, todo, dueFromTick = task.dueFromTick && !dueChanged)
@@ -168,9 +170,10 @@ class ChoreRepository(
     }
 
     /**
-     * Ticks off the chore or one-off task [localId] by [person] now (spec "Ticking off a chore", design D5): a new
-     * completion entry, and for a chore the due date one interval from today, for a one-off task its completion, in
-     * one transaction.
+     * Ticks off the chore or one-off task [localId] by [person] now (spec "Ticking off a chore", design D5 of
+     * household-chores and D6 of fixed-month-and-anytime-chores): a new completion entry, and for a chore the due
+     * date by its schedule from today, for a one-off task its completion, in one transaction. An anytime chore is not
+     * written: [Tick.after] equals [Tick.before].
      */
     suspend fun tick(localId: Long, person: DonePerson?): TickResult = database.withTransaction {
         val task = tasks.byLocalId(localId)?.toModel()
@@ -187,9 +190,14 @@ class ChoreRepository(
             donePerson = person
             effort = Effort.parse(todo.effort).format()
         }
-        val interval = ChoreInterval.parse(todo.interval)
-        if (interval != null) todo.setDueDate(interval.next(today()), zone()) else todo.complete(now)
-        val after = save(task, todo, dueFromTick = interval != null)
+        val schedule = todo.choreSchedule()
+        val after = if (schedule == ChoreSchedule.Anytime) {
+            task
+        } else {
+            val due = schedule?.nextAfter(today())
+            if (due != null) todo.setDueDate(due, zone()) else todo.complete(now)
+            save(task, todo, dueFromTick = due != null)
+        }
         val completion = LocalTask(
             listId = task.listId,
             href = list.taskHref(entryUid),
@@ -215,6 +223,9 @@ class ChoreRepository(
         }
         val chore = tasks.byLocalId(tick.after.localId)?.toModel()
         val restored = when {
+            // The tick of an anytime chore left the chore alone, so there is nothing to restore.
+            tick.after == tick.before -> chore != null && chore.state != TaskState.DELETED
+
             chore == tick.after -> {
                 tasks.update(tick.before.toEntity())
                 true
@@ -232,18 +243,21 @@ class ChoreRepository(
         val todo = chore.shown?.let { VTodo.parse(it, clock) }
         val earlier = before.shown?.let { VTodo.parse(it, clock) }
         if (todo == null || earlier == null) return false
-        if (todo.interval != null) {
-            todo.setDueDate(earlier.dueDate(zone()), zone())
-        } else if (earlier.completed == null) {
-            todo.reopen()
+        // An anytime chore holds nothing of the tick; it may have become one through a sync since.
+        val schedule = todo.choreSchedule()
+        if (schedule != ChoreSchedule.Anytime) {
+            when {
+                schedule != null -> todo.setDueDate(earlier.dueDate(zone()), zone())
+                earlier.completed == null -> todo.reopen()
+            }
+            save(chore, todo, dueFromTick = false)
         }
-        save(chore, todo, dueFromTick = false)
         return true
     }
 
     private fun today(): LocalDate = LocalDate.now(clock.withZone(zone()))
 
-    private suspend fun insertChore(list: LocalTaskList, values: ChoreValues, due: LocalDate): Long {
+    private suspend fun insertChore(list: LocalTaskList, values: ChoreValues, due: LocalDate?): Long {
         val uid = newUid()
         val todo = VTodo.new(uid, values.name, clock).apply { applyValues(values, due, zone()) }
         val task = LocalTask(
@@ -282,31 +296,38 @@ class ChoreRepository(
 /** The states of tasks with changes to upload. */
 private val PENDING = setOf(TaskState.CREATED, TaskState.CHANGED, TaskState.DELETED)
 
-/** Writes [values] into this task, with [due] as its due date. */
-private fun VTodo.applyValues(values: ChoreValues, due: LocalDate, zone: ZoneId) {
+/**
+ * Writes [values] into this task, with [due] as its due date; the schedule's properties as [ChoreSchedule.write]
+ * gives them, and no due date for an anytime chore (design D6 of fixed-month-and-anytime-chores).
+ */
+private fun VTodo.applyValues(values: ChoreValues, due: LocalDate?, zone: ZoneId) {
     summary = values.name
     categories = listOfNotNull(values.room?.takeIf(String::isNotBlank)) + categories.drop(1)
-    interval = values.interval.format()
+    val stored = values.schedule.write()
+    interval = stored.interval
+    months = stored.months
+    isAnytime = stored.anytime
     effort = values.effort.format()
-    setDueDate(due, zone)
+    setDueDate(due.takeIf { values.schedule != ChoreSchedule.Anytime }, zone)
 }
 
-/** The chore of this row on [today]. */
-private fun TaskEntity.toChore(today: LocalDate): Chore {
-    val interval = ChoreInterval.parse(choreInterval)
+/** The chore of this row on [today], last done on [lastDone]. */
+private fun TaskEntity.toChore(today: LocalDate, lastDone: LocalDate?): Chore {
+    val schedule = ChoreSchedule.read(choreInterval, choreMonths, choreAnytime)
     val due = dueDay?.let(LocalDate::ofEpochDay)
     return Chore(
         localId = localId,
         listId = listId,
         name = summary,
         room = categories.split('\n').firstOrNull { it.isNotEmpty() },
-        interval = interval,
+        schedule = schedule,
         effort = Effort.parse(effort),
         due = due,
-        urgency = interval?.let { Urgency.of(due, it, today) },
+        urgency = schedule?.let { Urgency.of(due, it, today) },
         completed = completed,
         state = state,
         conflict = conflict,
         uploadError = uploadError,
+        lastDone = lastDone,
     )
 }

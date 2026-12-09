@@ -113,6 +113,7 @@
     <string name="sync_light_synced">Alles abgeglichen</string>
     <string name="list_separator">" · "</string>
     <string name="list_separator_comma">", "</string>
+    <string name="list_last">%1$s und %2$s</string>
     <string name="sync_light_offline_waiting">%1$s · %2$s</string>
     <string name="sync_light_running_with">%1$s, wird abgeglichen</string>
     <plurals name="sync_show_attention">
@@ -705,6 +706,16 @@
     <string name="chore_due_tomorrow">morgen fällig</string>
     <string name="chore_due_on">fällig am %1$s</string>
     <string name="chore_no_due">Kein Fälligkeitsdatum</string>
+    <string name="chore_plan_every">Intervall</string>
+    <string name="chore_plan_months">In Monaten</string>
+    <string name="chore_plan_anytime">Jederzeit</string>
+    <string name="chore_anytime_hint">Wird erledigt, wann immer es nötig ist, ohne Fälligkeit.</string>
+    <string name="chore_months_none">Wähle mindestens einen Monat.</string>
+    <string name="chore_in_months">im %1$s</string>
+    <string name="chore_anytime">Jederzeit</string>
+    <string name="chore_last_done">zuletzt am %1$s</string>
+    <string name="chore_last_done_today">zuletzt heute</string>
+    <string name="chore_never_done">noch nie erledigt</string>
     <string name="chore_new">Neue Aufgabe</string>
     <string name="chore_edit">Aufgabe bearbeiten</string>
     <string name="chore_name">Name</string>

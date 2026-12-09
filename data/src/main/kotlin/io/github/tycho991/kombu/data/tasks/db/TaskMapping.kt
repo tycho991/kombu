@@ -7,9 +7,10 @@ import io.github.tycho991.kombu.caldavclient.donePerson
 import io.github.tycho991.kombu.caldavclient.dueDate
 import io.github.tycho991.kombu.caldavclient.effort
 import io.github.tycho991.kombu.caldavclient.interval
+import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.caldavclient.isCompletionEntry
+import io.github.tycho991.kombu.caldavclient.months
 import io.github.tycho991.kombu.caldavclient.relations
-import io.github.tycho991.kombu.chores.ChoreInterval
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.db.storedProblem
 import io.github.tycho991.kombu.data.recipes.db.toStored
@@ -17,6 +18,7 @@ import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskKind
+import io.github.tycho991.kombu.data.tasks.choreSchedule
 import java.time.ZoneId
 
 internal fun TaskListEntity.toModel(): LocalTaskList =
@@ -67,6 +69,8 @@ internal fun LocalTask.toEntity(): TaskEntity {
         kind = shown?.kind(),
         dueDay = shown?.dueDate(ZoneId.systemDefault())?.toEpochDay(),
         choreInterval = shown?.interval,
+        choreMonths = shown?.months,
+        choreAnytime = shown?.isAnytime == true,
         effort = shown?.effort,
         relatedUid = shown?.relations?.let { all ->
             (all.firstOrNull { it.type == RelationType.SIBLING } ?: all.firstOrNull())?.uid
@@ -77,10 +81,13 @@ internal fun LocalTask.toEntity(): TaskEntity {
     )
 }
 
-/** What [this] task is (design D4 of household-chores). */
-private fun VTodo.kind(): TaskKind = when {
+/**
+ * What [this] task is (design D4 of household-chores): a chore whenever it has a schedule (design D5 of
+ * fixed-month-and-anytime-chores).
+ */
+internal fun VTodo.kind(): TaskKind = when {
     isCompletionEntry -> TaskKind.DONE
-    ChoreInterval.parse(interval) != null -> TaskKind.CHORE
+    choreSchedule() != null -> TaskKind.CHORE
     else -> TaskKind.ONE_OFF
 }
 

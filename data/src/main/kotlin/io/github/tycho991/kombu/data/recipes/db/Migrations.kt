@@ -3,7 +3,10 @@ package io.github.tycho991.kombu.data.recipes.db
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.isAnytime
+import io.github.tycho991.kombu.caldavclient.months
 import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
+import io.github.tycho991.kombu.data.tasks.db.kind
 
 /**
  * Version 1 decided by a recipe's `image` field whether it has an image; Cookbook also serves an image file when
@@ -138,6 +141,38 @@ internal val MIGRATION_6_7: Migration =
             PurchaseTriggers.create(db)
         }
     }
+
+/**
+ * Version 8 (design D5 of fixed-month-and-anytime-chores): the task rows get the extracted columns of the chosen
+ * months and the anytime marker. Rows that an older version already pulled with these properties are found with
+ * `LIKE` and get their kind and the new columns extracted once more from their shown version. Only extracted columns
+ * are written, so no change becomes pending.
+ */
+internal val MIGRATION_7_8: Migration =
+    object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `choreMonths` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `choreAnytime` INTEGER NOT NULL DEFAULT 0")
+            extractScheduleAgain(db)
+        }
+    }
+
+private fun extractScheduleAgain(db: SupportSQLiteDatabase) {
+    val shown = "COALESCE(localIcs, baseIcs)"
+    val rows = db.query(
+        "SELECT localId, $shown FROM tasks " +
+            "WHERE $shown LIKE '%X-KOMBU-MONTHS%' OR $shown LIKE '%X-KOMBU-ANYTIME%'",
+    ).use { cursor ->
+        buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1)) }
+    }
+    rows.forEach { (localId, ics) ->
+        val todo = VTodo.parse(ics) ?: return@forEach
+        db.execSQL(
+            "UPDATE tasks SET kind = ?, choreMonths = ?, choreAnytime = ? WHERE localId = ?",
+            arrayOf<Any?>(todo.kind().name, todo.months, if (todo.isAnytime) 1 else 0, localId),
+        )
+    }
+}
 
 private val HISTORY_TABLES = listOf(
     "CREATE TABLE IF NOT EXISTS `purchase` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +

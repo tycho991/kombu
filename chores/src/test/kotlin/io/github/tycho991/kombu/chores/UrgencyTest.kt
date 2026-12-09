@@ -2,19 +2,24 @@ package io.github.tycho991.kombu.chores
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.time.Month
 
 /**
- * Task 1.2 of household-chores: urgency, effort and room progress (spec household-chores "Urgency of a chore" and
- * "Rooms with progress").
+ * Task 1.2 of household-chores and 1.3 of fixed-month-and-anytime-chores: urgency, effort and room progress (spec
+ * household-chores "Urgency of a chore" and "Rooms with progress").
  */
 class UrgencyTest {
     private val today = LocalDate.of(2027, 5, 20)
     private val weekly = ChoreInterval(1, IntervalUnit.WEEKS)
 
-    private fun weeklyDoneDaysAgo(days: Long) = Urgency.of(weekly.next(today.minusDays(days)), weekly, today)
+    private fun of(due: LocalDate?, interval: ChoreInterval, today: LocalDate) =
+        requireNotNull(Urgency.of(due, ChoreSchedule.Every(interval), today))
+
+    private fun weeklyDoneDaysAgo(days: Long) = of(weekly.next(today.minusDays(days)), weekly, today)
 
     @Test
     fun halfway() {
@@ -36,7 +41,7 @@ class UrgencyTest {
     @Test
     fun theLevelsStartAtTheirThresholds() {
         val daily = ChoreInterval(4, IntervalUnit.DAYS)
-        fun level(daysAgo: Long) = Urgency.of(daily.next(today.minusDays(daysAgo)), daily, today).level
+        fun level(daysAgo: Long) = of(daily.next(today.minusDays(daysAgo)), daily, today).level
         assertEquals(UrgencyLevel.FINE, level(2))
         assertEquals(UrgencyLevel.SOON, level(3))
         assertEquals(UrgencyLevel.DUE, level(4))
@@ -46,20 +51,44 @@ class UrgencyTest {
 
     @Test
     fun aChoreDueLaterThanOneIntervalIsNotNegative() {
-        val urgency = Urgency.of(today.plusDays(30), weekly, today)
+        val urgency = of(today.plusDays(30), weekly, today)
         assertEquals(0.0, urgency.value, DELTA)
     }
 
     @Test
     fun aChoreWithoutDueDateIsDue() {
-        assertEquals(UrgencyLevel.DUE, Urgency.of(null, weekly, today).level)
+        assertEquals(UrgencyLevel.DUE, of(null, weekly, today).level)
     }
 
     @Test
     fun aMonthlyChoreUsesTheLengthOfItsMonth() {
         val monthly = ChoreInterval(1, IntervalUnit.MONTHS)
-        val urgency = Urgency.of(LocalDate.of(2027, 3, 1), monthly, LocalDate.of(2027, 2, 15))
+        val urgency = of(LocalDate.of(2027, 3, 1), monthly, LocalDate.of(2027, 2, 15))
         assertEquals(14.0 / 28, urgency.value, DELTA)
+    }
+
+    @Test
+    fun fixedMonths() {
+        val urgency = requireNotNull(Urgency.of(LocalDate.of(2027, 10, 1), aprilAndOctober, LocalDate.of(2027, 7, 1)))
+        assertEquals(91.0 / 183, urgency.value, DELTA)
+        assertEquals(UrgencyLevel.FINE, urgency.level)
+    }
+
+    @Test
+    fun aDueDateOffTheMonths() {
+        val urgency = requireNotNull(Urgency.of(LocalDate.of(2027, 10, 15), aprilAndOctober, LocalDate.of(2027, 7, 1)))
+        assertEquals(91.0 / 197, urgency.value, DELTA)
+    }
+
+    @Test
+    fun aChoreOnFixedMonthsWithoutDueDateIsDue() {
+        assertEquals(UrgencyLevel.DUE, Urgency.of(null, aprilAndOctober, today)?.level)
+    }
+
+    @Test
+    fun anAnytimeChoreHasNoUrgency() {
+        assertNull(Urgency.of(today, ChoreSchedule.Anytime, today))
+        assertNull(Urgency.of(null, ChoreSchedule.Anytime, today))
     }
 
     @Test
@@ -93,5 +122,6 @@ class UrgencyTest {
 
     private companion object {
         const val DELTA = 1e-9
+        val aprilAndOctober = ChoreSchedule.InMonths(FixedMonths(setOf(Month.APRIL, Month.OCTOBER)))
     }
 }

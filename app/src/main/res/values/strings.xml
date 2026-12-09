@@ -115,6 +115,7 @@
     <string name="sync_light_synced">All synced</string>
     <string name="list_separator">" · "</string>
     <string name="list_separator_comma">", "</string>
+    <string name="list_last">%1$s and %2$s</string>
     <string name="sync_light_offline_waiting">%1$s · %2$s</string>
     <string name="sync_light_running_with">%1$s, syncing</string>
     <plurals name="sync_show_attention">
@@ -708,6 +709,16 @@
     <string name="chore_due_tomorrow">due tomorrow</string>
     <string name="chore_due_on">due %1$s</string>
     <string name="chore_no_due">No due date</string>
+    <string name="chore_plan_every">Interval</string>
+    <string name="chore_plan_months">In months</string>
+    <string name="chore_plan_anytime">Anytime</string>
+    <string name="chore_anytime_hint">Done whenever it is needed, without a due date.</string>
+    <string name="chore_months_none">Choose at least one month.</string>
+    <string name="chore_in_months">in %1$s</string>
+    <string name="chore_anytime">Anytime</string>
+    <string name="chore_last_done">last done %1$s</string>
+    <string name="chore_last_done_today">last done today</string>
+    <string name="chore_never_done">never done</string>
     <string name="chore_new">New chore</string>
     <string name="chore_edit">Edit chore</string>
     <string name="chore_name">Name</string>

@@ -33,6 +33,7 @@ import io.github.tycho991.kombu.chores.UrgencyLevel
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.TaskListState
+import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.Notice
 import kotlin.math.roundToInt
 
@@ -115,7 +116,10 @@ private fun RoomRow(room: ChoreRoom, onClick: () -> Unit) {
     )
 }
 
-/** The chores of a room, the most urgent first, then its one-off tasks (spec "Rooms with progress"). */
+/**
+ * The chores of a room, the most urgent first, then its anytime chores, then its one-off tasks (spec "Rooms with
+ * progress", design D9 of fixed-month-and-anytime-chores).
+ */
 @Composable
 internal fun RoomChores(
     state: HouseholdUiState,
@@ -134,18 +138,21 @@ internal fun RoomChores(
 private fun ChoreRow(chore: Chore, state: HouseholdUiState, onTick: () -> Unit, onOpen: () -> Unit) {
     val urgency = chore.urgency
     val clickable = chore.conflict != null || state.editable
+    val schedule = chore.schedule
     val details = listOfNotNull(
         stringResource(R.string.household_conflict).takeIf { chore.conflict != null },
+        stringResource(R.string.chore_anytime).takeIf { chore.anytime },
         urgency?.let { levelText(it.level) },
-        chore.due?.let { dueText(it, state.today) },
-        chore.interval?.let { intervalText(it) },
+        chore.due?.takeIf { !chore.anytime }?.let { dueText(it, state.today) },
+        schedule?.takeIf { !chore.anytime }?.let { scheduleText(it) },
+        lastDoneText(chore.lastDone, state.today).takeIf { chore.anytime },
         stringResource(R.string.household_one_off).takeIf { chore.oneOff },
     )
     ListItem(
         headlineContent = { Text(chore.name) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(details.joinToString(" · "))
+                Text(joined(details))
                 if (urgency != null) {
                     LinearProgressIndicator(
                         progress = { urgency.fill.toFloat() },

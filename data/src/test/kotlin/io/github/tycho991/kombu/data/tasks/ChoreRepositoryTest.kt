@@ -14,6 +14,7 @@ import io.github.tycho991.kombu.caldavclient.setDueDate
 import io.github.tycho991.kombu.chores.ChoreCatalog
 import io.github.tycho991.kombu.chores.ChoreInterval
 import io.github.tycho991.kombu.chores.ChoreLanguage
+import io.github.tycho991.kombu.chores.ChoreSchedule
 import io.github.tycho991.kombu.chores.Effort
 import io.github.tycho991.kombu.chores.IntervalUnit
 import io.github.tycho991.kombu.chores.UrgencyLevel
@@ -434,7 +435,7 @@ class ChoreRepositoryTest {
         val rooms = rooms(haushalt)
         assertEquals(listOf("Bathroom", "Kitchen"), rooms.map { it.name })
         assertEquals(chosen.sumOf { it.chores.size }, rooms.sumOf { it.chores.size })
-        val weeklyChore = rooms.flatMap { it.chores }.first { it.interval == weekly }
+        val weeklyChore = rooms.flatMap { it.chores }.first { it.schedule == ChoreSchedule.Every(weekly) }
         assertEquals(today.plusDays(4), weeklyChore.due)
         assertTrue(store.pending().all { it.state == TaskState.CREATED })
     }

@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.sync.tasks
 
+import io.github.tycho991.kombu.caldavclient.DonePerson
 import io.github.tycho991.kombu.caldavclient.RelationType
 import io.github.tycho991.kombu.caldavclient.TaskRelation
 import io.github.tycho991.kombu.caldavclient.TaskStatus
@@ -9,7 +10,9 @@ import io.github.tycho991.kombu.caldavclient.donePerson
 import io.github.tycho991.kombu.caldavclient.dueDate
 import io.github.tycho991.kombu.caldavclient.effort
 import io.github.tycho991.kombu.caldavclient.interval
+import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.caldavclient.isCompletionEntry
+import io.github.tycho991.kombu.caldavclient.months
 import io.github.tycho991.kombu.caldavclient.relations
 import io.github.tycho991.kombu.caldavclient.setDueDate
 import io.github.tycho991.kombu.data.account.DisplayNameSource
@@ -28,7 +31,8 @@ import java.time.ZoneOffset
 
 /**
  * Task 5.2 of household-chores: chores ticked off in other apps, pruning old completion entries, and the display name
- * (design D6, D8 and D9).
+ * (design D6, D8 and D9). Task 4.1 of fixed-month-and-anytime-chores: chores of every schedule, and no second entry
+ * for the same completion (design D7).
  */
 class ChoreReconcileTest : TaskSyncTestBase() {
     private val names = object : DisplayNameSource {
@@ -92,6 +96,84 @@ class ChoreReconcileTest : TaskSyncTestBase() {
         assertNull(entry.donePerson)
         assertEquals("3", entry.effort)
         assertTrue(store.all.all { it.state == TaskState.SYNCED && !it.dueFromTick })
+    }
+
+    @Test
+    fun aChoreOnFixedMonthsCompletedElsewhereIsDueByItsMonths() = runTest {
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
+        val chore = VTodo.new("sink", "Clean the sink", clock).apply {
+            months = "4,10"
+            interval = "P6M"
+            setDueDate(LocalDate.of(2026, 10, 1), ZoneOffset.UTC)
+            complete(completedAt)
+        }
+        server.putObject(path, "sink.ics", chore.toIcs())
+
+        sync()
+
+        val reopened = checkNotNull(onServer(path, "sink"))
+        assertEquals(TaskStatus.NEEDS_ACTION, reopened.status)
+        assertEquals(LocalDate.of(2027, 4, 1), reopened.dueDate(ZoneOffset.UTC))
+        assertEquals("4,10", reopened.months)
+        assertEquals(listOf(entryUid), completions(path).map { it.uid })
+    }
+
+    @Test
+    fun anAnytimeChoreCompletedElsewhereOpensAgainWithoutDueDate() = runTest {
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
+        val chore = VTodo.new("sink", "Clean the sink", clock).apply {
+            isAnytime = true
+            // Another app may give it a due date when ticking it off.
+            setDueDate(LocalDate.of(2026, 11, 28), ZoneOffset.UTC)
+            complete(completedAt)
+        }
+        server.putObject(path, "sink.ics", chore.toIcs())
+
+        sync()
+
+        val reopened = checkNotNull(onServer(path, "sink"))
+        assertEquals(TaskStatus.NEEDS_ACTION, reopened.status)
+        assertNull(reopened.completed)
+        assertNull(reopened.dueDate(ZoneOffset.UTC))
+        assertTrue(reopened.isAnytime)
+        assertEquals(listOf(entryUid), completions(path).map { it.uid })
+        assertTrue(store.all.all { it.state == TaskState.SYNCED && !it.dueFromTick })
+    }
+
+    @Test
+    fun tickedOffByAnOlderKombu() = runTest {
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
+        val chore = VTodo.new("sink", "Clean the sink", clock).apply {
+            isAnytime = true
+            complete(completedAt)
+        }
+        server.putObject(path, "sink.ics", chore.toIcs())
+        val entry = VTodo.new("older-entry", "Clean the sink", clock).apply {
+            complete(completedAt)
+            addRelation("sink", RelationType.SIBLING)
+            isCompletionEntry = true
+            donePerson = DonePerson("sam", "Sam")
+        }
+        server.putObject(path, "older-entry.ics", entry.toIcs())
+
+        sync()
+
+        val reopened = checkNotNull(onServer(path, "sink"))
+        assertEquals(TaskStatus.NEEDS_ACTION, reopened.status)
+        assertNull(reopened.dueDate(ZoneOffset.UTC))
+        assertEquals(listOf("older-entry"), completions(path).map { it.uid })
+        assertEquals(DonePerson("sam", "Sam"), completions(path).single().donePerson)
+    }
+
+    @Test
+    fun anEntryAtAnotherTimeDoesNotCount() = runTest {
+        val (path, _) = shared("Haushalt", purpose = TaskListPurpose.CHORES)
+        completedElsewhere(path, LocalDate.of(2026, 11, 25))
+        entryOnServer(path, "earlier", completedAt.minusSeconds(1))
+
+        sync()
+
+        assertEquals(setOf("earlier", entryUid), completions(path).map { it.uid }.toSet())
     }
 
     @Test
