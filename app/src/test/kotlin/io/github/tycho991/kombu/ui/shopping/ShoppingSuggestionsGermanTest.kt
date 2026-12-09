@@ -13,7 +13,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Tasks 3.1 to 3.4 of shopping-suggestions in German, with the spec's scenarios. */
+/**
+ * Tasks 3.1 to 3.4 of shopping-suggestions in German, with the spec's scenarios; the suggestions as the list above the
+ * field of thumb-reach-layout (task 4.3).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "de-w411dp-h1400dp")
 class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
@@ -35,38 +38,33 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
             item(list, "Erbsen", "Tiefkühl")
             item(list, "Äpfel", "Obst & Gemüse")
         }
-        waitFor("Batterien")
-
-        val order = listOf(
-            "Obst & Gemüse",
-            "Kühlregal",
-            "Joghurt",
-            "Milch",
-            "Tiefkühl",
-            "Bäcker",
-            "Brot",
-            "Ohne Kategorie",
-        ).map(::top)
-        assertEquals(order.sorted(), order)
+        // The items may arrive and settle in more than one frame; read the order once all of them stand in it.
+        val names = listOf("Äpfel", "Joghurt", "Milch", "Erbsen", "Brot", "Batterien")
+        waitUntilRead("all items in store order", { names.map(::top) }) { it == it.sorted() }
+        assertEquals("Ohne Kategorie", categoryOf("Batterien"))
+        assertNoGroupHeaders("Obst & Gemüse", "Kühlregal", "Tiefkühl", "Bäcker", "Ohne Kategorie")
     }
 
     @Test
     fun historyFirstThenTheCatalogAndAWordOfTheName() {
         start {
             val list = chosen("einkauf", "Einkauf")
-            bought(list, "Mehl", app.now - 7 * DAY)
-            bought(list, "Milch", app.now - DAY)
+            bought(list, "Mehl", app.now - DAY)
+            (1..4).forEach { bought(list, "Milch", app.now - it * 7 * DAY, uid = "milch-$it") }
             bought(list, "Griechischer Joghurt", app.now - DAY)
         }
         waitFor("Eintrag hinzufügen")
 
         type("m")
-        composeRule.waitUntil(5_000) { chips().take(2) == listOf("Milch", "Mehl") }
-        assertEquals("Magerquark", chips()[2])
+        waitUntilRead("Milch and Mehl suggested first, then Magerquark", ::suggestions) {
+            it.take(3) == listOf("Milch", "Mehl", "Magerquark")
+        }
 
         composeRule.onNode(hasSetTextAction()).performTextClearance()
         type("jo")
-        composeRule.waitUntil(5_000) { chips().firstOrNull() == "Griechischer Joghurt" }
+        waitUntilRead("Griechischer Joghurt suggested first", ::suggestions) {
+            it.firstOrNull() == "Griechischer Joghurt"
+        }
     }
 
     @Test
@@ -77,13 +75,13 @@ class ShoppingSuggestionsGermanTest : ShoppingTestBase() {
 
         composeRule.onNode(hasSetTextAction()).performTextInput("Äpfel")
         composeRule.onNode(hasSetTextAction()).performImeAction()
-        waitFor("Obst & Gemüse")
+        waitForCategory("Äpfel", "Obst & Gemüse")
 
         type("2 mi")
-        composeRule.waitUntil(5_000) { "Milch" in chips() }
+        waitUntilRead("Milch suggested", ::suggestions) { "Milch" in it }
         composeRule.onNodeWithText("Milch").performClick()
 
-        waitFor("Kühlregal")
+        waitForCategory("Milch", "Kühlregal")
         val milch = items(list).single { it.summary == "Milch" }
         assertEquals("2", milch.quantity)
         assertEquals(listOf("Kühlregal"), milch.categories)

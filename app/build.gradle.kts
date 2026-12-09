@@ -22,9 +22,14 @@ dependencies {
     implementation(project(":recipe-import"))
     // Release builds update themselves from the project's GitHub releases (spec app-updates).
     implementation(project(":release-client"))
+    // Bug reports and wishes go to GitHub as issues, with an error log free of personal data (spec bug-reporting).
+    implementation(project(":github-client"))
+    implementation(project(":bug-report"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.core.ktx)
+    // Kombu's start screen, also on Android 10 and 11 (spec app-icon, "Start screen").
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)

@@ -35,9 +35,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeHost
+import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
+import io.github.tycho991.kombu.ui.recipes.plan.RecipeToPlan
 import io.github.tycho991.kombu.ui.recipes.scalingFactor
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingHost
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
+import java.time.LocalDate
 
 /**
  * The recipe view with its [viewModel] (spec recipe-browsing, "Recipe view"). [onClose] is called when the recipe
@@ -54,6 +58,7 @@ fun RecipeDetailRoute(
     onCook: (Int?) -> Unit = {},
     shopping: RecipeShoppingViewModel? = null,
     onOpenList: () -> Unit = {},
+    planning: RecipePlanning? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -80,11 +85,27 @@ fun RecipeDetailRoute(
                     }
                 }
             },
+            onPlan = planning?.let { plan ->
+                {
+                    shown?.let {
+                        val name = it.recipe.values.name.orEmpty()
+                        plan.viewModel.start(RecipeToPlan(it.recipe.localId, name, it.servings))
+                    }
+                }
+            },
         ),
         snackbars = snackbars,
     )
     if (shopping != null) RecipeShoppingHost(shopping, snackbars, onOpenList)
+    if (planning != null) PlanRecipeHost(planning.viewModel, snackbars, planning.onShowPlan, planning.onChooseCalendar)
 }
+
+/** Planning the recipe from its view, with the ways to the plan afterwards and to the plan calendar choice. */
+class RecipePlanning(
+    val viewModel: PlanRecipeViewModel,
+    val onShowPlan: (LocalDate) -> Unit,
+    val onChooseCalendar: () -> Unit,
+)
 
 /** The recipe view: the recipe, its sync state, scaled servings, edit and delete, and the way into cooking mode. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -142,9 +163,14 @@ fun RecipeDetailScreen(
     }
 }
 
-/** Shopping, edit and delete in the top bar; in a conflict, edit and delete lead to resolving it first. */
+/** Plan, shopping, edit and delete in the top bar; in a conflict, edit and delete lead to resolving it first. */
 @Composable
 private fun TopBarActions(shown: RecipeDetailUiState.Shown, actions: RecipeDetailActions, onDelete: () -> Unit) {
+    actions.onPlan?.let { onPlan ->
+        IconButton(onClick = onPlan) {
+            Icon(painterResource(R.drawable.ic_calendar_month), stringResource(R.string.recipe_plan_action))
+        }
+    }
     val onShop = actions.onShop
     if (onShop != null && shown.recipe.values.ingredients.isNotEmpty()) {
         IconButton(onClick = onShop) {

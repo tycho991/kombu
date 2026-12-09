@@ -1,49 +1,37 @@
 package io.github.tycho991.kombu.ui.shopping
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
+import io.github.tycho991.kombu.ui.BottomInputBar
+import io.github.tycho991.kombu.ui.ComingFunction
+import io.github.tycho991.kombu.ui.InputField
+import io.github.tycho991.kombu.ui.InputSuggestions
+import io.github.tycho991.kombu.ui.TextAction
 
 /**
- * The input field that adds items; it stays ready for the next one (spec "Adding items"). While it is focused, a row
- * of [suggestions] above it offers names to add with a tap (design D8 of shopping-suggestions). [onAdd] gets the
- * text and the chosen suggestion, and [onInput] the text and the focus whenever one of them changes.
+ * The input field that adds items, at the bottom of the screen above the area bar and the keyboard, with the
+ * [suggestions] directly above it while it is focused (design D2 and D3 of thumb-reach-layout, specs "Input field at
+ * the bottom" and "Suggestions above the field"); it stays ready for the next item (spec "Adding an item"). It is the
+ * shared bottom bar with the add symbol and the add button, and the microphone, whose notice [onComing] shows (design
+ * D1 of unified-input-bar). Each suggestion shows the symbol of its category in [order]. [onAdd] gets the text and the
+ * chosen suggestion, and [onInput] the text and the focus whenever one of them changes.
  */
 @Composable
 internal fun AddItemBar(
-    suggestions: List<String>,
+    suggestions: List<ItemSuggestion>,
+    order: GroupOrder?,
     onAdd: (String, String?) -> Boolean,
     onInput: (String, Boolean) -> Unit,
+    onComing: (ComingFunction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
@@ -53,45 +41,26 @@ internal fun AddItemBar(
         onInput(newText, newFocused)
     }
     val submit = { if (onAdd(text, null) || text.isBlank()) update("", focused) }
-    Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
-        Column(Modifier.fillMaxWidth()) {
-            if (suggestions.isNotEmpty()) {
-                SuggestionRow(suggestions) { suggestion -> if (onAdd(text, suggestion)) update("", focused) }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { update(it, focused) },
-                    placeholder = { Text(stringResource(R.string.shopping_add_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { if (it.isFocused != focused) update(text, it.isFocused) },
-                )
-                IconButton(onClick = submit, enabled = text.isNotBlank()) {
-                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.shopping_add))
-                }
-            }
-        }
-    }
-}
-
-/** The suggestions as a horizontal row of chips, in thumb reach above the field (design D8). */
-@Composable
-private fun SuggestionRow(suggestions: List<String>, onChoose: (String) -> Unit) {
-    val description = stringResource(R.string.shopping_suggestions)
-    LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = description },
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(suggestions, key = { it }) { suggestion ->
-            SuggestionChip(onClick = { onChoose(suggestion) }, label = { Text(suggestion) })
-        }
-    }
+    BottomInputBar(
+        text = text,
+        onText = { update(it, focused) },
+        field = InputField(
+            hint = stringResource(R.string.shopping_add_hint),
+            leading = R.drawable.ic_add,
+            textAction = TextAction(R.drawable.ic_arrow_upward, stringResource(R.string.shopping_add), submit),
+            coming = listOf(ComingFunction.VOICE),
+            onSubmit = submit,
+        ),
+        suggestions = InputSuggestions(
+            rows = suggestions,
+            label = stringResource(R.string.shopping_suggestions),
+            key = { it.name },
+            name = { it.name },
+            leading = { CategoryBadge(categoryLook(it.category, order), it.category, done = false) },
+            onChoose = { suggestion -> if (onAdd(text, suggestion.name)) update("", focused) },
+        ),
+        onComing = onComing,
+        modifier = modifier,
+        onFocus = { update(text, it) },
+    )
 }

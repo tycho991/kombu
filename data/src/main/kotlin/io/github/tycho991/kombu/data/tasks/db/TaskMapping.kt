@@ -1,18 +1,29 @@
 package io.github.tycho991.kombu.data.tasks.db
 
+import io.github.tycho991.kombu.caldavclient.RelationType
 import io.github.tycho991.kombu.caldavclient.TaskStatus
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.donePerson
+import io.github.tycho991.kombu.caldavclient.dueDate
+import io.github.tycho991.kombu.caldavclient.effort
+import io.github.tycho991.kombu.caldavclient.interval
+import io.github.tycho991.kombu.caldavclient.isCompletionEntry
+import io.github.tycho991.kombu.caldavclient.relations
+import io.github.tycho991.kombu.chores.ChoreInterval
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.db.storedProblem
 import io.github.tycho991.kombu.data.recipes.db.toStored
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.data.tasks.TaskKind
+import java.time.ZoneId
 
-internal fun TaskListEntity.toModel(): LocalTaskList = LocalTaskList(localId, href, name, color, writable, ctag, state)
+internal fun TaskListEntity.toModel(): LocalTaskList =
+    LocalTaskList(localId, href, name, color, writable, ctag, state, purpose)
 
 internal fun LocalTaskList.toEntity(): TaskListEntity =
-    TaskListEntity(localId, href, name, color, writable, ctag, state)
+    TaskListEntity(localId, href, name, color, writable, ctag, state, purpose)
 
 internal fun TaskEntity.toModel(): LocalTask = LocalTask(
     localId = localId,
@@ -27,6 +38,7 @@ internal fun TaskEntity.toModel(): LocalTask = LocalTask(
     serverEtag = serverEtag,
     uploadError = uploadError,
     localChangeAt = localChangeAt,
+    dueFromTick = dueFromTick,
 )
 
 /** The row for [this] task; the extracted columns come from the version the app shows. */
@@ -52,7 +64,24 @@ internal fun LocalTask.toEntity(): TaskEntity {
         completedAt = shown?.completed?.toEpochMilli(),
         readable = shown != null,
         quantity = shown?.quantity,
+        kind = shown?.kind(),
+        dueDay = shown?.dueDate(ZoneId.systemDefault())?.toEpochDay(),
+        choreInterval = shown?.interval,
+        effort = shown?.effort,
+        relatedUid = shown?.relations?.let { all ->
+            (all.firstOrNull { it.type == RelationType.SIBLING } ?: all.firstOrNull())?.uid
+        },
+        doneBy = shown?.donePerson?.login,
+        doneByName = shown?.donePerson?.displayName,
+        dueFromTick = dueFromTick,
     )
+}
+
+/** What [this] task is (design D4 of household-chores). */
+private fun VTodo.kind(): TaskKind = when {
+    isCompletionEntry -> TaskKind.DONE
+    ChoreInterval.parse(interval) != null -> TaskKind.CHORE
+    else -> TaskKind.ONE_OFF
 }
 
 /** The row as the shopping list shows it, from the extracted columns (design D2 of shopping-list). */

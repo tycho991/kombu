@@ -30,13 +30,13 @@ class ManageListsTest : ShoppingTestBase() {
         waitFor("Einkauf (bob)")
         composeRule.onNodeWithText("Shared by another account").assertIsDisplayed()
         composeRule.onAllNodes(isToggleable())[0].performClick()
-        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
+        waitUntil("a list chosen") { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
         goBack()
 
         waitFor("Nothing on the list", substring = true)
         composeRule.onNodeWithText("Einkauf (bob)").assertIsDisplayed()
         // Choosing triggers a sync, after the choice is stored.
-        composeRule.waitUntil(5_000) { "afterLocalChange" in app.sync.calls }
+        waitForSyncCalls()
     }
 
     @Test
@@ -49,7 +49,7 @@ class ManageListsTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Name").performTextInput("Drogerie")
         composeRule.onNodeWithText("Create").performClick()
 
-        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
+        waitUntil("a list chosen") { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
         assertEquals(listOf("Drogerie"), app.lists.created)
         assertEquals(listOf("Drogerie"), runBlocking { app.taskLists.lists().first() }.map { it.name })
     }
@@ -99,6 +99,6 @@ class ManageListsTest : ShoppingTestBase() {
         composeRule.onAllNodes(isToggleable())[0].performClick()
         waitFor("Stop using")
         composeRule.onNodeWithText("Stop using").performClick()
-        composeRule.waitUntil(5_000) { runBlocking { app.taskLists.lists().first() }.isEmpty() }
+        waitUntil("no list chosen") { runBlocking { app.taskLists.lists().first() }.isEmpty() }
     }
 }

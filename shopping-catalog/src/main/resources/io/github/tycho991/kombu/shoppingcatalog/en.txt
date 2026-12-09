@@ -83,7 +83,7 @@ Minced beef | Mince | Ground beef
 Pork
 Beef
 Steaks | Steak
-Sausages | Sausage
+Sausages | Sausage | Hot dogs | Hot dog | Hotdogs | Hotdog
 Salmon | Salmon fillets
 Fish | Fish fillets | White fish
 Prawns | Shrimp
@@ -184,7 +184,7 @@ Coconut oil
 Mustard
 Ketchup
 Mayonnaise | Mayo
-Soy sauce
+Soy sauce | Tamari | Tamari sauce
 Paprika
 Curry powder | Curry
 Cinnamon
@@ -193,13 +193,14 @@ Thyme
 Rosemary
 Nutmeg
 Chilli flakes | Chili flakes | Chilli | Chili
-Cumin
+Cumin | Cumin seeds
 Bay leaves
 Tomato sauce | Pasta sauce
 Pesto
 Barbecue sauce | BBQ sauce
 Hot sauce
 Mustard seeds
+Chutney | Chutneys
 
 [BREAKFAST] Breakfast
 Muesli | Granola
@@ -246,7 +247,7 @@ Cola
 Iced tea
 Beer
 Wine | Red wine | White wine
-Sparkling wine | Prosecco
+Sparkling wine | Prosecco | Crémant | Cremant | Champagne
 Tonic water | Tonic
 Cordial | Syrup
 Alcohol-free beer
@@ -306,6 +307,7 @@ Kitchen roll | Paper towels
 Aluminium foil | Tin foil | Aluminum foil
 Cling film | Plastic wrap
 Baking paper | Parchment paper
+Packing paper | Kraft paper
 Freezer bags
 Sponges | Sponge
 All-purpose cleaner | Cleaner

@@ -1,8 +1,13 @@
 package io.github.tycho991.kombu.ui
 
 import android.os.Looper
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import io.github.tycho991.kombu.ui.theme.KombuTheme
@@ -18,8 +23,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,8 +58,10 @@ class UpdateMessageTest {
         val app = apps.create()
         val dependencies = with(app) {
             KombuDependencies(
-                accounts, recipes, browse, sync, timers, tasks, taskLists, shopping,
+                accounts, recipes, browse, sync, timers, tasks, taskLists, shopping, meals, planCalendars, chores,
+                choreLists,
                 clock = { now },
+                links = FakeLinkImports(),
                 updates = updates,
             )
         }
@@ -99,15 +106,54 @@ class UpdateMessageTest {
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
         eventually { shown("Kombu was updated to 0.3.0.") }
-        assertNull(read { preferences.takeVersionChange("0.3.0") })
+        assertEquals("0.3.0", read { preferences.lastRun.first() })
+
+        // It stays until dismissed or after a long while, not for the short time that the start screen may cover.
+        composeRule.mainClock.advanceTimeBy(SHORT_SNACKBAR_MILLIS)
+        eventually { shown("Kombu was updated to 0.3.0.") }
+        composeRule.onNodeWithText("OK").performClick()
+        eventually { !shown("Kombu was updated to 0.3.0.") }
+    }
+
+    /**
+     * The message sits above the area's bottom field, not on it (found on the Pixel in the device check of
+     * unified-input-bar: the app's host covered the recipe search).
+     */
+    @Test
+    fun `the message leaves the bottom field free`() {
+        read { preferences.takeVersionChange("0.2.0") }
+        start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
+
+        eventually { shown("Kombu was updated to 0.3.0.") }
+        val message = composeRule.onNode(hasText("Kombu was updated to 0.3.0.")).getBoundsInRoot()
+        val field = composeRule.onNode(hasSetTextAction()).getBoundsInRoot()
+        assertTrue("message $message over field $field", message.bottom <= field.top)
+    }
+
+    /**
+     * The area's own messages do not wait behind the app's: the update message has an action and lasts long, and an
+     * offer to undo queued behind it would come too late (review of the device check fixes).
+     */
+    @Test
+    fun `the area's messages do not wait for it`() {
+        read { preferences.takeVersionChange("0.2.0") }
+        start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
+        eventually { shown("Kombu was updated to 0.3.0.") }
+
+        composeRule.onNodeWithContentDescription("Voice input").performClick()
+
+        eventually { shown("Voice input: coming soon") }
+        assertTrue(shown("Kombu was updated to 0.3.0."))
     }
 
     @Test
     fun `no message on a first install`() {
         start(appUpdates(ApplicationProvider.getApplicationContext(), preferences, versionName = "0.3.0"))
 
-        eventually { read { preferences.takeVersionChange("0.3.0") } == null }
-        assertFalse(shown("Kombu was updated to 0.3.0."))
+        // Read without writing: the app itself has to store the running version.
+        eventually { read { preferences.lastRun.first() } == "0.3.0" }
+        // The message would follow the write: look for it a while longer.
+        composeRule.assertHoldsFor("no update message on a first install") { !shown("Kombu was updated to 0.3.0.") }
     }
 
     @Test
@@ -120,6 +166,11 @@ class UpdateMessageTest {
         // The entry is forgotten first, then the file is deleted.
         eventually { read { preferences.ready.first() } == null && !apk.exists() }
         // Then the running version is stored; wait for it, so that the test does not delete the store mid-write.
-        eventually { read { preferences.takeVersionChange("0.3.0") } == null }
+        eventually { read { preferences.lastRun.first() } == "0.3.0" }
+    }
+
+    private companion object {
+        /** A little longer than a short snackbar's 4 s. */
+        const val SHORT_SNACKBAR_MILLIS = 5_000L
     }
 }

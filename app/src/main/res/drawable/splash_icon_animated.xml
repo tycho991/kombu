@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The start-screen icon on Android 12 and later (design D2 of app-icon): the waves rise and fade in, the fronds grow
+  from their base, the small one 195 ms after the large one, and a bubble rises from the front wave, within 1500 ms.
+  The paths are KelpGeometry's; KelpGeometryTest keeps them equal. Without the animation, the drawable shows the full
+  motif (design D5).
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group
+                android:name="large"
+                android:pivotX="61"
+                android:pivotY="84">
+                <path
+                    android:name="large_frond"
+                    android:fillColor="#FFE6F2EA"
+                    android:pathData="M58,24 C66,32 70,44 65,55 C61,63 63,72 64,84 C58,74 54,65 57,56 C61,46 61,35 58,24 Z" />
+            </group>
+            <group
+                android:name="small"
+                android:pivotX="45"
+                android:pivotY="82">
+                <path
+                    android:name="small_frond"
+                    android:fillColor="#FF9CCBB0"
+                    android:pathData="M42,38 C49,45 51,54 47,61 C44,67 46,73 47,82 C42,74 39,67 42,61 C45,55 46,47 42,38 Z" />
+            </group>
+            <group android:name="waves">
+                <path
+                    android:name="back_wave"
+                    android:fillAlpha="0.4"
+                    android:fillColor="#FF9CCBB0"
+                    android:pathData="M-18,70 C-6,64 4,76 18,70 C30,64 40,76 54,70 C68,64 78,76 90,70 C102,64 112,76 126,70 V108 H-18 Z" />
+                <path
+                    android:name="front_wave"
+                    android:fillAlpha="0.75"
+                    android:fillColor="#FF9CCBB0"
+                    android:pathData="M-18,77 C-6,72 4,82 18,77 C30,72 40,82 54,77 C68,72 78,82 90,77 C102,72 112,82 126,77 V108 H-18 Z" />
+            </group>
+            <group android:name="bubble">
+                <path
+                    android:name="bubble_dot"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFE6F2EA"
+                    android:pathData="M54,80 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="waves">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="825"
+                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:propertyName="translateY"
+                android:valueFrom="14"
+                android:valueTo="0"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="back_wave">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="825"
+                android:propertyName="fillAlpha"
+                android:valueFrom="0"
+                android:valueTo="0.4"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="front_wave">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="825"
+                android:propertyName="fillAlpha"
+                android:valueFrom="0"
+                android:valueTo="0.75"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="large">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="930"
+                    android:interpolator="@android:interpolator/decelerate_cubic"
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="1.05"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="270"
+                    android:interpolator="@android:interpolator/accelerate_decelerate"
+                    android:propertyName="scaleY"
+                    android:valueFrom="1.05"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="small">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="195"
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="930"
+                    android:interpolator="@android:interpolator/decelerate_cubic"
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="1.05"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="285"
+                    android:interpolator="@android:interpolator/accelerate_decelerate"
+                    android:propertyName="scaleY"
+                    android:valueFrom="1.05"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bubble">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="975"
+                android:interpolator="@android:interpolator/accelerate_quad"
+                android:propertyName="translateY"
+                android:startOffset="525"
+                android:valueFrom="0"
+                android:valueTo="-30"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="bubble_dot">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="150"
+                    android:propertyName="fillAlpha"
+                    android:startOffset="525"
+                    android:valueFrom="0"
+                    android:valueTo="0.95"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="825"
+                    android:propertyName="fillAlpha"
+                    android:valueFrom="0.95"
+                    android:valueTo="0"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
+import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import kotlinx.coroutines.flow.Flow
 
 /** Queries on the `task_lists` table. */
@@ -33,6 +34,12 @@ internal interface TaskListDao {
 
     @Query("SELECT * FROM task_lists ORDER BY name COLLATE NOCASE, localId")
     fun observeAll(): Flow<List<TaskListEntity>>
+
+    @Query("SELECT * FROM task_lists WHERE purpose = :purpose ORDER BY name COLLATE NOCASE, localId")
+    fun observeWithPurpose(purpose: TaskListPurpose): Flow<List<TaskListEntity>>
+
+    @Query("SELECT * FROM task_lists WHERE purpose = :purpose ORDER BY localId")
+    suspend fun withPurpose(purpose: TaskListPurpose): List<TaskListEntity>
 }
 
 /** Queries on the `tasks` table. */
@@ -77,9 +84,10 @@ internal interface TaskViewDao {
     )
     fun visible(listId: Long): Flow<List<TaskEntity>>
 
-    /** The tasks the app shows, as [visible] gives them, for every list. */
+    /** The tasks the app shows, as [visible] gives them, for every shopping list (design D1 of household-chores). */
     @Query(
         "SELECT * FROM tasks WHERE state != 'DELETED' AND readable = 1 " +
+            "AND listId IN (SELECT localId FROM task_lists WHERE purpose = 'SHOPPING') " +
             "ORDER BY listId, completed, summary COLLATE NOCASE, localId",
     )
     fun visibleInAll(): Flow<List<TaskEntity>>
@@ -87,11 +95,28 @@ internal interface TaskViewDao {
     @Query(
         "SELECT listId, " +
             "SUM(CASE WHEN state != 'DELETED' AND readable = 1 AND completed = 0 THEN 1 ELSE 0 END) AS open, " +
-            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') THEN 1 ELSE 0 END) AS pending, " +
-            "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts " +
+            // A tick changes its chore and adds a completion entry: it counts once, by its chore.
+            "SUM(CASE WHEN state IN ('CREATED', 'CHANGED', 'DELETED') AND (kind IS NULL OR kind != 'DONE') " +
+            "THEN 1 ELSE 0 END) AS pending, " +
+            "SUM(CASE WHEN state = 'CONFLICT' THEN 1 ELSE 0 END) AS conflicts, " +
+            "SUM(CASE WHEN uploadError IS NOT NULL AND state != 'CONFLICT' THEN 1 ELSE 0 END) AS refused " +
             "FROM tasks GROUP BY listId",
     )
     fun counts(): Flow<List<ListCounts>>
+
+    /** The chores and one-off tasks of the chore list [listId] the app shows (design D10 of household-chores). */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 " +
+            "AND (kind IS NULL OR kind != 'DONE') ORDER BY summary COLLATE NOCASE, localId",
+    )
+    fun choresOf(listId: Long): Flow<List<TaskEntity>>
+
+    /** The completion entries of the chore list [listId], oldest first. */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 AND kind = 'DONE' " +
+            "ORDER BY completedAt, localId",
+    )
+    fun completionsOf(listId: Long): Flow<List<TaskEntity>>
 
     @Query("SELECT COUNT(*) FROM tasks WHERE state != 'SYNCED'")
     suspend fun countUnsynced(): Int

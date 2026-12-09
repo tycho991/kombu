@@ -10,8 +10,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.tycho991.kombu.ui.account.AccountScreen
 import io.github.tycho991.kombu.ui.account.AppUpdatesActions
 import io.github.tycho991.kombu.ui.account.AppUpdatesViewModel
+import io.github.tycho991.kombu.ui.account.ReporterSettingsActions
+import io.github.tycho991.kombu.ui.account.ReporterSettingsViewModel
 
-/** The account screen, with the section "App" when the app has an updater (design D6 of app-updates). */
+/**
+ * The account screen, with the section "App" when the app has an updater (design D6 of app-updates), and in it the
+ * reporter switch in builds with a report target (spec bug-reporting).
+ */
 @Composable
 internal fun AccountEntry(
     current: MainUiState.SignedIn,
@@ -30,6 +35,10 @@ internal fun AccountEntry(
             onPauseOrDispose {}
         }
     }
+    val reporter: ReporterSettingsViewModel? = dependencies.reporting?.let {
+        viewModel(factory = viewModelFactory { initializer { ReporterSettingsViewModel(it) } })
+    }
+    val reporterState = reporter?.state?.collectAsStateWithLifecycle()
     val context = LocalContext.current
     AccountScreen(
         server = current.server,
@@ -47,5 +56,8 @@ internal fun AccountEntry(
                 onAllow = { context.startActivity(updates.installer.allowSetting()) },
             )
         } ?: AppUpdatesActions(),
+        reporter = reporterState?.value,
+        reporterActions = reporter?.let { ReporterSettingsActions(it::setEnabled, it::signOut) }
+            ?: ReporterSettingsActions(),
     )
 }

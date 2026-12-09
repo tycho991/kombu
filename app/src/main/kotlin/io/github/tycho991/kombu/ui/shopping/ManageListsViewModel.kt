@@ -6,6 +6,7 @@ import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.data.tasks.AvailableList
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.StopResult
+import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
 import io.github.tycho991.kombu.sync.SyncControl
@@ -34,6 +35,8 @@ data class ManagedList(
     val remote: TaskList?,
     /** The list on the device, to stop using it; `null` when it is not chosen. */
     val local: LocalTaskList?,
+    /** Whether the list is the chore list, which cannot be chosen for shopping (design D1 of household-chores). */
+    val usedForChores: Boolean = false,
 )
 
 /** What the "Manage lists" screen shows (design D4 of shopping-list). */
@@ -75,6 +78,7 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
 
     /** Chooses the list of [row], or stops using it when it is chosen. */
     fun toggle(row: ManagedList) {
+        if (row.usedForChores) return
         val local = row.local
         if (local != null) {
             stop(local, confirmed = false)
@@ -144,6 +148,7 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
                     gone = false,
                     remote = list,
                     local = byHref[list.href.toString()],
+                    usedForChores = available.usedFor == TaskListPurpose.CHORES,
                 )
             }
             val reported = fromServer.mapNotNull { it.remote?.href?.toString() }.toSet()

@@ -2,7 +2,9 @@ package io.github.tycho991.kombu.sync.tasks
 
 import io.github.tycho991.kombu.caldavclient.Expected
 import io.github.tycho991.kombu.caldavclient.TaskResource
+import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.WriteResult
+import io.github.tycho991.kombu.caldavclient.isCompletionEntry
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskListState
@@ -55,7 +57,14 @@ internal class TaskPushStep(private val session: TaskSession) {
 
             WriteResult.Conflict -> {
                 session.fetchOne(list, task.href)?.let { server ->
-                    if (same(server.ics, sent)) outcomes.adopt(task, server) else outcomes.bothChanged(task, server)
+                    // A completion entry at a taken address was recorded by another device first, from the same
+                    // completion in another app (design D6 of household-chores): it is done, and the server's
+                    // entry replaces the local one.
+                    if (same(server.ics, sent) || isCompletionEntry(sent)) {
+                        outcomes.adopt(task, server)
+                    } else {
+                        outcomes.bothChanged(task, server)
+                    }
                 }
                 false
             }
@@ -77,10 +86,13 @@ internal class TaskPushStep(private val session: TaskSession) {
         }
     }
 
-    /** The server moved since the last sync: merge with its version, or keep both as a conflict (design D7). */
+    /**
+     * The server moved since the last sync: merge with its version, or keep both as a conflict (design D7). After a
+     * tick, a due date changed on both sides merges to the later one (design D7 of household-chores).
+     */
     private suspend fun merge(list: LocalTaskList, task: LocalTask, sent: String): Boolean {
         val server = session.fetchOne(list, task.href)
-        val ics = server?.let { merged(task.base, sent, it.ics) }
+        val ics = server?.let { merged(task.base, sent, it.ics, laterDueWins = task.dueFromTick) }
         when {
             server == null -> outcomes.deletedOnServer(task)
             same(server.ics, sent) -> outcomes.adopt(task, server)
@@ -112,6 +124,10 @@ internal class TaskPushStep(private val session: TaskSession) {
                     task.base?.let { same(server.ics, it) } == true ->
                         if (deleteOnServer(task, server.etag) !is WriteResult.Conflict) store.remove(task)
 
+                    // No screen shows completion entries, so their conflicts could not be decided: removing one, by an
+                    // undo or by pruning, gives way to a change on the server, which keeps both people's data.
+                    isCompletionEntry(server.ics) -> outcomes.adopt(task, server)
+
                     else -> outcomes.changedOnServer(task, server)
                 }
                 false
@@ -127,3 +143,6 @@ internal class TaskPushStep(private val session: TaskSession) {
     private suspend fun deleteOnServer(task: LocalTask, etag: String): WriteResult =
         client.deleteTask(credentials, task.href.toHttpUrl(), etag).orAbort()
 }
+
+/** Whether [ics] is the entry of a completion (design D4 of household-chores). */
+private fun isCompletionEntry(ics: String): Boolean = VTodo.parse(ics)?.isCompletionEntry == true

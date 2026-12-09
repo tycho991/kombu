@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,6 +35,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.Area
+import io.github.tycho991.kombu.report.TrackScreen
+import io.github.tycho991.kombu.report.screen
 import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
 import io.github.tycho991.kombu.ui.login.LoginRoute
@@ -43,17 +47,18 @@ import io.github.tycho991.kombu.ui.recipes.conflict.ConflictRoute
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictViewModel
 import io.github.tycho991.kombu.ui.recipes.detail.RecipeDetailRoute
 import io.github.tycho991.kombu.ui.recipes.detail.RecipeDetailViewModel
+import io.github.tycho991.kombu.ui.recipes.detail.RecipePlanning
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorRoute
 import io.github.tycho991.kombu.ui.recipes.editor.RecipeEditorViewModel
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
-import io.github.tycho991.kombu.ui.start.StartActions
-import io.github.tycho991.kombu.ui.start.StartScreen
-import io.github.tycho991.kombu.ui.start.StartViewModel
+import io.github.tycho991.kombu.ui.report.ReporterHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import io.github.tycho991.kombu.bugreport.Area as ReportArea
+import io.github.tycho991.kombu.bugreport.Screen as ReportScreen
 
 /**
  * The top level of the UI: loading, login, or the signed-in screens, following the account state. Signing out
@@ -75,20 +80,29 @@ fun KombuApp(dependencies: KombuDependencies, link: AppLink? = null, onLinkHandl
         }
     val main: MainViewModel = viewModel(factory = factory)
     val state by main.state.collectAsStateWithLifecycle()
-    when (val current = state) {
-        MainUiState.Loading ->
-            Surface(modifier = Modifier.fillMaxSize()) {
-                Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    // The reporter wraps the login and the signed-in screens alike (design D8 of in-app-bug-reporter).
+    ReporterHost(dependencies.reporting) {
+        when (val current = state) {
+            MainUiState.Loading -> {
+                TrackScreen(ReportScreen.STARTING)
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
             }
 
-        is MainUiState.SignedOut ->
-            LoginRoute(
-                viewModel = viewModel<LoginViewModel>(factory = factory),
-                offlineLogoutNotice = current.offlineLogoutNotice,
-                onDismissNotice = main::dismissOfflineLogoutNotice,
-            )
+            is MainUiState.SignedOut -> {
+                val login = viewModel<LoginViewModel>(factory = factory)
+                val loginState by login.state.collectAsStateWithLifecycle()
+                TrackScreen(loginState.step.screen())
+                LoginRoute(
+                    viewModel = login,
+                    offlineLogoutNotice = current.offlineLogoutNotice,
+                    onDismissNotice = main::dismissOfflineLogoutNotice,
+                )
+            }
 
-        is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
+            is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
+        }
     }
 }
 
@@ -105,10 +119,13 @@ private fun SignedIn(
     onLinkHandled: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(current.startArea.root)
+    TrackScreen((backStack.lastOrNull() as? Route).screen())
     val scope = rememberCoroutineScope()
     val area = when (backStack.lastOrNull()) {
         Route.RecipeList -> Area.RECIPES
+        is Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING
+        Route.Household -> Area.HOUSEHOLD
         else -> null
     }
     val open: (Area) -> Unit = { target ->
@@ -119,37 +136,55 @@ private fun SignedIn(
     // Says once which version runs after an update (spec app-updates, "After an update").
     LaunchedEffect(Unit) {
         dependencies.updates?.takeUpdatedVersion()?.let {
-            snackbars.showSnackbar(resources.getString(R.string.update_updated, it))
+            // Long and with an action, so that it outlasts the start screen that covers its first moment.
+            snackbars.showSnackbar(
+                resources.getString(R.string.update_updated, it),
+                actionLabel = resources.getString(R.string.update_updated_ok),
+                duration = SnackbarDuration.Long,
+            )
         }
     }
     Scaffold(
         bottomBar = { if (area != null) AreaBar(selected = area, onSelect = open) },
-        snackbarHost = { SnackbarHost(snackbars) },
+        // On an area's root, the area shows these messages above its bottom bar instead.
+        snackbarHost = { if (area == null) SnackbarHost(snackbars) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        SignedInScreens(
-            current,
-            main,
-            dependencies,
-            backStack,
-            link,
-            onLinkHandled,
-            Modifier.padding(padding).consumeWindowInsets(padding),
-        )
+        CompositionLocalProvider(LocalAppSnackbars provides snackbars) {
+            SignedInScreens(
+                current,
+                main,
+                dependencies,
+                backStack,
+                link,
+                onLinkHandled,
+                Modifier.padding(padding).consumeWindowInsets(padding),
+            )
+        }
     }
 }
 
-/** Switches to [target] as the area bar does: remembers it as the area used last and makes its root the only screen. */
-private fun NavBackStack<NavKey>.showArea(target: Area, scope: CoroutineScope, dependencies: KombuDependencies) {
+/**
+ * Switches to [target] as the area bar does: remembers it as the area used last and makes [root], its root by default,
+ * the only screen.
+ */
+internal fun NavBackStack<NavKey>.showArea(
+    target: Area,
+    scope: CoroutineScope,
+    dependencies: KombuDependencies,
+    root: Route = target.root,
+) {
     scope.launch { dependencies.shopping.setLastArea(target) }
-    add(target.root)
+    add(root)
     while (size > 1) removeAt(0)
 }
 
 private val Area.root: Route
     get() = when (this) {
         Area.RECIPES -> Route.RecipeList
+        Area.PLAN -> Route.Plan()
         Area.SHOPPING -> Route.ShoppingList
+        Area.HOUSEHOLD -> Route.Household
     }
 
 @Composable
@@ -171,10 +206,14 @@ private fun SignedInScreens(
 
             // A shared recipe opens the editor with its draft (design D5 of recipe-share-import).
             is AppLink.Import -> backStack.add(Route.RecipeEditor(sharedText = link.text))
+
+            // A shared link starts the link import (design D2 of recipe-from-link).
+            is AppLink.ImportLink -> backStack.openLinkImport(link.url)
         }
         onLinkHandled()
     }
     val back: () -> Unit = { backStack.removeLastOrNull() }
+    val showAppMessage = rememberAppMessages()
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
@@ -185,14 +224,22 @@ private fun SignedInScreens(
         ),
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
+            entry<Route.Plan> { key -> PlanEntry(key, dependencies, backStack) }
+            entry<Route.PlanCalendars> { PlanCalendarsEntry(dependencies, back) }
+            entry<Route.MealConflict> { key -> MealConflictEntry(key, dependencies, back) }
+            entry<Route.SlotTimes> { SlotTimesEntry(dependencies, back) }
             entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
             entry<Route.ManageLists> { ManageListsEntry(dependencies, back) }
+            entry<Route.Categories> { key -> CategoriesEntry(key, dependencies, back) }
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }
+            entry<Route.Household> { HouseholdEntry(dependencies, backStack) }
+            entry<Route.ChoreLists> { ChoreListsEntry(dependencies, back) }
+            entry<Route.Fairness> { FairnessEntry(dependencies, back) }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
+            entry<Route.LinkImport> { key -> LinkImportEntry(key, dependencies, backStack, showAppMessage) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
             entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
-            entry<Route.SyncStatus> { SyncStatusEntry(dependencies, backStack) }
             entry<Route.Account> { AccountEntry(current, main, dependencies, back) }
             entry<Route.SignInAgain> {
                 val signInAgain = viewModelFactory {
@@ -229,6 +276,8 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
                     running = dependencies.sync.running,
                     saved = createSavedStateHandle(),
                     locale = locale,
+                    plannedTimes = dependencies.meals.recipeTimes(),
+                    clock = dependencies.clock,
                 )
             }
         },
@@ -238,7 +287,9 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         onOpenRecipe = { backStack.add(Route.RecipeDetail(it)) },
         onCreate = { backStack.add(Route.RecipeEditor()) },
         onOpenAccount = { backStack.add(Route.Account) },
-        onOpenSyncStatus = { backStack.add(Route.SyncStatus) },
+        onSyncNow = dependencies.sync::syncNow,
+        onSignInAgain = { backStack.add(Route.SignInAgain) },
+        onImportLink = { backStack.openLinkImport(it) },
     )
 }
 
@@ -251,7 +302,15 @@ private fun RecipeDetailEntry(
     val locale = LocalConfiguration.current.locales[0]
     val detail = viewModel<RecipeDetailViewModel>(
         factory = viewModelFactory {
-            initializer { RecipeDetailViewModel(key.localId, dependencies.recipes, createSavedStateHandle(), locale) }
+            initializer {
+                RecipeDetailViewModel(
+                    localId = key.localId,
+                    recipes = dependencies.recipes,
+                    saved = createSavedStateHandle(),
+                    locale = locale,
+                    initialServings = key.servings,
+                )
+            }
         },
     )
     val shopping = viewModel<RecipeShoppingViewModel>(
@@ -268,6 +327,7 @@ private fun RecipeDetailEntry(
             }
         },
     )
+    val planning = planRecipeViewModel(dependencies)
     val scope = rememberCoroutineScope()
     RecipeDetailRoute(
         viewModel = detail,
@@ -279,6 +339,11 @@ private fun RecipeDetailEntry(
         onCook = { servings -> backStack.add(Route.Cooking(key.localId, servings)) },
         shopping = shopping,
         onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
+        planning = RecipePlanning(
+            viewModel = planning,
+            onShowPlan = { day -> backStack.showArea(Area.PLAN, scope, dependencies, Route.Plan(day.toEpochDay())) },
+            onChooseCalendar = { backStack.add(Route.PlanCalendars) },
+        ),
     )
 }
 
@@ -296,6 +361,8 @@ private fun CookingEntry(key: Route.Cooking, dependencies: KombuDependencies, ba
                     dependencies.timers,
                     createSavedStateHandle(),
                     locale,
+                    clock = dependencies.clock,
+                    recordError = { dependencies.errorLog?.caught(it, ReportArea.RECIPES) },
                 )
             }
         },
@@ -328,27 +395,13 @@ private fun RecipeEditorEntry(
                     createSavedStateHandle(),
                     locale,
                     key.sharedText,
+                    key.linkDraft,
+                    recordError = { dependencies.errorLog?.caught(it, ReportArea.RECIPES) },
                 )
             }
         },
     )
     RecipeEditorRoute(viewModel = editor, onDone = { backStack.remove(key) })
-}
-
-@Composable
-private fun SyncStatusEntry(dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
-    val start = viewModel<StartViewModel>(
-        factory = viewModelFactory { initializer { StartViewModel(dependencies.status, dependencies.sync) } },
-    )
-    val startState by start.state.collectAsStateWithLifecycle()
-    StartScreen(
-        state = startState,
-        actions = StartActions(
-            onBack = { backStack.removeLastOrNull() },
-            onSyncNow = start::syncNow,
-            onSignInAgain = { backStack.add(Route.SignInAgain) },
-        ),
-    )
 }
 
 /** A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode). */

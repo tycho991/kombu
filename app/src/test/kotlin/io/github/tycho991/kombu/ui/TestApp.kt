@@ -1,8 +1,11 @@
 package io.github.tycho991.kombu.ui
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.room.Room
+import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.cookbookclient.RemoteRecipe
+import io.github.tycho991.kombu.data.meals.MealRepository
+import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
+import io.github.tycho991.kombu.data.meals.RoomMealStore
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.LocalRecipe
@@ -11,10 +14,14 @@ import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.tasks.ChoreListRepository
+import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
+import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.timers.Boot
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +46,12 @@ import java.time.ZoneOffset
 class TestApp(
     val accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials),
     status: Flow<SyncStatus>? = null,
+    reporting: Reporting? = null,
 ) : AutoCloseable {
     private val directory: File = Files.createTempDirectory("kombu-test").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: KombuDatabase =
-        Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KombuDatabase::class.java).build()
+        KombuDatabase.inMemory(RuntimeEnvironment.getApplication())
     val images = ImageStore(File(directory, "images"))
     val recipes = RecipeRepository(database, images)
     val store = RoomRecipeStore(database, images)
@@ -56,7 +64,7 @@ class TestApp(
     val timers = CookingTimers(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "timers.preferences_pb") }),
         timerSystem,
-        bootCount = { 1 },
+        boot = { Boot(count = 1, bootedAt = 0, uptime = 0) },
         clock = { now },
     )
     val lists = FakeTaskListsApi()
@@ -75,6 +83,23 @@ class TestApp(
     val shopping = ShoppingPreferences(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "shopping.preferences_pb") }),
     )
+    val calendars = FakePlanCalendarsApi()
+
+    /** The device's time zone for the plan; tests of days and slots set it. */
+    var zone: ZoneId = ZoneOffset.UTC
+    val meals = MealRepository(
+        database,
+        { RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.meal_servings_event, it, it) },
+        { testCredentials.server.url },
+        taskClock,
+        { zone },
+    )
+    val planCalendars = PlanCalendarRepository(database, calendars)
+    private var choreUids = 0
+    val chores = ChoreRepository(database, taskClock, { zone }) { "chore-${++choreUids}" }
+    val choreLists = ChoreListRepository(database, lists)
+    val mealStore = RoomMealStore(database) { zone }
+    val links = FakeLinkImports()
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,
@@ -84,8 +109,15 @@ class TestApp(
         tasks = tasks,
         taskLists = taskLists,
         shopping = shopping,
+        meals = meals,
+        planCalendars = planCalendars,
+        chores = chores,
+        choreLists = choreLists,
         status = status ?: recipes.status(),
         clock = { now },
+        zone = { zone },
+        links = links,
+        reporting = reporting,
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */
@@ -119,7 +151,8 @@ class TestAppRule : org.junit.rules.ExternalResource() {
     fun create(
         accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials),
         status: Flow<SyncStatus>? = null,
-    ): TestApp = TestApp(accounts, status).also { created += it }
+        reporting: Reporting? = null,
+    ): TestApp = TestApp(accounts, status, reporting).also { created += it }
 
     override fun after() {
         created.forEach(TestApp::close)

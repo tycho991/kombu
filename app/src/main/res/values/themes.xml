@@ -2,4 +2,14 @@
 <resources>
     <!-- Window theme only; the UI itself is themed by Compose (KombuTheme). -->
     <style name="Theme.Kombu" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+      The start screen (spec app-icon, "Start screen"): the icon's deep green with the still motif. MainActivity
+      installs it and then switches to Theme.Kombu. Android 12 and later use the animated icon (values-v31).
+    -->
+    <style name="Theme.Kombu.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Kombu</item>
+    </style>
 </resources>

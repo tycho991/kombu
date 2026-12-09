@@ -1,10 +1,11 @@
 package io.github.tycho991.kombu
 
 import android.content.Context
-import android.provider.Settings
+import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
+import io.github.tycho991.kombu.bugreport.Area
 import io.github.tycho991.kombu.caldavclient.CalDavClient
 import io.github.tycho991.kombu.cookbookclient.CookbookClient
 import io.github.tycho991.kombu.data.account.ACCOUNT_DATASTORE_NAME
@@ -12,7 +13,14 @@ import io.github.tycho991.kombu.data.account.AccountRepository
 import io.github.tycho991.kombu.data.account.AccountService
 import io.github.tycho991.kombu.data.account.AndroidKeystoreKeySource
 import io.github.tycho991.kombu.data.account.CredentialStore
+import io.github.tycho991.kombu.data.account.DisplayNameSource
 import io.github.tycho991.kombu.data.account.RemoteAccountApi
+import io.github.tycho991.kombu.data.errors.ErrorLogStore
+import io.github.tycho991.kombu.data.meals.CalDavPlanCalendarsApi
+import io.github.tycho991.kombu.data.meals.MealRepository
+import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
+import io.github.tycho991.kombu.data.meals.RoomMealStore
+import io.github.tycho991.kombu.data.meals.RoomRecipeIds
 import io.github.tycho991.kombu.data.recipes.BROWSE_DATASTORE_NAME
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.ImageStore
@@ -20,21 +28,38 @@ import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.tasks.CalDavTaskListsApi
+import io.github.tycho991.kombu.data.tasks.ChoreListRepository
+import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
+import io.github.tycho991.kombu.githubclient.GitHubClient
 import io.github.tycho991.kombu.nextcloudauth.KOMBU_USER_AGENT
 import io.github.tycho991.kombu.nextcloudauth.NextcloudAuthClient
+import io.github.tycho991.kombu.report.AppStateSource
+import io.github.tycho991.kombu.report.GITHUB_ACCOUNT_DATASTORE_NAME
+import io.github.tycho991.kombu.report.GITHUB_KEY_ALIAS
+import io.github.tycho991.kombu.report.GitHubAccountStore
+import io.github.tycho991.kombu.report.GitHubReportBackend
+import io.github.tycho991.kombu.report.REPORT_DRAFT_DATASTORE_NAME
+import io.github.tycho991.kombu.report.REPORT_PREFERENCES_DATASTORE_NAME
+import io.github.tycho991.kombu.report.ReportDraftStore
+import io.github.tycho991.kombu.report.ReportPreferences
+import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.report.SystemFacts
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.sync.SyncEngine
 import io.github.tycho991.kombu.sync.SyncRunner
 import io.github.tycho991.kombu.sync.SyncScheduler
+import io.github.tycho991.kombu.sync.meals.MealSyncEngine
 import io.github.tycho991.kombu.sync.tasks.TaskSyncEngine
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
+import io.github.tycho991.kombu.timers.currentBoot
+import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
 import io.github.tycho991.kombu.update.AppUse
@@ -69,6 +94,9 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     private val database: KombuDatabase = KombuDatabase.open(context)
     private val images = ImageStore(File(context.noBackupFilesDir, RECIPE_IMAGE_DIRECTORY))
 
+    /** The error log on the device, recorded whether or not the reporter is on (spec error-log). */
+    val errorLog: ErrorLogStore = errorLogStore(context)
+
     /** The local recipe copy; its images live in the no-backup directory (design D8). */
     val recipes: RecipeRepository = RecipeRepository(database, images)
 
@@ -101,7 +129,7 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
                 produceFile = { context.preferencesDataStoreFile(TIMERS_DATASTORE_NAME) },
             ),
             system = AndroidTimerSystem(context),
-            bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
+            boot = { currentBoot(context) },
         ).also { scope.launch { it.dropStale() } }
 
     /** Starts and stops syncs through WorkManager. */
@@ -116,15 +144,53 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     val taskLists: TaskListRepository =
         TaskListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
 
-    /** The one sync runner of the process, for recipes and tasks; the sync worker gets it through the application. */
+    /** The chores of the chore list (design D5 of household-chores). */
+    val chores: ChoreRepository = ChoreRepository(database)
+
+    /** Which task list holds the chores (design D1 of household-chores). */
+    val choreLists: ChoreListRepository =
+        ChoreListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
+
+    /** The meals of the plan (design D5 of meal-plan); servings are written in the app's language. */
+    val meals: MealRepository =
+        MealRepository(
+            database,
+            { context.resources.getQuantityString(R.plurals.meal_servings_event, it, it) },
+            { accounts.account.first()?.server?.url },
+        )
+
+    /** Which calendar holds the plan (design D8 of meal-plan). */
+    val planCalendars: PlanCalendarRepository =
+        PlanCalendarRepository(database, CalDavPlanCalendarsApi(calDav) { accounts.account.first() })
+
+    /** The one sync runner of the process, for recipes, tasks and meals; the sync worker gets it through the app. */
     val syncRunner: SyncRunner =
         SyncRunner(
             SyncEngine(CookbookClient(httpClient), RoomRecipeStore(database, images), { accounts.account.first() }),
-            TaskSyncEngine(calDav, RoomTaskStore(database), recipes, { accounts.account.first() }),
+            TaskSyncEngine(
+                calDav,
+                RoomTaskStore(database),
+                recipes,
+                { accounts.account.first() },
+                // The account is created after the runner; the chore sync reaches it only while it runs.
+                object : DisplayNameSource {
+                    override suspend fun storedDisplayName(): String? = accounts.storedDisplayName()
+
+                    override suspend fun refreshDisplayName() = accounts.refreshDisplayName()
+                },
+            ),
+            MealSyncEngine(
+                calDav,
+                RoomMealStore(database),
+                recipes,
+                { accounts.account.first() },
+                RoomRecipeIds(database),
+            ),
+            record = { errorLog.record(it) },
         )
 
     /** On logout, no sync may run or start while recipes and tasks are deleted (design D11 of task-sync). */
-    private val accountData = LocalAccountData(recipes, tasks, sync, syncRunner)
+    private val accountData = LocalAccountData(recipes, tasks, planCalendars, sync, syncRunner)
 
     /** Signing in and out. */
     val accounts: AccountService =
@@ -140,6 +206,55 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
             ),
             localData = accountData,
         )
+
+    /**
+     * The bug reporter, only in builds with a report target (design D11 of in-app-bug-reporter). Its GitHub sign-in
+     * is apart from the Nextcloud account (design D3).
+     */
+    val reporting: Reporting? = if (BuildConfig.REPORTER) reporting(context) else null
+
+    private fun reporting(context: Context): Reporting = Reporting(
+        preferences = ReportPreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(REPORT_PREFERENCES_DATASTORE_NAME) },
+            ),
+        ),
+        account = GitHubAccountStore(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(GITHUB_ACCOUNT_DATASTORE_NAME) },
+            ),
+            AndroidKeystoreKeySource(GITHUB_KEY_ALIAS),
+        ),
+        drafts = ReportDraftStore(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(REPORT_DRAFT_DATASTORE_NAME) },
+            ),
+        ),
+        github = GitHubReportBackend(
+            GitHubClient(httpClient),
+            BuildConfig.REPORT_CLIENT_ID,
+            BuildConfig.REPORT_REPOSITORY,
+        ),
+        errorLog = errorLog,
+        state = AppStateSource(
+            SystemFacts(
+                version = BuildConfig.VERSION_NAME,
+                debug = BuildConfig.DEBUG,
+                androidRelease = Build.VERSION.RELEASE,
+                apiLevel = Build.VERSION.SDK_INT,
+                manufacturer = Build.MANUFACTURER,
+                model = Build.MODEL,
+            ),
+            language = { context.resources.configuration.locales[0].toLanguageTag() },
+            signedIn = accounts.account.map { it != null },
+            recipes = recipes.status(),
+            tasks = taskLists.status(),
+            meals = planCalendars.status(),
+        ),
+    )
+
+    /** Loading recipe pages and asking Cookbook to import them (designs D3–D5 of recipe-from-link). */
+    val links: LinkImports = AndroidLinkImports(context, httpClient, accounts)
 
     /** The updater of release builds (spec app-updates); it follows the switch for automatic updates. */
     val updates: AppUpdates = AppUpdates.create(context, httpClient, timers, use).also { it.start(scope, use) }
@@ -167,4 +282,16 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
         const val READ_TIMEOUT_SECONDS = 30L
         const val RECIPE_IMAGE_DIRECTORY = "recipe-images"
     }
+}
+
+/**
+ * The error log in `noBackupFilesDir`. The crash handler creates its own with this, without the [AppContainer], which
+ * may itself be what failed (design D7 of in-app-bug-reporter).
+ */
+fun errorLogStore(context: Context): ErrorLogStore =
+    ErrorLogStore(File(context.noBackupFilesDir, ErrorLogStore.FILE_NAME))
+
+/** Records [throwable], caught where an update gives up, in the error log (task 4.3 of in-app-bug-reporter). */
+fun recordUpdateError(context: Context, throwable: Throwable) {
+    errorLogStore(context).caught(throwable, Area.UPDATES)
 }

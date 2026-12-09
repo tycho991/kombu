@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.joined
 
 /** "Manage lists" with its view model (spec shopping-list, "Managing lists"). */
 @Composable
@@ -164,13 +165,14 @@ private fun ManageListsDialogs(
 @Composable
 private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
     val details = listOfNotNull(
+        stringResource(R.string.lists_used_for_chores).takeIf { row.usedForChores },
         stringResource(R.string.lists_shared).takeIf { row.shared },
         stringResource(R.string.lists_read_only).takeIf { row.readOnly },
         stringResource(R.string.lists_gone).takeIf { row.gone },
     )
     ListItem(
         headlineContent = { Text(row.name ?: stringResource(R.string.lists_unnamed)) },
-        supportingContent = if (details.isEmpty()) null else ({ Text(details.joinToString(" · ")) }),
+        supportingContent = if (details.isEmpty()) null else ({ Text(joined(details)) }),
         leadingContent = {
             Box(
                 Modifier
@@ -178,7 +180,10 @@ private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
                     .background(row.color?.let(::Color) ?: MaterialTheme.colorScheme.outline, CircleShape),
             )
         },
-        trailingContent = { Checkbox(checked = row.chosen, onCheckedChange = { onToggle() }) },
+        // The chore list is not offered for shopping (spec "The chore list is not a shopping list").
+        trailingContent = {
+            Checkbox(checked = row.chosen, onCheckedChange = { onToggle() }, enabled = !row.usedForChores)
+        },
     )
 }
 

@@ -10,6 +10,8 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.core.app.AlarmManagerCompat
 import androidx.core.app.NotificationChannelCompat
@@ -199,3 +201,17 @@ class AndroidTimerSystem(private val context: Context) : TimerSystem {
         private const val ONE_MINUTE_MILLIS = 60_000L
     }
 }
+
+/** The current boot of the device: the system's boot count where readable, when the boot started and its uptime. */
+fun currentBoot(context: Context): Boot {
+    val uptime = SystemClock.elapsedRealtime()
+    return Boot(
+        count = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, UNKNOWN_COUNT)
+            .takeIf { it != UNKNOWN_COUNT },
+        bootedAt = System.currentTimeMillis() - uptime,
+        uptime = uptime,
+    )
+}
+
+/** What [currentBoot] reads where the system keeps no boot count. */
+private const val UNKNOWN_COUNT = -1

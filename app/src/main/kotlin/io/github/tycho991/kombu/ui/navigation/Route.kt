@@ -21,20 +21,36 @@ sealed interface Route : NavKey {
     @Serializable
     data object ManageLists : Route
 
+    /** The categories of the shopping list with [listId] (design D8 of item-details-redesign). */
+    @Serializable
+    data class Categories(val listId: Long) : Route
+
     /** The conflict view of the shopping item with [localId] (design D6 of shopping-list). */
     @Serializable
     data class TaskConflict(val localId: Long) : Route
 
-    /** The recipe view of the recipe with [localId]. */
+    /**
+     * The recipe view of the recipe with [localId], at [servings] when a planned meal opens it and the recipe states
+     * servings (spec meal-plan, "Opening a meal's recipe").
+     */
     @Serializable
-    data class RecipeDetail(val localId: Long) : Route
+    data class RecipeDetail(val localId: Long, val servings: Int? = null) : Route
 
     /**
      * The editor for the recipe with [localId], or for a new recipe when it is `null`; a new recipe starts from the
-     * draft of [sharedText] when another app shared one (design D6 of recipe-share-import).
+     * draft of [sharedText] when another app shared one (design D6 of recipe-share-import), or from [linkDraft], a
+     * recipe read from a page (design D4 of recipe-from-link).
      */
     @Serializable
-    data class RecipeEditor(val localId: Long? = null, val sharedText: String? = null) : Route
+    data class RecipeEditor(val localId: Long? = null, val sharedText: String? = null, val linkDraft: String? = null) :
+        Route
+
+    /**
+     * The link import of [url]: it loads the page and reads its recipe (design D4 of recipe-from-link). The [attempt],
+     * unique for each import, tells a link shared again apart from any earlier import, so that it starts afresh.
+     */
+    @Serializable
+    data class LinkImport(val url: String, val attempt: String = "") : Route
 
     /** The conflict view of the recipe with [localId]. */
     @Serializable
@@ -47,9 +63,36 @@ sealed interface Route : NavKey {
     @Serializable
     data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null) : Route
 
-    /** The full sync status with "sync now" and "sign in again". */
+    /**
+     * The week view of the meal plan, the root of the back stack in the plan area, on the week of the epoch day [day]
+     * or the current week when it is `null` (design D9 of meal-plan).
+     */
     @Serializable
-    data object SyncStatus : Route
+    data class Plan(val day: Long? = null) : Route
+
+    /** Choosing, creating and stopping the plan calendar (design D8 of meal-plan). */
+    @Serializable
+    data object PlanCalendars : Route
+
+    /** The conflict view of the meal with [localId] (spec meal-plan, "Conflicts on meals"). */
+    @Serializable
+    data class MealConflict(val localId: Long) : Route
+
+    /** The slot times of the plan calendar (spec meal-plan, "Changing the slot times"). */
+    @Serializable
+    data object SlotTimes : Route
+
+    /** The household area with its rooms, the root of the back stack there (design D12 of household-chores). */
+    @Serializable
+    data object Household : Route
+
+    /** Choosing, creating and stopping the chore list (spec household-chores, "Choosing the chore list"). */
+    @Serializable
+    data object ChoreLists : Route
+
+    /** How the chores of the last 28 days were shared (spec household-chores, "Fairness view"). */
+    @Serializable
+    data object Fairness : Route
 
     /** The account screen with logout. */
     @Serializable

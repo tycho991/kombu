@@ -18,12 +18,17 @@ import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.needsAttention
+import io.github.tycho991.kombu.recipeimport.SharedLink
+import io.github.tycho991.kombu.ui.recipeWeights
+import io.github.tycho991.kombu.ui.sync.SyncLight
+import io.github.tycho991.kombu.ui.sync.syncLight
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -68,13 +73,16 @@ sealed interface EmptyList {
     data object NothingFound : EmptyList
 }
 
-/** The compact sync status above the list (spec "Sync status bar"). */
-data class SyncBarState(
+/** The sync status behind the status light in the title bar (spec "Sync status light"). */
+data class RecipeSyncState(
     val status: SyncStatus = SyncStatus(),
     val running: Boolean = false,
     /** Recipes in conflict or with a refused upload. */
     val attentionCount: Int = 0,
-)
+) {
+    /** The status light for this state (design D7 of shopping-list-layout). */
+    val light: SyncLight = syncLight(running, status.problem, status.pendingCount, attentionCount)
+}
 
 /** The state of the recipe list screen. */
 data class RecipeListUiState(
@@ -84,14 +92,20 @@ data class RecipeListUiState(
     val categories: List<String> = emptyList(),
     val keywords: List<String> = emptyList(),
     val empty: EmptyList? = null,
-    val bar: SyncBarState = SyncBarState(),
+    val sync: RecipeSyncState = RecipeSyncState(),
+    /** The recipes the search field suggests for its text while it is focused (spec "Recipe suggestions"). */
+    val suggestions: List<RecipeSuggestion> = emptyList(),
 )
 
 /**
  * The recipe list: the local copy filtered and sorted by the list state (design D7, D8 of recipe-browse-edit).
- * Search text and filters live in [saved] and survive process death; the sort order is a stored preference.
+ * Search text and filters live in [saved] and survive process death; the sort order is a stored preference. The search
+ * field suggests recipes by their likelihood from the [plannedTimes] of the meals and the cooking history (design D6
+ * of thumb-reach-layout).
  *
  * @param locale the app language, for the alphabetical order.
+ * @param plannedTimes the starts of the planned meals per local recipe, in epoch milliseconds.
+ * @param clock the current time in epoch milliseconds.
  */
 class RecipeListViewModel(
     private val recipes: RecipeRepository,
@@ -99,8 +113,10 @@ class RecipeListViewModel(
     status: Flow<SyncStatus>,
     running: Flow<Boolean>,
     private val saved: SavedStateHandle,
-    locale: Locale,
+    private val locale: Locale,
     computation: CoroutineDispatcher = Dispatchers.IO,
+    plannedTimes: Flow<Map<Long, List<Long>>> = flowOf(emptyMap()),
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val query = RecipeQuery(locale)
 
@@ -115,14 +131,22 @@ class RecipeListViewModel(
             ListState(search, category, keywords.toSet(), attention, sort)
         }
 
-    private val indexed = recipes.recipes().map { all -> Indexed(all, query.index(all)) }.flowOn(computation)
+    private val indexed = recipes.recipes().map { all ->
+        val index = query.index(all)
+        Indexed(all, index, index.names.map { (localId, name) -> RecipeSuggestion(localId, name) })
+    }.flowOn(computation)
 
-    private class Indexed(val all: List<LocalRecipe>, val index: RecipeQuery.Index)
+    private class Indexed(val all: List<LocalRecipe>, val index: RecipeQuery.Index, val names: List<RecipeSuggestion>)
+
+    /** Each recipe's planned meals and cooking starts. */
+    private val times: Flow<Pair<Map<Long, List<Long>>, Map<Long, List<Long>>>> =
+        combine(plannedTimes, recipes.cookingStarts(), ::Pair)
 
     /** The state of the screen. */
     val state: StateFlow<RecipeListUiState> =
-        combine(indexed, filters, status, running) { current, listState, syncStatus, isRunning ->
+        combine(indexed, filters, status, running, times) { current, listState, syncStatus, isRunning, times ->
             val visible = query.query(current.index, listState)
+            val weights = recipeWeights(times.first, times.second, clock())
             RecipeListUiState(
                 loading = false,
                 items = visible.map(::item),
@@ -130,7 +154,8 @@ class RecipeListViewModel(
                 categories = query.categories(current.all),
                 keywords = query.keywords(current.all),
                 empty = emptyReason(current.all, visible, syncStatus, isRunning),
-                bar = SyncBarState(syncStatus, isRunning, current.all.count { it.needsAttention }),
+                sync = RecipeSyncState(syncStatus, isRunning, current.all.count { it.needsAttention }),
+                suggestions = recipeSuggestions(listState.search, current.names, weights, locale),
             )
         }.flowOn(computation)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeListUiState())
@@ -142,6 +167,12 @@ class RecipeListViewModel(
     val search: String get() = searchText
 
     private var searchText by mutableStateOf(saved[SEARCH] ?: "")
+
+    /**
+     * The link the search field offers to get a recipe from: the search text when it is a single `http(s)` link and
+     * nothing else (spec "Link in the search field", design D6 of recipe-from-link); `null` otherwise.
+     */
+    val linkOffer: String? get() = SharedLink.alone(searchText)
 
     /** Sets the search text. */
     fun setSearch(text: String) {

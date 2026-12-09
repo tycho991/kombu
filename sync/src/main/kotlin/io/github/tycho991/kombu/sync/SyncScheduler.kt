@@ -29,6 +29,12 @@ interface SyncControl {
     /** Syncs at once, also without network, so the user sees the offline problem right away. */
     fun syncNow()
 
+    /**
+     * Syncs at once like [syncNow], but also while a manual sync already runs, which may have listed the server's
+     * recipes before a change made there just now (design D4 of recipe-from-link). The syncs still run one at a time.
+     */
+    fun syncAfterServerChange()
+
     /** Cancels every scheduled and running sync, for example on logout. */
     fun cancelAll()
 }
@@ -59,6 +65,10 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
         workManager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.KEEP, oneTime(Constraints.NONE))
     }
 
+    override fun syncAfterServerChange() {
+        workManager.enqueueUniqueWork(SERVER_CHANGE, ExistingWorkPolicy.KEEP, oneTime(Constraints.NONE))
+    }
+
     override fun cancelAll() {
         UNIQUE_NAMES.forEach(workManager::cancelUniqueWork)
     }
@@ -80,6 +90,12 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
         /** The user's "sync now". */
         const val MANUAL = "recipe-sync-manual"
 
+        /**
+         * A sync after a change on the server. It has its own name, so that it neither waits for a running manual sync
+         * to succeed, as appended work would, nor is dropped for it; `SyncRunner` runs the syncs one at a time.
+         */
+        const val SERVER_CHANGE = "recipe-sync-server-change"
+
         /** The hourly sync. */
         const val PERIODIC = "recipe-sync-periodic"
 
@@ -92,7 +108,7 @@ class SyncScheduler(private val workManager: WorkManager) : SyncControl {
         /** First retry delay after a network or server error; it grows exponentially. */
         const val BACKOFF_SECONDS = 30L
 
-        private val UNIQUE_NAMES = listOf(TRIGGERED, MANUAL, PERIODIC)
+        private val UNIQUE_NAMES = listOf(TRIGGERED, MANUAL, SERVER_CHANGE, PERIODIC)
 
         private val withNetwork: Constraints =
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

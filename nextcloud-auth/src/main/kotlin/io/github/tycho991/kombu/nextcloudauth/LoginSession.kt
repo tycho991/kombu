@@ -41,3 +41,9 @@ public data class ServerStatus(
     /** The Nextcloud version string, for example `31.0.2.1`. */
     val version: String,
 )
+
+/** What the server reported about the signed-in account (design D8 of household-chores). */
+public data class AccountInfo(
+    /** The account's display name, or `null` when the server named none. */
+    val displayName: String?,
+)

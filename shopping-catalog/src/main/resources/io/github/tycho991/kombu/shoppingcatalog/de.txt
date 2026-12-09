@@ -83,7 +83,7 @@ Hackfleisch | Hack | Gehacktes
 Schnitzel
 Steaks | Steak
 Bratwurst | Bratwürste
-Würstchen | Wiener
+Würstchen | Wiener | Hotdogs | Hotdog | Hot Dogs | Hot Dog
 Lachs | Lachsfilet
 Fisch | Fischfilet
 Garnelen | Shrimps
@@ -186,7 +186,7 @@ Kokosöl
 Senf
 Ketchup
 Mayonnaise | Mayo
-Sojasauce | Sojasoße
+Sojasauce | Sojasoße | Tamari | Tamarisauce | Tamarisoße
 Paprikapulver
 Curry | Currypulver
 Zimt
@@ -196,12 +196,13 @@ Rosmarin
 Majoran
 Muskatnuss | Muskat
 Chili | Chiliflocken
-Kreuzkümmel
+Kreuzkümmel | Kreuzkümmelsamen
 Lorbeerblätter
 Tomatensauce | Tomatensoße | Pastasauce | Nudelsauce
 Pesto
 Barbecuesauce | Grillsauce
 Senfkörner
+Chutney | Chutneys
 
 [BREAKFAST] Frühstück
 Müsli
@@ -249,7 +250,7 @@ Limonade | Limo
 Eistee
 Bier
 Wein | Rotwein | Weißwein
-Sekt | Prosecco
+Sekt | Prosecco | Crémant | Cremant | Champagner
 Tonic Water | Tonic
 Sirup
 Radler
@@ -308,6 +309,7 @@ Küchenrolle | Küchenpapier
 Alufolie
 Frischhaltefolie
 Backpapier
+Packpapier | Packpapierrolle
 Gefrierbeutel
 Schwämme | Schwamm | Spülschwamm
 Allzweckreiniger | Putzmittel | Reiniger

@@ -40,7 +40,12 @@ class CookingViewModelTest {
 
     @After
     fun tearDown() {
-        app.close()
+        // Each view model records a cooking start when it is created; that write must end before the database closes.
+        try {
+            main.stopViewModels()
+        } finally {
+            app.close()
+        }
     }
 
     private suspend fun synced(text: String): Long = app.store.insert(
@@ -60,6 +65,28 @@ class CookingViewModelTest {
 
     private suspend fun CookingViewModel.shown(predicate: (CookingUiState.Shown) -> Boolean = { true }) =
         state.first { it is CookingUiState.Shown && predicate(it) } as CookingUiState.Shown
+
+    @Test
+    fun recordsOneStartPerSessionAndNoneFromATimer() = runTest {
+        val localId = synced(cake)
+        val copy = RemoteRecipe(Json.parseToJsonElement(cake) as JsonObject)
+        val other = app.store.insert(LocalRecipe(local = copy, state = RecipeState.CREATED)).localId
+        val saved = SavedStateHandle()
+        suspend fun starts(): List<Long> = app.recipes.cookingStarts().first()[localId].orEmpty()
+
+        cooking(localId, saved)
+        app.recipes.cookingStarts().first { it[localId]?.size == 1 }
+        // The same session again, as after a rotation or process death, and the way back from a timer notification.
+        cooking(localId, saved)
+        cooking(localId, step = 2)
+        // A write queued after both: once it is in, any start they had asked for would be too.
+        app.recipes.recordCooking(other, 1)
+        app.recipes.cookingStarts().first { other in it }
+        assertEquals(1, starts().size)
+
+        cooking(localId)
+        app.recipes.cookingStarts().first { it[localId]?.size == 2 }
+    }
 
     @Test
     fun startsWithTheServingsOfTheRecipeView() = runTest {

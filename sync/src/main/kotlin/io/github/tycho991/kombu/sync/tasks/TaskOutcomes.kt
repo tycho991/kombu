@@ -66,6 +66,7 @@ internal class TaskOutcomes(private val session: TaskSession) {
         server = null,
         serverEtag = null,
         uploadError = null,
+        dueFromTick = false,
     )
 
     companion object {
@@ -76,12 +77,15 @@ internal class TaskOutcomes(private val session: TaskSession) {
             return a != null && b != null && a.sameContent(b)
         }
 
-        /** The text of [local] merged with [server] on top of [base], or `null` for a collision. */
-        fun merged(base: String?, local: String, server: String): String? {
+        /**
+         * The text of [local] merged with [server] on top of [base], or `null` for a collision; with [laterDueWins],
+         * colliding due dates merge to the later one.
+         */
+        fun merged(base: String?, local: String, server: String, laterDueWins: Boolean = false): String? {
             val mine = VTodo.parse(local)
             val theirs = VTodo.parse(server)
             if (mine == null || theirs == null) return null
-            val result = VTodo.merge(base?.let { VTodo.parse(it) }, mine, theirs)
+            val result = VTodo.merge(base?.let { VTodo.parse(it) }, mine, theirs, laterDueWins)
             return (result as? MergeResult.Merged)?.task?.toIcs()
         }
     }

@@ -5,120 +5,134 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
+import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
+
+/** The test tag of the content of the item details. */
+internal const val DETAILS_TAG = "item_details"
+
+/** The test tag of the delete button beside the name. */
+internal const val DELETE_ITEM_TAG = "delete_item"
+
+/** Keeps the editor across configuration changes and process death. */
+private val EditorSaver = listSaver<ItemDetailsEditor, Any?>(
+    save = { ItemDetailsEditor.save(it) },
+    restore = { ItemDetailsEditor.restore(it) },
+)
 
 /**
- * The details of one item (design D3 of shopping-list): its name, its quantity as chips (design D4 of
- * shopping-quantities), its category from the ones in use or a new one, and "Delete". The changes are stored when
- * the sheet closes; [onSave] gets the name, the category and the quantity in its stored form.
+ * The details of one item (design D3 of item-details-redesign, spec "Layout of the item details"): the name with a
+ * delete button beside it, the quantity with its wheel in [unit] at first, and the category grid made by
+ * [choicesFor] for the chosen category. There is no button to finish: closing the sheet calls [onSave] with the
+ * values the details opened with and the edited ones, all together (design D1 of atomic-item-edits), so that only what
+ * the user changed is stored. The gear stores the details in the same way and then calls [onManageCategories].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ItemDetailsSheet(
+internal fun ItemDetailsSheet(
     item: ShoppingItem,
-    categories: List<String>,
+    unit: ShoppingUnit?,
+    choicesFor: (String?) -> List<CategoryChoice>,
     editable: Boolean,
-    onSave: (String, String?, String?) -> Unit,
+    onSave: (opened: ItemValues, edited: ItemValues) -> Unit,
     onDelete: () -> Unit,
+    onManageCategories: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable(item.localId) { mutableStateOf(item.summary) }
-    var category by rememberSaveable(item.localId) { mutableStateOf(item.category.orEmpty()) }
-    var quantity by rememberSaveable(item.localId) { mutableStateOf(item.quantity) }
+    // The values when the details opened, kept apart from the editor: a sync may change the item meanwhile.
+    val opened = rememberSaveable(item.localId, saver = EditorSaver) { ItemDetailsEditor.open(item, unit) }
+    var editor by rememberSaveable(item.localId, stateSaver = EditorSaver) { mutableStateOf(opened) }
     val close = {
-        if (editable) onSave(name, category, quantity)
+        if (editable) onSave(opened.values, editor.values)
         onDismiss()
     }
+    val choices = choicesFor(editor.category)
+    // Fully open, so that the grid never starts below the screen.
     ModalBottomSheet(
         onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier
+                .fillMaxWidth()
+                .testTag(DETAILS_TAG)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.shopping_item_name)) },
-                singleLine = true,
-                enabled = editable,
-                modifier = Modifier.fillMaxWidth(),
+            NameRow(editor.name, editable, onName = { editor = editor.copy(name = it) }, onDelete = onDelete)
+            QuantitySection(editor, editable, onEdit = { edit -> editor = edit(editor) })
+            CategorySection(
+                choices = choices,
+                editable = editable,
+                onChoose = { editor = editor.choose(it.name, it.chosen) },
+                onNew = { name -> editor = editor.newCategory(name, choices.map { it.name }) },
+                onManage = {
+                    close()
+                    onManageCategories()
+                },
             )
-            QuantityChips(quantity, editable, onChange = { quantity = it })
-            CategoryField(category, categories, editable, onChange = { category = it })
             if (item.uploadError == TaskUploadError.READ_ONLY) {
                 Text(
                     stringResource(R.string.shopping_not_uploaded_explained),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (editable) {
-                    TextButton(onClick = onDelete) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = null)
-                        Text(stringResource(R.string.shopping_delete), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-                Button(onClick = close) { Text(stringResource(R.string.shopping_item_done)) }
-            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The name field with the delete button beside it, which only a list that may be written shows. */
 @Composable
-private fun CategoryField(value: String, categories: List<String>, editable: Boolean, onChange: (String) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val offered = categories.filter { it.contains(value.trim(), ignoreCase = true) && it != value }
-    ExposedDropdownMenuBox(
-        expanded = expanded && offered.isNotEmpty(),
-        onExpandedChange = { expanded = it && editable },
-    ) {
+private fun NameRow(name: String, editable: Boolean, onName: (String) -> Unit, onDelete: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
-            value = value,
-            onValueChange = {
-                onChange(it)
-                expanded = true
-            },
-            label = { Text(stringResource(R.string.shopping_item_category)) },
-            placeholder = { Text(stringResource(R.string.shopping_no_category)) },
+            value = name,
+            onValueChange = onName,
+            label = { Text(stringResource(R.string.shopping_item_name)) },
             singleLine = true,
             enabled = editable,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && offered.isNotEmpty()) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, editable),
+            modifier = Modifier.weight(1f),
         )
-        ExposedDropdownMenu(expanded = expanded && offered.isNotEmpty(), onDismissRequest = { expanded = false }) {
-            offered.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option) },
-                    onClick = {
-                        onChange(option)
-                        expanded = false
-                    },
-                )
+        if (editable) {
+            FilledTonalIconButton(
+                onClick = onDelete,
+                shape = RoundedCornerShape(16.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+                modifier = Modifier.size(56.dp).testTag(DELETE_ITEM_TAG),
+            ) {
+                Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.shopping_delete))
             }
         }
     }

@@ -2,8 +2,10 @@ package io.github.tycho991.kombu.sync.tasks
 
 import io.github.tycho991.kombu.caldavclient.CalDavClient
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.data.account.DisplayNameSource
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
 import io.github.tycho991.kombu.nextcloudauth.ServerAddress
@@ -31,6 +33,12 @@ abstract class TaskSyncTestBase {
 
     /** Rewrites the fake server's answers, for answers it does not give itself. */
     protected var rewrite: (RecordedRequest, MockResponse) -> MockResponse = { _, response -> response }
+
+    /** The display name of the account, for the chore sync. */
+    protected open val displayName: DisplayNameSource? = null
+
+    /** The engine's time in epoch milliseconds. */
+    protected open val millis: () -> Long = { 7_000L }
     private val web = MockWebServer()
     private lateinit var credentials: NextcloudCredentials
 
@@ -41,9 +49,22 @@ abstract class TaskSyncTestBase {
         }
         web.start()
         credentials = NextcloudCredentials(ServerAddress.of(web.url("/")), "alex", "app-password")
+        engine = engineFor(store)
+    }
+
+    /** An engine for [store], such as the one of a second device. */
+    protected fun engineFor(store: InMemoryTaskStore): TaskSyncEngine {
         // Without retries, a dropped connection fails exactly the request it was meant for.
         val client = CalDavClient(OkHttpClient.Builder().retryOnConnectionFailure(false).build())
-        engine = TaskSyncEngine(client, store, credentialsState, { credentials.takeIf { signedIn } }) { 7_000L }
+        return TaskSyncEngine(
+            client,
+            store,
+            credentialsState,
+            { credentials.takeIf { signedIn } },
+            displayName,
+            { ZoneOffset.UTC },
+            millis,
+        )
     }
 
     @After
@@ -59,13 +80,31 @@ abstract class TaskSyncTestBase {
     }
 
     /** A list on the server, chosen in Kombu; returns its server path and the local list. */
-    protected fun shared(name: String = "Einkauf", writable: Boolean = true): Pair<String, LocalTaskList> {
+    protected fun shared(
+        name: String = "Einkauf",
+        writable: Boolean = true,
+        purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
+    ): Pair<String, LocalTaskList> {
         val path = server.addCollection(name, writable = writable)
-        val list = store.addList(
-            LocalTaskList(href = web.url(path).toString(), name = name, color = null, writable = writable),
-        )
-        return path to list
+        return path to chosen(store, path, name, writable, purpose)
     }
+
+    /** Chooses the server list at [path] in [store]. */
+    protected fun chosen(
+        store: InMemoryTaskStore,
+        path: String,
+        name: String,
+        writable: Boolean = true,
+        purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
+    ): LocalTaskList = store.addList(
+        LocalTaskList(
+            href = web.url(path).toString(),
+            name = name,
+            color = null,
+            writable = writable,
+            purpose = purpose,
+        ),
+    )
 
     protected fun ics(uid: String, summary: String): String = VTodo.new(uid, summary, clock).toIcs()
 

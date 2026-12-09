@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.net.toUri
+import io.github.tycho991.kombu.recordUpdateError
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CancellationException
@@ -186,6 +187,11 @@ class UpdateInstaller(
         val installer = context.packageManager.packageInstaller
         val size = ready.file.length()
         var id: Int? = null
+        // Gives up the install because of the failure, which goes to the error log.
+        val failed = { failure: Exception ->
+            recordUpdateError(context, failure)
+            sessions.failed(id)
+        }
         return try {
             id = installer.createSession(sessionParams(context.packageName, size))
             // Earlier sessions are abandoned, so only this session's results count (InstallResults).
@@ -201,16 +207,16 @@ class UpdateInstaller(
         } catch (cancelled: CancellationException) {
             // An IllegalStateException, too, but not a failure of the session.
             throw cancelled
-        } catch (ignored: IOException) {
+        } catch (failure: IOException) {
             // The session could not be written, for example on a full storage; the next attempt tries again.
-            sessions.failed(id)
-        } catch (ignored: SecurityException) {
+            failed(failure)
+        } catch (failure: SecurityException) {
             // A policy forbids installing; the ready update stays.
-            sessions.failed(id)
-        } catch (ignored: IllegalStateException) {
-            sessions.failed(id)
-        } catch (ignored: IllegalArgumentException) {
-            sessions.failed(id)
+            failed(failure)
+        } catch (failure: IllegalStateException) {
+            failed(failure)
+        } catch (failure: IllegalArgumentException) {
+            failed(failure)
         }
     }
 

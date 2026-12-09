@@ -4,13 +4,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -21,21 +23,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,8 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
+import io.github.tycho991.kombu.recipeimport.SharedLink
+import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
-import io.github.tycho991.kombu.ui.start.message
+import io.github.tycho991.kombu.ui.sync.SyncPullBox
+import io.github.tycho991.kombu.ui.sync.SyncStatusLight
+import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
+import io.github.tycho991.kombu.ui.sync.message
 
 private val ScreenPadding = 16.dp
 private val ItemSpacing = 8.dp
@@ -64,7 +74,10 @@ data class RecipeListActions(
     val onOpenRecipe: (Long) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onOpenAccount: () -> Unit = {},
-    val onOpenSyncStatus: () -> Unit = {},
+    val onSyncNow: () -> Unit = {},
+    val onSignInAgain: () -> Unit = {},
+    /** Starts the link import of the link in the search field (design D6 of recipe-from-link). */
+    val onImportLink: (String) -> Unit = {},
 )
 
 /** The recipe list with its [viewModel]; the callbacks lead to other screens. */
@@ -74,12 +87,15 @@ fun RecipeListRoute(
     onOpenRecipe: (Long) -> Unit = {},
     onCreate: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
-    onOpenSyncStatus: () -> Unit = {},
+    onSyncNow: () -> Unit = {},
+    onSignInAgain: () -> Unit = {},
+    onImportLink: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     RecipeListScreen(
         state = state,
         search = viewModel.search,
+        linkOffer = viewModel.linkOffer,
         actions = RecipeListActions(
             onSearch = viewModel::setSearch,
             onCategory = viewModel::setCategory,
@@ -91,14 +107,21 @@ fun RecipeListRoute(
             onOpenRecipe = onOpenRecipe,
             onCreate = onCreate,
             onOpenAccount = onOpenAccount,
-            onOpenSyncStatus = onOpenSyncStatus,
+            onSyncNow = onSyncNow,
+            onSignInAgain = onSignInAgain,
+            onImportLink = { url ->
+                viewModel.setSearch("")
+                onImportLink(url)
+            },
         ),
     )
 }
 
 /**
- * The start screen: every local recipe with search, filters, sort order and the sync status bar (spec
- * recipe-browsing, design D8 of recipe-browse-edit).
+ * The start screen: every local recipe with search, filters and sort order (spec recipe-browsing, design D8 of
+ * recipe-browse-edit), with the status light in the title bar and pulling down to sync (design D8, D9 of
+ * shopping-list-layout). The search field sits at the bottom with its suggestions above it, and "New recipe" above
+ * both (design D2 of thumb-reach-layout).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,14 +129,18 @@ fun RecipeListScreen(
     state: RecipeListUiState,
     modifier: Modifier = Modifier,
     search: String = state.listState.search,
+    linkOffer: String? = SharedLink.alone(search),
     actions: RecipeListActions = RecipeListActions(),
 ) {
+    var status by rememberSaveable { mutableStateOf(false) }
+    val snackbars = remember { SnackbarHostState() }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.recipes_title)) },
                 actions = {
+                    SyncStatusLight(state.sync.light, onClick = { status = true })
                     SortMenu(state.listState.sort, actions.onSort)
                     IconButton(onClick = actions.onOpenAccount) {
                         Icon(
@@ -135,15 +162,56 @@ fun RecipeListScreen(
                 text = { Text(label) },
             )
         },
+        bottomBar = { SearchBar(search, state.suggestions, linkOffer, actions, snackbars) },
+        snackbarHost = { AreaSnackbarHost(snackbars) },
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            SyncStatusBar(state.bar, onOpen = actions.onOpenSyncStatus, onShowAttention = actions.onShowAttention)
-            SearchField(search, actions.onSearch)
+        Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
             FilterRow(state, actions)
-            when {
-                state.loading -> Centered { CircularProgressIndicator() }
-                state.empty != null -> EmptyState(state.empty, actions)
-                else -> RecipeItems(state.items, actions.onOpenRecipe)
+            SyncPullBox(
+                running = state.sync.running,
+                onSyncNow = actions.onSyncNow,
+                modifier = Modifier.fillMaxSize(),
+                // The first download shows its own progress in the middle of the screen.
+                showIndicator = state.empty != EmptyList.Downloading,
+            ) {
+                when {
+                    state.loading -> Centered { CircularProgressIndicator() }
+                    state.empty != null -> EmptyState(state.empty, actions)
+                    else -> RecipeItems(state.items, actions.onOpenRecipe)
+                }
+            }
+        }
+    }
+    if (status) RecipeSyncSheet(state.sync, actions, onDismiss = { status = false })
+}
+
+/** The full sync status with the recipe count and the way to the recipes that need attention (design D8). */
+@Composable
+private fun RecipeSyncSheet(sync: RecipeSyncState, actions: RecipeListActions, onDismiss: () -> Unit) {
+    SyncStatusSheet(
+        light = sync.light,
+        lastSuccessAt = sync.status.lastSuccessAt,
+        onDismiss = onDismiss,
+        onSyncNow = actions.onSyncNow,
+        onSignInAgain = actions.onSignInAgain,
+    ) {
+        val counts = sync.status
+        Text(
+            pluralStringResource(R.plurals.sync_recipe_count, counts.recipeCount, counts.recipeCount),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (counts.conflictCount > 0) {
+            Text(
+                pluralStringResource(R.plurals.sync_conflicts, counts.conflictCount, counts.conflictCount),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (sync.attentionCount > 0) {
+            TextButton(onClick = {
+                onDismiss()
+                actions.onShowAttention()
+            }) {
+                Text(pluralStringResource(R.plurals.sync_show_attention, sync.attentionCount, sync.attentionCount))
             }
         }
     }
@@ -173,28 +241,6 @@ private fun SortMenu(current: SortOrder, onSort: (SortOrder) -> Unit) {
                 }
         }
     }
-}
-
-@Composable
-private fun SearchField(text: String, onSearch: (String) -> Unit) {
-    OutlinedTextField(
-        value = text,
-        onValueChange = onSearch,
-        singleLine = true,
-        placeholder = { Text(stringResource(R.string.recipes_search)) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-        trailingIcon = {
-            if (text.isNotEmpty()) {
-                IconButton(onClick = { onSearch("") }) {
-                    Icon(
-                        painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.recipes_search_clear),
-                    )
-                }
-            }
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = ItemSpacing),
-    )
 }
 
 @Composable
@@ -274,7 +320,8 @@ private fun EmptyState(empty: EmptyList, actions: RecipeListActions) {
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(ScreenPadding),
+        // Scrollable, so that an empty list can still be pulled down to sync (design D9 of shopping-list-layout).
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(ItemSpacing, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }

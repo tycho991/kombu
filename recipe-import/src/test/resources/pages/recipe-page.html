@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Linsensuppe – Beispielseite</title>
+<!-- A synthetic page for tests; the recipe is invented. -->
+<script>window.dataLayer = [{"@type": "Recipe", "name": "Not JSON-LD"}];</script>
+<script data-page="1" type='application/ld+json'>
+{
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "name": "Linsensuppe",
+  "description": "Eine w&uuml;rzige Suppe &amp; schnell gemacht.",
+  "image": {"@type": "ImageObject", "url": "https://example.org/bilder/linsensuppe.jpg", "width": 800},
+  "recipeYield": "4 Portionen",
+  "prepTime": "PT15M",
+  "cookTime": "PT1H",
+  "totalTime": "PT1H15M",
+  "recipeCategory": "Suppe",
+  "keywords": "vegetarisch, schnell",
+  "recipeIngredient": [
+    "200 g rote Linsen",
+    "1 Zwiebel",
+    "2 Karotten",
+    "1 l Gemüsebrühe",
+    "1 TL Kreuzkümmel"
+  ],
+  "recipeInstructions": [
+    {"@type": "HowToStep", "text": "Zwiebel und Karotten würfeln."},
+    {"@type": "HowToStep", "text": "Mit den Linsen in der Brühe 20 Minuten kochen."},
+    {"@type": "HowToStep", "text": "Mit Kreuzkümmel abschmecken."}
+  ]
+}
+</script>
+</head>
+<body><h1>Linsensuppe</h1></body>
+</html>

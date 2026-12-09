@@ -45,6 +45,27 @@ enum class TaskUploadError {
     READ_ONLY,
 }
 
+/** What a chosen list is used for (design D1 of household-chores). */
+enum class TaskListPurpose {
+    /** A shopping list; every list chosen before the chores existed. */
+    SHOPPING,
+
+    /** The chore list; Kombu uses at most one. */
+    CHORES,
+}
+
+/** What a task of a list is, read from its shown version (design D4 and D10 of household-chores). */
+enum class TaskKind {
+    /** A chore: a task with a readable `X-KOMBU-INTERVAL`. */
+    CHORE,
+
+    /** The entry of a completion: a task with `X-KOMBU-DONE`. */
+    DONE,
+
+    /** Any other task, such as a shopping item or a one-off task. */
+    ONE_OFF,
+}
+
 /** A task list the user chose, as stored on the device. */
 data class LocalTaskList(
     val localId: Long = 0,
@@ -57,6 +78,8 @@ data class LocalTaskList(
     /** The change tag of the last complete pull, or `null` before the first one. */
     val ctag: String? = null,
     val state: TaskListState = TaskListState.ACTIVE,
+    /** What the list is used for. */
+    val purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
 )
 
 /**
@@ -77,6 +100,11 @@ data class LocalTask(
     val serverEtag: String? = null,
     val uploadError: TaskUploadError? = null,
     val localChangeAt: Long? = null,
+    /**
+     * Whether the pending change moved a chore's due date by ticking it off, so that the merge lets the later due
+     * date win (design D7 of household-chores); cleared by any other edit of the due date and by the upload.
+     */
+    val dueFromTick: Boolean = false,
 ) {
     /** The version the app shows: the local one if there is one, else the synced one. */
     val shown: String? get() = local ?: base
@@ -111,3 +139,9 @@ data class ShoppingItem(
     /** Whether a change of the item waits for upload. */
     val pending: Boolean get() = state == TaskState.CREATED || state == TaskState.CHANGED
 }
+
+/**
+ * One tick-off of the purchase history (spec "Purchase history" of shopping-list, design D4 of thumb-reach-layout):
+ * the item's [name] as stored and the time [boughtAt] in epoch milliseconds.
+ */
+data class Purchase(val name: String, val boughtAt: Long)

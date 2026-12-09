@@ -4,16 +4,19 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Task 1.3 of shopping-suggestions: ranking the suggestions of the input field (design D4). */
+/**
+ * Task 1.3 of shopping-suggestions and task 3.1 of thumb-reach-layout: ranking the suggestions of the input field
+ * by the household's weights (design D6).
+ */
 class SuggestionsTest {
     private val catalog = fixture()
     private val german = ShoppingCatalog.load(CatalogLanguage.GERMAN)
 
-    private fun past(name: String, completedAt: Long?) = PastItem(name, completedAt)
+    private fun past(name: String, weight: Double, lastBoughtAt: Long = WEEK_AGO) = PastItem(name, weight, lastBoughtAt)
 
     @Test
     fun `History first`() {
-        val history = listOf(past("Mehl", WEEK_AGO), past("Milch", YESTERDAY))
+        val history = listOf(past("Mehl", 0.9, YESTERDAY), past("Milch", 4.2))
         val suggestions = Suggestions.rank("m", history, emptyList(), german)
         assertEquals(listOf("Milch", "Mehl"), suggestions.take(2))
         assertTrue("Mais" in suggestions && "Mango" in suggestions) { "$suggestions" }
@@ -24,34 +27,40 @@ class SuggestionsTest {
 
     @Test
     fun `Open items are not suggested`() {
-        val history = listOf(past("Milch", YESTERDAY))
+        val history = listOf(past("Milch", 5.0))
         val suggestions = Suggestions.rank("mi", history, listOf("milch"), catalog)
         assertTrue("Milch" !in suggestions) { "$suggestions" }
     }
 
     @Test
     fun `A word of the name`() {
-        val history = listOf(past("Griechischer Joghurt", YESTERDAY), past("Jogginghose", null))
+        val history = listOf(past("Griechischer Joghurt", 1.0), past("Jogginghose", 0.5))
         assertEquals(listOf("Griechischer Joghurt"), Suggestions.rank("jo", history.take(1), emptyList(), catalog))
         assertEquals(listOf("Griechischer Joghurt", "Jogginghose"), Suggestions.rank(" JO", history, emptyList(), null))
     }
 
     @Test
-    fun `Recently bought before typing`() {
-        val history = listOf(past("Butter", WEEK_AGO), past("Brot", YESTERDAY), past("Milch", YESTERDAY - 1))
+    fun `Often beats once`() {
+        val history = listOf(past("Brot", 1.0, YESTERDAY), past("Milch", 5.3))
+        assertEquals(listOf("Milch", "Brot"), Suggestions.rank("", history, emptyList(), catalog))
+    }
+
+    @Test
+    fun `Open items are left out`() {
+        val history = listOf(past("Butter", 0.5), past("Brot", 1.0), past("Milch", 6.0))
         assertEquals(listOf("Brot", "Butter"), Suggestions.rank("", history, listOf("Milch"), catalog))
         assertEquals(listOf("Brot", "Butter"), Suggestions.rank("  ", history, listOf("Milch"), catalog))
     }
 
     @Test
-    fun `items without completion time come after the others`() {
-        val history = listOf(past("Mais", null), past("Mehl", WEEK_AGO))
+    fun `of equal weight the last bought first`() {
+        val history = listOf(past("Mais", 1.0, WEEK_AGO), past("Mehl", 1.0, YESTERDAY))
         assertEquals(listOf("Mehl", "Mais"), Suggestions.rank("m", history, emptyList(), null))
     }
 
     @Test
     fun `each name appears once, also between the history and the catalog`() {
-        val history = listOf(past("Apfel", YESTERDAY), past("apfel", WEEK_AGO), past("MEHL", WEEK_AGO))
+        val history = listOf(past("Apfel", 2.0), past("apfel", 1.0), past("MEHL", 1.0))
         assertEquals(listOf("Apfel"), Suggestions.rank("ap", history, emptyList(), catalog))
         assertEquals(listOf("MEHL", "Milch"), Suggestions.rank("m", history, listOf("Mais"), catalog))
     }
@@ -64,7 +73,7 @@ class SuggestionsTest {
 
     @Test
     fun `the limit`() {
-        val history = (1..20).map { past("Milch $it", it.toLong()) }
+        val history = (1..20).map { past("Milch $it", it.toDouble()) }
         val suggestions = Suggestions.rank("milch", history, emptyList(), catalog, limit = 3)
         assertEquals(listOf("Milch 20", "Milch 19", "Milch 18"), suggestions)
         assertEquals(Suggestions.LIMIT, Suggestions.rank("", history, emptyList(), catalog).size)

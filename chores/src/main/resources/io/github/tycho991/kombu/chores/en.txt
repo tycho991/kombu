@@ -1,0 +1,73 @@
+# Kombu's starter catalog of household chores, English (spec chore-catalog).
+# A room header per room, then one line per chore: name | interval | effort (1 light, 2 medium, 3 heavy).
+# The German file de.txt has the same rooms and chores in the same order.
+
+[Kitchen]
+Wipe the hob | P3D | 1
+Wipe the worktops | P2D | 1
+Clean the sink | P1W | 1
+Take out the bins | P3D | 1
+Mop the kitchen floor | P1W | 2
+Clean out the fridge | P1M | 2
+Descale the kettle | P1M | 1
+Clean the oven | P2M | 3
+
+[Bathroom]
+Clean the washbasin | P1W | 1
+Clean the toilet | P1W | 2
+Clean the shower | P1W | 2
+Clean the mirror | P1W | 1
+Change the towels | P1W | 1
+Mop the bathroom floor | P1W | 2
+Descale the taps | P1M | 2
+
+[Guest toilet]
+Clean the guest toilet | P1W | 2
+Clean the hand basin | P1W | 1
+Refill the toilet paper | P1W | 1
+Change the hand towel | P1W | 1
+Mop the guest toilet floor | P2W | 1
+
+[Living room]
+Tidy the living room | P3D | 1
+Hoover the living room | P1W | 2
+Water the plants | P1W | 1
+Dust the shelves | P2W | 1
+Plump the cushions | P2W | 1
+Clean the living room windows | P2M | 3
+
+[Bedroom]
+Change the bed linen | P2W | 2
+Hoover the bedroom | P1W | 2
+Dust the bedside tables | P2W | 1
+Air the duvets | P1M | 1
+Turn the mattress | P3M | 3
+Sort out the wardrobe | P3M | 2
+
+[Hall]
+Hoover the hall | P1W | 1
+Mop the hall | P2W | 2
+Tidy the shoes | P1W | 1
+Shake out the doormat | P1M | 1
+Wipe the door handles | P2W | 1
+
+[Office]
+Tidy the desk | P1W | 1
+Hoover the office | P1W | 2
+Dust the office | P2W | 1
+Empty the paper bin | P1W | 1
+Clean the screen | P1M | 1
+
+[Laundry]
+Do the laundry | P3D | 2
+Fold the laundry | P3D | 1
+Do the ironing | P1W | 2
+Clean the dryer filter | P1W | 1
+Clean the washing machine | P1M | 2
+
+[Balcony]
+Water the balcony plants | P3D | 1
+Sweep the balcony | P2W | 1
+Wipe the balcony table | P2W | 1
+Weed the planters | P1M | 1
+Clean the balcony door | P2M | 2

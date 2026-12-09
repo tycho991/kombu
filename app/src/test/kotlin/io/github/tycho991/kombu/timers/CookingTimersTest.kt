@@ -10,6 +10,8 @@ import androidx.core.app.NotificationCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,9 @@ class CookingTimersTest {
     private val file = File(app.filesDir, "timers-test.preferences_pb")
     private lateinit var store: DataStore<Preferences>
     private var now = 1_000_000L
-    private var boot = 3
+    private var boot: Int? = 3
+    private var bootedAt = 500_000L
+    private var uptime = 500_000L
     private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java))
     private val notifications get() = shadowOf(app.getSystemService(NotificationManager::class.java))
 
@@ -61,7 +65,7 @@ class CookingTimersTest {
     }
 
     private fun timers(system: TimerSystem = AndroidTimerSystem(app)) =
-        CookingTimers(store, system, bootCount = { boot }, clock = { now })
+        CookingTimers(store, system, boot = { Boot(boot, bootedAt, uptime) }, clock = { now })
 
     private fun CookingTimers.started(range: Boolean = false) = runBlocking {
         start(7, "Kuchen", 2, if (range) "10–15 Min." else "10 Min.", 10.minutes, if (range) 5.minutes else null)
@@ -177,6 +181,54 @@ class CookingTimersTest {
         assertTrue(timers().stored().isEmpty())
         runBlocking { timers().dropStale() }
         boot = 3
+        assertTrue(timers().stored().isEmpty())
+    }
+
+    @Test
+    fun withoutABootCountTheStartOfTheBootTellsAnotherBoot() {
+        boot = null
+        val timer = timers().started()
+        uptime += 600_000
+
+        // The clock is set forward or back by less than the device had run at the start: still the same boot.
+        bootedAt += 300_000
+        assertEquals(listOf(timer), timers().stored())
+        bootedAt -= 3_600_000
+        assertEquals(listOf(timer), timers().stored())
+        bootedAt += 3_300_000
+
+        // A reboot: the boot started after the old boot had run longer than at the start of the timer.
+        bootedAt += 500_000 + 20_000
+        uptime = 30_000
+        assertTrue(timers().stored().isEmpty())
+
+        // A reboot long ago: the device has run longer by now than at the start of the timer.
+        uptime = 900_000
+        assertTrue(timers().stored().isEmpty())
+        runBlocking { timers().dropStale() }
+        bootedAt -= 520_000
+        uptime = 1_100_000
+        assertTrue(timers().stored().isEmpty())
+    }
+
+    @Test
+    fun withoutABootCountATimerStartedRightAfterTheBootSurvivesTheNetworkSettingTheClock() {
+        boot = null
+        uptime = 20_000
+        val timer = timers().started()
+        uptime += 60_000
+
+        bootedAt += 30_000
+        assertEquals(listOf(timer), timers().stored())
+    }
+
+    @Test
+    fun aTimerStoredWithoutABootCountOrStartIsDropped() {
+        // Kombu before 0.2.0-dev.16 stored no start of the boot and, without a readable count, no count either.
+        val stored = """[{"id":"a","localId":7,"recipeName":"Kuchen","step":2,"label":"10 Min.","endsAt":1600000}]"""
+        runBlocking { store.edit { it[stringPreferencesKey("timers")] = stored } }
+        boot = null
+
         assertTrue(timers().stored().isEmpty())
     }
 

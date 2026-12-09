@@ -65,3 +65,48 @@ public sealed interface WriteResult {
     /** The account may read the list but not write to it, for example a list shared read-only; nothing changed. */
     public data object ReadOnly : WriteResult
 }
+
+/** A collection on the CalDAV server that accepts events (VEVENT), owned by the account or shared with it. */
+public data class EventCalendar(
+    /** The address of the collection, ending with a slash. */
+    val href: HttpUrl,
+    /** The name shown to users, or `null` when the server has none. */
+    val name: String?,
+    /** The color as ARGB, or `null` when the server has none. */
+    val color: Int?,
+    /** The description (`calendar-description`), or `null` when the calendar has none. */
+    val description: String?,
+    /** The change tag (`getctag`): it changes whenever an event of the calendar changes. */
+    val ctag: String?,
+    /** Whether the account may create, change and delete events in the calendar. */
+    val writable: Boolean,
+    /** Whether the account owns the calendar; `false` for a calendar shared by another account or of unknown owner. */
+    val owned: Boolean,
+)
+
+/** The address and version of one event, as listed without its content. */
+public data class EventEntry(
+    /** The address of the event. */
+    val href: HttpUrl,
+    /** The ETag of the version on the server, as sent in HTTP headers (quoted). */
+    val etag: String,
+)
+
+/** One event with its content. */
+public data class EventResource(
+    /** The address of the event. */
+    val href: HttpUrl,
+    /** The ETag of the version on the server, as sent in HTTP headers (quoted). */
+    val etag: String,
+    /** The iCalendar object; [VEvent.parse] reads it. */
+    val ics: String,
+)
+
+/** The outcome of changing a calendar's description when the server answered. */
+public sealed interface DescriptionResult {
+    /** The server took the new description. */
+    public data object Written : DescriptionResult
+
+    /** The account does not own the calendar, so nothing was sent: only the owner may change it for everyone. */
+    public data object NotOwner : DescriptionResult
+}

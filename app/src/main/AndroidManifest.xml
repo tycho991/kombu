@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The link import checks whether the device is online before it loads a page (design D4 of recipe-from-link). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Cooking timers ring outside the app (spec cooking-mode, design D5); asked when the first timer starts. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Exact alarm clocks for timers: granted at install from Android 13, by default on Android 12. -->
@@ -23,11 +25,16 @@
         android:theme="@style/Theme.Kombu">
         <!-- singleTask: one instance, so that every shared text and timer link reaches onNewIntent. A share
              started as standard would make the task's root intent equal to the next share, which Android then
-             only brings to the front without delivering it (found in the emulator test of recipe-share-import). -->
+             only brings to the front without delivering it (found in the emulator test of recipe-share-import).
+             adjustResize: the screens move their bottom bars above the keyboard themselves (imePadding). Without it
+             Android pans the whole window as well, and the bars float far above the keyboard for seconds (found on
+             the Pixel in the device check of unified-input-bar). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Kombu.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

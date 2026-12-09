@@ -20,6 +20,9 @@ class KombuApplication :
     /** Counts the shown screens from the start, so that the updater never installs while the app is in use. */
     private val use = AppUse()
 
+    /** Tells a cold start from the other starts (design D8 of app-icon). */
+    internal val starts = ProcessStarts()
+
     /** Created on first use, so that tests and the system can start the app cheaply. */
     val container: AppContainer by lazy { AppContainer(this, use) }
 
@@ -27,10 +30,13 @@ class KombuApplication :
 
     override val updateComponents: UpdateComponents get() = container.updates
 
-    override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
+    // Creating a worker marks the process as started in the background before its work runs (design D8 of app-icon).
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(BackgroundStartWorkerFactory(starts)).build()
 
     override fun onCreate() {
         super.onCreate()
+        CrashRecorder.install { errorLogStore(this) }
         registerActivityLifecycleCallbacks(use)
     }
 }

@@ -97,8 +97,6 @@
     <string name="recipes_clear_filters">Suche und Filter zurücksetzen</string>
 
     <!-- Abgleich-Leiste über der Rezeptliste und der vollständige Abgleichstatus -->
-    <string name="bar_synced_at">Abgeglichen: %1$s</string>
-    <string name="bar_never">Noch nicht abgeglichen</string>
     <string name="bar_offline">Offline</string>
     <string name="bar_failed">Abgleich fehlgeschlagen</string>
     <string name="bar_not_possible">Abgleich nicht möglich</string>
@@ -111,7 +109,16 @@
         <item quantity="one">%d zu klären</item>
         <item quantity="other">%d zu klären</item>
     </plurals>
-    <string name="sync_status_title">Abgleich</string>
+    <string name="sync_light_description">Abgleich: %1$s. Details zeigen.</string>
+    <string name="sync_light_synced">Alles abgeglichen</string>
+    <string name="list_separator">" · "</string>
+    <string name="list_separator_comma">", "</string>
+    <string name="sync_light_offline_waiting">%1$s · %2$s</string>
+    <string name="sync_light_running_with">%1$s, wird abgeglichen</string>
+    <plurals name="sync_show_attention">
+        <item quantity="one">%d Rezept zeigen</item>
+        <item quantity="other">%d Rezepte zeigen</item>
+    </plurals>
 
     <!-- Rezeptansicht -->
     <string name="detail_edit">Bearbeiten</string>
@@ -259,6 +266,27 @@
     <string name="editor_import_no_servings">Keine Portionen gefunden.</string>
     <string name="editor_import_notes_left_out">Die Notizen wurden nicht übernommen.</string>
     <string name="editor_import_little_found">Im geteilten Text wurde wenig erkannt.</string>
+    <string name="editor_import_check_link">Von %1$s übernommen. Prüfe die Felder vor dem Speichern.</string>
+    <string name="editor_import_little_found_page">Auf der Seite wurde wenig erkannt.</string>
+    <string name="editor_import_shortened">Das Rezept war zu lang, um es ganz zu übernehmen: Die Beschreibung oder die letzten Schritte oder Zutaten fehlen. Vergleiche es mit der Seite.</string>
+
+    <!-- Rezept aus Link (Spec recipe-import, „Loading a recipe page“ und die folgenden Anforderungen) -->
+    <string name="link_import_title">Rezept aus Link</string>
+    <string name="link_import_loading">Rezept wird von %1$s geladen …</string>
+    <string name="link_import_cancel">Abbrechen</string>
+    <string name="link_import_no_recipe">Kombu hat auf dieser Seite kein Rezept gefunden.</string>
+    <string name="link_import_not_loaded">Die Seite konnte nicht geladen werden.</string>
+    <string name="link_import_not_html">Dieser Link führt nicht zu einer Webseite.</string>
+    <string name="link_import_too_large">Die Seite ist zu groß zum Lesen.</string>
+    <string name="link_import_offline">Ohne Internetverbindung kann die Seite nicht geladen werden.</string>
+    <string name="link_import_with_cookbook">Mit Cookbook importieren</string>
+    <string name="link_import_with_cookbook_hint">Cookbook liest die Seite auf deinem Server und speichert das Rezept sofort.</string>
+    <string name="link_import_cookbook_importing">Cookbook importiert das Rezept …</string>
+    <string name="link_import_cookbook_waiting">Cookbook hat das Rezept gespeichert. Wird abgeglichen …</string>
+    <string name="link_import_cookbook_exists">Cookbook hat schon ein Rezept mit diesem Namen. Es wurde nichts geändert.</string>
+    <string name="link_import_cookbook_refused">Auch Cookbook konnte diese Seite nicht importieren. Es wurde nichts gespeichert.</string>
+    <string name="link_import_cookbook_says">Cookbook: %1$s</string>
+    <string name="link_import_stored_for_next_sync">Cookbook hat das Rezept gespeichert. Es erscheint nach dem nächsten Abgleich.</string>
 
     <!-- Navigation and shopping list (shopping-list) -->
     <string name="area_recipes">Rezepte</string>
@@ -287,11 +315,9 @@
         <item quantity="other">Diese Liste hat %1$d Änderungen, die noch nicht hochgeladen sind. Sie gehen auf diesem Gerät verloren. Die Liste in Nextcloud bleibt, wie sie ist.</item>
     </plurals>
     <string name="shopping_switch_list">Liste wechseln</string>
-    <string name="shopping_sync_now">Jetzt abgleichen</string>
-    <string name="shopping_sign_in">Anmelden</string>
     <string name="shopping_list_gone">Diese Liste ist nicht mehr in deiner Nextcloud, zum Beispiel weil sie nicht mehr mit dir geteilt ist.</string>
     <string name="shopping_read_only">Diese Liste kann nur gelesen werden. Du kannst hier nichts hinzufügen oder abhaken.</string>
-    <string name="shopping_empty">Nichts auf der Liste. Füge unten den ersten Eintrag hinzu.</string>
+    <string name="shopping_empty">Nichts auf der Liste. Füge oben den ersten Eintrag hinzu.</string>
     <string name="shopping_empty_read_only">Nichts auf der Liste.</string>
     <string name="shopping_done_show">Anzeigen</string>
     <string name="shopping_done_hide">Ausblenden</string>
@@ -301,10 +327,18 @@
     <string name="shopping_not_uploaded_explained">Diese Änderung ist nicht hochgeladen, weil die Liste jetzt nur noch gelesen werden kann. Sie bleibt auf diesem Gerät.</string>
     <string name="shopping_add_hint">Eintrag hinzufügen</string>
     <string name="shopping_suggestions">Vorschläge</string>
+    <string name="recipes_suggestions">Vorgeschlagene Rezepte</string>
+    <string name="recipes_link_offer">Rezept von diesem Link holen</string>
+    <string name="recipes_link_offer_description">Rezept von %1$s holen</string>
+    <string name="recipes_link_hint">Füge einen Rezept-Link ein, um das Rezept zu holen</string>
     <string name="shopping_add">Hinzufügen</string>
     <string name="shopping_deleted">%1$s gelöscht</string>
     <string name="shopping_undo">Rückgängig</string>
     <string name="shopping_already_listed">%1$s steht schon auf der Liste</string>
+    <string name="shopping_refused_conflict">%1$s nicht gespeichert: Es gibt einen Konflikt zu lösen.</string>
+    <string name="shopping_refused_read_only">%1$s nicht gespeichert: Diese Liste kann jetzt nur noch gelesen werden.</string>
+    <string name="shopping_refused_list_gone">%1$s nicht gespeichert: Diese Liste ist nicht mehr in deinem Konto.</string>
+    <string name="shopping_refused_not_found">%1$s nicht gespeichert: Den Eintrag gibt es nicht mehr.</string>
     <string name="shopping_item_name">Name</string>
     <string name="shopping_item_category">Kategorie</string>
     <string name="shopping_delete">Löschen</string>
@@ -328,7 +362,6 @@
         <item quantity="one">%1$d Konflikt</item>
         <item quantity="other">%1$d Konflikte</item>
     </plurals>
-    <string name="shopping_item_done">Fertig</string>
     <string name="shopping_unit_g">%1$s\u00A0g</string>
     <string name="shopping_unit_kg">%1$s\u00A0kg</string>
     <string name="shopping_unit_ml">%1$s\u00A0ml</string>
@@ -346,15 +379,55 @@
         <item quantity="other">%1$s\u00A0Bund</item>
     </plurals>
     <string name="shopping_unit_piece_name">Stück</string>
-    <string name="shopping_unit_g_name">g</string>
-    <string name="shopping_unit_kg_name">kg</string>
-    <string name="shopping_unit_ml_name">ml</string>
-    <string name="shopping_unit_l_name">l</string>
-    <string name="shopping_unit_package_name">Packung</string>
-    <string name="shopping_unit_can_name">Dose</string>
+    <string name="shopping_unit_g_name">Gramm</string>
+    <string name="shopping_unit_kg_name">Kilogramm</string>
+    <string name="shopping_unit_ml_name">Milliliter</string>
+    <string name="shopping_unit_l_name">Liter</string>
+    <string name="shopping_unit_package_name">Packungen</string>
+    <string name="shopping_unit_can_name">Dosen</string>
     <string name="shopping_unit_bunch_name">Bund</string>
     <string name="shopping_item_quantity">Menge</string>
-    <string name="shopping_quantity_none">Keine</string>
+    <!-- Die Details eines Eintrags (item-details-redesign) -->
+    <string name="shopping_quantity_empty">Keine Menge</string>
+    <string name="shopping_quantity_wheel_none">keine</string>
+    <string name="shopping_quantity_state_with_unit">%1$s, Einheit %2$s</string>
+    <string name="shopping_quantity_choose_unit">Einheit wählen</string>
+    <string name="shopping_quantity_entry">Menge eingeben</string>
+    <string name="shopping_quantity_entry_example">Zum Beispiel 0,7 l oder 3 Dosen</string>
+    <string name="shopping_quantity_unreadable">Diese Menge kann Kombu nicht lesen.</string>
+    <string name="shopping_category_new">Neue Kategorie</string>
+    <string name="shopping_category_manage">Kategorien verwalten</string>
+    <!-- Die Kategorien einer Liste verwalten (item-details-redesign) -->
+    <string name="categories_title">Kategorien</string>
+    <string name="categories_list">Liste „%1$s“</string>
+    <string name="categories_own">Eigene Kategorien</string>
+    <string name="categories_own_note">Umbenennen ändert die Kategorie bei allen Einträgen dieser Liste, für alle im Haushalt.</string>
+    <string name="categories_own_none">Diese Liste hat noch keine eigenen Kategorien.</string>
+    <string name="categories_read_only">Diese Liste kann nur gelesen werden, ihre Kategorien lassen sich daher nicht ändern.</string>
+    <plurals name="categories_items">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <string name="categories_rename">Umbenennen</string>
+    <string name="categories_remove">Entfernen</string>
+    <string name="categories_cancel">Abbrechen</string>
+    <string name="categories_rename_title">„%1$s“ umbenennen</string>
+    <string name="categories_rename_merge">„%1$s“ gibt es schon. Beide werden zu einer Kategorie.</string>
+    <plurals name="categories_remove_question">
+        <item quantity="one">„%2$s“ von %1$d Eintrag entfernen?</item>
+        <item quantity="other">„%2$s“ von %1$d Einträgen entfernen?</item>
+    </plurals>
+    <string name="categories_groups">Gruppen im Auswahlraster</string>
+    <string name="categories_groups_note">Ausgeblendete Gruppen fehlen nur beim Auswählen auf diesem Gerät. Einträge behalten sie.</string>
+    <plurals name="categories_changed">
+        <item quantity="one">%1$d Eintrag geändert</item>
+        <item quantity="other">%1$d Einträge geändert</item>
+    </plurals>
+    <plurals name="categories_left_out">
+        <item quantity="one">%1$d Eintrag wegen eines Konflikts ausgelassen</item>
+        <item quantity="other">%1$d Einträge wegen eines Konflikts ausgelassen</item>
+    </plurals>
+    <string name="categories_result_with_left_out">%1$s, %2$s</string>
     <string name="shopping_add_quantity">%1$s hinzufügen</string>
     <string name="item_conflict_no_quantity">Keine Menge</string>
     <!-- Rezeptzutaten auf der Einkaufsliste (recipe-shopping) -->
@@ -402,8 +475,333 @@
     <string name="update_install_failed">Das Update konnte nicht an Android übergeben werden. Kombu versucht es später noch einmal.</string>
     <string name="update_installing">Das Update wird gerade installiert.</string>
     <string name="update_updated">Kombu wurde auf %1$s aktualisiert.</string>
+    <string name="update_updated_ok">OK</string>
     <string name="update_channel_name">Updates</string>
     <string name="update_notification_title">Kombu %1$s ist bereit</string>
     <string name="update_notification_confirm">Tippe, um das Update zu installieren.</string>
     <string name="update_notification_not_allowed">Erlaube Kombu, Apps zu installieren, damit es sich selbst aktualisieren kann.</string>
+    <!-- Essensplan (meal-plan) -->
+    <string name="area_plan">Plan</string>
+    <string name="plan_title">Plan</string>
+    <string name="plan_week_range">%1$s – %2$s</string>
+    <string name="plan_previous_week">Vorige Woche</string>
+    <string name="plan_next_week">Nächste Woche</string>
+    <string name="plan_today">Heute</string>
+    <string name="plan_day_today">%1$s, heute</string>
+    <string name="plan_slot_breakfast">Frühstück</string>
+    <string name="plan_slot_lunch">Mittagessen</string>
+    <string name="plan_slot_dinner">Abendessen</string>
+    <string name="plan_add_meal">Mahlzeit hinzufügen: %1$s am %2$s</string>
+    <string name="plan_all_day">Ganztägig</string>
+    <plurals name="plan_servings">
+        <item quantity="one">%d Portion</item>
+        <item quantity="other">%d Portionen</item>
+    </plurals>
+    <string name="plan_marker_recurring">Wiederholt sich</string>
+    <string name="plan_marker_conflict">Konflikt</string>
+    <string name="plan_marker_pending">Noch nicht hochgeladen</string>
+    <string name="plan_untitled">Ohne Titel</string>
+    <string name="plan_menu">Weitere Optionen</string>
+    <string name="plan_menu_calendar">Plankalender wählen</string>
+    <string name="plan_menu_times">Essenszeiten</string>
+    <string name="plan_intro_title">Plant eure Mahlzeiten gemeinsam</string>
+    <string name="plan_intro">Kombu legt den Plan in einem Kalender in deiner Nextcloud ab. Teile diesen Kalender mit deinem Haushalt, dann sehen und ändern alle denselben Plan, auch im Nextcloud-Kalender.</string>
+    <string name="plan_read_only">Dieser Plan kann nur gelesen werden. Du kannst keine Mahlzeiten hinzufügen, ändern oder entfernen.</string>
+    <string name="plan_gone">Der Plankalender ist nicht mehr in deinem Konto.</string>
+    <string name="plan_choose_another">Anderen wählen</string>
+    <string name="plan_removed">%1$s entfernt</string>
+    <string name="plan_undo">Rückgängig</string>
+    <string name="plan_refused_conflict">%1$s wurde nicht gespeichert, weil die Mahlzeit in Konflikt steht.</string>
+    <string name="plan_refused_read_only">%1$s wurde nicht gespeichert, weil der Plan nur gelesen werden kann.</string>
+    <string name="plan_refused_gone">%1$s wurde nicht gespeichert, weil der Plankalender nicht mehr da ist.</string>
+    <string name="plan_refused_not_found">%1$s wurde nicht gespeichert, weil die Mahlzeit nicht mehr existiert.</string>
+    <string name="plan_refused_recurring">%1$s wiederholt sich und kann in Kombu nicht geändert werden.</string>
+    <string name="plan_refused_no_calendar">%1$s wurde nicht gespeichert, weil kein Plankalender gewählt ist.</string>
+    <plurals name="plan_conflicts">
+        <item quantity="one">%d Mahlzeit steht in Konflikt.</item>
+        <item quantity="other">%d Mahlzeiten stehen in Konflikt.</item>
+    </plurals>
+
+    <!-- Mahlzeit -->
+    <string name="meal_sheet_title">%1$s, %2$s</string>
+    <string name="meal_search_label">Rezept oder Mahlzeit</string>
+    <string name="meal_recipe">Rezept: %1$s</string>
+    <string name="meal_clear_recipe">Ohne Rezept planen</string>
+    <string name="meal_title_label">Titel</string>
+    <string name="meal_servings_label">Portionen</string>
+    <string name="meal_servings_none">Keine</string>
+    <string name="meal_servings_more">Mehr Portionen</string>
+    <string name="meal_servings_fewer">Weniger Portionen</string>
+    <string name="meal_day_label">Tag</string>
+    <string name="meal_day_earlier">Tag davor</string>
+    <string name="meal_day_later">Tag danach</string>
+    <string name="meal_slot_label">Mahlzeit</string>
+    <string name="meal_add">Planen</string>
+    <string name="meal_save">Speichern</string>
+    <string name="meal_open_recipe">Rezept öffnen</string>
+    <string name="meal_recipe_missing">Das Rezept ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="meal_remove">Entfernen</string>
+    <string name="meal_recurring_note">Diese Mahlzeit wiederholt sich. Ändere sie in deiner Kalender-App.</string>
+    <string name="meal_read_only_note">Der Plan kann nur gelesen werden.</string>
+    <!-- Steht im Kalendertermin; Kombu liest sie zurück, daher die Form "<Zahl> Portion(en)" beibehalten. -->
+    <plurals name="meal_servings_event">
+        <item quantity="one">%d Portion</item>
+        <item quantity="other">%d Portionen</item>
+    </plurals>
+
+    <!-- Plankalender wählen -->
+    <string name="plan_calendars_title">Plankalender</string>
+    <string name="plan_calendars_back">Zurück</string>
+    <string name="plan_calendars_intro">Wähle den Kalender, in dem dein Haushalt seine Mahlzeiten plant, oder lege einen neuen an.</string>
+    <string name="plan_calendars_shared">Von einem anderen Konto geteilt</string>
+    <string name="plan_calendars_read_only">Nur lesen</string>
+    <string name="plan_calendars_unnamed">Kalender ohne Namen</string>
+    <string name="plan_calendars_none">Dein Konto hat noch keinen Kalender für Termine. Lege einen für den Plan an.</string>
+    <string name="plan_calendars_offline">Deine Kalender können nicht geladen werden, weil der Server nicht erreichbar ist. Es wurde nichts geändert.</string>
+    <string name="plan_calendars_error">Deine Kalender können gerade nicht geladen werden. Es wurde nichts geändert.</string>
+    <string name="plan_calendars_retry">Erneut versuchen</string>
+    <string name="plan_calendars_create">Kalender anlegen</string>
+    <string name="plan_calendars_create_title">Neuer Plankalender</string>
+    <string name="plan_calendars_name">Name</string>
+    <string name="plan_calendars_default_name">Essensplan</string>
+    <string name="plan_calendars_create_confirm">Anlegen</string>
+    <string name="plan_calendars_cancel">Abbrechen</string>
+    <string name="plan_calendars_create_failed">Der Kalender konnte nicht angelegt werden. Es wurde nichts geändert.</string>
+    <string name="plan_calendars_stop">Plankalender nicht mehr verwenden</string>
+    <string name="plan_calendars_change_title">Plankalender wechseln?</string>
+    <string name="plan_calendars_stop_title">Plankalender nicht mehr verwenden?</string>
+    <plurals name="plan_calendars_pending">
+        <item quantity="one">%d Mahlzeit hat eine Änderung, die nicht hochgeladen ist oder in Konflikt steht. Sie geht auf diesem Gerät verloren. Der Kalender in Nextcloud bleibt, wie er ist.</item>
+        <item quantity="other">%d Mahlzeiten haben Änderungen, die nicht hochgeladen sind oder in Konflikt stehen. Sie gehen auf diesem Gerät verloren. Der Kalender in Nextcloud bleibt, wie er ist.</item>
+    </plurals>
+    <string name="plan_calendars_confirm_change">Wechseln</string>
+    <string name="plan_calendars_confirm_stop">Beenden</string>
+
+    <!-- Konflikt einer Mahlzeit -->
+    <string name="meal_conflict_title">Konflikt</string>
+    <string name="meal_conflict_intro">%1$s wurde auf diesem Gerät und auf dem Server unterschiedlich geändert.</string>
+    <string name="meal_conflict_removed_here">%1$s wurde auf diesem Gerät entfernt und auf dem Server geändert.</string>
+    <string name="meal_conflict_removed_server">%1$s wurde auf diesem Gerät geändert und auf dem Server entfernt.</string>
+    <string name="meal_conflict_mine">Dieses Gerät</string>
+    <string name="meal_conflict_server">Server</string>
+    <string name="meal_conflict_row_title">Titel</string>
+    <string name="meal_conflict_row_when">Tag und Mahlzeit</string>
+    <string name="meal_conflict_row_servings">Portionen</string>
+    <string name="meal_conflict_row_recipe">Rezept</string>
+    <string name="meal_conflict_when">%1$s, %2$s</string>
+    <string name="meal_conflict_all_day">%1$s, ganztägig</string>
+    <string name="meal_conflict_nothing">–</string>
+    <string name="meal_conflict_removed">Entfernt</string>
+    <string name="meal_conflict_keep">Meine behalten</string>
+    <string name="meal_conflict_take">Die vom Server übernehmen</string>
+
+    <!-- Essenszeiten -->
+    <string name="slot_times_title">Essenszeiten</string>
+    <string name="slot_times_intro">Neue Mahlzeiten werden zu diesen Zeiten geplant. Alle, die diesen Plankalender nutzen, teilen sie.</string>
+    <string name="slot_times_not_owner">Nur das Konto, dem der Plankalender gehört, kann die Essenszeiten ändern.</string>
+    <string name="slot_times_order">Das Frühstück muss vor dem Mittagessen liegen und das Mittagessen vor dem Abendessen.</string>
+    <string name="slot_times_change">Zeit für %1$s ändern</string>
+    <string name="slot_times_save">Speichern</string>
+    <string name="slot_times_unreachable">Der Server ist nicht erreichbar. Die Essenszeiten wurden nicht geändert.</string>
+    <string name="slot_times_failed">Die Essenszeiten konnten nicht gespeichert werden.</string>
+    <string name="slot_times_ok">OK</string>
+    <string name="slot_times_cancel">Abbrechen</string>
+    <!-- Steht in der Kalenderbeschreibung vor den Zeiten; muss mit "Kombu" beginnen. -->
+    <string name="slot_times_label">Kombu-Essenszeiten</string>
+
+    <!-- Planen aus der Rezeptansicht -->
+    <string name="recipe_plan_action">Rezept planen</string>
+    <string name="recipe_plan_title">%1$s planen</string>
+    <string name="recipe_plan_confirm">Planen</string>
+    <string name="recipe_plan_cancel">Abbrechen</string>
+    <plurals name="recipe_plan_servings">
+        <item quantity="one">Für %d Portion</item>
+        <item quantity="other">Für %d Portionen</item>
+    </plurals>
+    <string name="recipe_plan_done">%1$s geplant: %2$s am %3$s</string>
+    <string name="recipe_plan_show">Zeigen</string>
+    <string name="recipe_plan_no_calendar">Es gibt noch keinen Plankalender.</string>
+    <string name="recipe_plan_read_only">Der Plankalender kann nur gelesen werden.</string>
+    <string name="recipe_plan_choose">Wählen</string>
+
+    <!-- Einkaufen für geplante Mahlzeiten -->
+    <string name="plan_shopping_title">Für die Mahlzeiten dieser Tage einkaufen</string>
+    <string name="plan_shopping_confirm">Weiter</string>
+    <string name="plan_shopping_none">An den gewählten Tagen ist kein Rezept geplant.</string>
+    <string name="recipe_shopping_meals">Für: %1$s</string>
+    <string name="recipe_shopping_without_recipe">Nicht enthalten, ohne Rezept: %1$s</string>
+    <string name="recipe_shopping_recipe_missing">Nicht enthalten, Rezept nicht auf diesem Gerät: %1$s</string>
+    <!-- The bottom input bar of the areas (unified-input-bar). -->
+    <string name="input_voice">Spracheingabe</string>
+    <string name="input_recipe_link">Rezept aus Link</string>
+    <string name="input_recipe_photo">Rezept aus Foto</string>
+    <string name="input_coming_soon">%1$s: kommt bald</string>
+    <string name="plan_add_recipe_hint">Rezept einplanen</string>
+    <string name="plan_clear">Leeren</string>
+    <!-- Haushalt (household-chores) -->
+    <string name="area_household">Haushalt</string>
+    <string name="household_menu">Weitere Optionen</string>
+    <string name="household_title">Haushalt</string>
+    <string name="household_no_room">Ohne Raum</string>
+    <string name="household_rooms">Zurück zu den Räumen</string>
+    <string name="household_rename_room">Raum umbenennen</string>
+    <string name="household_rename">Umbenennen</string>
+    <string name="household_cancel">Abbrechen</string>
+    <string name="household_ok">OK</string>
+    <string name="household_back">Zurück</string>
+    <string name="household_add_hint">Aufgabe hinzufügen</string>
+    <string name="household_add">Aufgabe hinzufügen</string>
+    <string name="household_suggestions">Vorgeschlagene Aufgaben</string>
+    <string name="household_ticked">„%1$s“ erledigt</string>
+    <string name="household_undo">Rückgängig</string>
+    <string name="household_refused_conflict">„%1$s“ wurde nicht gespeichert, weil es einen Konflikt gibt. Löse zuerst den Konflikt.</string>
+    <string name="household_refused_read_only">„%1$s“ wurde nicht gespeichert, weil die Haushaltsliste nur gelesen werden kann.</string>
+    <string name="household_refused_list_gone">„%1$s“ wurde nicht gespeichert, weil die Haushaltsliste nicht mehr in deinem Konto ist.</string>
+    <string name="household_refused_not_found">„%1$s“ wurde nicht gespeichert, weil es die Aufgabe nicht mehr gibt.</string>
+    <plurals name="household_conflicts">
+        <item quantity="one">%d Aufgabe hat einen Konflikt.</item>
+        <item quantity="other">%d Aufgaben haben einen Konflikt.</item>
+    </plurals>
+    <string name="household_list_gone">Die Haushaltsliste ist nicht mehr in deinem Konto.</string>
+    <string name="household_choose_other">Andere Liste wählen</string>
+    <string name="household_read_only">Diese Haushaltsliste kannst du nur lesen.</string>
+    <string name="household_intro_title">Hausarbeit teilen</string>
+    <string name="household_intro">Kombu führt die Aufgaben eures Haushalts in einer Aufgabenliste in Nextcloud. Jede Aufgabe zeigt, wann sie wieder dran ist, und alle sehen, wer was gemacht hat.</string>
+    <string name="household_choose_list">Haushaltsliste wählen</string>
+    <string name="household_empty">Noch gibt es keine Aufgaben. Starte mit Aufgaben für eure Räume oder füge unten eigene hinzu.</string>
+    <string name="household_start_catalog">Räume wählen</string>
+    <plurals name="household_due">
+        <item quantity="one">%d Aufgabe fällig</item>
+        <item quantity="other">%d Aufgaben fällig</item>
+    </plurals>
+    <string name="household_nothing_due">Nichts fällig</string>
+    <string name="household_progress">%1$d %%</string>
+    <string name="household_conflict">Konflikt</string>
+    <string name="household_one_off">Einmalige Aufgabe</string>
+    <string name="household_tick">„%1$s“ als erledigt markieren</string>
+    <plurals name="chore_every_days">
+        <item quantity="one">jeden Tag</item>
+        <item quantity="other">alle %d Tage</item>
+    </plurals>
+    <plurals name="chore_every_weeks">
+        <item quantity="one">jede Woche</item>
+        <item quantity="other">alle %d Wochen</item>
+    </plurals>
+    <plurals name="chore_every_months">
+        <item quantity="one">jeden Monat</item>
+        <item quantity="other">alle %d Monate</item>
+    </plurals>
+    <string name="chore_unit_days">Tage</string>
+    <string name="chore_unit_weeks">Wochen</string>
+    <string name="chore_unit_months">Monate</string>
+    <string name="chore_effort_light">Leicht</string>
+    <string name="chore_effort_medium">Mittel</string>
+    <string name="chore_effort_heavy">Schwer</string>
+    <string name="chore_level_fine">Gut</string>
+    <string name="chore_level_soon">Bald</string>
+    <string name="chore_level_due">Fällig</string>
+    <string name="chore_level_overdue">Überfällig</string>
+    <string name="chore_due_today">heute fällig</string>
+    <string name="chore_due_tomorrow">morgen fällig</string>
+    <string name="chore_due_on">fällig am %1$s</string>
+    <string name="chore_no_due">Kein Fälligkeitsdatum</string>
+    <string name="chore_new">Neue Aufgabe</string>
+    <string name="chore_edit">Aufgabe bearbeiten</string>
+    <string name="chore_name">Name</string>
+    <string name="chore_room">Raum</string>
+    <string name="chore_interval">Wie oft</string>
+    <string name="chore_every">Alle</string>
+    <string name="chore_effort">Aufwand</string>
+    <string name="chore_next_due">Nächstes Mal: %1$s</string>
+    <string name="chore_due_now">Heute fällig</string>
+    <string name="chore_pick_date">Datum wählen</string>
+    <string name="chore_pick_confirm">OK</string>
+    <string name="chore_save">Speichern</string>
+    <string name="chore_delete">Löschen</string>
+    <string name="catalog_title">Mit diesen Räumen starten</string>
+    <plurals name="catalog_chores">
+        <item quantity="one">%d Aufgabe</item>
+        <item quantity="other">%d Aufgaben</item>
+    </plurals>
+    <string name="catalog_add">Aufgaben hinzufügen</string>
+    <string name="chore_lists_title">Haushaltsliste</string>
+    <string name="chore_lists_intro">Wähle die Aufgabenliste, in der euer Haushalt seine Aufgaben führt, oder lege eine neue an.</string>
+    <string name="chore_lists_none">Dein Konto hat noch keine Aufgabenliste. Lege eine für den Haushalt an.</string>
+    <string name="chore_lists_offline">Deine Listen können nicht geladen werden, weil der Server nicht erreichbar ist. Es wurde nichts geändert.</string>
+    <string name="chore_lists_error">Deine Listen können gerade nicht geladen werden. Es wurde nichts geändert.</string>
+    <string name="chore_lists_retry">Erneut versuchen</string>
+    <string name="chore_lists_create">Liste anlegen</string>
+    <string name="chore_lists_create_title">Neue Haushaltsliste</string>
+    <string name="chore_lists_default_name">Haushalt</string>
+    <string name="chore_lists_create_confirm">Anlegen</string>
+    <string name="chore_lists_create_failed">Die Liste konnte nicht angelegt werden. Es wurde nichts geändert.</string>
+    <string name="chore_lists_used_for_shopping">Für den Einkauf genutzt</string>
+    <string name="chore_lists_used_for_shopping_notice">Diese Liste wird für den Einkauf genutzt und kann die Haushaltsaufgaben nicht aufnehmen.</string>
+    <string name="chore_lists_shared">Von einem anderen Konto geteilt</string>
+    <string name="chore_lists_read_only">Nur lesen</string>
+    <string name="chore_lists_stop">Haushaltsliste nicht mehr nutzen</string>
+    <string name="chore_lists_change_title">Haushaltsliste wechseln?</string>
+    <string name="chore_lists_stop_title">Haushaltsliste nicht mehr nutzen?</string>
+    <plurals name="chore_lists_pending">
+        <item quantity="one">%d Aufgabe hat Änderungen, die noch nicht hochgeladen sind. Sie gehen auf diesem Gerät verloren.</item>
+        <item quantity="other">%d Aufgaben haben Änderungen, die noch nicht hochgeladen sind. Sie gehen auf diesem Gerät verloren.</item>
+    </plurals>
+    <string name="chore_lists_confirm_change">Wechseln</string>
+    <string name="chore_lists_confirm_stop">Nicht mehr nutzen</string>
+    <string name="fairness_title">Wer hat was gemacht</string>
+    <string name="fairness_intro">Die letzten 28 Tage nach Aufwand: leichte Aufgaben zählen einfach, mittlere doppelt, schwere dreifach.</string>
+    <string name="fairness_none">In den letzten 28 Tagen wurde keine Aufgabe erledigt.</string>
+    <string name="fairness_other_apps">Andere Apps</string>
+    <plurals name="fairness_completions">
+        <item quantity="one">%d Aufgabe erledigt</item>
+        <item quantity="other">%d Aufgaben erledigt</item>
+    </plurals>
+    <string name="lists_used_for_chores">Für den Haushalt genutzt</string>
+    <!-- Fehlermelder (Spec bug-reporting) -->
+    <string name="report_switch">Fehler und Wünsche melden</string>
+    <string name="report_switch_hint">Zeigt auf jedem Bildschirm einen Knopf, der einen Fehler oder Wunsch an Kombus Repository auf GitHub schickt, angemeldet mit deinem GitHub-Konto. Nichts wird gesendet, bevor du es gesehen und bestätigt hast.</string>
+    <string name="report_github_login">GitHub: %1$s</string>
+    <string name="report_github_signed_in">Bei GitHub angemeldet</string>
+    <string name="report_github_sign_out">Von GitHub abmelden</string>
+    <string name="report_github_signed_out">Auf diesem Handy von GitHub abgemeldet. Um Kombus Zugriff auch bei GitHub zu widerrufen, öffne %1$s.</string>
+    <string name="report_button">Fehler oder Wunsch melden</string>
+    <string name="report_sheet_title">Melden</string>
+    <string name="report_close">Schließen</string>
+    <string name="report_kind_bug">Fehler</string>
+    <string name="report_kind_wish">Wunsch</string>
+    <string name="report_title_label">Titel</string>
+    <string name="report_description_label">Beschreibung</string>
+    <string name="report_description_count">%1$d / %2$d</string>
+    <string name="report_include_state">App-Zustand mitschicken</string>
+    <string name="report_include_state_hint">Version, Gerät, Bildschirm und Sync-Stand, ohne Namen oder Adressen.</string>
+    <string name="report_include_log">Fehlerprotokoll mitschicken</string>
+    <string name="report_include_log_hint">Die letzten Fehler und wo in Kombus Code sie passiert sind, ohne Meldungstexte.</string>
+    <string name="report_preview_action">Vorschau und senden</string>
+    <string name="report_discard">Entwurf verwerfen</string>
+    <string name="report_preview_title">Das wird gesendet</string>
+    <string name="report_preview_public">Issues auf GitHub sind öffentlich: Jeder kann diesen Text lesen.</string>
+    <string name="report_back">Zurück</string>
+    <string name="report_send">Senden</string>
+    <string name="report_working">Verbinde mit GitHub …</string>
+    <string name="report_sign_in_title">Bei GitHub anmelden</string>
+    <string name="report_sign_in_text">Gib diesen Code auf der geöffneten GitHub-Seite ein und erlaube Kombu den Zugriff. Der Code ist schon kopiert.</string>
+    <string name="report_code_label">GitHub-Code</string>
+    <string name="report_sign_in_open">GitHub erneut öffnen</string>
+    <string name="report_cancel">Abbrechen</string>
+    <string name="report_sent">Als Issue #%1$d gesendet.</string>
+    <string name="report_open_issue">Issue öffnen</string>
+    <string name="report_done">Fertig</string>
+    <string name="report_retry">Erneut versuchen</string>
+    <string name="report_failed_offline">Nicht gesendet: Es gibt kein Netz. Der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_refused">Nicht gesendet: GitHub hat die Meldung abgelehnt. Der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_disabled">Nicht gesendet: Das Repository nimmt keine Issues an. Der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_unreachable">Nicht gesendet: GitHub war nicht erreichbar. Der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_denied">Die Anmeldung wurde auf GitHub abgelehnt. Nichts wurde gesendet, der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_expired">Der Code ist abgelaufen, bevor er eingegeben wurde. Versuch es erneut für einen neuen Code; der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_sign_in_refused">GitHub hat die Anmeldung abgelehnt. Nichts wurde gesendet, der Entwurf bleibt erhalten.</string>
+    <string name="report_failed_sign_in_again">Die GitHub-Anmeldung gilt nicht mehr. Versuch es erneut, um dich neu anzumelden; der Entwurf bleibt erhalten.</string>
+    <string name="report_crash_title">Kombu wurde unerwartet beendet</string>
+    <string name="report_crash_text">Möchtest du das melden? Du siehst die Meldung, bevor etwas gesendet wird.</string>
+    <string name="report_crash_report">Melden</string>
+    <string name="report_crash_dismiss">Nicht jetzt</string>
 </resources>

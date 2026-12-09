@@ -43,6 +43,12 @@ data class ListState(
 val LocalRecipe.needsAttention: Boolean get() = state == RecipeState.CONFLICT || uploadError != null
 
 /**
+ * A text in the form the recipe search compares: lower case, without accents, `ß` as `ss`. The recipe suggestions use
+ * it too (design D6 of thumb-reach-layout).
+ */
+fun searchForm(text: String): String = RecipeQuery.normalise(text)
+
+/**
  * Search, filters and sorting of the recipe list in memory (design D7 of recipe-browse-edit).
  *
  * [index] normalises the searchable texts of every recipe once per list emission, so [query] stays cheap
@@ -54,7 +60,10 @@ class RecipeQuery(locale: Locale) {
     private val collator: Collator = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
 
     /** The recipes with their normalised texts, ready for [query]. */
-    class Index internal constructor(internal val entries: List<Entry>)
+    class Index internal constructor(internal val entries: List<Entry>) {
+        /** Each recipe's local id with its shown name, as the list shows it. */
+        val names: List<Pair<Long, String>> get() = entries.map { it.recipe.localId to it.name }
+    }
 
     internal class Entry(
         val recipe: LocalRecipe,

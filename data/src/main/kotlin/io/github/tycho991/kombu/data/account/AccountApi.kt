@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.data.account
 
 import io.github.tycho991.kombu.cookbookclient.CookbookClient
 import io.github.tycho991.kombu.cookbookclient.CookbookVersion
+import io.github.tycho991.kombu.nextcloudauth.AccountInfo
 import io.github.tycho991.kombu.nextcloudauth.LoginSession
 import io.github.tycho991.kombu.nextcloudauth.NextcloudAuthClient
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
@@ -25,7 +26,7 @@ interface AccountApi {
     ): NextcloudResult<NextcloudCredentials>
 
     /** See [NextcloudAuthClient.verifyAccount]. */
-    suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<Unit>
+    suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<AccountInfo>
 
     /** See [CookbookClient.checkAvailable]. */
     suspend fun checkCookbook(credentials: NextcloudCredentials): NextcloudResult<CookbookVersion>

@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -20,7 +21,6 @@ import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,15 +77,17 @@ class KombuAppTest {
         composeRule.onNodeWithContentDescription("Account").performClick()
     }
 
-    /** The bar shows the stored status once the list has loaded from the database. */
-    private fun openSyncStatus() {
-        waitFor("Synced", substring = true)
-        composeRule.onNodeWithText("Synced", substring = true).performClick()
+    private fun light(summary: String) = hasContentDescription("Sync: $summary. Show details.")
+
+    /** Taps the status light once it shows [summary], which the list reads from the database. */
+    private fun openSyncStatus(summary: String = "All synced") {
+        composeRule.waitUntil { composeRule.onAllNodes(light(summary)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNode(light(summary)).performClick()
+        composeRule.waitForIdle()
     }
 
-    private fun openSignInAgainFromTheBar() {
-        waitFor("Sign in again to keep syncing")
-        composeRule.onNodeWithText("Sign in again to keep syncing").performClick()
+    private fun openSignInAgainFromTheLight() {
+        openSyncStatus("Sign in again to keep syncing")
         composeRule.onNodeWithText("Sign in again").performClick()
     }
 
@@ -120,15 +122,13 @@ class KombuAppTest {
     }
 
     @Test
-    fun opensTheSyncStatusFromTheBarAndReturns() {
+    fun theStatusLightOpensTheSheetWithoutANewScreen() {
         show(FakeAccountService(signedIn = testCredentials))
 
         openSyncStatus()
-        shows("Sync now")
-        assertTrue(checkNotNull(back).hasEnabledCallbacks())
-        pressBack()
 
-        shows("Recipes")
+        shows("Sync now")
+        shows("0 recipes on this device")
         assertFalse(checkNotNull(back).hasEnabledCallbacks())
     }
 
@@ -136,12 +136,12 @@ class KombuAppTest {
     fun theBackStackSurvivesRecreation() {
         val restoration = StateRestorationTester(composeRule)
         show(FakeAccountService(signedIn = testCredentials), restoration)
-        openSyncStatus()
-        shows("Sync now")
+        openAccount()
+        shows("Sign out")
 
         restoration.emulateSavedInstanceStateRestore()
 
-        shows("Sync now")
+        shows("Sign out")
         pressBack()
         shows("Recipes")
     }
@@ -197,12 +197,12 @@ class KombuAppTest {
     }
 
     @Test
-    fun signingInAgainToTheSameAccountReturnsToTheSyncStatus() {
+    fun signingInAgainToTheSameAccountReturnsToTheList() {
         val accounts = FakeAccountService(signedIn = testCredentials)
         status.value = SyncStatus(recipeCount = 3, problem = SyncProblem.CredentialsRejected)
         show(accounts)
 
-        openSignInAgainFromTheBar()
+        openSignInAgainFromTheLight()
         shows("Nextcloud address")
         shows("https://cloud.example.com")
         composeRule.onAllNodesWithText("Sign in")[1].performClick()
@@ -210,11 +210,10 @@ class KombuAppTest {
         status.value = SyncStatus(recipeCount = 3)
         accounts.completion.complete(NextcloudResult.Success(testCredentials.copy(appPassword = "new")))
 
-        waitFor("3 recipes on this device")
-        shows("Sync now")
-        assertEquals(emptyList<String>(), accounts.completedSessions.map { it.token })
-        pressBack()
         shows("Recipes")
+        composeRule.waitUntil { composeRule.onAllNodes(light("All synced")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(emptyList<String>(), accounts.completedSessions.map { it.token })
+        assertFalse(checkNotNull(back).hasEnabledCallbacks())
     }
 
     @Test
@@ -223,7 +222,7 @@ class KombuAppTest {
         status.value = SyncStatus(problem = SyncProblem.CredentialsRejected)
         show(accounts)
 
-        openSignInAgainFromTheBar()
+        openSignInAgainFromTheLight()
         composeRule.onAllNodesWithText("Sign in")[1].performClick()
         composeRule.waitUntil { accounts.reauthenticatedSessions.isNotEmpty() }
         accounts.completion.complete(NextcloudResult.Failure(NextcloudError.DifferentAccount))
@@ -237,12 +236,12 @@ class KombuAppTest {
         status.value = SyncStatus(problem = SyncProblem.CredentialsRejected)
         show(FakeAccountService(signedIn = testCredentials))
 
-        openSignInAgainFromTheBar()
+        openSignInAgainFromTheLight()
         shows("Nextcloud address")
         pressBack()
 
-        shows("Sign in again")
-        pressBack()
         shows("Recipes")
+        composeRule.onNode(light("Sign in again to keep syncing")).assertIsDisplayed()
+        assertFalse(checkNotNull(back).hasEnabledCallbacks())
     }
 }

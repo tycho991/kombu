@@ -2,7 +2,10 @@ package io.github.tycho991.kombu.ui
 
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -103,6 +106,51 @@ class AreaNavigationTest {
                 hasText("Shopping") and isSelectable(),
             ).fetchSemanticsNodes().size,
         )
+    }
+
+    @Test
+    fun kombuOpensThePlanWhenItWasUsedLast() {
+        show(Area.PLAN)
+
+        waitFor("Plan your meals together")
+        barItem("Plan").assertIsSelected()
+        assertFalse("back leaves the app at an area root", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    @Test
+    fun thePlanSitsBetweenRecipesAndShoppingAndIsRemembered() {
+        val app = show(Area.RECIPES)
+        waitFor("Search recipes")
+
+        val labels = composeRule.onAllNodes(isSelectable()).fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+        assertEquals(listOf("Recipes", "Plan", "Shopping", "Household"), labels)
+        barItem("Plan").performClick()
+        waitFor("Plan your meals together")
+        assertEquals(Area.PLAN, runBlocking { app.shopping.lastArea.first() })
+    }
+
+    @Test
+    fun cookingHidesTheBarUntilTheRecipeList() {
+        val app = show(Area.RECIPES)
+        app.insert(
+            """{"name":"Linsensuppe","recipeYield":4,"recipeIngredient":["200 g Linsen"],""" +
+                """"recipeInstructions":["Kochen."]}""",
+        )
+        waitFor("Linsensuppe")
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasContentDescription("Cook")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNode(hasContentDescription("Cook")).performClick()
+        waitFor("Start cooking")
+
+        assertEquals(0, composeRule.onAllNodes(hasText("Plan") and isSelectable()).fetchSemanticsNodes().size)
+        checkNotNull(back).onBackPressed()
+        checkNotNull(back).onBackPressed()
+        waitFor("Search recipes")
+        barItem("Plan").assertExists()
     }
 
     @Test

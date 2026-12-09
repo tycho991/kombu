@@ -17,6 +17,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,16 +27,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.quantityText
 
 /**
- * The sheet that puts a recipe's ingredients on a shopping list (spec recipe-shopping, design D5): the servings, the
- * list chooser or a notice without a list, one row per ingredient with its quantity and hints, and the add button.
+ * The sheet that puts a recipe's ingredients on a shopping list (spec recipe-shopping, design D5): the servings or
+ * the planned meals it includes and leaves out, the list chooser or a notice without a list, one row per ingredient
+ * with its quantity and hints, and the add button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeShoppingSheet(state: RecipeShoppingUiState, actions: RecipeShoppingActions) {
-    ModalBottomSheet(onDismissRequest = actions.onDismiss) {
+    // Fully open, so that the add button never starts below the screen.
+    ModalBottomSheet(
+        onDismissRequest = actions.onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -44,6 +51,9 @@ fun RecipeShoppingSheet(state: RecipeShoppingUiState, actions: RecipeShoppingAct
             state.servings?.let {
                 Text(pluralStringResource(R.plurals.recipe_shopping_servings, it, it))
             }
+            MealsLine(R.string.recipe_shopping_meals, state.meals)
+            MealsLine(R.string.recipe_shopping_without_recipe, state.withoutRecipe)
+            MealsLine(R.string.recipe_shopping_recipe_missing, state.recipeMissing)
             ListChooser(state, actions.onChoose)
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(state.rows, key = { it.name }) { row ->
@@ -60,6 +70,14 @@ fun RecipeShoppingSheet(state: RecipeShoppingUiState, actions: RecipeShoppingAct
             }
         }
     }
+}
+
+/** The planned [meals] the sheet includes or leaves out, after the text [label]; nothing without meals. */
+@Composable
+private fun MealsLine(label: Int, meals: List<String>) {
+    if (meals.isEmpty()) return
+    val names = meals.joinToString(stringResource(R.string.list_separator_comma))
+    Text(stringResource(label, names), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -105,7 +123,7 @@ private fun IngredientRow(row: RecipeRow, selected: Boolean, onList: ShoppingIte
             )
             if (hints.isNotEmpty()) {
                 Text(
-                    hints.joinToString(" · "),
+                    joined(hints),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

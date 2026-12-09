@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
 import io.github.tycho991.kombu.BuildConfig
+import io.github.tycho991.kombu.recordUpdateError
 import io.github.tycho991.kombu.releaseclient.ReleaseChannel
 import io.github.tycho991.kombu.releaseclient.ReleaseClient
 import io.github.tycho991.kombu.timers.CookingTimers
@@ -40,6 +41,8 @@ class AppUpdates(
     override val installer: UpdateInstaller,
     override val check: UpdateCheck,
     override val results: InstallResults,
+    /** Records an error where the update gives up in the error log (spec error-log). */
+    val recordError: (Throwable) -> Unit = {},
 ) : UpdateComponents {
     /**
      * Follows the switch for automatic updates, and installs a ready update shortly after the user leaves the app
@@ -88,8 +91,9 @@ class AppUpdates(
     suspend fun takeUpdatedVersion(): String? = try {
         discardInstalled()
         preferences.takeVersionChange(versionName)
-    } catch (ignored: IOException) {
+    } catch (failure: IOException) {
         // The updater's state cannot be read; no message rather than a crash.
+        recordError(failure)
         null
     }
 
@@ -97,8 +101,9 @@ class AppUpdates(
     private fun CoroutineScope.launchSafely(block: suspend () -> Unit) = launch {
         try {
             block()
-        } catch (ignored: IOException) {
+        } catch (failure: IOException) {
             // The next start, leave or check tries again.
+            recordError(failure)
         }
     }
 
@@ -190,9 +195,10 @@ class AppUpdates(
                         context.packageManager.packageInstaller.mySessions.any { it.sessionId == id }
                     },
                     abandonSession = { id -> abandonQuietly(context, id) },
-                ) { confirmation ->
-                    if (use.screenShown) openConfirmation(context, confirmation)
-                },
+                    openNow = { confirmation -> if (use.screenShown) openConfirmation(context, confirmation) },
+                    recordError = { recordUpdateError(context, it) },
+                ),
+                recordError = { recordUpdateError(context, it) },
             )
         }
     }

@@ -83,7 +83,14 @@ class RecipeDetailViewModel(
     private val saved: SavedStateHandle,
     private val locale: Locale,
     computation: CoroutineDispatcher = Dispatchers.IO,
+    /** The servings to start with, such as a planned meal's; the recipe's own when `null`. */
+    initialServings: Int? = null,
 ) : ViewModel() {
+    init {
+        // Only the first time: a servings choice the user made afterwards survives a configuration change.
+        if (initialServings != null && !saved.contains(SERVINGS)) saved[SERVINGS] = initialServings.coerceAtLeast(1)
+    }
+
     private val loaded = recipes.recipe(
         localId,
     ).map { row -> row?.takeIf { it.state != RecipeState.DELETED }?.let(::detail) }

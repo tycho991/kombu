@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.KombuDependencies
@@ -18,8 +19,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity() {
     private val link = MutableStateFlow<AppLink?>(null)
 
+    /** Whether this activity was a cold start of Kombu, on which the start screen plays to its end (design D8). */
+    internal var coldStart = false
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // On a cold start the start screen plays to its end (design D8).
+        coldStart = (application as KombuApplication).starts.coldStart()
+        val startScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        startScreen.setOnExitAnimationListener { provider -> exitStartScreen(provider, coldStart) }
         enableEdgeToEdge()
         // A recreated activity has already handled its intent; its back stack is restored instead.
         if (savedInstanceState == null) link.value = intent.appLink()
@@ -33,8 +42,16 @@ class MainActivity : ComponentActivity() {
             container.tasks,
             container.taskLists,
             container.shopping,
-            container.catalogs,
+            container.meals,
+            container.planCalendars,
+            chores = container.chores,
+            choreLists = container.choreLists,
+            catalogs = container.catalogs,
+            links = container.links,
             updates = container.updates,
+            withoutSync = { block -> container.syncRunner.withoutSync(block) },
+            errorLog = container.errorLog,
+            reporting = container.reporting,
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

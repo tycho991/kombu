@@ -37,6 +37,12 @@ interface LocalTaskStore {
 
     /** Records why the last task sync failed. */
     suspend fun recordProblem(problem: SyncProblem)
+
+    /**
+     * Runs [block] as one transaction where the store supports it: its writes are stored together, or, if it throws,
+     * none of them.
+     */
+    suspend fun <T> transaction(block: suspend () -> T): T = block()
 }
 
 /** The account-wide flag that the server rejected the credentials, shared by the recipe and the task sync. */

@@ -159,6 +159,18 @@ class RecipeRepositoryTest {
     }
 
     @Test
+    fun localIdOfFollowsTheRecipeWithThatRemoteId() = runTest {
+        assertNull(repository.localIdOf("7").first())
+
+        val recipe = insert(synced("Soup", "7"))
+        insert(synced("Stew", "8"))
+
+        assertEquals(recipe.localId, repository.localIdOf("7").first())
+        repository.delete(recipe.localId)
+        assertNull(repository.localIdOf("7").first())
+    }
+
+    @Test
     fun deleteOfAChangedRecipeIsAPendingDeletion() = runTest {
         val recipe = insert(synced("Soup", "1"))
         repository.edit(recipe.localId) { it.renamed("Lentil soup") }

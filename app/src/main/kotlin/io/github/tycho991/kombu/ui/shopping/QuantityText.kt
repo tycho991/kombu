@@ -38,6 +38,13 @@ internal fun quantityText(quantity: ShoppingQuantity): String {
     }
 }
 
+/** The number of [quantity] alone in the app language, such as `0,33`, for the quantity wheel. */
+@Composable
+internal fun numberText(quantity: ShoppingQuantity): String = formatNumber(
+    quantity,
+    LocalConfiguration.current.locales[0],
+)
+
 /** The name of [unit] alone, for its chip; "piece" for a count. */
 @Composable
 internal fun unitName(unit: ShoppingUnit?): String = stringResource(

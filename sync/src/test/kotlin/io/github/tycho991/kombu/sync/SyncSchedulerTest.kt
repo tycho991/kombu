@@ -1,7 +1,10 @@
 package io.github.tycho991.kombu.sync
 
 import androidx.work.Configuration
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
@@ -84,13 +87,33 @@ class SyncSchedulerTest {
     }
 
     @Test
+    fun aSyncAfterAServerChangeRunsAlsoWhileAManualOneIsUnfinished() {
+        // A manual sync that has not finished yet: it waits for a network the test never has.
+        val unfinished = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        workManager.enqueueUniqueWork(SyncScheduler.MANUAL, ExistingWorkPolicy.KEEP, unfinished)
+
+        scheduler.syncNow()
+        assertEquals(listOf(unfinished.id), pending(SyncScheduler.MANUAL).map { it.id })
+
+        scheduler.syncAfterServerChange()
+
+        // Without a network constraint, the synchronous test executor runs it at once, not after the manual one.
+        val serverChange = work(SyncScheduler.SERVER_CHANGE).single()
+        assertEquals(NetworkType.NOT_REQUIRED, serverChange.constraints.requiredNetworkType)
+        assertEquals(WorkInfo.State.SUCCEEDED, serverChange.state)
+    }
+
+    @Test
     fun cancelAllStopsEveryTrigger() {
         scheduler.start()
         scheduler.afterLocalChange()
 
         scheduler.cancelAll()
 
-        listOf(SyncScheduler.TRIGGERED, SyncScheduler.PERIODIC, SyncScheduler.MANUAL).forEach { name ->
+        val names = with(SyncScheduler) { listOf(TRIGGERED, PERIODIC, MANUAL, SERVER_CHANGE) }
+        names.forEach { name ->
             assertEquals(name, emptyList<WorkInfo>(), pending(name))
         }
     }

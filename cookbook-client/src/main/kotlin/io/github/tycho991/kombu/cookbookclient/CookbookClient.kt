@@ -37,8 +37,6 @@ public enum class ImageSize(internal val query: String) {
  * @param httpClient the HTTP client to use; the caller configures timeouts and the user agent.
  */
 public class CookbookClient(private val httpClient: OkHttpClient) {
-    private val json = Json { ignoreUnknownKeys = true }
-
     /**
      * Checks that the Cookbook app answers for the account in [credentials] and returns the version it reports.
      *
@@ -102,6 +100,31 @@ public class CookbookClient(private val httpClient: OkHttpClient) {
         }
     }
 
+    /**
+     * Asks Cookbook to import the recipe page at [url] on the server (spec recipe-import "Import through Cookbook",
+     * design D5 of recipe-from-link). The server downloads the page and its image and stores the recipe right away.
+     *
+     * The route `POST index.php/apps/cookbook/api/v1/import` with the JSON body `{"url": …}` and its answers were
+     * checked against Cookbook 0.10.3 and 0.11.12: 200 with the stored recipe's JSON, 409 when a recipe of that name
+     * exists (its message does not name the recipe), and 400 with a message for every other failure, including a
+     * page without a recipe and, in 0.11.12, a link that is not `http(s)`. They map to [ImportOutcome.Imported],
+     * [ImportOutcome.Exists] and [ImportOutcome.Refused]; the other statuses map as for the other calls.
+     */
+    public suspend fun importRecipe(credentials: NextcloudCredentials, url: String): NextcloudResult<ImportOutcome> {
+        val body = JsonObject(mapOf("url" to JsonPrimitive(url))).toString().toRequestBody(JSON_MEDIA_TYPE)
+        val request =
+            Request
+                .Builder()
+                .url(credentials.server.resolve(IMPORT))
+                .header("Authorization", credentials.authorizationHeader())
+                .header("Accept", "application/json")
+                .post(body)
+                .build()
+        return httpClient.fetch(request) { response ->
+            ImportAnswer.refusal(response) ?: response.readBody(ImportAnswer::imported)
+        }
+    }
+
     /** Deletes the recipe with [id] on the server. */
     public suspend fun deleteRecipe(credentials: NextcloudCredentials, id: String): NextcloudResult<Unit> {
         val request =
@@ -158,15 +181,6 @@ public class CookbookClient(private val httpClient: OkHttpClient) {
             }
         }
 
-    private fun decodeVersion(body: String): CookbookVersion? = try {
-        CookbookVersion(json.decodeFromString<VersionAnswer>(body).cookbookVersion).takeIf { it.parts.isNotEmpty() }
-    } catch (ignored: SerializationException) {
-        null
-    } catch (ignored: IllegalArgumentException) {
-        // JSON of another shape; treated like an HTML page.
-        null
-    }
-
     private fun NextcloudResult<CookbookVersion?>.withoutNull(): NextcloudResult<CookbookVersion> = when (this) {
         is NextcloudResult.Failure -> this
 
@@ -178,6 +192,7 @@ public class CookbookClient(private val httpClient: OkHttpClient) {
     private companion object {
         const val RECIPES = "index.php/apps/cookbook/api/v1/recipes"
         const val VERSION_ROUTE = "index.php/apps/cookbook/api/version"
+        const val IMPORT = "index.php/apps/cookbook/api/v1/import"
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_NOT_FOUND = 404
         const val HTTP_NOT_ACCEPTABLE = 406
@@ -187,6 +202,7 @@ public class CookbookClient(private val httpClient: OkHttpClient) {
         /** Marks an answer that was readable but carried no version, so the capabilities are not asked again. */
         val NO_VERSION = CookbookVersion(emptyList())
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        val VERSION_JSON = Json { ignoreUnknownKeys = true }
 
         /** The URL of the recipe with [id], with [extra] path segments; the id is encoded as one segment. */
         fun NextcloudCredentials.recipeUrl(id: String, vararg extra: String): HttpUrl = server
@@ -196,9 +212,15 @@ public class CookbookClient(private val httpClient: OkHttpClient) {
             .apply { extra.forEach(::addPathSegment) }
             .build()
 
-        /** A recipe id the server returned: a JSON number or string, not a bare word from an HTML page. */
-        fun isId(value: JsonPrimitive): Boolean =
-            (value.isString || value.content.toLongOrNull() != null) && value.content.isNotBlank()
+        fun decodeVersion(body: String): CookbookVersion? = try {
+            val parts = VERSION_JSON.decodeFromString<VersionAnswer>(body).cookbookVersion
+            CookbookVersion(parts).takeIf { it.parts.isNotEmpty() }
+        } catch (ignored: SerializationException) {
+            null
+        } catch (ignored: IllegalArgumentException) {
+            // JSON of another shape; treated like an HTML page.
+            null
+        }
 
         fun NextcloudCredentials.get(url: HttpUrl): Request = Request
             .Builder()
@@ -252,6 +274,10 @@ public class CookbookClient(private val httpClient: OkHttpClient) {
         }
     }
 }
+
+/** A recipe id the server returned: a JSON number or string, not a bare word from an HTML page. */
+internal fun isId(value: JsonPrimitive): Boolean =
+    (value.isString || value.content.toLongOrNull() != null) && value.content.isNotBlank()
 
 /** The version the Cookbook app reports, as its numeric [parts] (for example `[0, 11, 12]`). */
 public data class CookbookVersion(

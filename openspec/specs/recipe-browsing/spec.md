@@ -94,7 +94,7 @@ The list SHALL offer filters by category and by keyword. The choices SHALL be th
 - **THEN** the new category appears among the filter choices
 
 ### Requirement: Attention filter
-The list SHALL offer a filter that shows only recipes that need the user: conflicts and refused uploads. The sync status bar SHALL open the list with this filter when it reports conflicts or refused uploads.
+The list SHALL offer a filter that shows only recipes that need the user: conflicts and refused uploads. The full sync status, opened from the status light, SHALL open the list with this filter when it reports conflicts or refused uploads.
 
 #### Scenario: Two conflicts
 - **WHEN** two recipes are in conflict and the user chooses the attention filter
@@ -110,21 +110,6 @@ The list SHALL be sorted by name in the alphabetical order of the app language b
 #### Scenario: Last change
 - **WHEN** the user sorts by last change
 - **THEN** the recipe changed most recently, here or on the server, comes first
-
-### Requirement: Sync status bar
-Above the list, Kombu SHALL show a compact sync status: the time of the last successful sync, whether a sync is running, the number of pending changes and conflicts, and the current problem. Tapping it SHALL open the full sync status, which offers to sync now and, when the server rejected the credentials, to sign in again.
-
-#### Scenario: Everything synced
-- **WHEN** the last sync completed and nothing is pending
-- **THEN** the bar shows the time of that sync and no counts
-
-#### Scenario: Offline with pending changes
-- **WHEN** the device is offline and two changes are pending
-- **THEN** the bar shows that Kombu is offline and that two changes are waiting
-
-#### Scenario: Credentials rejected
-- **WHEN** the server rejected the stored credentials
-- **THEN** the bar shows that the user must sign in again, and the full status offers the sign-in
 
 ### Requirement: Recipe view
 Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, category, keywords, description, servings, preparation, cooking and total time, the ingredient lines, the numbered steps and the source link. A field the recipe does not have SHALL be left out without a placeholder. The view SHALL offer to start cooking mode for the recipe.
@@ -204,3 +189,63 @@ The recipe view SHALL tell the user when the recipe has a change that is not upl
 #### Scenario: Name already taken
 - **WHEN** the user opens a recipe whose upload was refused because the name already exists on the server
 - **THEN** the view says so and offers to edit the name
+
+### Requirement: Sync status light
+The recipe list SHALL show the state of the sync as a status light in its title bar and SHALL sync when pulled down (spec sync-indicator). The sheet that opens on tap SHALL also show the number of local recipes, and SHALL offer to show the recipes that need attention when there are conflicts or refused uploads. Kombu SHALL show no separate sync status bar above the list.
+
+#### Scenario: Everything synced
+- **WHEN** the last sync completed and nothing is pending
+- **THEN** the light is green, and the sheet shows the time of that sync, the number of recipes, and no counts
+
+#### Scenario: Offline with pending changes
+- **WHEN** the device is offline and two changes are pending
+- **THEN** the light is yellow, and the sheet shows that Kombu is offline and that two changes are waiting
+
+#### Scenario: Credentials rejected
+- **WHEN** the server rejected the stored credentials
+- **THEN** the light is red, and the sheet offers the sign-in
+
+#### Scenario: Two conflicts
+- **WHEN** two recipes are in conflict and the user taps the light
+- **THEN** the light is red, and the sheet offers to show the two recipes, which opens the list with the attention filter
+
+### Requirement: Search field at the bottom
+The search field of the recipe list SHALL sit at the bottom of the screen, directly above the navigation bar, and directly above the keyboard while the keyboard is open. The title, the filters and the sort order SHALL stay at the top, and the button for a new recipe SHALL stay above the search field.
+
+#### Scenario: Search at the bottom
+- **WHEN** the recipe list is open
+- **THEN** the search field is shown below the recipes, directly above the navigation bar, the filters stay below the title, and "New recipe" is above the search field
+
+#### Scenario: Searching above the keyboard
+- **WHEN** the user taps into the search field and the keyboard opens
+- **THEN** the field is shown directly above the keyboard, and the results above it can be scrolled
+
+### Requirement: Cooking history
+Kombu SHALL record on the device each time the cooking mode starts for a recipe, with the time. The cooking history SHALL NOT be uploaded, SHALL forget starts older than one year, and SHALL be deleted with the recipe or at logout.
+
+#### Scenario: Cooking counts
+- **WHEN** the user starts the cooking mode for `Linsensuppe`
+- **THEN** the cooking history holds one start of `Linsensuppe` with the current time
+
+### Requirement: Recipe suggestions
+While the search field is focused, Kombu SHALL suggest up to eight recipes of the local copy in a list directly above the field, one name per row, and the list SHALL disappear when the field loses focus. With an empty field, it SHALL suggest the most likely recipes. A recipe's likelihood SHALL be the sum of:
+- each meal of the plan calendar in the synced period that points to it;
+- each start in the cooking history.
+
+Each meal and start SHALL count half as much for every 30 days between its date and today, before or after. Recipes without any meal or start SHALL NOT be suggested for the empty field. While the user types, Kombu SHALL suggest the recipes whose name, or a word of it, starts with the typed text, ignoring case and accents: the most likely first, then alphabetically. Tapping a suggestion SHALL open the recipe. The list of recipes behind the suggestions SHALL keep filtering as the requirement "Search" describes. Screen readers SHALL announce the list as suggested recipes.
+
+#### Scenario: Planned and cooked first
+- **WHEN** `Linsensuppe` is planned for tomorrow and was cooked twice last month, `Pfannkuchen` was cooked once last week, and the user taps into the empty search field
+- **THEN** the suggestions are `Linsensuppe` and then `Pfannkuchen`
+
+#### Scenario: Nothing likely yet
+- **WHEN** no recipe is planned or was cooked on the device, and the user taps into the empty search field
+- **THEN** no suggestions are shown, and the recipe list stays as it is
+
+#### Scenario: Matching a word
+- **WHEN** the recipes `Rote Linsensuppe` and `Linzer Torte` exist and the user types `lin`
+- **THEN** both are suggested, the more likely first, and alphabetically when neither is likely
+
+#### Scenario: Opening from a suggestion
+- **WHEN** the user taps the suggestion `Linsensuppe`
+- **THEN** the recipe view of `Linsensuppe` opens

@@ -10,6 +10,12 @@ internal const val VERSION_PROPERTY = "kombu.version"
 /** Gradle property with the GitHub repository the updater looks in, `owner/name`. */
 internal const val UPDATE_REPOSITORY_PROPERTY = "kombu.updateRepository"
 
+/** Gradle property with the GitHub repository reports go to, `owner/name` (design D11 of in-app-bug-reporter). */
+internal const val REPORT_REPOSITORY_PROPERTY = "kombu.reportRepository"
+
+/** Gradle property with the client ID of the GitHub App that signs in for reports. */
+internal const val REPORT_CLIENT_ID_PROPERTY = "kombu.reportClientId"
+
 private const val DEV_VERSION_NAME = "0.0.0-dev"
 private const val DEV_VERSION_CODE = 1
 private const val STABLE_SUFFIX = 99
@@ -40,19 +46,29 @@ internal fun releaseVersionCode(version: String): Int {
 
 private fun invalid(message: String): Nothing = throw GradleException(message)
 
+/** Whether the bug reporter is built in: only with both a repository and a client ID (design D11). */
+internal fun reporterEnabled(repository: String?, clientId: String?): Boolean =
+    !repository.isNullOrBlank() && !clientId.isNullOrBlank()
+
 /**
  * Sets the version from [VERSION_PROPERTY], or the development version without it, and the build config fields of
- * the updater (design D1 and D4 of app-updates). Debug builds have no updater.
+ * the updater (design D1 and D4 of app-updates) and of the bug reporter (design D11 of in-app-bug-reporter). Debug
+ * builds have no updater, but do have the reporter, so that it can be tested without a release.
  */
 internal fun Project.configureReleaseVersion(android: ApplicationExtension) {
     val version = providers.gradleProperty(VERSION_PROPERTY).orNull
     val repository = providers.gradleProperty(UPDATE_REPOSITORY_PROPERTY).orNull
         ?: throw GradleException("$UPDATE_REPOSITORY_PROPERTY is missing from gradle.properties.")
+    val reportRepository = providers.gradleProperty(REPORT_REPOSITORY_PROPERTY).orNull?.trim().orEmpty()
+    val reportClientId = providers.gradleProperty(REPORT_CLIENT_ID_PROPERTY).orNull?.trim().orEmpty()
     android.buildFeatures.buildConfig = true
     android.defaultConfig {
         versionName = version ?: DEV_VERSION_NAME
         versionCode = version?.let(::releaseVersionCode) ?: DEV_VERSION_CODE
         buildConfigField("String", "UPDATE_REPOSITORY", "\"$repository\"")
+        buildConfigField("String", "REPORT_REPOSITORY", "\"$reportRepository\"")
+        buildConfigField("String", "REPORT_CLIENT_ID", "\"$reportClientId\"")
+        buildConfigField("boolean", "REPORTER", reporterEnabled(reportRepository, reportClientId).toString())
     }
     android.buildTypes {
         getByName("debug") { buildConfigField("boolean", "UPDATER", "false") }

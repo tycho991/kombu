@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
+import io.github.tycho991.kombu.KombuApplication
+import io.github.tycho991.kombu.recordUpdateError
 import io.github.tycho991.kombu.releaseclient.ReleaseVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,9 @@ import java.io.IOException
 /** Receives the package installer's result for an update and hands it to [InstallResults] (design D5). */
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // A process this broadcast started is not started to show an activity; mark it before anything else runs
+        // (design D8 of app-icon).
+        (context.applicationContext as? KombuApplication)?.starts?.ranInBackground()
         val provider = context.applicationContext as? UpdateComponentsProvider ?: return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
@@ -28,8 +33,9 @@ class InstallResultReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 provider.updateComponents.results.handle(status, confirmation, version, session, byUser)
-            } catch (ignored: IOException) {
+            } catch (failure: IOException) {
                 // The update's state could not be stored; the next attempt offers the update again.
+                recordUpdateError(context, failure)
             } finally {
                 pending.finish()
             }
@@ -64,6 +70,8 @@ class InstallResults(
     /** Abandons an install session whose confirmation could not be kept, so that the next attempt starts over. */
     private val abandonSession: (Int) -> Unit = {},
     private val openNow: (Intent) -> Unit = {},
+    /** Records an error where the update gives up in the error log (spec error-log). */
+    private val recordError: (Throwable) -> Unit = {},
 ) {
     /** Handles [status] of [session] for [version], with Android's [confirmation] when it needs one. */
     suspend fun handle(
@@ -143,7 +151,8 @@ class InstallResults(
     private suspend fun keep(confirmation: KeptConfirmation): Boolean = try {
         preferences.setConfirmation(confirmation)
         true
-    } catch (ignored: IOException) {
+    } catch (failure: IOException) {
+        recordError(failure)
         abandonSession(confirmation.session)
         false
     }

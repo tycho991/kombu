@@ -45,20 +45,19 @@ interface TimerSystem {
  * scheduled with the system, which delivers it to [TimerAlarmReceiver] even without a running process. This is the
  * only place that schedules timer alarms and posts timer notifications.
  *
- * @param bootCount the device's current boot count; timers from another boot are dropped, their alarms are gone.
+ * @param boot the device's current boot; timers from another boot are dropped, their alarms are gone.
  */
 class CookingTimers(
     private val store: DataStore<Preferences>,
     private val system: TimerSystem,
-    private val bootCount: () -> Int,
+    private val boot: () -> Boot,
     /** The wall-clock time in milliseconds, also for showing remaining times. */
     val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** The timers of this boot in the order they were started. */
     val timers: Flow<List<CookingTimer>> = store.data.map {
-        read(
-            it,
-        ).filter { timer -> timer.bootCount == bootCount() }
+        val current = boot()
+        read(it).filter { timer -> timer.startedIn(current) }
     }
 
     /** Whether alarms ring on time; see [TimerSystem.exactAlarms]. */
@@ -87,8 +86,10 @@ class CookingTimers(
             label = label,
             extensionMillis = extension?.inWholeMilliseconds,
             endsAt = clock() + duration.inWholeMilliseconds,
-            bootCount = bootCount(),
-        )
+        ).let { started ->
+            val current = boot()
+            started.copy(bootCount = current.count, bootedAt = current.bootedAt, uptimeAtStart = current.uptime)
+        }
         update { it + timer }
         running(timer)
         return timer
@@ -145,8 +146,8 @@ class CookingTimers(
 
     /** Removes timers from before the last reboot; their alarms no longer exist (design D5). */
     suspend fun dropStale() {
-        val current = bootCount()
-        update { timers -> timers.filter { it.bootCount == current } }
+        val current = boot()
+        update { timers -> timers.filter { it.startedIn(current) } }
     }
 
     private fun running(timer: CookingTimer) {

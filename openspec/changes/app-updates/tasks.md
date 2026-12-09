@@ -40,7 +40,7 @@
   - **Job `build`:** no secrets and `contents: read`. The pinned actions of `ci.yml` with the Gradle cache disabled, `build :app:assembleRelease -Pkombu.version`, the `aapt2` version check, and the unsigned APK uploaded as an artifact.
   - **Job `sign`:**
     - the environment `release` or `dev-release`, with no checkout;
-    - `zipalign -c`, `apksigner sign` with secrets only in environment variables, and `apksigner verify --print-certs` against `config/release-certificate.sha256` read through the API at the tag;
+    - `zipalign -P 16 -f 4` and `apksigner sign` from the pinned build tools of the runner image, with secrets only in environment variables, and `apksigner verify --print-certs` against `config/release-certificate.sha256` read through the API at the tag;
     - `gh release create`, with `--prerelease` and the tag annotation as notes for dev;
     - the keystore deleted in an `always()` step.
 
@@ -139,12 +139,13 @@
 ## 7. First distribution (with the user)
 
 - [x] 7.1 The maintainer creates the release keystore and its backup, and sets the four secrets in both environments. The fingerprint is committed to `config/release-certificate.sha256` on `dev`. The commands are prepared for the maintainer; the key and its passwords never leave the maintainer's machine except as encrypted secrets. Verify that the fingerprint file is committed and both environments list four secrets.
-- [ ] 7.2 After a passed high-level review, publish `v0.1.0-dev.1` from `dev`. Then open and merge the pull request `dev` → `main` at that commit, and push the tag `v0.1.0` on `main`. The maintainer approves the stable run. Verify:
+- [x] 7.2 After a passed high-level review, publish `v0.1.0-dev.1` from `dev`. Then open and merge the pull request `dev` → `main` at that commit, and push the tag `v0.1.0` on `main`. The maintainer approves the stable run. Verify:
   - the dev run published a pre-release without an approval;
   - the run waited for the approval;
   - the release `v0.1.0` has `kombu-0.1.0.apk` with a digest;
   - `apksigner verify --print-certs` on the downloaded APK shows the committed fingerprint;
   - the log of the `build` job has no access to secrets, and no log shows a secret.
+  - Done on 2026-12-02. `v0.1.0-dev.1` failed to sign until the secrets were corrected, and the certificate check needed a fix for the output of apksigner 37, so the dev releases went on to `v0.1.0-dev.2` and `v0.1.0-dev.3`. Pull request #1 merged `dev` into `main` at `v0.1.0-dev.3` (6a82cb3) with the merge commit f77a08e, which carries `v0.1.0`. Results: the dev runs of `dev.2` and `dev.3` published pre-releases without an approval; the stable run waited for the maintainer's approval; `v0.1.0` is the latest release, not a pre-release, with `kombu-0.1.0.apk` and its SHA-256 digest, which matches the download; apksigner shows one v3 signer with the committed fingerprint, and the APK has versionCode 10099; the `build` job runs without an environment and sees only the GitHub token, and the signing job's log shows the secrets only masked.
 - [ ] 7.3 Install `v0.1.0` from the release page on the maintainer's phone, next to the debug build, and on the second household member's phone. Sign in to each person's own account and allow installing apps. The maintainer's phone switches to Dev. Verify that both phones show version 0.1.0 and their channel on the account screen, and see the shared shopping list. This also covers the deferred test of the release APK with the real key.
 - [ ] 7.4 After a passed high-level review, publish `v0.2.0-dev.1` and then `v0.2.0-dev.2` from `dev`. Verify:
   - both are pre-releases, published without an approval;
@@ -156,6 +157,9 @@
   - local unsynced changes survive;
   - while Android's confirmation is open, Kombu's screen only pauses, and no second install attempt starts (review of 0.1.0-dev.1);
   - after dismissing the confirmation notification, "Install now" opens the kept confirmation again, and the next check brings the notification back (review of 0.1.0-dev.1).
+  - Progress on 2026-12-02: `v0.2.0-dev.1` (bd0321c) and `v0.2.0-dev.2` (cc9470a) are pre-releases, published without an approval, with versionCodes 20001 and 20002, the committed certificate and matching digests; the latest release stays `v0.1.0`. `dev.1` installed on the Dev phone after the confirmation. `dev.2` installed without a confirmation from Android, but Google Play Protect, which rates the APK as harmful, interrupted it with its own warning. Kombu cannot prevent that warning; the README says it may also appear on updates. Still open: the Stable phone, the hold-back by an open app or a cooking timer, the message once, unsynced changes, and the two confirmation checks.
+  - Progress on 2026-12-04: `v0.2.0-dev.6` reached the Dev phone, which ran `dev.5` installed by hand, and Kombu installed it after the maintainer tapped the "ready" notification; Kombu is now the installer of record, so the next update should install without a confirmation. The message after the update was not seen, but it may have slipped by: it was a short snackbar, partly covered by the start screen. It now stays long and has an "OK" (`UpdateMessageTest`); check it again at the next update.
+  - Progress on 2026-12-05: `v0.2.0-dev.9` reached the Dev phone and Kombu installed it in the background while another app was in front, without a confirmation from Android; Google Play Protect showed its own warning again, which the maintainer dismissed. The message "Kombu was updated to 0.2.0-dev.9." (in German on the phone) appeared at the next start with its "OK" and not again after a restart; the lists and the plan were all there. It covered the recipe search, fixed in the next dev release. Still open: the Stable phone, the hold-back by an open app or a cooking timer, unsynced changes, and the two confirmation checks.
 
 - [ ] 7.5 Run the deferred checks before the first distribution:
   - the open points of `nextcloud-login` 6.2: the browser login, the app password "Kombu" in the security settings, staying signed in after an offline restart, logout removing the app password, and the errors for a wrong address and for an address without Cookbook, in English and German;
@@ -164,6 +168,12 @@
   - a test of the main flows on Android 10, on a device or an emulator.
 
   Verify by noting the results without server details in this task and in the status doc, and fix or file anything found.
+
+  - Progress on 2026-12-03 (Pixel 8, Android 16, debug build next to the release, against the household server):
+    - Login through the browser worked, and the security settings listed the new app password as "Kombu". The first sync filled the recipe list.
+    - The address errors, in English and German: `example.com` reports that no Nextcloud was found, an unresolvable host that the server cannot be reached, and `http://…` asks for HTTPS.
+    - Logout showed the confirmation with the right text, returned to the login screen, and removed the app password from the security settings.
+    - Still open: a restart offline, the error for an address without Cookbook (no such account at hand; covered by unit tests), all of `recipe-sync` 7.2 (a web edit arriving, flight mode, a revoked app password), `recipe-sync` 2.4, and the main flows on Android 10 (the start screen there passed the app-icon check, the flows after login were not tried).
 
 ## Workflow follow-up
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.Clock
+import java.util.Locale
 import java.util.UUID
 
 /** A change to one task the user makes in Kombu (design D4 of task-sync). */
@@ -58,11 +59,36 @@ sealed interface EditResult {
     data object NotFound : EditResult
 }
 
+/** The outcome of renaming or removing a category in a whole list (design D6 of item-details-redesign). */
+sealed interface CategoryEditResult {
+    /** [changed] tasks are stored as pending changes; [leftOut] tasks in conflict kept the category. */
+    data class Done(val changed: Int, val leftOut: Int) : CategoryEditResult
+
+    /** The edit was refused for the whole list ([EditResult.ReadOnly] or [EditResult.ListGone]); nothing changed. */
+    data class Refused(val reason: EditResult) : CategoryEditResult
+}
+
+/**
+ * Whether [a] and [b] name the same category: equal ignoring case and surrounding spaces, which another client may
+ * have written, the same on every device.
+ */
+fun sameCategory(a: String, b: String): Boolean = a.trim().lowercase(Locale.ROOT) == b.trim().lowercase(Locale.ROOT)
+
+/**
+ * [categories] with every category that is [sameCategory] as [from] replaced by [to], or dropped when [to] is `null`;
+ * a category that appears twice afterwards, as after a merge, is kept once, at its first place.
+ */
+fun replacedCategory(categories: List<String>, from: String, to: String?): List<String> =
+    categories.mapNotNull { if (sameCategory(it, from)) to else it }.distinctBy { it.trim().lowercase(Locale.ROOT) }
+
 /**
  * The tasks of the chosen lists on the device: offline edits with at most one pending change per task, and
  * conflict resolution (design D4 and D8 of task-sync). Every edit is one transaction and raises the change
  * counter, so a running sync uploads it in the same run.
  */
+// The repository is the one entry point to the local tasks; each function is one use case of the screens or the
+// sync, and splitting it would scatter the transactions that keep the tasks consistent.
+@Suppress("TooManyFunctions")
 class TaskRepository(
     private val database: KombuDatabase,
     private val clock: Clock = Clock.systemUTC(),
@@ -72,6 +98,7 @@ class TaskRepository(
     private val tasks = database.taskDao()
     private val views = database.taskViewDao()
     private val status = database.taskSyncStatusDao()
+    private val purchases = database.purchaseDao()
 
     /** The tasks the app shows for the list [listId]: open ones first, deleted and unreadable ones left out. */
     fun tasks(listId: Long): Flow<List<LocalTask>> = views.visible(listId).map { rows -> rows.map { it.toModel() } }
@@ -83,6 +110,13 @@ class TaskRepository(
      */
     fun items(listId: Long?): Flow<List<ShoppingItem>> =
         (listId?.let(views::visible) ?: views.visibleInAll()).map { rows -> rows.map { it.toItem() } }
+
+    /**
+     * The purchase history of the list [listId], oldest first (spec "Purchase history"). Triggers on the task table
+     * keep it; stopping to use the list and logout delete it with the list.
+     */
+    fun purchases(listId: Long): Flow<List<Purchase>> =
+        purchases.observeForList(listId).map { rows -> rows.map { Purchase(it.name, it.boughtAt) } }
 
     /** The task [localId] as stored, for a conflict view; `null` when there is none. */
     suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()
@@ -120,22 +154,52 @@ class TaskRepository(
         EditResult.Done(localId)
     }
 
-    /** Applies [edit] to the task [localId]. */
-    suspend fun change(localId: Long, edit: TaskEdit): EditResult = database.withTransaction {
-        val task = tasks.byLocalId(localId)?.toModel()
-        check(task)?.let { return@withTransaction it }
-        val todo = task?.shown?.let { VTodo.parse(it, clock) } ?: return@withTransaction EditResult.NotFound
-        when (edit) {
-            is TaskEdit.Rename -> todo.summary = edit.summary
-            is TaskEdit.SetCategories -> todo.categories = edit.categories
-            is TaskEdit.SetQuantity -> todo.quantity = edit.quantity
-            TaskEdit.Complete -> todo.complete()
-            TaskEdit.Reopen -> todo.reopen()
-            is TaskEdit.Reuse -> todo.reuse(edit)
-        }
-        val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
-        save(task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis()))
+    /**
+     * Applies [edits] in order to the task [localId] and stores them as one pending change, in one transaction with
+     * one rise of the change counter, so a sync uploads all of them or none (design D1 of atomic-item-edits). The
+     * checks for conflict, read-only and gone run once, before any edit; a refusal stores nothing. A call without
+     * edits writes nothing and returns [EditResult.Done].
+     */
+    suspend fun change(localId: Long, vararg edits: TaskEdit): EditResult = if (edits.isEmpty()) {
         EditResult.Done(localId)
+    } else {
+        database.withTransaction {
+            val task = tasks.byLocalId(localId)?.toModel()
+            check(task)?.let { return@withTransaction it }
+            val todo = task?.shown?.let { VTodo.parse(it, clock) } ?: return@withTransaction EditResult.NotFound
+            edits.forEach(todo::applyEdit)
+            val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
+            save(task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis()))
+            EditResult.Done(localId)
+        }
+    }
+
+    /**
+     * Renames the category [from] to [to] on every task of the list [listId] that has it, or removes it when [to] is
+     * `null` (design D6 of item-details-redesign, spec "Renaming an own category", "Removing an own category"). Open
+     * and done tasks change, each as its own pending change, all in one transaction with one rise of the change
+     * counter; tasks in conflict keep the category and are counted as left out. A read-only or gone list is refused
+     * and nothing changes.
+     */
+    suspend fun renameCategory(listId: Long, from: String, to: String?): CategoryEditResult = database.withTransaction {
+        val list = lists.byLocalId(listId)?.toModel()
+            ?: return@withTransaction CategoryEditResult.Refused(EditResult.ListGone)
+        refusal(list)?.let { return@withTransaction CategoryEditResult.Refused(it) }
+        val matching = tasks.forList(listId).map { it.toModel() }
+            .filter { it.state != TaskState.DELETED }
+            .mapNotNull { task -> task.shown?.let { VTodo.parse(it, clock) }?.let { task to it } }
+            .filter { (_, todo) -> todo.categories.any { sameCategory(it, from) } }
+        val (leftOut, changed) = matching.partition { (task, _) -> task.state == TaskState.CONFLICT }
+        changed.forEach { (task, todo) ->
+            todo.categories = replacedCategory(todo.categories, from, to)
+            val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
+            tasks.update(
+                task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis())
+                    .toEntity(),
+            )
+        }
+        if (changed.isNotEmpty()) status.bumpLocalChangeSeq()
+        CategoryEditResult.Done(changed = changed.size, leftOut = leftOut.size)
     }
 
     /** Deletes the task [localId]: a task never uploaded is gone at once, others are deleted on the next sync. */
@@ -207,15 +271,6 @@ class TaskRepository(
     }
 
     private companion object {
-        fun refusal(list: LocalTaskList): EditResult? = when {
-            list.state == TaskListState.GONE -> EditResult.ListGone
-            !list.writable -> EditResult.ReadOnly
-            else -> null
-        }
-
-        fun LocalTaskList.taskHref(uid: String): String =
-            TaskList(href.toHttpUrl(), name, color, ctag, null, writable).taskHref(uid).toString()
-
         /** The conflict as the server's side has it now: gone means deleted there, present means changed there. */
         fun kindOf(seen: LocalTask): TaskConflict? = when {
             seen.server == null && seen.conflict == TaskConflict.BOTH_CHANGED -> TaskConflict.DELETED_ON_SERVER
@@ -250,9 +305,32 @@ class TaskRepository(
     }
 }
 
+/** Applies [edit] to this task. */
+private fun VTodo.applyEdit(edit: TaskEdit) {
+    when (edit) {
+        is TaskEdit.Rename -> summary = edit.summary
+        is TaskEdit.SetCategories -> categories = edit.categories
+        is TaskEdit.SetQuantity -> quantity = edit.quantity
+        TaskEdit.Complete -> complete()
+        TaskEdit.Reopen -> reopen()
+        is TaskEdit.Reuse -> reuse(edit)
+    }
+}
+
 /** Applies [edit] to this task: open again, the new quantity, and the category where there is none. */
 private fun VTodo.reuse(edit: TaskEdit.Reuse) {
     reopen()
     quantity = edit.quantity
     if (categories.isEmpty() && edit.category != null) categories = listOf(edit.category)
 }
+
+/** Why tasks of [list] may not be edited now, or `null` if they may. */
+internal fun refusal(list: LocalTaskList): EditResult? = when {
+    list.state == TaskListState.GONE -> EditResult.ListGone
+    !list.writable -> EditResult.ReadOnly
+    else -> null
+}
+
+/** The address of the task with [uid] in this list. */
+internal fun LocalTaskList.taskHref(uid: String): String =
+    TaskList(href.toHttpUrl(), name, color, ctag, null, writable).taskHref(uid).toString()

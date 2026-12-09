@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.data.account
 
 import io.github.tycho991.kombu.cookbookclient.CookbookVersion
+import io.github.tycho991.kombu.nextcloudauth.AccountInfo
 import io.github.tycho991.kombu.nextcloudauth.AddressError
 import io.github.tycho991.kombu.nextcloudauth.LoginSession
 import io.github.tycho991.kombu.nextcloudauth.NextcloudCredentials
@@ -88,6 +89,57 @@ class AccountRepositoryTest {
         assertEquals(NextcloudResult.Success(credentials), repository.completeLogin(session, Channel()))
         assertEquals(credentials, repository.account.first())
         assertEquals(listOf("awaitApproval", "verifyAccount", "checkCookbook"), api.calls)
+    }
+
+    @Test
+    fun storesTheDisplayNameWithTheCredentials() = runTest {
+        repository.completeLogin(session, Channel())
+        assertEquals("Alex", repository.displayName.first())
+    }
+
+    @Test
+    fun anAccountWithoutDisplayNameStoresNone() = runTest {
+        store.saveDisplayName("Old")
+        api.account = NextcloudResult.Success(AccountInfo(null))
+
+        repository.completeLogin(session, Channel())
+
+        assertNull(repository.displayName.first())
+    }
+
+    @Test
+    fun refreshingFetchesTheDisplayNameOfTheSignedInAccount() = runTest {
+        store.save(credentials)
+        assertNull(repository.displayName.first())
+
+        repository.refreshDisplayName()
+
+        assertEquals("Alex", repository.displayName.first())
+        assertEquals(listOf("verifyAccount"), api.calls)
+    }
+
+    @Test
+    fun refreshingKeepsTheNameWhenTheServerCannotBeAsked() = runTest {
+        store.save(credentials)
+        store.saveDisplayName("Alex")
+        api.account = NextcloudResult.Failure(NextcloudError.Unreachable)
+
+        repository.refreshDisplayName()
+
+        assertEquals("Alex", repository.displayName.first())
+    }
+
+    @Test
+    fun refreshingSignedOutAsksNothing() = runTest {
+        repository.refreshDisplayName()
+        assertEquals(emptyList<String>(), api.calls)
+    }
+
+    @Test
+    fun loggingOutForgetsTheDisplayName() = runTest {
+        repository.completeLogin(session, Channel())
+        repository.logout()
+        assertNull(repository.displayName.first())
     }
 
     @Test
@@ -275,7 +327,7 @@ class AccountRepositoryTest {
         var serverCheck: NextcloudResult<ServerStatus> = NextcloudResult.Success(ServerStatus("31.0.0"))
         var loginStart: NextcloudResult<LoginSession> = NextcloudResult.Success(session)
         var approval: NextcloudResult<NextcloudCredentials> = NextcloudResult.Success(credentials)
-        var account: NextcloudResult<Unit> = NextcloudResult.Success(Unit)
+        var account: NextcloudResult<AccountInfo> = NextcloudResult.Success(AccountInfo("Alex"))
         var cookbook: NextcloudResult<CookbookVersion> = NextcloudResult.Success(CookbookVersion(listOf(0, 11)))
         var revocation: NextcloudResult<Unit> = NextcloudResult.Success(Unit)
         var hangOnRevoke = false
@@ -300,7 +352,7 @@ class AccountRepositoryTest {
             return approval
         }
 
-        override suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<Unit> {
+        override suspend fun verifyAccount(credentials: NextcloudCredentials): NextcloudResult<AccountInfo> {
             calls += "verifyAccount"
             return account
         }

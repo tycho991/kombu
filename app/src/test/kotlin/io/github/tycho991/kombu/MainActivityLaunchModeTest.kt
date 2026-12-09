@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,6 +25,24 @@ class MainActivityLaunchModeTest {
         val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
 
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, info.launchMode)
+    }
+
+    /**
+     * The bottom bars sit directly above the keyboard (spec input-bar, "Same input bar in every area"): the window
+     * resizes and the bars add the keyboard's height themselves. Panning on top of that lifted them far above the
+     * keyboard on the Pixel.
+     */
+    @Test
+    // The constant is deprecated for code that sets the mode at runtime; Compose's insets guide still asks for
+    // adjustResize in the manifest, and this test reads that manifest value back.
+    @Suppress("DEPRECATION")
+    fun theWindowResizesForTheKeyboardInsteadOfPanning() {
+        val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
+
+        assertEquals(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+            info.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST,
+        )
     }
 
     @Test

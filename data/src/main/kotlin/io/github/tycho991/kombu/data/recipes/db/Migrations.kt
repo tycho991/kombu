@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.data.recipes.db
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
 
 /**
  * Version 1 decided by a recipe's `image` field whether it has an image; Cookbook also serves an image file when
@@ -69,4 +70,83 @@ private val TASK_TABLES = listOf(
     "CREATE TABLE IF NOT EXISTS `task_sync_status` (`id` INTEGER NOT NULL," +
         " `lastSuccessAt` INTEGER, `problem` TEXT, `problemDetail` TEXT," +
         " `localChangeSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+)
+
+/** Adds the meal tables of design D4 of meal-plan; recipes and tasks stay. Filled from the exported schema. */
+internal val MIGRATION_4_5: Migration =
+    object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            MEAL_TABLES.forEach(db::execSQL)
+        }
+    }
+
+private val MEAL_TABLES = listOf(
+    "CREATE TABLE IF NOT EXISTS `plan_calendar` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `href` TEXT NOT NULL, `name` TEXT, `color` INTEGER, `description` TEXT," +
+        " `writable` INTEGER NOT NULL, `owned` INTEGER NOT NULL, `ctag` TEXT, `state` TEXT NOT NULL," +
+        " `syncedFrom` INTEGER, `breakfast` INTEGER NOT NULL, `lunch` INTEGER NOT NULL," +
+        " `dinner` INTEGER NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_plan_calendar_href` ON `plan_calendar` (`href`)",
+    "CREATE TABLE IF NOT EXISTS `meals` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `calendarId` INTEGER NOT NULL, `href` TEXT NOT NULL, `baseIcs` TEXT, `baseEtag` TEXT," +
+        " `localIcs` TEXT, `state` TEXT NOT NULL, `conflict` TEXT, `serverIcs` TEXT, `serverEtag` TEXT," +
+        " `uploadError` TEXT, `localChangeAt` INTEGER, `pendingRecipeLocalId` INTEGER, `uid` TEXT," +
+        " `title` TEXT NOT NULL, `startAt` INTEGER, `endAt` INTEGER, `allDay` INTEGER NOT NULL," +
+        " `recurring` INTEGER NOT NULL, `recipeId` TEXT, `url` TEXT, `servings` INTEGER," +
+        " `readable` INTEGER NOT NULL," +
+        " FOREIGN KEY(`calendarId`) REFERENCES `plan_calendar`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_meals_href` ON `meals` (`href`)",
+    "CREATE INDEX IF NOT EXISTS `index_meals_calendarId` ON `meals` (`calendarId`)",
+    "CREATE INDEX IF NOT EXISTS `index_meals_state` ON `meals` (`state`)",
+    "CREATE INDEX IF NOT EXISTS `index_meals_startAt` ON `meals` (`startAt`)",
+    "CREATE TABLE IF NOT EXISTS `meal_sync_status` (`id` INTEGER NOT NULL, `lastSuccessAt` INTEGER," +
+        " `problem` TEXT, `problemDetail` TEXT, `localChangeSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+)
+
+/**
+ * Adds the purchase and cooking histories of designs D4 and D5 of thumb-reach-layout, with the [PurchaseTriggers]
+ * that fill the purchases. Every done task counts once, with its last tick-off (spec "Purchase history"). Filled from
+ * the exported schema.
+ */
+internal val MIGRATION_5_6: Migration =
+    object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            HISTORY_TABLES.forEach(db::execSQL)
+            PurchaseTriggers.create(db)
+            db.execSQL(
+                "INSERT OR IGNORE INTO purchase (listId, name, boughtAt) SELECT listId, summary, completedAt " +
+                    "FROM tasks WHERE completed = 1 AND completedAt IS NOT NULL AND summary != ''",
+            )
+        }
+    }
+
+/**
+ * Version 7 (design D1, D2 and D10 of household-chores): every chosen list gets a purpose, shopping for the lists
+ * chosen so far; the task rows get the extracted chore columns, empty for existing rows; the purchase triggers
+ * record ticks of shopping lists only.
+ */
+internal val MIGRATION_6_7: Migration =
+    object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `purpose` TEXT NOT NULL DEFAULT 'SHOPPING'")
+            listOf("kind", "choreInterval", "effort", "relatedUid", "doneBy", "doneByName").forEach {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `$it` TEXT")
+            }
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueDay` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueFromTick` INTEGER NOT NULL DEFAULT 0")
+            PurchaseTriggers.drop(db)
+            PurchaseTriggers.create(db)
+        }
+    }
+
+private val HISTORY_TABLES = listOf(
+    "CREATE TABLE IF NOT EXISTS `purchase` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `listId` INTEGER NOT NULL, `name` TEXT NOT NULL, `boughtAt` INTEGER NOT NULL," +
+        " FOREIGN KEY(`listId`) REFERENCES `task_lists`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_purchase_listId_name_boughtAt`" +
+        " ON `purchase` (`listId`, `name`, `boughtAt`)",
+    "CREATE TABLE IF NOT EXISTS `recipe_use` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+        " `recipeId` INTEGER NOT NULL, `usedAt` INTEGER NOT NULL," +
+        " FOREIGN KEY(`recipeId`) REFERENCES `recipes`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_recipe_use_recipeId` ON `recipe_use` (`recipeId`)",
 )

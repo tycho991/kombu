@@ -13,6 +13,7 @@ import io.github.tycho991.kombu.data.recipes.RecipeChange
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.recipeimport.ImportNote
 import io.github.tycho991.kombu.recipeimport.RecipeImport
+import io.github.tycho991.kombu.ui.recipes.link.LinkDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,10 +49,12 @@ data class EditorUiState(
     val finished: Boolean = false,
     val categories: List<String> = emptyList(),
     val keywords: List<String> = emptyList(),
-    /** Whether the form is a draft of shared text, to be checked before saving (spec recipe-import). */
+    /** Whether the form is a draft of shared text or a page, to be checked before saving (spec recipe-import). */
     val imported: Boolean = false,
     /** What the import could not take over; empty for a recipe typed in. */
     val importNotes: Set<ImportNote> = emptySet(),
+    /** The host of the page the draft was read from, or `null` for shared text (spec "Import note for a link"). */
+    val importedFrom: String? = null,
 )
 
 /**
@@ -66,7 +69,13 @@ class RecipeEditorViewModel(
     locale: Locale,
     /** Text shared from another app; a new recipe starts from its draft (design D6 of recipe-share-import). */
     private val sharedText: String? = null,
+    /** A recipe read from a page, encoded by [LinkDraft.encode] (design D4 of recipe-from-link). */
+    linkDraft: String? = null,
+    /** Records an error where Kombu gives up an action in the error log (spec error-log). */
+    private val recordError: (Throwable) -> Unit = {},
 ) : ViewModel() {
+    private val draft: LinkDraft? = linkDraft?.takeIf { localId == null }?.let(LinkDraft::decode)
+
     private val errors = MutableStateFlow(emptySet<FormError>())
     private val dialog = MutableStateFlow<EditorDialog?>(null)
     private val saveFailed = MutableStateFlow(false)
@@ -103,10 +112,11 @@ class RecipeEditorViewModel(
                 finished = flags.finished,
                 categories = categories,
                 keywords = keywords,
-                imported = localId == null && sharedText != null,
+                imported = localId == null && (sharedText != null || draft != null),
                 importNotes = importNotes.mapNotNull { name ->
                     ImportNote.entries.firstOrNull { it.name == name }
                 }.toSet(),
+                importedFrom = draft?.host,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), EditorUiState())
 
@@ -162,15 +172,18 @@ class RecipeEditorViewModel(
     }
 
     private suspend fun open() {
-        val recipe = if (localId == null) EMPTY else recipes.recipe(localId).first()?.shown
+        val recipe = if (localId == null) draft?.base() ?: EMPTY else recipes.recipe(localId).first()?.shown
         if (recipe == null) {
             finished.value = true
             return
         }
         val imported = sharedText?.takeIf { localId == null }?.let(RecipeImport::parse)
-        if (imported != null) saved[IMPORT_NOTES] = ArrayList(imported.notes.map { it.name })
+        val notes = imported?.notes ?: draft?.importNotes
+        if (notes != null) saved[IMPORT_NOTES] = ArrayList(notes.map { it.name })
         saved[OPENED] = recipe.encode()
-        saved[FORM] = encodeForm(EditorForm.of(imported?.values ?: RecipeFields.read(recipe)))
+        saved[FORM] = encodeForm(
+            draft?.form ?: EditorForm.of(imported?.values ?: RecipeFields.read(recipe)),
+        )
     }
 
     private suspend fun saveForm() {
@@ -185,7 +198,7 @@ class RecipeEditorViewModel(
         if (found.isNotEmpty()) return
         val fields = editedFields(values)
         when {
-            localId == null -> guardWrite { recipes.create(RecipeFields.write(EMPTY, fields, values)) }
+            localId == null -> guardWrite { recipes.create(RecipeFields.write(opened, fields, values)) }
 
             fields.isEmpty() -> finished.value = true
 
@@ -204,8 +217,9 @@ class RecipeEditorViewModel(
         try {
             write()
             if (dialog.value == null) finished.value = true
-        } catch (ignored: SQLException) {
+        } catch (failure: SQLException) {
             // The form stays as it is, so nothing typed is lost (design D10); the screen says that saving failed.
+            recordError(failure)
             saveFailed.value = true
         }
     }

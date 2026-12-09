@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.data.recipes.db
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.tycho991.kombu.data.recipes.ConflictKind
@@ -57,3 +58,26 @@ internal enum class ProblemKind {
     COOKBOOK_MISSING,
     COOKBOOK_TOO_OLD,
 }
+
+/**
+ * Row of the `recipe_use` table: one start of the cooking mode for a recipe, kept on the device only (design D5 of
+ * thumb-reach-layout, spec "Cooking history"). Deleting the recipe deletes its rows.
+ */
+@Entity(
+    tableName = "recipe_use",
+    foreignKeys = [
+        ForeignKey(
+            entity = RecipeEntity::class,
+            parentColumns = ["localId"],
+            childColumns = ["recipeId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["recipeId"])],
+)
+internal data class RecipeUseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recipeId: Long,
+    /** When the cooking mode started, in epoch milliseconds. */
+    val usedAt: Long,
+)
