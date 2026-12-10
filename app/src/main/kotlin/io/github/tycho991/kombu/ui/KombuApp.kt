@@ -179,6 +179,14 @@ internal fun NavBackStack<NavKey>.showArea(
     while (size > 1) removeAt(0)
 }
 
+/**
+ * Opens the settings screen from an area's menu, unless it is already on top: a second tap during the transition must
+ * not stack it twice, so back always returns to the area (spec app-settings, "Settings from every area").
+ */
+internal fun NavBackStack<NavKey>.openSettings() {
+    if (lastOrNull() != Route.Account) add(Route.Account)
+}
+
 private val Area.root: Route
     get() = when (this) {
         Area.RECIPES -> Route.RecipeList
@@ -286,7 +294,7 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         viewModel = list,
         onOpenRecipe = { backStack.add(Route.RecipeDetail(it)) },
         onCreate = { backStack.add(Route.RecipeEditor()) },
-        onOpenSettings = { backStack.add(Route.Account) },
+        onOpenSettings = { backStack.openSettings() },
         onSyncNow = dependencies.sync::syncNow,
         onSignInAgain = { backStack.add(Route.SignInAgain) },
         onImportLink = { backStack.openLinkImport(it) },
