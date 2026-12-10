@@ -15,7 +15,6 @@ import io.github.tycho991.kombu.ui.recipes.link.LinkImportResult
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportRoute
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportViewModel
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * Shows a message in the app's message host. The messages outlive the screen that shows them, so that a screen can
@@ -26,17 +25,6 @@ internal fun rememberAppMessages(): (String) -> Unit {
     val scope = rememberCoroutineScope()
     val snackbars = LocalAppSnackbars.current
     return remember(scope, snackbars) { { message -> snackbars?.let { scope.launch { it.showSnackbar(message) } } } }
-}
-
-/**
- * Opens the link import of [url] afresh, with an attempt of its own, so that the back stack never holds two equal keys
- * and no state of an earlier import is reused. An earlier import of the same link is closed, whatever its state, as if
- * the user had cancelled it: a link shared again after a failure is loaded again, and a recipe Cookbook has already
- * stored arrives with the next sync.
- */
-internal fun NavBackStack<NavKey>.openLinkImport(url: String) {
-    removeAll { it is Route.LinkImport && it.url == url }
-    add(Route.LinkImport(url, attempt = UUID.randomUUID().toString()))
 }
 
 /**

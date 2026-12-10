@@ -14,6 +14,7 @@ import io.github.tycho991.kombu.ui.household.FairnessViewModel
 import io.github.tycho991.kombu.ui.household.HouseholdRoute
 import io.github.tycho991.kombu.ui.household.HouseholdViewModel
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.openFrom
 
 /* The entries of the household area on the signed-in back stack (design D12 of household-chores). */
 
@@ -40,12 +41,12 @@ internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackS
     )
     HouseholdRoute(
         viewModel = household,
-        onChooseList = { backStack.openFromArea(Route.Household, Route.ChoreLists) },
-        onOpenSettings = { backStack.openFromArea(Route.Household, Route.Account) },
+        onChooseList = { backStack.openFrom(Route.Household, Route.ChoreLists) },
+        onOpenSettings = { backStack.openFrom(Route.Household, Route.Account) },
         // A chore in conflict opens the conflict view of tasks (design D12).
-        onOpenConflict = { backStack.add(Route.TaskConflict(it)) },
-        onFairness = { backStack.openFromArea(Route.Household, Route.Fairness) },
-        onSignInAgain = { backStack.add(Route.SignInAgain) },
+        onOpenConflict = { backStack.openFrom(Route.Household, Route.TaskConflict(it)) },
+        onFairness = { backStack.openFrom(Route.Household, Route.Fairness) },
+        onSignInAgain = { backStack.openFrom(Route.Household, Route.SignInAgain) },
     )
 }
 

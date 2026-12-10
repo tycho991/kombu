@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +38,24 @@ class ManageListsTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Einkauf (bob)").assertIsDisplayed()
         // Choosing triggers a sync, after the choice is stored.
         waitForSyncCalls()
+    }
+
+    /** Task 2.3 of navigation-guards: a double tap on the back arrow closes only "Manage lists" (spec navigation). */
+    @Test
+    fun aDoubleTapOnBackLeavesTheShoppingListOpen() {
+        start { chosen("einkauf", "Einkauf") }
+        openManageLists()
+        waitFor("Einkauf")
+
+        // The second tap reaches the arrow before the screen goes, as a quick double tap does during its slide.
+        composeRule.mainClock.autoAdvance = false
+        val back = composeRule.onNode(hasContentDescription("Back"))
+        back.performClick()
+        back.performClick()
+        composeRule.mainClock.autoAdvance = true
+
+        waitFor("Nothing on the list", substring = true)
+        composeRule.onNode(hasContentDescription("More options")).assertIsDisplayed()
     }
 
     @Test

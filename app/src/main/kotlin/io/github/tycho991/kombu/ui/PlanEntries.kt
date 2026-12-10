@@ -13,6 +13,8 @@ import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.openFrom
+import io.github.tycho991.kombu.ui.navigation.showAreaFrom
 import io.github.tycho991.kombu.ui.plan.MealConflictRoute
 import io.github.tycho991.kombu.ui.plan.MealConflictViewModel
 import io.github.tycho991.kombu.ui.plan.PlanCalendarsRoute
@@ -69,14 +71,14 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
     val scope = rememberCoroutineScope()
     PlanRoute(
         viewModel = plan,
-        onChooseCalendar = { backStack.openFromArea(key, Route.PlanCalendars) },
-        onMealTimes = { backStack.openFromArea(key, Route.SlotTimes) },
-        onOpenSettings = { backStack.openFromArea(key, Route.Account) },
-        onOpenConflict = { backStack.add(Route.MealConflict(it)) },
-        onOpenRecipe = { localId, servings -> backStack.add(Route.RecipeDetail(localId, servings)) },
-        onSignInAgain = { backStack.add(Route.SignInAgain) },
+        onChooseCalendar = { backStack.openFrom(key, Route.PlanCalendars) },
+        onMealTimes = { backStack.openFrom(key, Route.SlotTimes) },
+        onOpenSettings = { backStack.openFrom(key, Route.Account) },
+        onOpenConflict = { backStack.openFrom(key, Route.MealConflict(it)) },
+        onOpenRecipe = { localId, servings -> backStack.openFrom(key, Route.RecipeDetail(localId, servings)) },
+        onSignInAgain = { backStack.openFrom(key, Route.SignInAgain) },
         shopping = shopping,
-        onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
+        onOpenList = { backStack.showAreaFrom(key, Area.SHOPPING, scope, dependencies.shopping) },
         planning = planning,
     )
 }

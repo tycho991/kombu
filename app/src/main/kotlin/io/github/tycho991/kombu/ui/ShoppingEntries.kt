@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.openFrom
 import io.github.tycho991.kombu.ui.shopping.CategoriesRoute
 import io.github.tycho991.kombu.ui.shopping.CategoriesViewModel
 import io.github.tycho991.kombu.ui.shopping.ManageListsRoute
@@ -80,10 +81,10 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
     )
     ShoppingListRoute(
         viewModel = shopping,
-        onManageLists = { backStack.openFromArea(Route.ShoppingList, Route.ManageLists) },
-        onOpenSettings = { backStack.openFromArea(Route.ShoppingList, Route.Account) },
-        onManageCategories = { backStack.add(Route.Categories(it)) },
-        onOpenConflict = { backStack.add(Route.TaskConflict(it)) },
-        onSignInAgain = { backStack.add(Route.SignInAgain) },
+        onManageLists = { backStack.openFrom(Route.ShoppingList, Route.ManageLists) },
+        onOpenSettings = { backStack.openFrom(Route.ShoppingList, Route.Account) },
+        onManageCategories = { backStack.openFrom(Route.ShoppingList, Route.Categories(it)) },
+        onOpenConflict = { backStack.openFrom(Route.ShoppingList, Route.TaskConflict(it)) },
+        onSignInAgain = { backStack.openFrom(Route.ShoppingList, Route.SignInAgain) },
     )
 }

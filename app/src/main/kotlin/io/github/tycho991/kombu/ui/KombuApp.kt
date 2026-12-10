@@ -43,6 +43,12 @@ import io.github.tycho991.kombu.ui.login.LoginRoute
 import io.github.tycho991.kombu.ui.login.LoginViewModel
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.closeFrom
+import io.github.tycho991.kombu.ui.navigation.openFrom
+import io.github.tycho991.kombu.ui.navigation.openLinkImport
+import io.github.tycho991.kombu.ui.navigation.root
+import io.github.tycho991.kombu.ui.navigation.showArea
+import io.github.tycho991.kombu.ui.navigation.showAreaFrom
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictRoute
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictViewModel
 import io.github.tycho991.kombu.ui.recipes.detail.RecipeDetailRoute
@@ -54,9 +60,7 @@ import io.github.tycho991.kombu.ui.recipes.list.RecipeListRoute
 import io.github.tycho991.kombu.ui.recipes.list.RecipeListViewModel
 import io.github.tycho991.kombu.ui.recipes.shopping.RecipeShoppingViewModel
 import io.github.tycho991.kombu.ui.report.ReporterHost
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import io.github.tycho991.kombu.bugreport.Area as ReportArea
 import io.github.tycho991.kombu.bugreport.Screen as ReportScreen
 
@@ -129,7 +133,7 @@ private fun SignedIn(
         else -> null
     }
     val open: (Area) -> Unit = { target ->
-        if (target != area) backStack.showArea(target, scope, dependencies)
+        if (target != area) backStack.showArea(target, scope, dependencies.shopping)
     }
     val snackbars = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -164,39 +168,6 @@ private fun SignedIn(
     }
 }
 
-/**
- * Switches to [target] as the area bar does: remembers it as the area used last and makes [root], its root by default,
- * the only screen.
- */
-internal fun NavBackStack<NavKey>.showArea(
-    target: Area,
-    scope: CoroutineScope,
-    dependencies: KombuDependencies,
-    root: Route = target.root,
-) {
-    scope.launch { dependencies.shopping.setLastArea(target) }
-    add(root)
-    while (size > 1) removeAt(0)
-}
-
-/**
- * Opens [route] from the top bar or menu of the area whose own screen is [from], but only while that screen is on top.
- * During a transition the outgoing screen still takes taps; they must not stack a screen on the one just opened or on
- * another area, so back from the settings always returns to the area they were opened from (spec app-settings,
- * "Settings from every area"). The other screens of an area's top bar and menu follow the same rule.
- */
-internal fun NavBackStack<NavKey>.openFromArea(from: Route, route: Route) {
-    if (lastOrNull() == from) add(route)
-}
-
-private val Area.root: Route
-    get() = when (this) {
-        Area.RECIPES -> Route.RecipeList
-        Area.PLAN -> Route.Plan()
-        Area.SHOPPING -> Route.ShoppingList
-        Area.HOUSEHOLD -> Route.Household
-    }
-
 @Composable
 @Suppress("LongParameterList") // The signed-in part passes its state and the shared back stack on as they are.
 private fun SignedInScreens(
@@ -222,12 +193,12 @@ private fun SignedInScreens(
         }
         onLinkHandled()
     }
-    val back: () -> Unit = { backStack.removeLastOrNull() }
     val showAppMessage = rememberAppMessages()
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
-        onBack = back,
+        // The system back gesture always means the top screen (design D4 of navigation-guards).
+        onBack = { backStack.removeLastOrNull() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
@@ -235,23 +206,23 @@ private fun SignedInScreens(
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
             entry<Route.Plan> { key -> PlanEntry(key, dependencies, backStack) }
-            entry<Route.PlanCalendars> { PlanCalendarsEntry(dependencies, back) }
-            entry<Route.MealConflict> { key -> MealConflictEntry(key, dependencies, back) }
-            entry<Route.SlotTimes> { SlotTimesEntry(dependencies, back) }
+            entry<Route.PlanCalendars> { key -> PlanCalendarsEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.MealConflict> { key -> MealConflictEntry(key, dependencies) { backStack.closeFrom(key) } }
+            entry<Route.SlotTimes> { key -> SlotTimesEntry(dependencies) { backStack.closeFrom(key) } }
             entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
-            entry<Route.ManageLists> { ManageListsEntry(dependencies, back) }
-            entry<Route.Categories> { key -> CategoriesEntry(key, dependencies, back) }
-            entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies, back) }
+            entry<Route.ManageLists> { key -> ManageListsEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.Categories> { key -> CategoriesEntry(key, dependencies) { backStack.closeFrom(key) } }
+            entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies) { backStack.closeFrom(key) } }
             entry<Route.Household> { HouseholdEntry(dependencies, backStack) }
-            entry<Route.ChoreLists> { ChoreListsEntry(dependencies, back) }
-            entry<Route.Fairness> { FairnessEntry(dependencies, back) }
+            entry<Route.ChoreLists> { key -> ChoreListsEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.Fairness> { key -> FairnessEntry(dependencies) { backStack.closeFrom(key) } }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.LinkImport> { key -> LinkImportEntry(key, dependencies, backStack, showAppMessage) }
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
             entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
-            entry<Route.Account> { AccountEntry(current, main, dependencies, back) }
-            entry<Route.SignInAgain> {
+            entry<Route.Account> { key -> AccountEntry(current, main, dependencies) { backStack.closeFrom(key) } }
+            entry<Route.SignInAgain> { key ->
                 val signInAgain = viewModelFactory {
                     initializer {
                         LoginViewModel(
@@ -266,7 +237,7 @@ private fun SignedInScreens(
                     viewModel = viewModel<LoginViewModel>(factory = signInAgain),
                     offlineLogoutNotice = false,
                     onDismissNotice = {},
-                    onFinished = back,
+                    onFinished = { backStack.closeFrom(key) },
                 )
             }
         },
@@ -294,12 +265,12 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
     )
     RecipeListRoute(
         viewModel = list,
-        onOpenRecipe = { backStack.add(Route.RecipeDetail(it)) },
-        onCreate = { backStack.add(Route.RecipeEditor()) },
-        onOpenSettings = { backStack.openFromArea(Route.RecipeList, Route.Account) },
+        onOpenRecipe = { backStack.openFrom(Route.RecipeList, Route.RecipeDetail(it)) },
+        onCreate = { backStack.openFrom(Route.RecipeList, Route.RecipeEditor()) },
+        onOpenSettings = { backStack.openFrom(Route.RecipeList, Route.Account) },
         onSyncNow = dependencies.sync::syncNow,
-        onSignInAgain = { backStack.add(Route.SignInAgain) },
-        onImportLink = { backStack.openLinkImport(it) },
+        onSignInAgain = { backStack.openFrom(Route.RecipeList, Route.SignInAgain) },
+        onImportLink = { backStack.openLinkImport(it, from = Route.RecipeList) },
     )
 }
 
@@ -341,18 +312,20 @@ private fun RecipeDetailEntry(
     val scope = rememberCoroutineScope()
     RecipeDetailRoute(
         viewModel = detail,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = { backStack.closeFrom(key) },
         // The recipe was deleted or removed by a sync: leave its view (design D10).
         onClose = { backStack.remove(key) },
-        onEdit = { backStack.add(Route.RecipeEditor(key.localId)) },
-        onResolve = { backStack.add(Route.Conflict(key.localId)) },
-        onCook = { servings -> backStack.add(Route.Cooking(key.localId, servings)) },
+        onEdit = { backStack.openFrom(key, Route.RecipeEditor(key.localId)) },
+        onResolve = { backStack.openFrom(key, Route.Conflict(key.localId)) },
+        onCook = { servings -> backStack.openFrom(key, Route.Cooking(key.localId, servings)) },
         shopping = shopping,
-        onOpenList = { backStack.showArea(Area.SHOPPING, scope, dependencies) },
+        onOpenList = { backStack.showAreaFrom(key, Area.SHOPPING, scope, dependencies.shopping) },
         planning = RecipePlanning(
             viewModel = planning,
-            onShowPlan = { day -> backStack.showArea(Area.PLAN, scope, dependencies, Route.Plan(day.toEpochDay())) },
-            onChooseCalendar = { backStack.add(Route.PlanCalendars) },
+            onShowPlan = { day ->
+                backStack.showAreaFrom(key, Area.PLAN, scope, dependencies.shopping, Route.Plan(day.toEpochDay()))
+            },
+            onChooseCalendar = { backStack.openFrom(key, Route.PlanCalendars) },
         ),
     )
 }
@@ -386,7 +359,7 @@ private fun ConflictEntry(key: Route.Conflict, dependencies: KombuDependencies, 
     val conflict = viewModel<ConflictViewModel>(
         factory = viewModelFactory { initializer { ConflictViewModel(key.localId, dependencies.recipes) } },
     )
-    ConflictRoute(viewModel = conflict, onBack = { backStack.removeLastOrNull() }, onDone = { backStack.remove(key) })
+    ConflictRoute(viewModel = conflict, onBack = { backStack.closeFrom(key) }, onDone = { backStack.remove(key) })
 }
 
 @Composable
