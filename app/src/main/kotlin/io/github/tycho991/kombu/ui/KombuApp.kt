@@ -237,7 +237,9 @@ private fun SignedInScreens(
                     viewModel = viewModel<LoginViewModel>(factory = signInAgain),
                     offlineLogoutNotice = false,
                     onDismissNotice = {},
-                    onFinished = { backStack.closeFrom(key) },
+                    // Only a finished sign-in calls this, once: it closes the screen wherever it is, as the editor
+                    // does, so that a screen from outside on top cannot leave it open.
+                    onFinished = { backStack.remove(key) },
                 )
             }
         },

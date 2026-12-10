@@ -35,7 +35,8 @@ None. The rule for the area menus stays in `app-settings`, from settings-menu. T
 
 - App module only, navigation wiring:
   - `KombuApp.kt` (signed-in screens, recipe list, recipe view, conflict entries);
-  - `PlanEntries.kt`, `ShoppingEntries.kt`, `HouseholdEntries.kt`, `AccountEntry.kt`;
+  - `PlanEntries.kt`, `ShoppingEntries.kt`, `HouseholdEntries.kt`, `LinkImportEntry.kt`;
+  - the new `ui/navigation/BackStack.kt`;
   - the `back` lambda shared by the sub-screens.
 - Screen composables keep their callbacks; only the lambdas passed in change. No data, sync or client changes, no new strings.
 - No new dependency.

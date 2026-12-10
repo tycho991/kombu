@@ -28,7 +28,7 @@ settings-menu added `NavBackStack.openFromArea(from, route)`. It adds `route` on
 
 - `openFrom(from: NavKey, route: NavKey)` adds `route` only if `lastOrNull() == from`. It replaces `openFromArea`; the area call sites only change the name.
 - `closeFrom(key: NavKey)` removes the top entry only if it equals `key` and is not the only entry.
-- `showAreaFrom(from: NavKey, target, scope, dependencies, root)` calls the existing `showArea` only if `lastOrNull() == from`. The area bar keeps calling `showArea` directly, because it is not part of a fading screen.
+- `showAreaFrom(from: NavKey, target, scope, preferences, root)` calls the existing `showArea` only if `lastOrNull() == from`. The area bar keeps calling `showArea` directly, because it is not part of a fading screen. Both take the `ShoppingPreferences` that store the area used last, not all of `KombuDependencies`. So the helpers have no dependency on the `ui` package and can be tested on the JVM.
 
 All three move next to `Route` in `ui/navigation`, out of `KombuApp.kt`. `showArea` and `openLinkImport` move there too, so that the navigation rules live in one file. `openLinkImport(url)` gets a `from` parameter for the tap from the recipe list. App links keep calling it without one, through an overload or a nullable `from`; settled in the code, not visible outside.
 
@@ -38,7 +38,7 @@ All three move next to `Route` in `ui/navigation`, out of `KombuApp.kt`. `showAr
 
 ### D2 Every entry passes its own key
 
-`entry<T> { key -> … }` gives each entry its key. Data-object routes can use the constant (`Route.ShoppingList`). Data-class routes must use the `key` they receive, as `PlanEntry` already does: two recipe views of different recipes are different keys. The shared `back` lambda goes away. Each sub-screen entry gets `{ backStack.closeFrom(key) }`, and the entry functions that took `back: () -> Unit` keep that parameter.
+`entry<T> { key -> … }` gives each entry its key. Data-object routes can use the constant (`Route.ShoppingList`). Data-class routes must use the `key` they receive, as `PlanEntry` already does: two recipe views of different recipes are different keys. The shared `back` lambda goes away. Each sub-screen entry gets `{ backStack.closeFrom(key) }`, and the entry functions that took `back: () -> Unit` keep that parameter. "Sign in again" is the exception: it calls its callback only once, when the sign-in has finished. That event fires only once, so the entry closes by `remove(key)` as the editor does, not by `closeFrom`, which would lose it while another screen is on top. The other sub-screens that close themselves when done (conflicts resolved, calendar or list chosen, slot times saved) share their callback with the back arrow and keep `closeFrom`. Their done state lives in their view model, so they close as soon as they are on top again.
 
 ### D3 Equality decides "on top"
 

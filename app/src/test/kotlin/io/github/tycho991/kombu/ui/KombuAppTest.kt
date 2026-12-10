@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.ui
 
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -22,6 +23,7 @@ import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
+import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -242,6 +244,39 @@ class KombuAppTest {
         assertFalse(checkNotNull(back).hasEnabledCallbacks())
     }
 
+    /**
+     * Review of navigation-guards: a sign-in that ends while a shared link slides in on top still closes its screen, so
+     * back from the link import returns to the list.
+     */
+    @Test
+    fun signingInAgainClosesAlsoBelowAScreenFromOutside() {
+        val accounts = FakeAccountService(signedIn = testCredentials)
+        status.value = SyncStatus(problem = SyncProblem.CredentialsRejected)
+        val link = mutableStateOf<AppLink?>(null)
+        val testApp = apps.create(accounts, status)
+        composeRule.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            KombuTheme { KombuApp(testApp.dependencies, link = link.value, onLinkHandled = { link.value = null }) }
+        }
+        openSignInAgainFromTheLight()
+        shows("Nextcloud address")
+        composeRule.onAllNodesWithText("Sign in")[1].performClick()
+        composeRule.waitUntil { accounts.reauthenticatedSessions.isNotEmpty() }
+
+        // The sign-in ends while the link import slides in, as when the user shares a link from the browser.
+        composeRule.mainClock.autoAdvance = false
+        link.value = AppLink.ImportLink("https://example.org/soup")
+        composeRule.mainClock.advanceTimeByFrame()
+        accounts.completion.complete(NextcloudResult.Success(testCredentials.copy(appPassword = "new")))
+        repeat(TRANSITION_FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        pressBack()
+
+        shows("Recipes")
+        assertFalse(checkNotNull(back).hasEnabledCallbacks())
+    }
+
     @Test
     fun signingInAgainWithAnotherAccountExplainsIt() {
         val accounts = FakeAccountService(signedIn = testCredentials)
@@ -269,5 +304,10 @@ class KombuAppTest {
         shows("Recipes")
         composeRule.onNode(light("Sign in again to keep syncing")).assertIsDisplayed()
         assertFalse(checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    private companion object {
+        /** Enough frames of the test clock for a screen transition to run part of the way. */
+        const val TRANSITION_FRAMES = 5
     }
 }
