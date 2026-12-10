@@ -246,7 +246,8 @@ class KombuAppTest {
 
     /**
      * Review of navigation-guards: a sign-in that ends while a shared link slides in on top still closes its screen, so
-     * back from the link import returns to the list.
+     * back from the link import returns to the list. Robolectric cannot replay the same-frame race in which the end is
+     * used up during the transition; this test covers the path, the race was checked by reasoning (design D2).
      */
     @Test
     fun signingInAgainClosesAlsoBelowAScreenFromOutside() {
