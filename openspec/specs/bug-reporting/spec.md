@@ -7,7 +7,7 @@ Lets people who use Kombu report bugs and wishes from inside the app as GitHub i
 ## Requirements
 
 ### Requirement: Turning the reporter on
-The account screen's section "App" SHALL offer a switch to report bugs and wishes, off by default. While it is off, Kombu SHALL show no report button and no crash prompt, and SHALL NOT contact GitHub for reports.
+The settings screen's section "App" SHALL offer a switch to report bugs and wishes, off by default. While it is off, Kombu SHALL show no report button and no crash prompt, and SHALL NOT contact GitHub for reports.
 
 #### Scenario: Default
 - **WHEN** Kombu is installed and the user opens the section "App"

@@ -23,6 +23,8 @@
 - [x] 4.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
 - [ ] 4.2 Check on a device that each area's menu sits at the right of the top bar, "Settings" is last, and German shows `Einstellungen`
 
+  The maintainer chose to archive on 2026-12-10 with the build v0.2.0-dev.19 published; no result of the device check was reported. The order of the menu entries and the German text are covered by UI tests.
+
 ## Workflow follow-up
 
 - Close issue #5 when the change ships in a dev release.

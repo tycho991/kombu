@@ -74,7 +74,7 @@ Kombu SHALL show the motif in a slow, seamless loop: the fronds sway as in a cur
 - **THEN** the motif is not announced
 
 ### Requirement: Where the motif moves
-Kombu SHALL show the moving motif above the form of the login screen, above the text of an empty shopping list that the user may change, and at the top of the "App" section of the account screen. It SHALL NOT show it on any other screen, nor on an empty list that can only be read. It SHALL move only while it is visible.
+Kombu SHALL show the moving motif above the form of the login screen, above the text of an empty shopping list that the user may change, and at the top of the "App" section of the settings screen. It SHALL NOT show it on any other screen, nor on an empty list that can only be read. It SHALL move only while it is visible.
 
 #### Scenario: Empty shopping list
 - **WHEN** the user opens a shopping list with no open and no done items

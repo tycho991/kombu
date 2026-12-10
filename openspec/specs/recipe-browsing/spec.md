@@ -101,7 +101,7 @@ The list SHALL offer a filter that shows only recipes that need the user: confli
 - **THEN** the list shows exactly those two recipes
 
 ### Requirement: Sort order
-The list SHALL be sorted by name in the alphabetical order of the app language by default. The user SHALL be able to sort by last change instead, newest first. Kombu SHALL keep the chosen order when the app is restarted.
+The list SHALL be sorted by name in the alphabetical order of the app language by default. The user SHALL be able to sort by last change instead, newest first, chosen in the overflow menu of the recipe list. Kombu SHALL keep the chosen order when the app is restarted.
 
 #### Scenario: Default order
 - **WHEN** the user opens the list for the first time
@@ -110,6 +110,10 @@ The list SHALL be sorted by name in the alphabetical order of the app language b
 #### Scenario: Last change
 - **WHEN** the user sorts by last change
 - **THEN** the recipe changed most recently, here or on the server, comes first
+
+#### Scenario: Sorting from the menu
+- **WHEN** the user opens the overflow menu of the recipe list
+- **THEN** it offers both orders with the chosen one marked, above "Settings"
 
 ### Requirement: Recipe view
 Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, category, keywords, description, servings, preparation, cooking and total time, the ingredient lines, the numbered steps and the source link. A field the recipe does not have SHALL be left out without a placeholder. The view SHALL offer to start cooking mode for the recipe.
