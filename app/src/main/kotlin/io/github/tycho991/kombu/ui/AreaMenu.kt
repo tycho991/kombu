@@ -33,7 +33,7 @@ data class AreaMenuEntry(val label: String, val onClick: () -> Unit, val selecte
 /**
  * The overflow menu at the right end of an area's top bar (spec app-settings, "Settings from every area"; design D1 of
  * settings-menu): the area's [entries] in their order, then a line and "Settings", always last. Choosing an entry
- * closes the menu first.
+ * closes the menu first and runs the entry once, even when tapped twice.
  */
 @Composable
 fun AreaMenu(entries: List<AreaMenuEntry>, onSettings: () -> Unit, modifier: Modifier = Modifier) {
@@ -49,8 +49,11 @@ fun AreaMenu(entries: List<AreaMenuEntry>, onSettings: () -> Unit, modifier: Mod
                     text = { Text(entry.label) },
                     leadingIcon = selected?.let { { RadioButton(selected = it, onClick = null) } },
                     onClick = {
-                        open = false
-                        entry.onClick()
+                        // A second tap while the menu fades out would run the entry twice, e.g. open Settings twice.
+                        if (open) {
+                            open = false
+                            entry.onClick()
+                        }
                     },
                     modifier = if (selected == null) Modifier else Modifier.semantics { this.selected = selected },
                 )

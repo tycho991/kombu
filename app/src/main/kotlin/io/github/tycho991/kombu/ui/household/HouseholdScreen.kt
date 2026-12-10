@@ -342,7 +342,7 @@ private fun HouseholdTopBar(
             }
             if (state.list != null) {
                 IconButton(onClick = actions.onFairness) {
-                    Icon(painterResource(R.drawable.ic_account_circle), stringResource(R.string.fairness_title))
+                    Icon(painterResource(R.drawable.ic_group), stringResource(R.string.fairness_title))
                 }
                 SyncStatusLight(state.light, onClick = { status = true })
             }

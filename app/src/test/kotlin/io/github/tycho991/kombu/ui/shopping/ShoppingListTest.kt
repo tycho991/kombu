@@ -95,6 +95,8 @@ class ShoppingListTest : ShoppingTestBase() {
 
         waitFor("No list chosen yet", substring = true)
         composeRule.onNode(hasContentDescription("Switch list")).assertDoesNotExist()
+        // The empty state keeps its own way to the lists (spec shopping-list, "No list yet").
+        composeRule.onNode(hasText("Manage lists") and !hasAnyAncestor(isPopup())).assertExists()
         composeRule.onNode(hasContentDescription("More options")).performClick()
         composeRule.onNode(hasText("Settings") and hasAnyAncestor(isPopup())).performClick()
         waitFor("Sign out")

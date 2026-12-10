@@ -1,7 +1,9 @@
 package io.github.tycho991.kombu.ui.plan
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,10 +21,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PlanTestBase.SCREEN)
 class PlanMenuTest : PlanTestBase() {
-    private fun openMenu() {
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasText("Plan")).fetchSemanticsNodes().isNotEmpty()
-        }
+    /** Opens the menu once the plan has loaded, shown by [loaded], so the menu reflects the chosen calendar. */
+    private fun openMenu(loaded: SemanticsMatcher) {
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(loaded).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithContentDescription("More options").performClick()
         waitFor("Settings")
     }
@@ -34,7 +35,7 @@ class PlanMenuTest : PlanTestBase() {
     fun withoutACalendarTheMenuOffersTheChoiceAndSettings() {
         start()
 
-        openMenu()
+        openMenu(hasText("Plan your meals together"))
 
         assertTrue(top("Choose plan calendar") < top("Settings"))
         assertTrue(!shown("Meal times"))
@@ -46,7 +47,7 @@ class PlanMenuTest : PlanTestBase() {
     fun withACalendarSettingsComesLast() {
         start { plan() }
 
-        openMenu()
+        openMenu(hasScrollToNodeAction())
 
         assertTrue(top("Choose plan calendar") < top("Meal times"))
         assertTrue(top("Meal times") < top("Settings"))
