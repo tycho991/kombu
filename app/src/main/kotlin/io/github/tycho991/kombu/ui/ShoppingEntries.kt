@@ -80,8 +80,8 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
     )
     ShoppingListRoute(
         viewModel = shopping,
-        onManageLists = { backStack.add(Route.ManageLists) },
-        onOpenSettings = { backStack.openSettings() },
+        onManageLists = { backStack.openFromArea(Route.ManageLists) },
+        onOpenSettings = { backStack.openFromArea(Route.Account) },
         onManageCategories = { backStack.add(Route.Categories(it)) },
         onOpenConflict = { backStack.add(Route.TaskConflict(it)) },
         onSignInAgain = { backStack.add(Route.SignInAgain) },
