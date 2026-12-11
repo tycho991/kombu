@@ -185,3 +185,18 @@ private fun levelColor(level: UrgencyLevel): Color = when (level) {
 }
 
 private const val PERCENT = 100
+
+/** The actions of an open room: renaming it in a list that can be changed, and making its tag. */
+@Composable
+internal fun RoomActions(onRename: (() -> Unit)?, onTag: (() -> Unit)?) {
+    if (onRename != null) {
+        IconButton(onClick = onRename) {
+            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.household_rename_room))
+        }
+    }
+    if (onTag != null) {
+        IconButton(onClick = onTag) {
+            Icon(painterResource(R.drawable.ic_nfc), stringResource(R.string.tag_make))
+        }
+    }
+}

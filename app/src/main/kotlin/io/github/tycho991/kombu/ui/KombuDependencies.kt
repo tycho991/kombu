@@ -17,6 +17,8 @@ import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.sync.SyncControl
+import io.github.tycho991.kombu.tags.NoTagWriter
+import io.github.tycho991.kombu.tags.TagWriter
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.household.ChoreCatalogs
 import io.github.tycho991.kombu.ui.household.HouseholdRequests
@@ -81,4 +83,6 @@ class KombuDependencies(
     val reporting: Reporting? = null,
     /** Scanned tags on their way to the household area (design D3 of chores-by-tag). */
     val householdRequests: HouseholdRequests = HouseholdRequests(),
+    /** Writes chore tags over NFC (design D4 of chores-by-tag); tests pass a fake. */
+    val tagWriter: TagWriter = NoTagWriter,
 )

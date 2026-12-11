@@ -102,6 +102,9 @@ class TestApp(
     val mealStore = RoomMealStore(database) { zone }
     val links = FakeLinkImports()
 
+    /** The NFC of the pretend phone: on, with no tag held to it. */
+    val tagWriter = FakeTagWriter()
+
     /** Sharing on the pretend server; a share marks the list or calendar as shared in the pretend listings. */
     val sharingApi = FakeSharingApi { href ->
         lists.remote.replaceAll { if (it.href.toString() == href) it.copy(sharedByMe = true) else it }
@@ -127,6 +130,7 @@ class TestApp(
         zone = { zone },
         links = links,
         reporting = reporting,
+        tagWriter = tagWriter,
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */

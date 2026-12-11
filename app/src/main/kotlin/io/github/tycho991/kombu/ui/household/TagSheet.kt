@@ -1,0 +1,179 @@
+package io.github.tycho991.kombu.ui.household
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.tags.ChoreTagLink
+import io.github.tycho991.kombu.tags.NfcAvailability
+import io.github.tycho991.kombu.tags.QrCodes
+import io.github.tycho991.kombu.tags.TagWriteResult
+import io.github.tycho991.kombu.tags.TagWriter
+import io.github.tycho991.kombu.tags.qrImage
+import io.github.tycho991.kombu.tags.shareImage
+import io.github.tycho991.kombu.tags.storeForSharing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What the tag sheet shows. */
+private enum class TagMode { CHOOSE, WRITE, QR }
+
+/** The share of the sheet's width that the QR code takes. */
+private const val QR_WIDTH = 0.8f
+
+/** How much larger than its cell a dark module is drawn, in pixels, so that no seams show between dark modules. */
+private const val SEAM = 0.5f
+
+/**
+ * The sheet that makes a tag for [target] (design D4 of chores-by-tag): it offers to write an NFC tag, only when the
+ * phone has NFC, and to show the QR code, then writes through [writer] or shows the code to share.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Unit) {
+    var mode by rememberSaveable(target) { mutableStateOf(TagMode.CHOOSE) }
+    val nfc = remember(writer) { writer.availability() != NfcAvailability.NONE }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(true)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.tag_title, target.name), style = MaterialTheme.typography.titleLarge)
+            when (mode) {
+                TagMode.CHOOSE -> {
+                    val explain = when (target.link) {
+                        is ChoreTagLink.Chore -> R.string.tag_explain_chore
+                        is ChoreTagLink.Room -> R.string.tag_explain_room
+                    }
+                    Text(stringResource(explain))
+                    if (nfc) {
+                        Button(onClick = { mode = TagMode.WRITE }) { Text(stringResource(R.string.tag_write_nfc)) }
+                    }
+                    OutlinedButton(onClick = { mode = TagMode.QR }) { Text(stringResource(R.string.tag_show_qr)) }
+                }
+
+                TagMode.WRITE -> TagWriting(target.link.text, writer)
+
+                TagMode.QR -> TagQr(target)
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.tag_close)) }
+        }
+    }
+}
+
+/**
+ * Writes [link] to each tag held to the phone while the sheet is open and Kombu is in front (spec chore-tags, "Writing
+ * an NFC tag"), and says what became of the last one. With NFC turned off it offers the system setting and checks
+ * again when Kombu comes back.
+ */
+@Composable
+private fun TagWriting(link: String, writer: TagWriter) {
+    val activity = LocalActivity.current
+    val context = LocalContext.current
+    var availability by remember(writer) { mutableStateOf(writer.availability()) }
+    var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
+    LifecycleResumeEffect(writer, link, activity) {
+        availability = writer.availability()
+        val writing = activity?.takeIf { availability == NfcAvailability.ON }
+        writing?.let { writer.start(it, link) { result -> outcome = result } }
+        onPauseOrDispose { writing?.let(writer::stop) }
+    }
+    if (availability == NfcAvailability.OFF) {
+        Text(stringResource(R.string.tag_nfc_off))
+        Button(
+            onClick = {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                    context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                }
+            },
+        ) { Text(stringResource(R.string.tag_nfc_settings)) }
+    } else {
+        val message = when (outcome) {
+            null -> R.string.tag_hold
+            TagWriteResult.WRITTEN -> R.string.tag_written
+            TagWriteResult.READ_ONLY -> R.string.tag_read_only
+            TagWriteResult.TOO_SMALL -> R.string.tag_too_small
+            TagWriteResult.NOT_NDEF -> R.string.tag_not_ndef
+            TagWriteResult.LOST -> R.string.tag_lost
+        }
+        Text(stringResource(message))
+    }
+}
+
+/**
+ * The QR code of [target] with its name below and the offer to share it as an image (spec chore-tags, "QR code of a
+ * tag"). The code is drawn black on white also in the dark theme, so that cameras read it.
+ */
+@Composable
+private fun TagQr(target: TagTarget) {
+    val modules = remember(target.link) { QrCodes.modules(target.link.text) }
+    val description = stringResource(R.string.tag_qr_description, target.name)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(
+            Modifier.fillMaxWidth(QR_WIDTH).aspectRatio(1f).semantics { contentDescription = description },
+        ) {
+            drawRect(Color.White)
+            val cell = size.width / (modules.size + 2 * QrCodes.QUIET)
+            for (y in 0 until modules.size) {
+                for (x in 0 until modules.size) {
+                    if (modules[x, y]) {
+                        val corner = Offset((x + QrCodes.QUIET) * cell, (y + QrCodes.QUIET) * cell)
+                        drawRect(Color.Black, topLeft = corner, size = Size(cell + SEAM, cell + SEAM))
+                    }
+                }
+            }
+        }
+        Text(target.name, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    }
+    Button(
+        onClick = {
+            scope.launch {
+                val uri = withContext(Dispatchers.IO) {
+                    storeForSharing(context, qrImage(target.link.text, target.name))
+                }
+                context.startActivity(shareImage(uri))
+            }
+        },
+    ) { Text(stringResource(R.string.tag_share)) }
+}

@@ -366,5 +366,6 @@ private fun TaskEntity.toChore(today: LocalDate, lastDone: LocalDate?): Chore {
         conflict = conflict,
         uploadError = uploadError,
         lastDone = lastDone,
+        uid = uid.orEmpty(),
     )
 }

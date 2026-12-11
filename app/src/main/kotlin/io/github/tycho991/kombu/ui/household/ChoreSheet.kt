@@ -54,7 +54,8 @@ import java.time.format.TextStyle
  * The sheet that adds or edits a chore (spec "Adding a chore" and "Editing and deleting a chore", design D8 of
  * fixed-month-and-anytime-chores): name, room with the rooms in use offered, how the chore is planned (an interval as
  * number and unit, chosen months, or anytime), effort, and when it is next due. Without a date set here, the chore
- * gets the one of [defaultDue]; an anytime chore has none. [onDelete] is `null` for a new chore.
+ * gets the one of [defaultDue]; an anytime chore has none. [onDelete] is `null` for a new chore; [onTag], which makes a
+ * tag for the chore (spec chore-tags, "Making a tag"), is `null` for a new chore and a one-off task.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -67,6 +68,7 @@ internal fun ChoreSheet(
     onSave: (ChoreValues) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    onTag: (() -> Unit)? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var room by rememberSaveable { mutableStateOf(initial.room) }
@@ -136,6 +138,9 @@ internal fun ChoreSheet(
                 ) { Text(stringResource(R.string.chore_save)) }
                 if (onDelete != null) {
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.chore_delete)) }
+                }
+                if (onTag != null) {
+                    TextButton(onClick = onTag) { Text(stringResource(R.string.tag_make)) }
                 }
             }
         }

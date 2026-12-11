@@ -42,6 +42,9 @@ import io.github.tycho991.kombu.chores.CatalogRoom
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.ChoreValues
+import io.github.tycho991.kombu.tags.ChoreTagLink
+import io.github.tycho991.kombu.tags.NoTagWriter
+import io.github.tycho991.kombu.tags.TagWriter
 import io.github.tycho991.kombu.ui.AreaMenu
 import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
@@ -63,6 +66,7 @@ import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 @Composable
 fun HouseholdRoute(
     viewModel: HouseholdViewModel,
+    tagWriter: TagWriter,
     onChooseList: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenConflict: (Long) -> Unit,
@@ -77,6 +81,7 @@ fun HouseholdRoute(
     }
     HouseholdScreen(
         state = state,
+        tagWriter = tagWriter,
         actions = HouseholdActions(
             onInput = viewModel::input,
             onTick = viewModel::tick,
@@ -126,13 +131,17 @@ data class HouseholdActions(
 /** The test tag value of the room without a name, which the open room is saved as. */
 private const val NO_ROOM = ""
 
-/** What the household screen keeps open: a room, the chore sheet, the room renaming and the catalog picker. */
-private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boolean) {
+/**
+ * What the household screen keeps open: a room, the chore sheet, the room renaming, the catalog picker and the sheet
+ * that makes a tag.
+ */
+private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boolean, tag: TagTarget?) {
     /** The open room: `null` for the room list, [NO_ROOM] for the tasks without a room. */
     var openRoom by mutableStateOf(openRoom)
     var sheet by mutableStateOf<SheetRequest?>(null)
     var renaming by mutableStateOf(renaming)
     var picking by mutableStateOf(picking)
+    var tag by mutableStateOf(tag)
 
     /** The open room among [rooms], or `null`. */
     fun room(rooms: List<ChoreRoom>): ChoreRoom? = openRoom?.let { key ->
@@ -143,10 +152,13 @@ private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boo
     }
 
     companion object {
-        /** Keeps the open room and dialogs across configuration changes; the sheet starts closed again. */
+        /** Keeps the open room and dialogs across configuration changes; the chore sheet starts closed again. */
         val Saver: Saver<HouseholdPanels, Any> = listSaver(
-            save = { listOf(it.openRoom, it.renaming, it.picking) },
-            restore = { HouseholdPanels(it[0] as String?, it[1] as Boolean, it[2] as Boolean) },
+            save = { listOf(it.openRoom, it.renaming, it.picking, it.tag?.name, it.tag?.link?.text) },
+            restore = {
+                val tag = (it[4] as String?)?.let(ChoreTagLink::parse)?.let { link -> TagTarget(it[3] as String, link) }
+                HouseholdPanels(it[0] as String?, it[1] as Boolean, it[2] as Boolean, tag)
+            },
         )
     }
 }
@@ -158,9 +170,14 @@ private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boo
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier: Modifier = Modifier) {
+fun HouseholdScreen(
+    state: HouseholdUiState,
+    actions: HouseholdActions,
+    modifier: Modifier = Modifier,
+    tagWriter: TagWriter = NoTagWriter,
+) {
     val snackbars = remember { SnackbarHostState() }
-    val panels = rememberSaveable(saver = HouseholdPanels.Saver) { HouseholdPanels(null, false, false) }
+    val panels = rememberSaveable(saver = HouseholdPanels.Saver) { HouseholdPanels(null, false, false, null) }
     val room = panels.room(state.rooms)
     BackHandler(enabled = panels.openRoom != null) { panels.openRoom = null }
     TickSnackbar(state, actions, snackbars)
@@ -186,6 +203,10 @@ fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier
                 actions = actions,
                 onCloseRoom = { panels.openRoom = null },
                 onRename = { panels.renaming = true },
+                // The tasks without a room have no room tag (design D1 of chores-by-tag).
+                onTag = panels.openRoom?.takeIf { it != NO_ROOM }?.let { name ->
+                    { panels.tag = TagTarget(name, ChoreTagLink.Room(name)) }
+                },
             )
         },
         bottomBar = {
@@ -207,6 +228,7 @@ fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier
         }
     }
     HouseholdDialogs(state, actions, panels, room)
+    panels.tag?.let { target -> TagSheet(target, tagWriter, onDismiss = { panels.tag = null }) }
 }
 
 @Composable
@@ -246,7 +268,7 @@ private fun HouseholdDialogs(
     panels: HouseholdPanels,
     room: ChoreRoom?,
 ) {
-    ChoreSheetFor(state, panels.sheet, actions, onDismiss = { panels.sheet = null })
+    ChoreSheetFor(state, panels.sheet, actions, onDismiss = { panels.sheet = null }, onTag = { panels.tag = it })
     if (panels.renaming && room != null) {
         RenameDialog(
             current = room.name.orEmpty(),
@@ -285,6 +307,7 @@ private fun ChoreSheetFor(
     request: SheetRequest?,
     actions: HouseholdActions,
     onDismiss: () -> Unit,
+    onTag: (TagTarget) -> Unit,
 ) {
     when (request) {
         null -> Unit
@@ -321,6 +344,13 @@ private fun ChoreSheetFor(
                         actions.onDelete(shown)
                     },
                     onDismiss = onDismiss,
+                    // Tags are made only for chores, not for one-off tasks (spec chore-tags, "Making a tag").
+                    onTag = shown.takeIf { !it.oneOff && it.uid.isNotEmpty() }?.let { chore ->
+                        {
+                            onDismiss()
+                            onTag(TagTarget(chore.name, ChoreTagLink.Chore(chore.uid)))
+                        }
+                    },
                 )
             }
         }
@@ -339,6 +369,7 @@ private fun HouseholdTopBar(
     actions: HouseholdActions,
     onCloseRoom: () -> Unit,
     onRename: () -> Unit,
+    onTag: (() -> Unit)?,
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
@@ -365,11 +396,7 @@ private fun HouseholdTopBar(
             }
         },
         actions = {
-            if (roomName != null && state.editable) {
-                IconButton(onClick = onRename) {
-                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.household_rename_room))
-                }
-            }
+            if (roomName != null) RoomActions(onRename.takeIf { state.editable }, onTag)
             if (state.list != null) {
                 IconButton(onClick = actions.onFairness) {
                     Icon(painterResource(R.drawable.ic_group), stringResource(R.string.fairness_title))

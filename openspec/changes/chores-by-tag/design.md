@@ -92,6 +92,7 @@ Nothing in this change talks to the server. A scan ticks off on the device like 
 ## Risks / Trade-offs
 
 - [The Pixel camera does not offer to open a `kombu://` QR code] → checked first on the device (task 1.1, the maintainer's decision of 2026-12-07). If it does not, implementation pauses and the maintainer chooses between keeping QR codes as NFC-only fallback text, dropping QR codes, or a follow-up change that reads QR codes inside Kombu with CameraX and ZXing (camera permission, no Play Services).
+  Result of the check on 2026-12-11: a QR scanner app on the Pixel opened the `kombu://chore/test` code in Kombu through the `VIEW` intent filter. The maintainer scans with such an app and does not need the system camera to open the link, so QR codes stay as planned and no in-app scanner is needed.
 - [A room tag breaks when the room is renamed] → the scan says so and names the room; the tag is written again. Accepted for now (D1).
 - [Any app can send a `kombu://chore/…` link] → only completions, only for known UIDs, always with undo (D2).
 - [NFC tags of other kinds or very small tags] → the write reports it; links are short (a UID is typically 36 characters, so about 50 bytes fit common NTAG213 tags with 144 bytes).

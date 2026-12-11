@@ -40,6 +40,8 @@ data class Chore(
      * household-chores "Last done of an anytime chore").
      */
     val lastDone: LocalDate? = null,
+    /** The unique id of the task, the same for every member of a shared list (design D1 of chores-by-tag). */
+    val uid: String = "",
 ) {
     /** Whether this is a one-off task, without a schedule. */
     val oneOff: Boolean get() = schedule == null

@@ -86,6 +86,16 @@
         </receiver>
 
         <!-- WorkManager initialises on demand through KombuApplication (Configuration.Provider). -->
+        <!-- Shares the QR images of chore tags from the cache (design D4 of chores-by-tag). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.tags"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/tag_paths" />
+        </provider>
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

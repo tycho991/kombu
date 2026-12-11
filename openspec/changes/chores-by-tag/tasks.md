@@ -2,7 +2,7 @@
 
 ## 1. Spike
 
-- [ ] 1.1 With the maintainer's OK, show a QR code of `kombu://chore/test` on the computer screen and scan it with the Pixel's system camera; note in design.md whether the camera offers to open the link (and with which app chooser, if any). If it does not, pause and let the maintainer choose a fallback from the risk in design.md before starting group 5
+- [x] 1.1 With the maintainer's OK, show a QR code of `kombu://chore/test` on the computer screen and scan it with the Pixel's system camera; note in design.md whether the camera offers to open the link (and with which app chooser, if any). If it does not, pause and let the maintainer choose a fallback from the risk in design.md before starting group 5
 
 ## 2. Link
 
@@ -21,13 +21,13 @@
 
 ## 5. Making tags
 
-- [ ] 5.1 Add the "Tag" action to the sheet of an existing chore (not a one-off task) and to the title bar of an open room (not the room for tasks without a room), opening the tag sheet with "Write NFC tag" only when the phone has NFC and "Show QR code"; add the strings in en + de; and verify with Robolectric UI tests for every scenario of "Making a tag" and "Phones without NFC"
-- [ ] 5.2 Add the `TagWriter` interface with the `NfcAdapter` reader-mode implementation (NDEF URI record, `Ndef` or `NdefFormatable`, off the main thread, ended when the sheet closes) and the write sheet's states (waiting, written, read-only, too small, not NDEF, lost, NFC off with a link to the system setting); and verify with Robolectric UI tests against a fake writer for every scenario of "Writing an NFC tag" and "NFC turned off" (design D4)
-- [ ] 5.3 Add ZXing `core` (Apache-2.0) to the version catalog and `app`, record it with its license where the project lists dependencies, draw the QR code with the name below it, and share it as a PNG through a `FileProvider`; and verify with a JVM test that the drawn code decodes back to the link (ZXing's reader in tests only) and a Robolectric test of the share intent with an image and no other text (spec "QR code of a tag", design D4, D5)
+- [x] 5.1 Add the "Tag" action to the sheet of an existing chore (not a one-off task) and to the title bar of an open room (not the room for tasks without a room), opening the tag sheet with "Write NFC tag" only when the phone has NFC and "Show QR code"; add the strings in en + de; and verify with Robolectric UI tests for every scenario of "Making a tag" and "Phones without NFC"
+- [x] 5.2 Add the `TagWriter` interface with the `NfcAdapter` reader-mode implementation (NDEF URI record, `Ndef` or `NdefFormatable`, off the main thread, ended when the sheet closes) and the write sheet's states (waiting, written, read-only, too small, not NDEF, lost, NFC off with a link to the system setting); and verify with Robolectric UI tests against a fake writer for every scenario of "Writing an NFC tag" and "NFC turned off" (design D4)
+- [x] 5.3 Add ZXing `core` (Apache-2.0) to the version catalog and `app`, record it with its license where the project lists dependencies, draw the QR code with the name below it, and share it as a PNG through a `FileProvider`; and verify with a JVM test that the drawn code decodes back to the link (ZXing's reader in tests only) and a Robolectric test of the share intent with an image and no other text (spec "QR code of a tag", design D4, D5)
 
 ## 6. Integration
 
-- [ ] 6.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
+- [x] 6.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
 - [ ] 6.2 On the Pixel, with the maintainer's OK: write an NFC tag for a chore and one for a room, scan them with Kombu open, closed and after unlocking the screen, undo a scan, scan twice within ten minutes, scan the QR code of a chore with the system camera, and scan a chore tag on the second household account; note the results without names of chores, rooms or people from the household (R4)
 
 ## Workflow follow-up

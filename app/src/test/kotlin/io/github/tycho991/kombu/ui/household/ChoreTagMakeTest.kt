@@ -1,0 +1,209 @@
+package io.github.tycho991.kombu.ui.household
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import io.github.tycho991.kombu.data.tasks.Area
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.tags.NfcAvailability
+import io.github.tycho991.kombu.tags.TagWriteResult
+import io.github.tycho991.kombu.ui.TestApp
+import io.github.tycho991.kombu.ui.navigation.AppLink
+import io.github.tycho991.kombu.ui.plan.PlanTestBase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Tasks 5.1 to 5.3 of chores-by-tag: making a tag for a chore or a room, writing it to an NFC tag and showing it as a
+ * QR code to share (spec chore-tags "Making a tag", "Writing an NFC tag", "Phones without NFC" and "QR code of a tag",
+ * design D4).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PlanTestBase.SCREEN)
+class ChoreTagMakeTest : HouseholdTestBase() {
+    private lateinit var haushalt: LocalTaskList
+
+    private fun startWithChores(prepare: TestApp.() -> Unit = {}) = start(Area.HOUSEHOLD) {
+        haushalt = choreList()
+        syncedChore(haushalt, "hob", "Wipe the hob", "Kitchen", today)
+        oneOff(haushalt, "lamp", "Change the lamp", "Kitchen")
+        syncedChore(haushalt, "plants", "Water the plants", null, today)
+        prepare()
+    }
+
+    /** Opens the sheet of the chore [name] in [room] and chooses to make a tag. */
+    private fun tagChore(room: String, name: String) {
+        click(room)
+        click(name)
+        waitFor("Edit chore")
+        click("Make a tag")
+        waitFor("Tag for “$name”")
+    }
+
+    private fun tagRoom(room: String) {
+        click(room)
+        composeRule.waitUntil(WAIT) { count(hasContentDescription("Make a tag")) == 1 }
+        composeRule.onNode(hasContentDescription("Make a tag")).performClick()
+        waitFor("Tag for “$room”")
+    }
+
+    private fun hold(result: TagWriteResult) {
+        composeRule.runOnUiThread { app.tagWriter.hold(result) }
+        composeRule.waitForIdle()
+    }
+
+    private fun nextStarted(): Intent? = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+        .nextStartedActivity
+
+    // "Making a tag"
+
+    @Test
+    fun theSheetOfAChoreOffersAnNfcTagAndAQrCode() {
+        startWithChores()
+
+        tagChore("Kitchen", "Wipe the hob")
+
+        assertTrue(shown("Scanning the tag ticks off this chore."))
+        assertTrue(shown("Write NFC tag"))
+        assertTrue(shown("Show QR code"))
+        // The chore sheet made way for the tag sheet.
+        assertFalse(shown("Edit chore"))
+    }
+
+    @Test
+    fun aOneOffTaskOffersNoTag() {
+        startWithChores()
+        click("Kitchen")
+        click("Change the lamp")
+        waitFor("Edit chore")
+
+        assertFalse(shown("Make a tag"))
+    }
+
+    @Test
+    fun anOpenRoomOffersATagButTheTasksWithoutARoomDoNot() {
+        startWithChores()
+
+        tagRoom("Kitchen")
+        assertTrue(shown("Scanning the tag opens this room."))
+        click("Close")
+        waitForGone("Tag for “Kitchen”")
+        pressBack()
+
+        click("Without a room")
+        waitFor("Water the plants")
+        assertEquals(0, count(hasContentDescription("Make a tag")))
+    }
+
+    // "Phones without NFC"
+
+    @Test
+    fun withoutNfcOnlyTheQrCodeIsOffered() {
+        startWithChores { tagWriter.availability = NfcAvailability.NONE }
+
+        tagChore("Kitchen", "Wipe the hob")
+
+        assertFalse(shown("Write NFC tag"))
+        assertTrue(shown("Show QR code"))
+    }
+
+    @Test
+    fun withNfcTurnedOffWritingOffersTheSystemSetting() {
+        startWithChores { tagWriter.availability = NfcAvailability.OFF }
+        tagChore("Kitchen", "Wipe the hob")
+
+        click("Write NFC tag")
+
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+        assertNull(app.tagWriter.writing)
+        click("Open NFC settings")
+        assertEquals(Settings.ACTION_NFC_SETTINGS, nextStarted()?.action)
+    }
+
+    // "Writing an NFC tag"
+
+    @Test
+    fun writingATagWritesTheChoreLinkAndScanningItTicksTheChoreOff() {
+        startWithChores()
+        tagChore("Kitchen", "Wipe the hob")
+
+        click("Write NFC tag")
+
+        waitFor("Hold an NFC tag to the back of the phone.")
+        assertEquals("kombu://chore/hob", app.tagWriter.writing)
+        hold(TagWriteResult.WRITTEN)
+        waitFor("Tag written. You can hold another tag to the phone to write it too.")
+        click("Close")
+        waitForGone("Tag for “Wipe the hob”")
+        assertNull(app.tagWriter.writing)
+
+        outsideLink = AppLink.ChoreTag("hob")
+        waitFor("“Wipe the hob” done")
+        assertEquals(1, runBlocking { app.chores.completions(haushalt.localId).first() }.size)
+    }
+
+    @Test
+    fun aTagThatCannotBeWrittenIsPointedOutAndWritingGoesOn() {
+        startWithChores()
+        tagRoom("Kitchen")
+        click("Write NFC tag")
+        waitFor("Hold an NFC tag to the back of the phone.")
+        assertEquals("kombu://room/Kitchen", app.tagWriter.writing)
+
+        hold(TagWriteResult.READ_ONLY)
+        waitFor("This tag is locked and cannot be written. Hold another tag to the phone.")
+        hold(TagWriteResult.TOO_SMALL)
+        waitFor("The link does not fit on this tag. Hold a larger tag to the phone.")
+        hold(TagWriteResult.NOT_NDEF)
+        waitFor("This tag cannot hold a link. Hold another tag to the phone.")
+        hold(TagWriteResult.LOST)
+        waitFor("The tag was taken away too soon. Hold it to the phone again.")
+        assertEquals("kombu://room/Kitchen", app.tagWriter.writing)
+        hold(TagWriteResult.WRITTEN)
+        waitFor("Tag written. You can hold another tag to the phone to write it too.")
+        assertEquals(1, app.tagWriter.starts)
+    }
+
+    // "QR code of a tag"
+
+    @Test
+    fun theQrCodeShowsTheNameAndIsSharedAsAnImageOnly() {
+        startWithChores()
+        tagRoom("Kitchen")
+
+        click("Show QR code")
+
+        composeRule.waitUntil(WAIT) { count(hasContentDescription("QR code for “Kitchen”")) == 1 }
+        click("Share")
+        var chooser: Intent? = null
+        waitUntil("the share sheet opens") {
+            chooser = chooser ?: nextStarted()
+            chooser != null
+        }
+        assertEquals(Intent.ACTION_CHOOSER, chooser?.action)
+        @Suppress("DEPRECATION") // The typed overload needs API 33; Robolectric runs the tests on API 36 anyway.
+        val send = checkNotNull(chooser?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+        assertEquals(Intent.ACTION_SEND, send.action)
+        assertEquals("image/png", send.type)
+        @Suppress("DEPRECATION") // As above.
+        val image = checkNotNull(send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        assertEquals("content", image.scheme)
+        assertEquals("${ApplicationProvider.getApplicationContext<Context>().packageName}.tags", image.authority)
+        assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertNull(send.getStringExtra(Intent.EXTRA_TEXT))
+        assertNull(send.getStringExtra(Intent.EXTRA_SUBJECT))
+    }
+}

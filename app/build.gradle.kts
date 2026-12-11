@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.coil.compose)
+    implementation(libs.zxing.core)
     implementation(libs.okhttp)
 
     testImplementation(libs.robolectric)

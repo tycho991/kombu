@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tycho991.kombu.tags.NfcTagWriter
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.KombuDependencies
 import io.github.tycho991.kombu.ui.navigation.AppLink
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
             withoutSync = { block -> container.syncRunner.withoutSync(block) },
             errorLog = container.errorLog,
             reporting = container.reporting,
+            tagWriter = NfcTagWriter(this),
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()
