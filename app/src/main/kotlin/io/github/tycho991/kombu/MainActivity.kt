@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
             withoutSync = { block -> container.syncRunner.withoutSync(block) },
             errorLog = container.errorLog,
             reporting = container.reporting,
+            householdRequests = container.householdRequests,
             tagWriter = NfcTagWriter(this),
         )
         setContent {

@@ -26,6 +26,7 @@ import io.github.tycho991.kombu.data.tasks.db.toEntity
 import io.github.tycho991.kombu.data.tasks.db.toModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.text.Collator
 import java.time.Clock
@@ -258,9 +259,8 @@ class ChoreRepository(
 
     private fun dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone()).toLocalDate()
 
-    /** Whether the chore list [listId] has an open chore or one-off task in the room [name] (spec chore-tags). */
-    suspend fun hasRoom(listId: Long, name: String): Boolean =
-        views.categoriesOf(listId).any { it.split('\n').firstOrNull { room -> room.isNotEmpty() } == name }
+    /** Whether the household area shows the room [name] of the chore list [listId] (spec chore-tags). */
+    suspend fun hasRoom(listId: Long, name: String): Boolean = rooms(listId, today()).first().any { it.name == name }
 
     /**
      * Undoes [tick] (design D5): its completion entry goes, and the chore gets back its state before the tick, or,

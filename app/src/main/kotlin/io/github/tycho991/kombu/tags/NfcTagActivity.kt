@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import io.github.tycho991.kombu.MainActivity
+import io.github.tycho991.kombu.chores.ChoreTagLink
 
 /**
  * Receives scanned Kombu NFC tags and hands their link on to [MainActivity] (design D2 of chores-by-tag). From

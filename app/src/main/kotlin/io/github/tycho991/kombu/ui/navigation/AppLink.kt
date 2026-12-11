@@ -2,8 +2,8 @@ package io.github.tycho991.kombu.ui.navigation
 
 import android.content.Intent
 import android.nfc.NfcAdapter
+import io.github.tycho991.kombu.chores.ChoreTagLink
 import io.github.tycho991.kombu.recipeimport.SharedLink
-import io.github.tycho991.kombu.tags.ChoreTagLink
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 
 /** A way into the app from outside: a timer notification, text or a link shared from another app, or a scanned tag. */

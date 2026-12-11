@@ -35,6 +35,10 @@ internal data class ChoreDraft(
     /** The choice of how the chore is planned that the sheet starts with. */
     val choice: PlanChoice get() = PlanChoice(plan, count.toString(), unit, months)
 
+    /** Whether the sheet's fields still hold this draft, with no due date picked ([dueDay] `null`). */
+    fun isShownBy(name: String, room: String, choice: PlanChoice, effort: Effort, dueDay: Long?): Boolean =
+        name == this.name && room == this.room && choice == this.choice && effort == this.effort && dueDay == null
+
     companion object {
         /** A new chore named [name], with the values of the catalog chore [from] or a weekly chore in [room]. */
         fun new(name: String, from: CatalogChore?, room: String?): ChoreDraft = ChoreDraft(

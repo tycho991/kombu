@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.household
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
@@ -41,8 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.chores.ChoreTagLink
 import io.github.tycho991.kombu.data.tasks.Chore
-import io.github.tycho991.kombu.tags.ChoreTagLink
 import io.github.tycho991.kombu.tags.NfcAvailability
 import io.github.tycho991.kombu.tags.QrCodes
 import io.github.tycho991.kombu.tags.TagWriteResult
@@ -54,6 +55,7 @@ import io.github.tycho991.kombu.ui.joined
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.LocalDate
 
 /** What the tag sheet shows. */
@@ -153,6 +155,7 @@ private fun TagQr(target: TagTarget) {
     val description = stringResource(R.string.tag_qr_description, target.name)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var failed by remember(target.link) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
             Modifier.fillMaxWidth(QR_WIDTH).aspectRatio(1f).semantics { contentDescription = description },
@@ -172,14 +175,25 @@ private fun TagQr(target: TagTarget) {
     }
     Button(
         onClick = {
+            failed = false
             scope.launch {
-                val uri = withContext(Dispatchers.IO) {
-                    storeForSharing(context, qrImage(target.link.text, target.name))
-                }
-                context.startActivity(shareImage(uri))
+                failed = !share(context, target)
             }
         },
     ) { Text(stringResource(R.string.tag_share)) }
+    if (failed) Text(stringResource(R.string.tag_share_failed), color = MaterialTheme.colorScheme.error)
+}
+
+/** Stores the QR image of [target] and opens the share sheet; `false` when the image could not be stored or shared. */
+private suspend fun share(context: Context, target: TagTarget): Boolean = try {
+    val link = target.link.text
+    val uri = withContext(Dispatchers.IO) { storeForSharing(context, link, qrImage(link, target.name)) }
+    context.startActivity(shareImage(uri))
+    true
+} catch (_: IOException) {
+    false
+} catch (_: ActivityNotFoundException) {
+    false
 }
 
 /**

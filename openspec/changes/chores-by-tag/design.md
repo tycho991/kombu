@@ -36,7 +36,7 @@ kombu://room/<room name, percent-encoded>
 
 The link names the chore by its UID only, not by its list. The note of 2026-12-07 said "list + chore UID"; the list was dropped because its address differs per account, so a link with the list would only work on the phone that wrote it, while the UID is the same for everyone and unique by RFC 5545. A room is named by its name, because a room has no other identity; renaming the room makes its tags lead nowhere (spec chore-tags, "Tags that lead nowhere"), which Kombu says when they are scanned. Tasks without a room have no room tag.
 
-A pure Kotlin `ChoreTagLink` in `app` (no Android types) builds and parses links, so it is tested on the JVM. Unknown paths, empty or malformed parts and other schemes give no link; a `kombu://` link that does not parse becomes `AppLink.UnknownTag`.
+`ChoreTagLink` in the pure Kotlin module `chores` builds and parses links, so it is tested on the JVM (AGENTS.md: parsers live in pure modules). Unknown paths, empty or malformed parts and other schemes give no link; a `kombu://` link that does not parse becomes `AppLink.UnknownTag`.
 
 Alternatives: an `https://` link would make every camera open it, but Kombu has no domain of its own and a server address in the tag would break R4 and the fixed decision of no own backend. A link with an own id stored in the task (`X-KOMBU-TAG`) would survive room renames but adds a property other apps do not keep, so it was not chosen.
 
@@ -54,7 +54,7 @@ Two intent filters:
 `SignedInScreens` handles a tag link like the other links from outside (navigation spec): it shows the household area and hands the tag on as a one-shot request.
 
 - Navigation: when `Route.Household` is on the back stack, Kombu closes the screens above it; otherwise it adds `Route.Household` on top, so that back returns to the screen before (for example cooking mode). This never adds a second `Route.Household`.
-- Request: an app-wide `HouseholdRequests` holder (one `MutableStateFlow` of a pending `TagRequest`) is set by the link handler and taken exactly once by the household view model when it is active; the screen opens the room of a room request. A request taken once is cleared, so a configuration change does not repeat it.
+- Request: an app-wide `HouseholdRequests` holder in the application container (one `MutableStateFlow` of a pending `TagRequest`; one for the whole app, because the household view model outlives a recreated activity) is set by the link handler and taken exactly once by the household view model when it is active; the screen opens the room of a room request. A request taken once is cleared, so a configuration change does not repeat it.
 
 For a chore request, the view model first calls `ChoreRepository.checkScan(listId, uid)`, which stores nothing: it finds the open chore with that UID in the chosen list, checks the newest completion of that UID (by any person) and whether the chore could be ticked off. When it could, the area asks "Mark <name> as done?" with when it is due, and only "Done" calls `ChoreRepository.scan(listId, uid, person)`, which in one transaction checks the same again and ticks off through the existing `tick` (so a completion that arrived while the question was open still counts as just done):
 

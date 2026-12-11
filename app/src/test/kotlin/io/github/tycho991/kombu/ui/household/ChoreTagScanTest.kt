@@ -203,6 +203,18 @@ class ChoreTagScanTest : HouseholdTestBase() {
     }
 
     @Test
+    fun aScanThatCannotAskLeavesTheOpenQuestion() {
+        startWithChores()
+        scan(AppLink.ChoreTag("sink"))
+        asked("Clean the sink")
+
+        scan(AppLink.ChoreTag("hob"))
+
+        waitFor("This tag's chore is not in your chore list.", substring = true)
+        assertTrue(shown("Mark “Clean the sink” as done?"))
+    }
+
+    @Test
     fun aCompletionThatArrivesWhileAskingIsPointedOutOnConfirming() {
         startWithChores()
         scan(AppLink.ChoreTag("sink"))

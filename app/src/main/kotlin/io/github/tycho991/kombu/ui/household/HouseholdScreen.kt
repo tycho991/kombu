@@ -39,10 +39,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.chores.CatalogChore
 import io.github.tycho991.kombu.chores.CatalogRoom
+import io.github.tycho991.kombu.chores.ChoreTagLink
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.ChoreValues
-import io.github.tycho991.kombu.tags.ChoreTagLink
 import io.github.tycho991.kombu.tags.NoTagWriter
 import io.github.tycho991.kombu.tags.TagWriter
 import io.github.tycho991.kombu.ui.AreaMenu

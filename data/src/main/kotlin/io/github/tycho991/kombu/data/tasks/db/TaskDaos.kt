@@ -145,13 +145,6 @@ internal interface TaskViewDao {
     )
     suspend fun newestCompletionOf(listId: Long, uid: String): TaskEntity?
 
-    /** The first categories of the open, readable tasks of the chore list [listId] that are no completion entries. */
-    @Query(
-        "SELECT categories FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 " +
-            "AND completed = 0 AND (kind IS NULL OR kind != 'DONE')",
-    )
-    suspend fun categoriesOf(listId: Long): List<String>
-
     /** The completion entries of the chore list [listId], oldest first. */
     @Query(
         "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 AND kind = 'DONE' " +

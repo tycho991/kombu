@@ -5,6 +5,7 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import io.github.tycho991.kombu.chores.ChoreTagLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,5 +48,14 @@ class QrCodesTest {
         assertTrue((0 until side).all { pixels[it] == 0xFFFFFFFF.toInt() && pixels[(quiet - 1) * side + it] == -1 })
         // The finder pattern starts with a dark module right after the quiet zone.
         assertEquals(0xFF000000.toInt(), pixels[quiet * side + quiet])
+    }
+
+    @Test
+    fun eachLinkGetsAnImageFileOfItsOwn() {
+        val kitchen = fileKey(ChoreTagLink.Room("Kitchen").text)
+
+        assertEquals(kitchen, fileKey(ChoreTagLink.Room("Kitchen").text))
+        assertTrue(kitchen != fileKey(ChoreTagLink.Room("Bath").text))
+        assertTrue(kitchen.matches(Regex("[0-9a-f]{16}")))
     }
 }

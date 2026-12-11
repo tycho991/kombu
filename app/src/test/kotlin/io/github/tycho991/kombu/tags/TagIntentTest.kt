@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.nfc.NfcAdapter
 import io.github.tycho991.kombu.MainActivity
+import io.github.tycho991.kombu.chores.ChoreTagLink
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.appLink
 import org.junit.Assert.assertEquals

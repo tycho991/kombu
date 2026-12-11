@@ -81,7 +81,10 @@ class KombuDependencies(
     val errorLog: ErrorLogStore? = null,
     /** The bug reporter; `null` in builds without a report target and in tests that do not need it. */
     val reporting: Reporting? = null,
-    /** Scanned tags on their way to the household area (design D3 of chores-by-tag). */
+    /**
+     * Scanned tags on their way to the household area (design D3 of chores-by-tag); the app passes its one instance,
+     * which outlives a recreated activity as the household view model does.
+     */
     val householdRequests: HouseholdRequests = HouseholdRequests(),
     /** Writes chore tags over NFC (design D4 of chores-by-tag); tests pass a fake. */
     val tagWriter: TagWriter = NoTagWriter,

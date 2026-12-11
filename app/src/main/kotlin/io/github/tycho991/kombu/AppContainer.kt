@@ -61,6 +61,7 @@ import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
 import io.github.tycho991.kombu.timers.currentBoot
+import io.github.tycho991.kombu.ui.household.HouseholdRequests
 import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
@@ -261,6 +262,12 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
 
     /** Loading recipe pages and asking Cookbook to import them (designs D3–D5 of recipe-from-link). */
     val links: LinkImports = AndroidLinkImports(context, httpClient, accounts)
+
+    /**
+     * Scanned tags on their way to the household area (design D3 of chores-by-tag). One for the whole app, because
+     * the household view model outlives a recreated activity and keeps listening to it.
+     */
+    val householdRequests: HouseholdRequests = HouseholdRequests()
 
     /** The updater of release builds (spec app-updates); it follows the switch for automatic updates. */
     val updates: AppUpdates = AppUpdates.create(context, httpClient, timers, use).also { it.start(scope, use) }

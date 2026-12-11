@@ -140,7 +140,9 @@ internal fun ChoreSheet(
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.chore_delete)) }
                 }
                 if (onTag != null) {
-                    TextButton(onClick = onTag) { Text(stringResource(R.string.tag_make)) }
+                    // Making a tag closes the sheet, so it waits until changes are saved or undone.
+                    val unchanged = initial.isShownBy(name, room, choice, effort, dueDay)
+                    TextButton(onClick = onTag, enabled = unchanged) { Text(stringResource(R.string.tag_make)) }
                 }
             }
         }

@@ -370,10 +370,8 @@ class HouseholdViewModel(
         when (val result = chores.checkScan(listId, uid)) {
             is ScanResult.Ready -> screen.update { it.copy(scanQuestion = result.chore) }
 
-            else -> {
-                screen.update { it.copy(scanQuestion = null) }
-                show(result, person())
-            }
+            // An open question about another chore stays.
+            else -> show(result, person())
         }
     }
 

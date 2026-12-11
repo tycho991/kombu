@@ -13,6 +13,7 @@ import android.text.TextUtils
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
 import java.io.File
+import java.security.MessageDigest
 
 /** Pixels per module of the shared image, so that a printed code stays sharp. */
 private const val SCALE = 16
@@ -25,6 +26,9 @@ private const val TEXT_MODULES = 3f
 
 /** PNG is lossless; the quality is ignored but must be given. */
 private const val PNG_QUALITY = 100
+
+/** The bytes of the link's hash in the file name: enough to tell the tags of a household apart. */
+private const val KEY_BYTES = 8
 
 /** The folder in the cache that the file provider shares (res/xml/tag_paths.xml). */
 private const val FOLDER = "tags"
@@ -49,13 +53,23 @@ fun qrImage(link: String, name: String): Bitmap {
     return bitmap
 }
 
-/** Writes [image] as a PNG to the cache and returns its address for other apps. Runs off the main thread. */
-fun storeForSharing(context: Context, image: Bitmap): Uri {
+/**
+ * Writes [image], the code of [link], as a PNG to the cache and returns its address for other apps. Each link gets a
+ * file of its own, so that an app that reads a shared image later never gets the code of another tag. Runs off the
+ * main thread; throws an [java.io.IOException] when the file cannot be written.
+ */
+fun storeForSharing(context: Context, link: String, image: Bitmap): Uri {
     val folder = File(context.cacheDir, FOLDER).apply { mkdirs() }
-    val file = File(folder, "kombu-tag.png")
+    val file = File(folder, "kombu-tag-${fileKey(link)}.png")
     file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
     return FileProvider.getUriForFile(context, "${context.packageName}.tags", file)
 }
+
+/** A short key of [link] that is safe in a file name. */
+internal fun fileKey(link: String): String = MessageDigest.getInstance("SHA-256")
+    .digest(link.toByteArray(Charsets.UTF_8))
+    .take(KEY_BYTES)
+    .joinToString("") { "%02x".format(it) }
 
 /** The share sheet for the PNG at [uri]: the image only, with no text (spec chore-tags, "QR code of a tag"). */
 fun shareImage(uri: Uri): Intent {

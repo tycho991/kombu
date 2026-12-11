@@ -1,4 +1,4 @@
-package io.github.tycho991.kombu.tags
+package io.github.tycho991.kombu.chores
 
 import java.io.ByteArrayOutputStream
 
@@ -7,37 +7,37 @@ import java.io.ByteArrayOutputStream
  * `kombu://chore/<UID>` or `kombu://room/<name>`, the part after the kind percent-encoded as UTF-8. A link holds
  * nothing else, no server, account or list, so that one tag serves every member of the household.
  */
-sealed interface ChoreTagLink {
+public sealed interface ChoreTagLink {
     /** The link as text, as written to a tag or drawn as a QR code. */
-    val text: String
+    public val text: String
 
     /** The chore whose task has the iCalendar [uid]; the UID is the same for every member and survives renaming. */
-    data class Chore(val uid: String) : ChoreTagLink {
+    public data class Chore(val uid: String) : ChoreTagLink {
         override val text: String get() = "$PREFIX$CHORE/${encode(uid)}"
     }
 
     /** The room [name], the first category of its chores. */
-    data class Room(val name: String) : ChoreTagLink {
+    public data class Room(val name: String) : ChoreTagLink {
         override val text: String get() = "$PREFIX$ROOM/${encode(name)}"
     }
 
     /** Reads links. */
-    companion object {
+    public companion object {
         /** The link scheme, also used in the app's intent filters. */
-        const val SCHEME = "kombu"
+        public const val SCHEME: String = "kombu"
 
         private const val PREFIX = "$SCHEME://"
         private const val CHORE = "chore"
         private const val ROOM = "room"
 
         /** Whether [link] uses the Kombu scheme, readable or not. */
-        fun isKombu(link: String): Boolean = link.startsWith("$SCHEME:", ignoreCase = true)
+        public fun isKombu(link: String): Boolean = link.startsWith("$SCHEME:", ignoreCase = true)
 
         /**
          * The chore or room [link] names, or `null` when it is not a readable Kombu link: another scheme, an unknown
          * kind, an empty or badly encoded part, or more than one path segment.
          */
-        fun parse(link: String): ChoreTagLink? {
+        public fun parse(link: String): ChoreTagLink? {
             if (!link.startsWith(PREFIX, ignoreCase = true)) return null
             val kind = link.substring(PREFIX.length).substringBefore('/', missingDelimiterValue = "")
             val value = link.substring(PREFIX.length + kind.length).removePrefix("/")
@@ -49,6 +49,8 @@ sealed interface ChoreTagLink {
                 else -> null
             }
         }
+
+        private fun isHexDigit(char: Char): Boolean = char in '0'..'9' || char.uppercaseChar() in 'A'..'F'
 
         /** Characters that may not appear unencoded in the part after the kind. */
         private fun isReserved(char: Char): Boolean = char in "/?#" || char.isWhitespace()
@@ -72,9 +74,10 @@ sealed interface ChoreTagLink {
             while (index < value.length) {
                 val char = value[index]
                 if (char == '%') {
-                    val byte = value.substring(index + 1, minOf(index + ESCAPE, value.length)).toIntOrNull(RADIX)
-                    if (byte == null || index + ESCAPE > value.length) return null
-                    bytes.write(byte)
+                    val hex = value.substring(index + 1, minOf(index + ESCAPE, value.length))
+                    // Two hex digits exactly: toIntOrNull alone would take a sign such as in `%+4`.
+                    if (hex.length != ESCAPE - 1 || !hex.all(::isHexDigit)) return null
+                    bytes.write(hex.toInt(RADIX))
                     index += ESCAPE
                 } else {
                     bytes.write(char.toString().toByteArray(Charsets.UTF_8))

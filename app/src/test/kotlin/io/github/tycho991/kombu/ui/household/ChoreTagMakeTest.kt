@@ -4,16 +4,21 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.tags.NfcAvailability
 import io.github.tycho991.kombu.tags.TagWriteResult
+import io.github.tycho991.kombu.tags.fileKey
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.plan.PlanTestBase
@@ -28,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * Tasks 5.1 to 5.3 of chores-by-tag: making a tag for a chore or a room, writing it to an NFC tag and showing it as a
@@ -84,6 +90,18 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertTrue(shown("Show QR code"))
         // The chore sheet made way for the tag sheet.
         assertFalse(shown("Edit chore"))
+    }
+
+    @Test
+    fun aTagWaitsUntilChangesInTheSheetAreSaved() {
+        startWithChores()
+        click("Kitchen")
+        click("Wipe the hob")
+        waitFor("Edit chore")
+
+        composeRule.onNode(hasSetTextAction() and hasText("Wipe the hob")).performTextReplacement("Clean the hob")
+
+        composeRule.onNode(hasText("Make a tag") and hasClickAction()).assertIsNotEnabled()
     }
 
     @Test
@@ -206,9 +224,25 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         @Suppress("DEPRECATION") // As above.
         val image = checkNotNull(send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
         assertEquals("content", image.scheme)
+        assertEquals("kombu-tag-${fileKey("kombu://room/Kitchen")}.png", image.lastPathSegment)
         assertEquals("${ApplicationProvider.getApplicationContext<Context>().packageName}.tags", image.authority)
         assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         assertNull(send.getStringExtra(Intent.EXTRA_TEXT))
         assertNull(send.getStringExtra(Intent.EXTRA_SUBJECT))
+    }
+
+    @Test
+    fun anImageThatCannotBeStoredIsPointedOut() {
+        startWithChores()
+        // A file where the image folder belongs makes writing the image fail.
+        val cache = ApplicationProvider.getApplicationContext<Context>().cacheDir
+        File(cache, "tags").apply { deleteRecursively() }.writeText("in the way")
+        tagRoom("Kitchen")
+        click("Show QR code")
+
+        click("Share")
+
+        waitFor("Kombu could not save the image. Free some storage and try again.")
+        assertNull(nextStarted())
     }
 }

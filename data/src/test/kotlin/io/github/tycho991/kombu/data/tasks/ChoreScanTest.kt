@@ -283,6 +283,28 @@ class ChoreScanTest {
         assertFalse(repository.hasRoom(list(), "Bathroom"))
     }
 
+    @Test
+    fun aRoomIsFoundExactlyWhenTheHouseholdAreaShowsIt() = runTest {
+        val haushalt = list()
+        // A chore another app marked completed still shows in its room; a completed one-off task does not.
+        val gutter = VTodo.new("gutter", "Clear the gutter", clock).apply {
+            categories = listOf("Balcony")
+            interval = weekly.format()
+            complete(clock.instant())
+        }.toIcs()
+        store.insert(synced(haushalt, "gutter", "Clear the gutter").copy(base = gutter))
+        val lamp = VTodo.new("lamp", "Change the lamp", clock).apply {
+            categories = listOf("Attic")
+            complete(clock.instant())
+        }.toIcs()
+        store.insert(synced(haushalt, "lamp", "Change the lamp").copy(base = lamp))
+        val shown = repository.rooms(haushalt, today).first().map { it.name }
+
+        assertEquals(listOf("Balcony"), shown)
+        assertTrue(repository.hasRoom(haushalt, "Balcony"))
+        assertFalse(repository.hasRoom(haushalt, "Attic"))
+    }
+
     /** A synced weekly chore [uid] named `Wipe the hob`, as another device uploaded it. */
     private fun choreIcs(uid: String): String = VTodo.new(uid, "Wipe the hob", clock).apply {
         categories = listOf("Kitchen")
