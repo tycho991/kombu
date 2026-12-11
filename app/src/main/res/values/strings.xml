@@ -706,6 +706,7 @@
     <string name="tag_nfc_settings">Open NFC settings</string>
     <string name="tag_qr_description">QR code for “%1$s”</string>
     <string name="tag_share">Share</string>
+    <string name="tag_qr_too_long">The name is too long for a QR code. Shorten it and try again.</string>
     <string name="tag_share_failed">Kombu could not save the image. Free some storage and try again.</string>
     <string name="tag_close">Close</string>
     <string name="tag_question">Mark “%1$s” as done?</string>

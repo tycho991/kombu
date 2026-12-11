@@ -67,8 +67,14 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
     }
 
     /** Loads the account's lists from the server. */
-    fun refresh() {
-        screen.update { it.copy(loading = true) }
+    fun refresh() = load(quietly = false)
+
+    /**
+     * Loads the lists; [quietly] keeps the lists shown during the load and also when it fails, as after coming back
+     * from sharing (design D4 of tag-scan-keeps-screens).
+     */
+    private fun load(quietly: Boolean) {
+        if (!quietly) screen.update { it.copy(loading = true) }
         viewModelScope.launch {
             when (val result = choreLists.availableLists()) {
                 is NextcloudResult.Success -> screen.update {
@@ -79,7 +85,8 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
                     )
                 }
 
-                is NextcloudResult.Failure -> screen.update { it.copy(loading = false, loadError = result.error) }
+                is NextcloudResult.Failure ->
+                    if (!quietly) screen.update { it.copy(loading = false, loadError = result.error) }
             }
         }
     }
@@ -151,7 +158,7 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
     fun shown() {
         if (!refreshWhenShown) return
         refreshWhenShown = false
-        refresh()
+        load(quietly = true)
     }
 
     /** Ends the offer to share the list just created; the screen then goes back to the area. */

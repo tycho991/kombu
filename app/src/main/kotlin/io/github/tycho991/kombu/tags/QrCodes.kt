@@ -2,6 +2,7 @@ package io.github.tycho991.kombu.tags
 
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
+import com.google.zxing.WriterException
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
@@ -19,14 +20,18 @@ object QrCodes {
     private const val BLACK = 0xFF000000.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
 
-    /** The modules of the QR code of [link], with error correction level M. */
-    fun modules(link: String): QrModules {
+    /** The modules of the QR code of [link], with error correction level M, or `null` when [link] is too long. */
+    fun modules(link: String): QrModules? {
         val hints = mapOf(
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
             EncodeHintType.CHARACTER_SET to Charsets.UTF_8.name(),
             EncodeHintType.MARGIN to 0,
         )
-        val matrix = QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, hints)
+        val matrix = try {
+            QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, hints)
+        } catch (_: WriterException) {
+            return null
+        }
         val size = matrix.width
         return QrModules(size, BooleanArray(size * size) { matrix[it % size, it / size] })
     }

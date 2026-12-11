@@ -1,0 +1,27 @@
+# Tasks
+
+## 1. Scans close nothing
+
+- [x] 1.1 `Route.Household` becomes a data class with `attempt`; update `Area.root`, `again()`, `KombuApp.kt`, `ScreenKeys.kt`, the household entry (own key for `openFrom`) and the tests (design D1). Verify: `RouteSavingTest` restores a household area saved as data object; existing tests pass.
+- [x] 1.2 `showHouseholdFromOutside()` opens a household area on top unless one is on top (design D1). Verify with JVM tests: on top, further down with screens above, absent; all keys stay distinct.
+- [x] 1.3 `HouseholdViewModel.takeRequests()`, called by the household screen (design D2). Verify: view model tests call it; a Robolectric test shows that a scan reaches the household area on top when another lies below. Result: no view model test reads scans directly; `aTagScannedOverSettingsAboveTheHouseholdOpensAnotherOnTop` shows the household area on top asking.
+- [x] 1.4 Robolectric tests for "Where a scan shows the household area": settings above the household area, and the editor with an unsaved name. Update the scan tests that expected closing. Verify: they pass, and the editor test fails with the old closing. Result: with the old closing, the rename fix and the loud reload put back, all six new behaviour tests fail.
+
+## 2. Room tag and the rename dialog
+
+- [x] 2.1 A scanned room closes the rename dialog; the rename field is keyed on its room (design D3). Verify with a Robolectric test: rename dialog of `Bath` open, scan `Kitchen`: the dialog is gone, `Kitchen` is open, nothing is renamed.
+
+## 3. Smaller findings
+
+- [x] 3.1 `talk()` maps `SecurityException` and `IllegalStateException` to `LOST` (design D4). Verify by review; the exceptions cannot be produced on the JVM.
+- [x] 3.2 `TagWriting` checks the NFC state again while it says NFC is off. Verify with `ChoreTagMakeTest`: turn the fake writer's availability on while the message shows, and writing starts.
+- [x] 3.3 A link too long for a QR code shows `tag_qr_too_long` (en, de) and no share button. Verify with `QrCodesTest` and `ChoreTagMakeTest`.
+- [x] 3.4 The chore list and plan calendar choices reload quietly after sharing. Verify with view model tests: lists stay during the reload and after a failed one. Result: verified with a Robolectric test in `ChoreListSharingTest` (back from sharing while offline keeps the lists) rather than a view model test; the plan calendar choice has the same code.
+
+## 4. Integration
+
+- [x] 4.1 Run `./gradlew check` and verify every quality gate is green, with no new baseline or suppression.
+
+## Workflow follow-up
+
+- Review at level high, archive, then tag v0.2.0-dev.22 with a review high over everything since v0.2.0-dev.21.

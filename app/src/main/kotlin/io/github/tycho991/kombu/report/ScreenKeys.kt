@@ -28,7 +28,7 @@ fun Route?.screen(): Screen = when (this) {
     is Route.PlanCalendars -> Screen.PLAN_CALENDARS
     is Route.MealConflict -> Screen.MEAL_CONFLICT
     is Route.SlotTimes -> Screen.SLOT_TIMES
-    Route.Household -> Screen.HOUSEHOLD
+    is Route.Household -> Screen.HOUSEHOLD
     is Route.ChoreLists -> Screen.CHORE_LISTS
     is Route.Fairness -> Screen.FAIRNESS
     is Route.Account -> Screen.ACCOUNT

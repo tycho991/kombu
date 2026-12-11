@@ -85,11 +85,11 @@ class BackStackTest {
     @Test
     fun `a tap on an area that is being left opens nothing`() {
         // The area bar has just replaced the shopping list by the household; the list still fades out.
-        val backStack = NavBackStack<NavKey>(Route.Household)
+        val backStack = NavBackStack<NavKey>(Route.Household())
 
         backStack.openFrom(Route.ShoppingList, Route.TaskConflict(5))
 
-        assertEquals(listOf(Route.Household), backStack.toList())
+        assertEquals(listOf(Route.Household()), backStack.toList())
     }
 
     @Test

@@ -141,9 +141,16 @@ class HouseholdViewModel(
 
     init {
         viewModelScope.launch { catalog.value = catalogs.catalog(language) }
-        viewModelScope.launch {
-            requests.pending.filterNotNull().collect { requests.take()?.let { scanned(it) } }
-        }
+    }
+
+    /**
+     * Takes the scanned tags for the area as long as the caller runs it. Only the household area on screen calls it, so
+     * that one further down the back stack never takes a scan meant for the one on top (design D2 of
+     * tag-scan-keeps-screens). A taken tag is handled in the view model's scope, so that leaving the screen does not
+     * cut it short.
+     */
+    suspend fun takeRequests() {
+        requests.pending.filterNotNull().collect { requests.take()?.let { viewModelScope.launch { scanned(it) } } }
     }
 
     private val list: Flow<LocalTaskList?> = choreLists.list()

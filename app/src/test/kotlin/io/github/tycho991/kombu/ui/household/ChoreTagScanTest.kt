@@ -2,11 +2,15 @@ package io.github.tycho991.kombu.ui.household
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.caldavclient.DonePerson
 import io.github.tycho991.kombu.chores.Completion
@@ -134,7 +138,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
     }
 
     @Test
-    fun aTagScannedOverTheChoreListChoiceClosesIt() {
+    fun aTagScannedOverTheChoreListChoiceOpensTheHouseholdAboveIt() {
         startWithChores()
         openMenuItem("Choose chore list")
         waitFor("Chore list")
@@ -143,6 +147,72 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         asked("Clean the sink")
         assertFalse(shown("Chore list"))
+        cancel()
+        pressBack()
+        waitFor("Chore list")
+    }
+
+    // "Where a scan shows the household area" (tag-scan-keeps-screens)
+
+    /** Task 1.4 of tag-scan-keeps-screens: a scan closes the settings no more; the household area on top asks. */
+    @Test
+    fun aTagScannedOverSettingsAboveTheHouseholdOpensAnotherOnTop() {
+        startWithChores()
+        openMenuItem("Settings")
+        waitFor("Sign out")
+
+        scan(AppLink.ChoreTag("sink"))
+
+        asked("Clean the sink")
+        cancel()
+        pressBack()
+        waitFor("Sign out")
+        pressBack()
+        waitFor("Bath")
+        assertTrue(completions().isEmpty())
+    }
+
+    /** Task 1.4 of tag-scan-keeps-screens: an editor with unsaved changes above the household area keeps them. */
+    @Test
+    fun aTagScannedOverAnEditorKeepsItsChanges() {
+        startWithChores()
+        outsideLink = AppLink.Import("Pfannkuchen\n\nZUTATEN\n• 200 g Mehl")
+        composeRule.waitUntil(WAIT) { count(nameField()) == 1 }
+        composeRule.onNode(nameField()).performTextReplacement("Crêpes")
+
+        scan(AppLink.RoomTag("Kitchen"))
+
+        waitFor("Clean the sink")
+        pressBack()
+        waitFor("Bath")
+        pressBack()
+        waitFor("Crêpes")
+        assertEquals(1, count(nameField()))
+    }
+
+    /** Task 2.1 of tag-scan-keeps-screens: a room tag ends the renaming of another room, which keeps its name. */
+    @Test
+    fun aRoomTagClosesTheRenamingOfAnotherRoom() {
+        startWithChores()
+        click("Bath")
+        composeRule.onNode(hasContentDescription("Rename room")).performClick()
+        waitFor("Rename room")
+
+        scan(AppLink.RoomTag("Kitchen"))
+
+        waitFor("Clean the sink")
+        assertFalse(shown("Rename room"))
+        pressBack()
+        waitFor("Bath")
+        assertTrue(shown("Kitchen"))
+    }
+
+    private fun nameField(): SemanticsMatcher = hasSetTextAction() and hasText("Name")
+
+    /** Says no to the open question about a scanned chore. */
+    private fun cancel() {
+        composeRule.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
+        composeRule.waitForIdle()
     }
 
     @Test

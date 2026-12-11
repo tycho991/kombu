@@ -73,14 +73,21 @@ class PlanCalendarsViewModel(
     }
 
     /** Loads the account's calendars from the server. */
-    fun refresh() {
-        screen.update { it.copy(loading = true) }
+    fun refresh() = load(quietly = false)
+
+    /**
+     * Loads the calendars; [quietly] keeps the calendars shown during the load and also when it fails, as after coming
+     * back from sharing (design D4 of tag-scan-keeps-screens).
+     */
+    private fun load(quietly: Boolean) {
+        if (!quietly) screen.update { it.copy(loading = true) }
         viewModelScope.launch {
             when (val result = calendars.availableCalendars()) {
                 is NextcloudResult.Success ->
                     screen.update { it.copy(loading = false, loadError = null, calendars = result.value) }
 
-                is NextcloudResult.Failure -> screen.update { it.copy(loading = false, loadError = result.error) }
+                is NextcloudResult.Failure ->
+                    if (!quietly) screen.update { it.copy(loading = false, loadError = result.error) }
             }
         }
     }
@@ -160,7 +167,7 @@ class PlanCalendarsViewModel(
     fun shown() {
         if (!refreshWhenShown) return
         refreshWhenShown = false
-        refresh()
+        load(quietly = true)
     }
 
     /** Ends the offer to share the calendar just created; the screen then goes back to the plan. */

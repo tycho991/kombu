@@ -154,6 +154,21 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals(Settings.ACTION_NFC_SETTINGS, nextStarted()?.action)
     }
 
+    /** Task 3.2 of tag-scan-keeps-screens: NFC turned on in the quick settings starts writing without leaving Kombu. */
+    @Test
+    fun nfcTurnedOnWhileTheSheetIsOpenStartsWriting() {
+        startWithChores { tagWriter.availability = NfcAvailability.OFF }
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+
+        app.tagWriter.availability = NfcAvailability.ON
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+
+        waitUntil("writing starts") { app.tagWriter.writing != null }
+        waitFor("Hold an NFC tag", substring = true)
+    }
+
     // "Writing an NFC tag"
 
     @Test
@@ -244,5 +259,26 @@ class ChoreTagMakeTest : HouseholdTestBase() {
 
         waitFor("Kombu could not save the image. Free some storage and try again.")
         assertNull(nextStarted())
+    }
+
+    /** Task 3.3 of tag-scan-keeps-screens: a room whose link does not fit a QR code gets a message, not a crash. */
+    @Test
+    fun aNameTooLongForAQrCodeIsPointedOut() {
+        val room = "Küche".repeat(LONG_NAME)
+        startWithChores { syncedChore(haushalt, "long", "Sweep", room, today) }
+        tagRoom(room)
+
+        click("Show QR code")
+
+        waitFor("The name is too long for a QR code. Shorten it and try again.")
+        assertEquals(0, count(hasText("Share")))
+    }
+
+    private companion object {
+        /** A little more than the sheet waits before it looks at NFC again. */
+        const val NFC_CHECK = 1_500L
+
+        /** Repetitions of a room name whose escaped link no QR code at level M holds. */
+        const val LONG_NAME = 300
     }
 }

@@ -74,6 +74,8 @@ fun HouseholdRoute(
     onSignInAgain: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Only the household area on screen takes scanned tags (design D2 of tag-scan-keeps-screens).
+    LaunchedEffect(viewModel) { viewModel.takeRequests() }
     // Urgency counts from the current day, also when the area comes back after midnight.
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshDay()
@@ -189,9 +191,10 @@ fun HouseholdScreen(
     TickSnackbar(state, actions, snackbars)
     RefusalSnackbar(state, actions, snackbars)
     TagSnackbar(state, actions, snackbars)
-    // A scanned room tag opens its room (spec chore-tags, "Scanning a room's tag").
+    // A scanned room tag opens its room and ends the renaming of another (spec chore-tags, "Scanning a room's tag").
     LaunchedEffect(state.roomToOpen) {
         state.roomToOpen?.let { name ->
+            panels.renaming = false
             panels.openRoom = name
             actions.onRoomOpened()
         }
@@ -554,7 +557,7 @@ private fun RefusalSnackbar(state: HouseholdUiState, actions: HouseholdActions, 
 /** Asks for the new name of a room (spec "Renaming a room"). */
 @Composable
 private fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
+    var name by rememberSaveable(current) { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.household_rename_room)) },

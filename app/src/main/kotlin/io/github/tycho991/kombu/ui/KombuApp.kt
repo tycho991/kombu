@@ -134,7 +134,7 @@ private fun SignedIn(
         Route.RecipeList -> Area.RECIPES
         is Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING
-        Route.Household -> Area.HOUSEHOLD
+        is Route.Household -> Area.HOUSEHOLD
         else -> null
     }
     val open: (Area) -> Unit = { target ->
@@ -243,7 +243,7 @@ private fun SignedInScreens(
             entry<Route.ManageLists> { key -> ManageListsEntry(key, dependencies, backStack) }
             entry<Route.Categories> { key -> CategoriesEntry(key, dependencies) { backStack.closeFrom(key) } }
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies) { backStack.closeFrom(key) } }
-            entry<Route.Household> { HouseholdEntry(dependencies, backStack) }
+            entry<Route.Household> { key -> HouseholdEntry(key, dependencies, backStack) }
             entry<Route.ChoreLists> { key -> ChoreListsEntry(key, dependencies, backStack) }
             entry<Route.Fairness> { key -> FairnessEntry(dependencies) { backStack.closeFrom(key) } }
             entry<Route.Share> { key -> ShareEntry(key, dependencies) { backStack.closeFrom(key) } }

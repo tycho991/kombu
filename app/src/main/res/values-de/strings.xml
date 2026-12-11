@@ -702,6 +702,7 @@
     <string name="tag_nfc_settings">NFC-Einstellungen öffnen</string>
     <string name="tag_qr_description">QR-Code für „%1$s“</string>
     <string name="tag_share">Teilen</string>
+    <string name="tag_qr_too_long">Der Name ist zu lang für einen QR-Code. Kürze ihn und versuche es noch einmal.</string>
     <string name="tag_share_failed">Kombu konnte das Bild nicht speichern. Gib etwas Speicher frei und versuche es noch einmal.</string>
     <string name="tag_close">Schließen</string>
     <string name="tag_question">„%1$s“ erledigen?</string>

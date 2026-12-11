@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import io.github.tycho991.kombu.tags.shareImage
 import io.github.tycho991.kombu.tags.storeForSharing
 import io.github.tycho991.kombu.ui.joined
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -66,6 +68,9 @@ private const val QR_WIDTH = 0.8f
 
 /** How much larger than its cell a dark module is drawn, in pixels, so that no seams show between dark modules. */
 private const val SEAM = 0.5f
+
+/** How often the write sheet looks again whether NFC was turned on, in milliseconds. */
+private const val NFC_CHECK_MILLIS = 1_000L
 
 /**
  * The sheet that makes a tag for [target] (design D4 of chores-by-tag): it offers to write an NFC tag, only when the
@@ -107,7 +112,8 @@ internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Uni
 /**
  * Writes [link] to each tag held to the phone while the sheet is open and Kombu is in front (spec chore-tags, "Writing
  * an NFC tag"), and says what became of the last one. With NFC turned off it offers the system setting and checks
- * again when Kombu comes back.
+ * again each second, because turning NFC on in the quick settings does not pause Kombu (design D4 of
+ * tag-scan-keeps-screens).
  */
 @Composable
 private fun TagWriting(link: String, writer: TagWriter) {
@@ -115,7 +121,13 @@ private fun TagWriting(link: String, writer: TagWriter) {
     val context = LocalContext.current
     var availability by remember(writer) { mutableStateOf(writer.availability()) }
     var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
-    LifecycleResumeEffect(writer, link, activity) {
+    LaunchedEffect(writer, availability) {
+        while (availability == NfcAvailability.OFF) {
+            delay(NFC_CHECK_MILLIS)
+            availability = writer.availability()
+        }
+    }
+    LifecycleResumeEffect(writer, link, activity, availability) {
         availability = writer.availability()
         val writing = activity?.takeIf { availability == NfcAvailability.ON }
         writing?.let { writer.start(it, link) { result -> outcome = result } }
@@ -147,11 +159,16 @@ private fun TagWriting(link: String, writer: TagWriter) {
 
 /**
  * The QR code of [target] with its name below and the offer to share it as an image (spec chore-tags, "QR code of a
- * tag"). The code is drawn black on white also in the dark theme, so that cameras read it.
+ * tag"). The code is drawn black on white also in the dark theme, so that cameras read it. A link too long for a code
+ * gets a message instead, and nothing to share.
  */
 @Composable
 private fun TagQr(target: TagTarget) {
     val modules = remember(target.link) { QrCodes.modules(target.link.text) }
+    if (modules == null) {
+        Text(stringResource(R.string.tag_qr_too_long), color = MaterialTheme.colorScheme.error)
+        return
+    }
     val description = stringResource(R.string.tag_qr_description, target.name)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

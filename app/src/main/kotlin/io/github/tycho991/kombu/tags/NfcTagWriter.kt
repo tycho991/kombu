@@ -77,10 +77,18 @@ private fun write(tag: Tag, message: NdefMessage): TagWriteResult {
     }
 }
 
-/** Runs [block] on a connected tag and closes it; a broken connection counts as a lost tag. */
+/**
+ * Runs [block] on a connected tag and closes it. A broken connection counts as a lost tag, and so does a tag object
+ * Android no longer accepts, which throws [SecurityException] or [IllegalStateException]: the result must reach the
+ * sheet, because an exception on the reader thread is dropped silently.
+ */
 private inline fun talk(close: () -> Unit, block: () -> TagWriteResult): TagWriteResult = try {
     block()
 } catch (_: IOException) {
+    TagWriteResult.LOST
+} catch (_: SecurityException) {
+    TagWriteResult.LOST
+} catch (_: IllegalStateException) {
     TagWriteResult.LOST
 } catch (_: FormatException) {
     TagWriteResult.NOT_NDEF

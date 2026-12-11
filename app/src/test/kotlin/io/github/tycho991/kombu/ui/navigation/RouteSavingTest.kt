@@ -69,6 +69,19 @@ class RouteSavingTest {
         assertEquals(Route.Account(), decodeFromSavedState(Route.Account.serializer(), saved))
     }
 
+    /** The household area as versions before tag-scan-keeps-screens saved it: a data object without fields. */
+    @Serializable
+    @SerialName(HOUSEHOLD_NAME)
+    private data object HouseholdBeforeAttempt
+
+    @Test
+    fun aHouseholdAreaSavedAsDataObjectRestoresWithTheEmptyAttempt() {
+        assertEquals(HOUSEHOLD_NAME, Route.Household.serializer().descriptor.serialName)
+        val saved = encodeToSavedState(HouseholdBeforeAttempt.serializer(), HouseholdBeforeAttempt)
+
+        assertEquals(Route.Household(), decodeFromSavedState(Route.Household.serializer(), saved))
+    }
+
     @Test
     fun anEditorWithAttemptRestoresIt() {
         val key = Route.RecipeEditor(linkDraft = "{}", attempt = "a1")
@@ -86,5 +99,6 @@ class RouteSavingTest {
         const val VIEW_NAME = "io.github.tycho991.kombu.ui.navigation.Route.RecipeDetail"
         const val COOKING_NAME = "io.github.tycho991.kombu.ui.navigation.Route.Cooking"
         const val ACCOUNT_NAME = "io.github.tycho991.kombu.ui.navigation.Route.Account"
+        const val HOUSEHOLD_NAME = "io.github.tycho991.kombu.ui.navigation.Route.Household"
     }
 }

@@ -85,17 +85,13 @@ internal fun NavBackStack<NavKey>.showArea(
 }
 
 /**
- * Shows the household area for a scanned tag, a link from outside the app (navigation spec, design D3 of
- * chores-by-tag): when the area is on the back stack, the screens above it close; otherwise it opens above the
- * current screen, so that back returns there. The back stack never holds it twice.
+ * Shows the household area for a scanned tag, a link from outside the app (spec chore-tags, "Where a scan shows the
+ * household area"; design D1 of tag-scan-keeps-screens). A household area on top stays; otherwise one opens above the
+ * current screen, with an attempt of its own when another lies further down. No screen closes, so no unsaved work is
+ * lost.
  */
 internal fun NavBackStack<NavKey>.showHouseholdFromOutside() {
-    val index = indexOf(Route.Household)
-    if (index < 0) {
-        add(Route.Household)
-    } else {
-        while (size > index + 1) removeAt(lastIndex)
-    }
+    if (lastOrNull() !is Route.Household) add(unique(Route.Household()))
 }
 
 /**
@@ -145,5 +141,5 @@ internal val Area.root: Route
         Area.RECIPES -> Route.RecipeList
         Area.PLAN -> Route.Plan()
         Area.SHOPPING -> Route.ShoppingList
-        Area.HOUSEHOLD -> Route.Household
+        Area.HOUSEHOLD -> Route.Household()
     }

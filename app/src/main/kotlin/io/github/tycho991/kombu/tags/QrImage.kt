@@ -38,7 +38,8 @@ private const val FOLDER = "tags"
  * a tag"): only the code and the name, black on white.
  */
 fun qrImage(link: String, name: String): Bitmap {
-    val modules = QrCodes.modules(link)
+    // The sheet offers the image only for a link that fits a code (design D4 of tag-scan-keeps-screens).
+    val modules = checkNotNull(QrCodes.modules(link)) { "The link is too long for a QR code" }
     val side = QrCodes.side(modules, SCALE)
     val bitmap = createBitmap(side, side + NAME_MODULES * SCALE)
     bitmap.eraseColor(Color.WHITE)

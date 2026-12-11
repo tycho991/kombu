@@ -14,8 +14,8 @@ sealed interface Route : NavKey {
     /**
      * Tells a screen apart from an equal one on the back stack, so that the two share no saved state or view model.
      * Empty for a screen opened the usual way; a fresh value when a link from outside opens it, or when a tap asks for
-     * a screen that is already open further down (design D1 of outside-link-guards and of no-equal-keys). The area
-     * roots are never opened twice and always have the empty one.
+     * a screen that is already open further down (design D1 of outside-link-guards and of no-equal-keys). The roots of
+     * the recipes, plan and shopping areas are never opened twice and always have the empty one.
      */
     val attempt: String
 
@@ -123,9 +123,7 @@ sealed interface Route : NavKey {
 
     /** The household area with its rooms, the root of the back stack there (design D12 of household-chores). */
     @Serializable
-    data object Household : Route {
-        override val attempt: String get() = ""
-    }
+    data class Household(override val attempt: String = "") : Route
 
     /** Choosing, creating and stopping the chore list (spec household-chores, "Choosing the chore list"). */
     @Serializable
@@ -152,15 +150,17 @@ internal fun newAttempt(): String = UUID.randomUUID().toString()
 
 /**
  * A copy of this route with a new attempt, so that its key equals no other on the back stack (design D1 of
- * no-equal-keys). The area roots are never opened by a tap and have no attempt to change; they come back as they
- * are.
+ * no-equal-keys). The roots of the recipes, plan and shopping areas are never opened twice and come back as they
+ * are; the household area can be, by a scanned tag (design D1 of tag-scan-keeps-screens).
  */
 @Suppress("CyclomaticComplexMethod") // One branch per route type; exhaustive, so that a new route needs its own copy.
 internal fun Route.again(): Route {
     val attempt = newAttempt()
     return when (this) {
         // No tap opens an area root; should one ever ask for it, it opens as before rather than crash.
-        Route.RecipeList, Route.ShoppingList, Route.Household, is Route.Plan -> this
+        Route.RecipeList, Route.ShoppingList, is Route.Plan -> this
+
+        is Route.Household -> copy(attempt = attempt)
 
         is Route.ManageLists -> copy(attempt = attempt)
 

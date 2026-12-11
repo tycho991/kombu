@@ -22,7 +22,7 @@ import io.github.tycho991.kombu.ui.navigation.replaceFrom
 /* The entries of the household area on the signed-in back stack (design D12 of household-chores). */
 
 @Composable
-internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
+internal fun HouseholdEntry(key: Route.Household, dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
     val locale = LocalConfiguration.current.locales[0]
     val household = viewModel<HouseholdViewModel>(
         factory = viewModelFactory {
@@ -46,12 +46,12 @@ internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackS
     HouseholdRoute(
         viewModel = household,
         tagWriter = dependencies.tagWriter,
-        onChooseList = { backStack.openFrom(Route.Household, Route.ChoreLists()) },
-        onOpenSettings = { backStack.openFrom(Route.Household, Route.Account()) },
+        onChooseList = { backStack.openFrom(key, Route.ChoreLists()) },
+        onOpenSettings = { backStack.openFrom(key, Route.Account()) },
         // A chore in conflict opens the conflict view of tasks (design D12).
-        onOpenConflict = { backStack.openFrom(Route.Household, Route.TaskConflict(it)) },
-        onFairness = { backStack.openFrom(Route.Household, Route.Fairness()) },
-        onSignInAgain = { backStack.openFrom(Route.Household, Route.SignInAgain()) },
+        onOpenConflict = { backStack.openFrom(key, Route.TaskConflict(it)) },
+        onFairness = { backStack.openFrom(key, Route.Fairness()) },
+        onSignInAgain = { backStack.openFrom(key, Route.SignInAgain()) },
     )
 }
 

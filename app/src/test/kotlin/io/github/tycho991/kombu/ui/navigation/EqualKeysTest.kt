@@ -28,14 +28,14 @@ class EqualKeysTest {
 
     @Test
     fun `again leaves an area root as it is`() {
-        listOf(Route.RecipeList, Route.ShoppingList, Route.Household, Route.Plan()).forEach { root ->
+        listOf(Route.RecipeList, Route.ShoppingList, Route.Plan()).forEach { root ->
             assertEquals(root, root.again())
         }
     }
 
     @Test
     fun `a finished sign-in closes every sign-in screen and nothing else`() {
-        val outside = Route.Household
+        val outside = Route.Household()
         val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.SignInAgain(), outside)
         backStack.openFrom(outside, Route.SignInAgain())
 
@@ -74,11 +74,11 @@ class EqualKeysTest {
     @Test
     fun `a replacing tap follows the same rule`() {
         val share = Route.Share("/lists/a/", "Lists", ShareKind.CHORE_LIST)
-        val backStack = NavBackStack<NavKey>(Route.Household, share, Route.ChoreLists())
+        val backStack = NavBackStack<NavKey>(Route.Household(), share, Route.ChoreLists())
 
         backStack.replaceFrom(Route.ChoreLists(), share)
 
-        assertEquals(listOf(Route.Household, share), backStack.take(2))
+        assertEquals(listOf(Route.Household(), share), backStack.take(2))
         assertEquals(3, backStack.size)
         val opened = backStack.last() as Route.Share
         assertEquals(share, opened.copy(attempt = ""))

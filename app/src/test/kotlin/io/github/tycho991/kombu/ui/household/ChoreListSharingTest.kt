@@ -40,6 +40,24 @@ class ChoreListSharingTest : HouseholdTestBase() {
         assertTrue(runBlocking { app.choreLists.list().first() } == null)
     }
 
+    /** Task 3.4 of tag-scan-keeps-screens: back from sharing keeps the lists, also when reading them again fails. */
+    @Test
+    fun backFromSharingKeepsTheListsWhenTheReloadFails() {
+        start(Area.HOUSEHOLD) { lists.add("putzen", "Putzen") }
+        click("Choose chore list")
+        waitFor("Putzen")
+        composeRule.onNodeWithContentDescription("Share Putzen").performClick()
+        waitFor("Share “Putzen”")
+
+        app.lists.online = false
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        waitFor("Putzen")
+        composeRule.waitForIdle()
+        assertTrue(shown("Putzen"))
+        assertEquals(1, count(hasContentDescription("Share Putzen")))
+    }
+
     @Test
     fun aNewChoreListCanBeSharedRightAwayAndBackLeadsToTheHousehold() {
         start(Area.HOUSEHOLD)
