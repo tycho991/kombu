@@ -3,14 +3,17 @@
 ## ADDED Requirements
 
 ### Requirement: Links from outside never open a screen twice
-A link from outside the app SHALL NOT put a second, equal screen on the back stack. Such links are a timer notification, shared text, a shared link and the result of a link import. When a timer notification opens cooking mode and the view of that recipe is on top, cooking mode SHALL open directly above it, without a second recipe view. A recipe view that such a link opens and that is already further down the back stack SHALL move to the top instead of being added again.
+A link from outside the app SHALL NOT put a second, equal screen on the back stack. Such links are a timer notification, shared text, a shared link and the result of a link import. When a timer notification opens cooking mode and the view of that recipe is on top, cooking mode SHALL open directly above it, without a second recipe view.
 
 #### Scenario: Timer notification above the recipe view
 - **WHEN** the user leaves cooking mode of a recipe while its timer runs, so that the recipe view is on top, and taps the timer's notification
 - **THEN** cooking mode opens at the timer's step, and back from it returns to the recipe view and then to the recipe list
 
+### Requirement: A recipe opened from outside has one view
+A view of a recipe that a link from outside opens SHALL count as already on the back stack whatever its servings. A view of that recipe further down SHALL move to the top with its servings instead of being added again, and the recipe SHALL then have one view on the back stack.
+
 #### Scenario: Link import of a recipe that is open below
-- **WHEN** the recipe view of `Linsensuppe` is open, the user shares a link, and Cookbook's import of that link leads to `Linsensuppe`
+- **WHEN** the recipe view of `Linsensuppe` is open, also with servings scaled from the meal plan, the user shares a link, and Cookbook's import of that link leads to `Linsensuppe`
 - **THEN** the recipe view of `Linsensuppe` is on top once, and back returns to the screen that was below it before the import
 
 ### Requirement: Every shared draft opens its own editor

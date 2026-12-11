@@ -28,7 +28,9 @@ Navigation 3 decorates each entry by its key: saveable state (`rememberSaveableS
 
 `NavBackStack<NavKey>.openFromOutside(route: NavKey)` in `BackStack.kt` removes every entry equal to `route` and then adds `route` on top. A screen opened this way is never there twice. One that was further down moves to the top.
 
-Only keys without user edits go through it: the recipe view and cooking mode. The view of a recipe moved to the top may lose its scroll position or scaled servings. That is acceptable for a screen the link asked to show again. Editors never go through it, see D3.
+The recipe view needs one more rule, because its key carries the servings a planned meal opened it with: `RecipeDetail(3, servings = 4)` is not equal to `RecipeDetail(3)`. `openRecipeFromOutside(localId)` therefore matches the views of the recipe by `localId`. The one nearest the top stays or moves to the top with its own key, so it keeps its servings, and any other view of the recipe is removed. Without one, `RecipeDetail(localId)` opens. The recipe view from a link import and from a timer notification opens through it.
+
+Only keys without user edits go through these helpers: the recipe view and cooking mode. The view of a recipe moved to the top may lose its scroll position or scaled servings. That is acceptable for a screen the link asked to show again. Editors never go through it, see D3.
 
 *Alternative:* skip the add when an equal key exists anywhere. Rejected: the screen the link asks for would stay hidden below whatever is on top.
 
@@ -37,11 +39,10 @@ Only keys without user edits go through it: the recipe view and cooking mode. Th
 The back-stack part of `openCooking` moves into `BackStack.kt` as `openCookingFromOutside(localId, step)`, so that it can be tested on the JVM. The check that the recipe still exists stays in `KombuApp.kt`, because it needs the repository. The rules:
 
 1. If cooking mode of the recipe is on top, nothing happens (as today).
-2. If the view of that recipe is on top, with any servings, no recipe view is added.
-3. Otherwise `openFromOutside(RecipeDetail(localId))`.
-4. Then `openFromOutside(Cooking(localId, step = step))`.
+2. Otherwise `openRecipeFromOutside(localId)` (D1). A view of that recipe on top, with any servings, stays and gets no second one.
+3. Then `openFromOutside(Cooking(localId, step = step))`.
 
-Rule 4 removes an equal cooking mode further down. That can only be one a notification for the same step opened earlier. Its ticks go with it, as they do when cooking mode is left.
+Rule 3 removes an equal cooking mode further down. That can only be one a notification for the same step opened earlier. Its ticks go with it, as they do when cooking mode is left.
 
 ### D3 Editors from outside get an attempt of their own
 
@@ -53,7 +54,7 @@ The field has a default, so a back stack saved by an earlier version still resto
 
 ### D4 A link import acts only while it is on the back stack
 
-`onResult` first calls `backStack.remove(key)`. Only if that returns `true` does it go on: it opens the editor with a fresh attempt (D3), opens the recipe view through `openFromOutside` (D1), or shows the message for the next sync. If the import is already gone, it does nothing.
+`onResult` first calls `backStack.remove(key)`. Only if that returns `true` does it go on: it opens the editor with a fresh attempt (D3), opens the recipe view through `openRecipeFromOutside` (D1), or shows the message for the next sync. If the import is already gone, it does nothing.
 
 `remove` rather than "on top" is deliberate. The import replaces itself without a tap, and a screen from outside may have opened above it in the meantime. The import is still the user's current task then, and its result should still arrive.
 

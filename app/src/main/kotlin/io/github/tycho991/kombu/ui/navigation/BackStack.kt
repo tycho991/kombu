@@ -95,14 +95,28 @@ internal fun NavBackStack<NavKey>.openFromOutside(route: NavKey) {
 }
 
 /**
+ * Opens the view of the recipe [localId] for a link from outside the app (design D1 of outside-link-guards). A view of
+ * that recipe already on the back stack counts whatever its servings: the one nearest the top stays or moves to the top
+ * with its key, so it keeps its servings, and any other view of the recipe is removed. Without one, a new view opens.
+ */
+internal fun NavBackStack<NavKey>.openRecipeFromOutside(localId: Long) {
+    val isView = { key: NavKey -> key is Route.RecipeDetail && key.localId == localId }
+    val view = lastOrNull(isView) ?: Route.RecipeDetail(localId)
+    for (index in lastIndex - 1 downTo 0) {
+        if (isView(this[index])) removeAt(index)
+    }
+    if (lastOrNull() != view) add(view)
+}
+
+/**
  * Opens cooking mode of the recipe [localId] at [step] for a timer notification, above the view of that recipe (design
- * D2 of outside-link-guards). Nothing happens while cooking mode of the recipe is on top. A view of the recipe on top,
- * with any servings, stays and gets no second view; otherwise its view opens through [openFromOutside].
+ * D2 of outside-link-guards). Nothing happens while cooking mode of the recipe is on top. Otherwise the recipe view
+ * opens through [openRecipeFromOutside], so a view of the recipe on top, with any servings, gets no second one.
  */
 internal fun NavBackStack<NavKey>.openCookingFromOutside(localId: Long, step: Int?) {
     val top = lastOrNull()
     if (top is Route.Cooking && top.localId == localId) return
-    if (top !is Route.RecipeDetail || top.localId != localId) openFromOutside(Route.RecipeDetail(localId))
+    openRecipeFromOutside(localId)
     openFromOutside(Route.Cooking(localId, step = step))
 }
 

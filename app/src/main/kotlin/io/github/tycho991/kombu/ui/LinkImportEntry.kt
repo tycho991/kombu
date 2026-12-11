@@ -12,7 +12,7 @@ import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.navigation.newAttempt
-import io.github.tycho991.kombu.ui.navigation.openFromOutside
+import io.github.tycho991.kombu.ui.navigation.openRecipeFromOutside
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportResult
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportRoute
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportViewModel
@@ -58,7 +58,7 @@ internal fun LinkImportEntry(
                 is LinkImportResult.Editor ->
                     backStack.add(Route.RecipeEditor(linkDraft = result.draft, attempt = newAttempt()))
 
-                is LinkImportResult.Recipe -> backStack.openFromOutside(Route.RecipeDetail(result.localId))
+                is LinkImportResult.Recipe -> backStack.openRecipeFromOutside(result.localId)
 
                 LinkImportResult.StoredForNextSync ->
                     showMessage(resources.getString(R.string.link_import_stored_for_next_sync))

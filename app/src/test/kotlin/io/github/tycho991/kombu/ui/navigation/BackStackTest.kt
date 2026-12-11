@@ -221,6 +221,59 @@ class BackStackTest {
     }
 
     @Test
+    fun `a recipe from outside opens a new view when none is there`() {
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.RecipeDetail(5))
+
+        backStack.openRecipeFromOutside(3)
+
+        assertEquals(listOf(Route.RecipeList, Route.RecipeDetail(5), Route.RecipeDetail(3)), backStack.toList())
+    }
+
+    @Test
+    fun `a recipe from outside keeps its view on top with other servings`() {
+        val backStack = NavBackStack<NavKey>(Route.Plan(), Route.RecipeDetail(3, servings = 4))
+
+        backStack.openRecipeFromOutside(3)
+
+        assertEquals(listOf(Route.Plan(), Route.RecipeDetail(3, servings = 4)), backStack.toList())
+    }
+
+    @Test
+    fun `a recipe from outside moves its view further down to the top with its servings`() {
+        val backStack = NavBackStack<NavKey>(Route.Plan(), Route.RecipeDetail(3, servings = 4), Route.Account)
+
+        backStack.openRecipeFromOutside(3)
+
+        assertEquals(listOf(Route.Plan(), Route.Account, Route.RecipeDetail(3, servings = 4)), backStack.toList())
+    }
+
+    @Test
+    fun `a recipe from outside leaves a single view of the recipe`() {
+        val backStack = NavBackStack<NavKey>(
+            Route.RecipeDetail(3),
+            Route.Plan(),
+            Route.RecipeDetail(3, servings = 4),
+            Route.Account,
+        )
+
+        backStack.openRecipeFromOutside(3)
+
+        assertEquals(listOf(Route.Plan(), Route.Account, Route.RecipeDetail(3, servings = 4)), backStack.toList())
+    }
+
+    @Test
+    fun `a notification moves a recipe view with other servings further down to the top`() {
+        val backStack = NavBackStack<NavKey>(Route.Plan(), Route.RecipeDetail(3, servings = 6), Route.Account)
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(
+            listOf(Route.Plan(), Route.Account, Route.RecipeDetail(3, servings = 6), Route.Cooking(3, step = 2)),
+            backStack.toList(),
+        )
+    }
+
+    @Test
     fun `a notification opens cooking above a new recipe view on an empty back stack`() {
         val backStack = NavBackStack<NavKey>()
 
