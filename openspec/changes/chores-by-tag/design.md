@@ -41,10 +41,10 @@ Alternatives: an `https://` link would make every camera open it, but Kombu has 
 
 ### D2 Reading tags
 
-Two intent filters on `MainActivity`:
+Two intent filters:
 
-- `android.nfc.action.NDEF_DISCOVERED` with `<data android:scheme="kombu" />`: Android's tag dispatch starts or resumes Kombu for a tag whose first record is a URI record with the scheme `kombu`, also from the lock screen once the phone is unlocked.
-- `android.intent.action.VIEW` with the categories `DEFAULT` and `BROWSABLE` and the same scheme: the system camera, or any app, opening the link.
+- `android.nfc.action.NDEF_DISCOVERED` with `<data android:scheme="kombu" />` on a small invisible `NfcTagActivity`: Android's tag dispatch starts it for a tag whose first record is a URI record with the scheme `kombu`, also from the lock screen once the phone is unlocked, and it hands only the link on to `MainActivity` and ends. From Android 17, the NFC service dispatches tags of an app that targets a newer SDK than Android 16 only to activities protected by `android:permission="android.permission.DISPATCH_NFC_MESSAGE"`, a permission only the NFC service holds. That protection cannot be on `MainActivity`, which the launcher and other apps start, hence the separate activity (found in the device check on 2026-12-11: without it, the Pixel read the tag and dispatched it nowhere).
+- `android.intent.action.VIEW` with the categories `DEFAULT` and `BROWSABLE` and the same scheme on `MainActivity`: the system camera, or any app, opening the link.
 
 `Intent.appLink()` learns both and returns `AppLink.ChoreTag(uid)`, `AppLink.RoomTag(name)` or `AppLink.UnknownTag`. Because the link can come from any app or web page, it only ever ticks off a chore whose UID the sender knows, shows the undo, and never deletes or changes anything else. This is accepted: guessing a UID is not practical, and a completion can always be undone or deleted.
 
@@ -93,6 +93,8 @@ Nothing in this change talks to the server. A scan ticks off on the device like 
 
 - [The Pixel camera does not offer to open a `kombu://` QR code] → checked first on the device (task 1.1, the maintainer's decision of 2026-12-07). If it does not, implementation pauses and the maintainer chooses between keeping QR codes as NFC-only fallback text, dropping QR codes, or a follow-up change that reads QR codes inside Kombu with CameraX and ZXing (camera permission, no Play Services).
   Result of the check on 2026-12-11: a QR scanner app on the Pixel opened the `kombu://chore/test` code in Kombu through the `VIEW` intent filter. The maintainer scans with such an app and does not need the system camera to open the link, so QR codes stay as planned and no in-app scanner is needed.
+- [Tags on Android before 17] → `DISPATCH_NFC_MESSAGE` is a platform permission that the NFC service holds on earlier releases too, so the protected activity should receive tags there as well; this rests on the platform's NFC documentation and could only be checked on the Pixel with Android 17. A report of a phone with an earlier Android that does not open Kombu from a tag would point here.
+- [Android 17 does not dispatch tags to a stopped app] → after a force stop, or before Kombu was first opened, a scan does nothing until Kombu is opened once; this is the platform's rule and is accepted.
 - [A room tag breaks when the room is renamed] → the scan says so and names the room; the tag is written again. Accepted for now (D1).
 - [Any app can send a `kombu://chore/…` link] → only completions, only for known UIDs, always with undo (D2).
 - [NFC tags of other kinds or very small tags] → the write reports it; links are short (a UID is typically 36 characters, so about 50 bytes fit common NTAG213 tags with 144 bytes).

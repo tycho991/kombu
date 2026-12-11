@@ -8,10 +8,13 @@ import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.appLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Task 2.2 of chores-by-tag: scanned NFC tags and links opened by the camera reach Kombu as tag links (spec
@@ -48,15 +51,41 @@ class TagIntentTest {
     }
 
     @Test
-    fun kombuLinksOpenKombuFromATagAndFromTheCamera() {
+    fun aTagOpensTheProtectedTagActivityAndTheCameraOpensKombu() {
         val packages = RuntimeEnvironment.getApplication().packageManager
-        listOf(NfcAdapter.ACTION_NDEF_DISCOVERED, Intent.ACTION_VIEW).forEach { action ->
-            val found = packages.queryIntentActivities(
-                intent(action, "kombu://chore/abc").addCategory(Intent.CATEGORY_DEFAULT),
-                0,
-            )
+        fun found(action: String) = packages.queryIntentActivities(
+            intent(action, "kombu://chore/abc").addCategory(Intent.CATEGORY_DEFAULT),
+            0,
+        ).map { it.activityInfo }
 
-            assertEquals(action, listOf(MainActivity::class.java.name), found.map { it.activityInfo.name })
-        }
+        val tag = found(NfcAdapter.ACTION_NDEF_DISCOVERED).single()
+        assertEquals(NfcTagActivity::class.java.name, tag.name)
+        // Android 17 dispatches tags only to activities that only the NFC service may start.
+        assertEquals("android.permission.DISPATCH_NFC_MESSAGE", tag.permission)
+        val camera = found(Intent.ACTION_VIEW).single()
+        assertEquals(MainActivity::class.java.name, camera.name)
+        assertNull(camera.permission)
+    }
+
+    @Test
+    fun theTagActivityHandsTheLinkOnToKombuAndEnds() {
+        val scanned = intent(NfcAdapter.ACTION_NDEF_DISCOVERED, "kombu://chore/abc")
+            .putExtra(NfcAdapter.EXTRA_ID, byteArrayOf(1, 2))
+        val activity = Robolectric.buildActivity(NfcTagActivity::class.java, scanned).create().get()
+
+        val started = checkNotNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(MainActivity::class.java.name, started.component?.className)
+        assertEquals(AppLink.ChoreTag("abc"), started.appLink())
+        assertNull(started.extras)
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun theTagActivityIgnoresOtherLinks() {
+        val scanned = intent(NfcAdapter.ACTION_NDEF_DISCOVERED, "https://example.org/chore/abc")
+        val activity = Robolectric.buildActivity(NfcTagActivity::class.java, scanned).create().get()
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertTrue(activity.isFinishing)
     }
 }

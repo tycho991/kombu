@@ -51,17 +51,26 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- A scanned NFC tag of a chore or room (spec chore-tags, design D2 of chores-by-tag). -->
-            <intent-filter>
-                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="kombu" />
-            </intent-filter>
-            <!-- The same link opened from a QR code by the system camera or another app. -->
+            <!-- A link of a chore or room tag opened from a QR code by the camera or another app (spec chore-tags,
+                 design D2 of chores-by-tag); scanned NFC tags come through NfcTagActivity. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kombu" />
+            </intent-filter>
+        </activity>
+        <!-- Scanned NFC tags of chores and rooms (design D2 of chores-by-tag). From Android 17 the NFC service
+             dispatches tags only to activities protected by DISPATCH_NFC_MESSAGE, which only it holds, so this
+             invisible activity takes them and hands the link on to MainActivity. -->
+        <activity
+            android:name=".tags.NfcTagActivity"
+            android:exported="true"
+            android:permission="android.permission.DISPATCH_NFC_MESSAGE"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="kombu" />
             </intent-filter>
         </activity>
