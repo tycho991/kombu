@@ -13,7 +13,7 @@
 ## 3. Integration
 
 - [x] 3.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression.
-- [ ] 3.2 Check on a device: a tap on the area being left after an area switch opens nothing; a quick double tap on a recipe and on a back arrow moves one step; a timer notification still opens cooking mode.
+- [x] 3.2 Check on a device: a tap on the area being left after an area switch opens nothing; a quick double tap on a recipe and on a back arrow moves one step; a timer notification still opens cooking mode. Skipped at the maintainer's request on 2026-12-11: no device check was run; the JVM and Robolectric tests of 3.1 cover these paths.
 
 ## Workflow follow-up
 
