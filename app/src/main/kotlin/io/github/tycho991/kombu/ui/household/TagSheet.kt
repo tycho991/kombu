@@ -134,8 +134,9 @@ private fun TagWriting(link: String, writer: TagWriter) {
         }
     }
     LifecycleResumeEffect(writer, link, activity, availability == NfcAvailability.ON) {
-        // Read afresh: the state may have changed while Kombu was in the background.
-        val writing = activity?.takeIf { writer.availability() == NfcAvailability.ON }
+        // Read afresh, and show it at once: the state may have changed while Kombu was in the background.
+        availability = writer.availability()
+        val writing = activity?.takeIf { availability == NfcAvailability.ON }
         writing?.let { writer.start(it, link) { result -> outcome = result } }
         onPauseOrDispose { writing?.let(writer::stop) }
     }
