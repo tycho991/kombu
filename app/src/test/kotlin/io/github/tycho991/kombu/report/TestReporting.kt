@@ -12,12 +12,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import kotlin.time.Duration.Companion.seconds
 
 /** A software AES key in place of the Android Keystore. */
 class SoftwareKey : SecretKeySource {
@@ -70,5 +72,17 @@ class TestReporting(
         )
     }
 
-    fun close() = runBlocking { jobs.forEach { it.cancelAndJoin() } }
+    /**
+     * Stops the DataStores and waits for them at most [CLOSE_WAIT]. A Compose test runs its `@After` on the main thread
+     * under its own main dispatcher, so a store's last step may wait for the very thread this blocks; an unbounded join
+     * then hung the whole test task now and then.
+     */
+    fun close() {
+        jobs.forEach { it.cancel() }
+        runBlocking { withTimeoutOrNull(CLOSE_WAIT) { jobs.joinAll() } }
+    }
+
+    private companion object {
+        val CLOSE_WAIT = 5.seconds
+    }
 }
