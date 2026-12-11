@@ -3,18 +3,22 @@
 ## ADDED Requirements
 
 ### Requirement: Links from outside never open a screen twice
-A link from outside the app SHALL NOT put a second, equal screen on the back stack. Such links are a timer notification, shared text, a shared link and the result of a link import. When a timer notification opens cooking mode and the view of that recipe is on top, cooking mode SHALL open directly above it, without a second recipe view.
+When the screen that a link from outside the app asks for is on top already, no second one SHALL open. Such links are a timer notification, shared text, a shared link and the result of a link import. A view of a recipe counts as on top whatever its servings. When a timer notification opens cooking mode and the view of its recipe is on top, cooking mode SHALL open directly above it, at that view's servings.
 
 #### Scenario: Timer notification above the recipe view
 - **WHEN** the user leaves cooking mode of a recipe while its timer runs, so that the recipe view is on top, and taps the timer's notification
 - **THEN** cooking mode opens at the timer's step, and back from it returns to the recipe view and then to the recipe list
 
-### Requirement: A recipe opened from outside has one view
-A view of a recipe that a link from outside opens SHALL count as already on the back stack whatever its servings. A view of that recipe further down SHALL move to the top with its servings instead of being added again, and the recipe SHALL then have one view on the back stack.
-
-#### Scenario: Link import of a recipe that is open below
-- **WHEN** the recipe view of `Linsensuppe` is open, also with servings scaled from the meal plan, the user shares a link, and Cookbook's import of that link leads to `Linsensuppe`
+#### Scenario: Link import of the recipe on top
+- **WHEN** the recipe view of `Linsensuppe` is on top, also with servings from the meal plan, the user shares a link, and Cookbook's import of that link leads to `Linsensuppe`
 - **THEN** the recipe view of `Linsensuppe` is on top once, and back returns to the screen that was below it before the import
+
+### Requirement: Links from outside leave the screens below in place
+A screen that a link from outside the app opens SHALL be a screen of its own, which shares no state with an equal screen further down the back stack. The screens further down SHALL stay where they are, in their order, with their state.
+
+#### Scenario: Link import of the recipe being cooked
+- **WHEN** the view of `Linsensuppe` and its cooking mode above it are open, the user shares a link, and Cookbook's import of that link leads to `Linsensuppe`
+- **THEN** a view of `Linsensuppe` opens on top, back from it returns to cooking mode, and back from cooking mode returns to the earlier view of `Linsensuppe`
 
 ### Requirement: Every shared draft opens its own editor
 Every shared text, and every recipe draft a link import hands on, SHALL open an editor of its own. An earlier editor SHALL stay on the back stack with its edits, also when it was opened from the same text or link.

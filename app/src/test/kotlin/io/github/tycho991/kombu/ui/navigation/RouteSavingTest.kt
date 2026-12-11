@@ -10,8 +10,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Task 1.2 of outside-link-guards: an editor key saved by a version without [Route.RecipeEditor.attempt] still restores
- * (design D3). The back stack is saved in the same saved-state format.
+ * Task 1.2 of outside-link-guards: editor, recipe view and cooking keys saved by a version without their attempt still
+ * restore (design D1 to D3). The back stack is saved in the same saved-state format.
  */
 @RunWith(RobolectricTestRunner::class)
 class RouteSavingTest {
@@ -23,6 +23,27 @@ class RouteSavingTest {
         val sharedText: String? = null,
         val linkDraft: String? = null,
     )
+
+    /** The recipe view key as versions before outside-link-guards saved it. */
+    @Serializable
+    @SerialName(VIEW_NAME)
+    private data class ViewBeforeAttempt(val localId: Long, val servings: Int? = null)
+
+    /** The cooking key as versions before outside-link-guards saved it. */
+    @Serializable
+    @SerialName(COOKING_NAME)
+    private data class CookingBeforeAttempt(val localId: Long, val servings: Int? = null, val step: Int? = null)
+
+    @Test
+    fun aRecipeViewAndCookingSavedWithoutAttemptRestoreWithTheEmptyOne() {
+        assertEquals(VIEW_NAME, Route.RecipeDetail.serializer().descriptor.serialName)
+        assertEquals(COOKING_NAME, Route.Cooking.serializer().descriptor.serialName)
+        val view = encodeToSavedState(ViewBeforeAttempt.serializer(), ViewBeforeAttempt(3, servings = 4))
+        val cooking = encodeToSavedState(CookingBeforeAttempt.serializer(), CookingBeforeAttempt(3, step = 2))
+
+        assertEquals(Route.RecipeDetail(3, servings = 4), decodeFromSavedState(Route.RecipeDetail.serializer(), view))
+        assertEquals(Route.Cooking(3, step = 2), decodeFromSavedState(Route.Cooking.serializer(), cooking))
+    }
 
     @Test
     fun anEditorSavedWithoutAttemptRestoresWithTheEmptyOne() {
@@ -49,5 +70,7 @@ class RouteSavingTest {
 
     private companion object {
         const val EDITOR_NAME = "io.github.tycho991.kombu.ui.navigation.Route.RecipeEditor"
+        const val VIEW_NAME = "io.github.tycho991.kombu.ui.navigation.Route.RecipeDetail"
+        const val COOKING_NAME = "io.github.tycho991.kombu.ui.navigation.Route.Cooking"
     }
 }

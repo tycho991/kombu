@@ -31,10 +31,12 @@ sealed interface Route : NavKey {
 
     /**
      * The recipe view of the recipe with [localId], at [servings] when a planned meal opens it and the recipe states
-     * servings (spec meal-plan, "Opening a meal's recipe").
+     * servings (spec meal-plan, "Opening a meal's recipe"). A view opened from outside the app has an [attempt] of its
+     * own, so that it shares no state with a view of the same recipe further down (design D1 of outside-link-guards);
+     * a view opened by a tap keeps the empty default.
      */
     @Serializable
-    data class RecipeDetail(val localId: Long, val servings: Int? = null) : Route
+    data class RecipeDetail(val localId: Long, val servings: Int? = null, val attempt: String = "") : Route
 
     /**
      * The editor for the recipe with [localId], or for a new recipe when it is `null`; a new recipe starts from the
@@ -64,10 +66,13 @@ sealed interface Route : NavKey {
 
     /**
      * Cooking mode for the recipe with [localId], starting with [servings] (the recipe's own when `null`) on the
-     * overview, or on [step] (from 1) when a timer notification opens it (design D4 of cooking-mode).
+     * overview, or on [step] (from 1) when a timer notification opens it (design D4 of cooking-mode). Cooking mode
+     * opened from a notification has an [attempt] of its own, as the recipe view does (design D2 of
+     * outside-link-guards); one opened by a tap keeps the empty default.
      */
     @Serializable
-    data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null) : Route
+    data class Cooking(val localId: Long, val servings: Int? = null, val step: Int? = null, val attempt: String = "") :
+        Route
 
     /**
      * The week view of the meal plan, the root of the back stack in the plan area, on the week of the epoch day [day]

@@ -19,20 +19,20 @@ Navigation 3 decorates each entry by its key: saveable state (`rememberSaveableS
 
 **Non-Goals:**
 - Guarding links from outside by the screen on top. They open whatever is on top (spec navigation, "Links from outside are not held back").
-- Deciding which of two cooking modes of one recipe a notification reuses.
+- Deciding which of two cooking modes of one recipe a notification reuses. A notification opens cooking mode of its own unless cooking mode of the recipe is on top.
 - Changing how the link import works or what it shows.
 
 ## Decisions
 
-### D1 One helper for screens opened from outside
+### D1 Screens from outside get an attempt of their own
 
-`NavBackStack<NavKey>.openFromOutside(route: NavKey)` in `BackStack.kt` removes every entry equal to `route` and then adds `route` on top. A screen opened this way is never there twice. One that was further down moves to the top.
+`Route.RecipeDetail` and `Route.Cooking` get `attempt: String = ""`, as `Route.LinkImport` already has and `Route.RecipeEditor` gets (D3). `openRecipeFromOutside(localId)` in `BackStack.kt` does nothing when a view of that recipe is on top, with any servings. Otherwise it adds `RecipeDetail(localId, attempt = <new UUID>)`. Its key therefore equals no view further down, so the two share no saved state or view model. The recipe view from a link import and from a timer notification opens through it. A view opened by a tap keeps `attempt = ""`.
 
-The recipe view needs one more rule, because its key carries the servings a planned meal opened it with: `RecipeDetail(3, servings = 4)` is not equal to `RecipeDetail(3)`. `openRecipeFromOutside(localId)` therefore matches the views of the recipe by `localId`. The one nearest the top stays or moves to the top with its own key, so it keeps its servings, and any other view of the recipe is removed. Without one, `RecipeDetail(localId)` opens. The recipe view from a link import and from a timer notification opens through it.
+Nothing on the back stack moves or is removed. Screens below may belong to the same recipe, such as its cooking mode above its view, and moving one of them would leave the other out of order. Two views of one recipe may then be on the back stack, as after any two separate ways to the same recipe. Back shows each in turn.
 
-Only keys without user edits go through these helpers: the recipe view and cooking mode. The view of a recipe moved to the top may lose its scroll position or scaled servings. That is acceptable for a screen the link asked to show again. Editors never go through it, see D3.
-
-*Alternative:* skip the add when an equal key exists anywhere. Rejected: the screen the link asks for would stay hidden below whatever is on top.
+*Alternatives:*
+- Move an equal screen further down to the top. This was the first implementation. The review rejected it: a view moved to the top leaves its cooking mode or editor behind without a view below. Matching a view by its id whatever its servings made it hit more often.
+- Skip the add when an equal key exists anywhere. Rejected: the screen the link asks for would stay hidden below whatever is on top.
 
 ### D2 Cooking from a timer notification
 
@@ -40,9 +40,9 @@ The back-stack part of `openCooking` moves into `BackStack.kt` as `openCookingFr
 
 1. If cooking mode of the recipe is on top, nothing happens (as today).
 2. Otherwise `openRecipeFromOutside(localId)` (D1). A view of that recipe on top, with any servings, stays and gets no second one.
-3. Then `openFromOutside(Cooking(localId, step = step))`.
+3. Then `Cooking(localId, servings = <the servings of the view below>, step = step, attempt = <new UUID>)` opens on top.
 
-Rule 3 removes an equal cooking mode further down. That can only be one a notification for the same step opened earlier. Its ticks go with it, as they do when cooking mode is left.
+Cooking mode takes the servings in the key of the view below, so that it shows the amounts of that view when a planned meal opened it. The notification carries no servings of its own. A cooking mode of the recipe further down stays where it is, with its ticks.
 
 ### D3 Editors from outside get an attempt of their own
 
@@ -62,16 +62,18 @@ Nothing talks to the server in a new way. A Cookbook import whose screen was lef
 
 ## Risks / Trade-offs
 
-- **[A recipe view moved to the top loses its state]** → Only its scroll position and scaled servings, which a link from outside resets anyway. Its data comes from the database.
+- **[Two views or cooking modes of one recipe on the back stack]** → Only when a link from outside asks for a recipe that is open further down. Each is its own screen with its own state, and back shows each in turn; nothing on the back stack moves.
+- **[Cooking mode from a notification at the wrong servings]** → It takes the servings in the key of the view below. Servings the user changed by hand, in the view or in the earlier cooking mode, are not in a key and are not carried over. Carrying them in the timer's notification is left for a later change.
 - **[Two editors of the same shared draft are confusing]** → They appear only when the user shares the same thing twice. Back shows the earlier one, with its edits, rather than losing it.
-- **[An old saved back stack without `attempt`]** → It restores with `attempt = ""`. That key can still equal another empty-attempt editor only if both were saved that way, which the old version could already produce. It is no worse than today.
+- **[An old saved back stack without `attempt`]** → It restores with `attempt = ""`. That key can still equal another empty-attempt key only if both were saved that way, which the old version could already produce. It is no worse than today.
 
 Test strategy:
-- JVM tests in `BackStackTest` for `openFromOutside`: not present, on top, further down. Also for `openCookingFromOutside` with: an empty stack, the recipe view on top, the recipe view with other servings on top, cooking on top, the recipe view further down, an equal cooking mode further down.
+- JVM tests in `BackStackTest` for `openRecipeFromOutside`: not present, on top with other servings, further down with its cooking mode above it. Also for `openCookingFromOutside` with: an empty stack, the recipe view on top, the recipe view with other servings on top, cooking on top, a recipe view and cooking mode further down. Each checks that no two keys are equal.
 - Robolectric:
   - `CookingLinkTest`: the timer notification above the recipe view. Back goes to the recipe view, then to the list.
   - The same text shared twice: back from the second editor shows the first with its edits.
   - `LinkImportTest`: back while `FakeLinkImports.pageAnswer` is pending, then complete the answer. No editor opens.
+  - `LinkImportTest`: an import of the recipe being cooked opens its view above cooking mode. Back goes to cooking mode, then to the earlier view, then to the list.
 - The existing link, share and cooking tests show the normal paths still work.
 - The helpers are small and fully covered, so the coverage thresholds hold.
 - Device: tap a running timer's notification from the recipe view.

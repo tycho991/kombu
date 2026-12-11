@@ -6,6 +6,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -378,6 +379,43 @@ class LinkImportTest {
         pressBack()
         shows("Search recipes")
         assertFalse("a second recipe view is below", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    /** Review of outside-link-guards: the screens below an import stay in place (spec navigation, design D1). */
+    @Test
+    fun anImportOfTheRecipeBeingCookedOpensAViewAboveCookingMode() {
+        val app = show()
+        app.insert(
+            """{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"],"recipeInstructions":["Kochen."]}""",
+            remoteId = "77",
+        )
+        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("77"))
+        shows("Linsensuppe")
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        showsRecipeView()
+        composeRule.onNode(hasContentDescription("Cook")).performClick()
+        shows("Start cooking")
+
+        link = AppLink.ImportLink(pageUrl)
+        shows("Kombu found no recipe on this page.")
+        composeRule.onNodeWithText("Import with Cookbook").performClick()
+
+        showsRecipeView()
+        pressBack()
+        shows("Start cooking")
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Search recipes")
+        assertFalse("a screen is open above the list", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    /** The recipe view, recognised by its labelled "Cook" button, without cooking mode above it. */
+    private fun showsRecipeView() {
+        eventually {
+            composeRule.onAllNodes(hasContentDescription("Cook")).fetchSemanticsNodes().isNotEmpty() &&
+                absent("Start cooking")
+        }
     }
 
     private companion object {
