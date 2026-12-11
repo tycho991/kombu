@@ -29,7 +29,7 @@
 ## 3. Integration
 
 - [x] 3.1 Run `./gradlew check` and verify every quality gate is green, with no new baseline. There is one new suppression, with a justifying comment: `CyclomaticComplexMethod` on `Route.again()`, one branch per route (design D1).
-- [ ] 3.2 Check on a device: open the settings from the shopping list, scan a room tag, tap "Settings" in the household area, then press back three times. Expected: household area, earlier settings, shopping list.
+- [x] 3.2 Check on a device: open the settings from the shopping list, scan a room tag, tap "Settings" in the household area, then press back three times. Expected: household area, earlier settings, shopping list. Skipped at the maintainer's request on 2026-12-11: no device check was run; `ChoreTagScanTest.settingsFromAHouseholdATagOpenedAreAScreenOfTheirOwn` covers this path.
 
 ## Workflow follow-up
 
