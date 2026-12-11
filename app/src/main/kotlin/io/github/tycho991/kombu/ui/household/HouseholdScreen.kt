@@ -51,6 +51,7 @@ import io.github.tycho991.kombu.ui.InputField
 import io.github.tycho991.kombu.ui.InputSuggestions
 import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.TextAction
+import io.github.tycho991.kombu.ui.plan.timeText
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.shopping.RefusalReason
 import io.github.tycho991.kombu.ui.shopping.Refused
@@ -86,6 +87,8 @@ fun HouseholdRoute(
             onRenameRoom = viewModel::renameRoom,
             onStartFromCatalog = viewModel::startFromCatalog,
             onEndRefusal = viewModel::endRefusal,
+            onEndTagMessage = viewModel::endTagMessage,
+            onRoomOpened = viewModel::roomOpened,
             onSyncNow = viewModel::syncNow,
             onChooseList = onChooseList,
             onOpenSettings = onOpenSettings,
@@ -108,6 +111,10 @@ data class HouseholdActions(
     val onRenameRoom: (String?, String) -> Unit = { _, _ -> },
     val onStartFromCatalog: (List<CatalogRoom>) -> Unit = {},
     val onEndRefusal: (Refused) -> Unit = {},
+    /** Ends showing what a scanned tag says (spec chore-tags). */
+    val onEndTagMessage: (TagMessage) -> Unit = {},
+    /** Tells that the room a scanned tag asked for is open. */
+    val onRoomOpened: () -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onChooseList: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
@@ -158,6 +165,14 @@ fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier
     BackHandler(enabled = panels.openRoom != null) { panels.openRoom = null }
     TickSnackbar(state, actions, snackbars)
     RefusalSnackbar(state, actions, snackbars)
+    TagSnackbar(state, actions, snackbars)
+    // A scanned room tag opens its room (spec chore-tags, "Scanning a room's tag").
+    LaunchedEffect(state.roomToOpen) {
+        state.roomToOpen?.let { name ->
+            panels.openRoom = name
+            actions.onRoomOpened()
+        }
+    }
     val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier,
@@ -451,6 +466,32 @@ private fun TickSnackbar(state: HouseholdUiState, actions: HouseholdActions, sna
         } finally {
             // Leaving the area, for the fairness view for example, ends the offer too, so that the tick is synced.
             actions.onEndTick(ticked, undone)
+        }
+    }
+}
+
+/** Says why a scanned tag ticked nothing off (spec chore-tags). */
+@Composable
+private fun TagSnackbar(state: HouseholdUiState, actions: HouseholdActions, snackbars: SnackbarHostState) {
+    val shown = state.tagMessage ?: return
+    val message = when (shown) {
+        is TagMessage.JustDone -> when {
+            shown.byYou -> stringResource(R.string.tag_just_done_by_you, shown.name, timeText(shown.at))
+            shown.by != null -> stringResource(R.string.tag_just_done_by, shown.name, shown.by, timeText(shown.at))
+            else -> stringResource(R.string.tag_just_done_elsewhere, shown.name, timeText(shown.at))
+        }
+
+        TagMessage.ChoreNotInList -> stringResource(R.string.tag_chore_not_in_list)
+
+        is TagMessage.RoomNotInList -> stringResource(R.string.tag_room_not_in_list, shown.name)
+
+        TagMessage.Unknown -> stringResource(R.string.tag_unknown)
+    }
+    LaunchedEffect(shown) {
+        try {
+            snackbars.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
+        } finally {
+            actions.onEndTagMessage(shown)
         }
     }
 }

@@ -3,6 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Writing chore tags and receiving scanned ones (spec chore-tags, design D5 of chores-by-tag). NFC is
+         optional, so that phones without it can still install Kombu and use QR codes. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
     <!-- The link import checks whether the device is online before it loads a page (design D4 of recipe-from-link). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Cooking timers ring outside the app (spec cooking-mode, design D5); asked when the first timer starts. -->
@@ -44,6 +50,19 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- A scanned NFC tag of a chore or room (spec chore-tags, design D2 of chores-by-tag). -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="kombu" />
+            </intent-filter>
+            <!-- The same link opened from a QR code by the system camera or another app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kombu" />
             </intent-filter>
         </activity>
 

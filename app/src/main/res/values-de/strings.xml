@@ -679,6 +679,13 @@
     <string name="household_suggestions">Vorgeschlagene Aufgaben</string>
     <string name="household_ticked">„%1$s“ erledigt</string>
     <string name="household_undo">Rückgängig</string>
+    <!-- Gescannte Tags von Aufgaben und Räumen (Spec chore-tags). -->
+    <string name="tag_just_done_by_you">Du hast „%1$s“ gerade erst um %2$s erledigt, dieser Scan zählt nicht.</string>
+    <string name="tag_just_done_by">%2$s hat „%1$s“ gerade erst um %3$s erledigt, dieser Scan zählt nicht.</string>
+    <string name="tag_just_done_elsewhere">„%1$s“ wurde gerade erst um %2$s in einer anderen App erledigt, dieser Scan zählt nicht.</string>
+    <string name="tag_chore_not_in_list">Die Aufgabe dieses Tags ist nicht in deiner Haushaltsliste. Beschreibe den Tag neu, wenn du ihn noch brauchst.</string>
+    <string name="tag_room_not_in_list">Den Raum „%1$s“ gibt es nicht in deiner Haushaltsliste. Beschreibe den Tag neu, wenn du ihn noch brauchst.</string>
+    <string name="tag_unknown">Kombu kann diesen Tag nicht lesen.</string>
     <string name="household_refused_conflict">„%1$s“ wurde nicht gespeichert, weil es einen Konflikt gibt. Löse zuerst den Konflikt.</string>
     <string name="household_refused_read_only">„%1$s“ wurde nicht gespeichert, weil die Haushaltsliste nur gelesen werden kann.</string>
     <string name="household_refused_list_gone">„%1$s“ wurde nicht gespeichert, weil die Haushaltsliste nicht mehr in deinem Konto ist.</string>

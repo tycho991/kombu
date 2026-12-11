@@ -683,6 +683,13 @@
     <string name="household_suggestions">Suggested chores</string>
     <string name="household_ticked">“%1$s” done</string>
     <string name="household_undo">Undo</string>
+    <!-- Scanned tags of chores and rooms (spec chore-tags). -->
+    <string name="tag_just_done_by_you">You just did “%1$s” at %2$s, so this scan counts nothing.</string>
+    <string name="tag_just_done_by">%2$s just did “%1$s” at %3$s, so this scan counts nothing.</string>
+    <string name="tag_just_done_elsewhere">“%1$s” was just done in another app at %2$s, so this scan counts nothing.</string>
+    <string name="tag_chore_not_in_list">This tag\'s chore is not in your chore list. Write the tag again if you still need it.</string>
+    <string name="tag_room_not_in_list">The room “%1$s” is not in your chore list. Write the tag again if you still need it.</string>
+    <string name="tag_unknown">Kombu cannot read this tag.</string>
     <string name="household_refused_conflict">“%1$s” was not saved because it is in conflict. Solve the conflict first.</string>
     <string name="household_refused_read_only">“%1$s” was not saved because the chore list can only be read.</string>
     <string name="household_refused_list_gone">“%1$s” was not saved because the chore list is no longer in your account.</string>

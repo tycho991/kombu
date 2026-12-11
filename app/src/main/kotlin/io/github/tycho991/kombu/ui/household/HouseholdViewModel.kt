@@ -17,6 +17,7 @@ import io.github.tycho991.kombu.data.tasks.ChoreValues
 import io.github.tycho991.kombu.data.tasks.EditResult
 import io.github.tycho991.kombu.data.tasks.ListStatus
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.data.tasks.ScanResult
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.data.tasks.Tick
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -40,11 +42,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 
 /** A tick that can still be undone, of the chore [name]. */
 data class TickNotice(val name: String, val tick: Tick)
+
+/** What a scanned tag that ticked nothing off says (spec chore-tags). */
+sealed interface TagMessage {
+    /**
+     * The chore [name] was done at [at] less than ten minutes ago: [byYou], or by the person [by], or in another app
+     * when [by] is `null`.
+     */
+    data class JustDone(val name: String, val byYou: Boolean, val by: String?, val at: LocalTime) : TagMessage
+
+    /** The tag's chore is not in the chore list. */
+    data object ChoreNotInList : TagMessage
+
+    /** The tag's room [name] is not in the chore list. */
+    data class RoomNotInList(val name: String) : TagMessage
+
+    /** The tag cannot be read. */
+    data object Unknown : TagMessage
+}
 
 /** What the household area shows (spec household-chores). */
 data class HouseholdUiState(
@@ -70,6 +91,10 @@ data class HouseholdUiState(
     val ticked: TickNotice? = null,
     /** The latest edit Kombu refused to store, to point out once. */
     val refused: Refused? = null,
+    /** What the latest scanned tag says, to show once. */
+    val tagMessage: TagMessage? = null,
+    /** The room a scanned tag asks to open, until the screen opened it. */
+    val roomToOpen: String? = null,
 ) {
     /** Whether the user may add, tick off and edit chores (spec "Read-only and gone chore lists"). */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -102,6 +127,8 @@ class HouseholdViewModel(
     private val zone: () -> ZoneId,
     /** Runs a block while no sync runs, so that an undo never meets the upload of its own tick. */
     private val withoutSync: suspend (suspend () -> Unit) -> Unit = { it() },
+    /** Scanned tags for the area, each taken once (design D3 of chores-by-tag). */
+    private val requests: HouseholdRequests = HouseholdRequests(),
 ) : ViewModel() {
     private val language = ChoreLanguage.of(locale)
     private val catalog = MutableStateFlow<ChoreCatalog?>(null)
@@ -112,6 +139,9 @@ class HouseholdViewModel(
 
     init {
         viewModelScope.launch { catalog.value = catalogs.catalog(language) }
+        viewModelScope.launch {
+            requests.pending.filterNotNull().collect { requests.take()?.let { scanned(it) } }
+        }
     }
 
     private val list: Flow<LocalTaskList?> = choreLists.list()
@@ -152,6 +182,8 @@ class HouseholdViewModel(
                 ),
                 ticked = current.ticked,
                 refused = current.refused,
+                tagMessage = current.tagMessage,
+                roomToOpen = current.roomToOpen,
             )
             val typed = current.input.trim()
             val offered = current.focused && shown.editable
@@ -248,6 +280,16 @@ class HouseholdViewModel(
         screen.update { if (it.refused == shown) it.copy(refused = null) else it }
     }
 
+    /** Ends showing the tag message [shown]; a newer one that arrived meanwhile stays. */
+    fun endTagMessage(shown: TagMessage) {
+        screen.update { if (it.tagMessage == shown) it.copy(tagMessage = null) else it }
+    }
+
+    /** Tells that the screen opened the room a scanned tag asked for. */
+    fun roomOpened() {
+        screen.update { it.copy(roomToOpen = null) }
+    }
+
     /** Syncs at once. */
     fun syncNow() {
         sync.syncNow()
@@ -263,7 +305,57 @@ class HouseholdViewModel(
         val focused: Boolean = false,
         val ticked: TickNotice? = null,
         val refused: Refused? = null,
+        val tagMessage: TagMessage? = null,
+        val roomToOpen: String? = null,
     )
+
+    /**
+     * Acts on a scanned tag (spec chore-tags, design D3 of chores-by-tag). Without a chosen chore list the area
+     * shows its offer to choose one, and the tag is dropped.
+     */
+    private suspend fun scanned(request: TagRequest) {
+        if (request == TagRequest.Unknown) {
+            screen.update { it.copy(tagMessage = TagMessage.Unknown) }
+            return
+        }
+        val list = choreLists.list().first() ?: return
+        when (request) {
+            is TagRequest.Chore -> scanChore(list.localId, request.uid)
+
+            is TagRequest.Room -> {
+                val found = chores.hasRoom(list.localId, request.name)
+                screen.update {
+                    if (found) {
+                        it.copy(roomToOpen = request.name)
+                    } else {
+                        it.copy(tagMessage = TagMessage.RoomNotInList(request.name))
+                    }
+                }
+            }
+
+            TagRequest.Unknown -> Unit
+        }
+    }
+
+    /** Ticks off the chore [uid] for a scanned tag, unless it was just done, with the same undo offer as a tick. */
+    private suspend fun scanChore(listId: Long, uid: String) {
+        screen.value.ticked?.let { endTick(it, undone = false) }
+        val me = person()
+        when (val result = chores.scan(listId, uid, me)) {
+            is ScanResult.Done -> screen.update { it.copy(ticked = TickNotice(result.name, result.tick)) }
+
+            is ScanResult.JustDone -> {
+                val by = result.login?.let { result.displayName ?: it }
+                val at = result.at.atZone(zone()).toLocalTime()
+                val message = TagMessage.JustDone(result.name, me != null && result.login == me.login, by, at)
+                screen.update { it.copy(tagMessage = message) }
+            }
+
+            ScanResult.NotInList -> screen.update { it.copy(tagMessage = TagMessage.ChoreNotInList) }
+
+            is ScanResult.Refused -> refuse(result.name, result.reason)
+        }
+    }
 
     /** The signed-in person, with the display name, or the login name where it is unknown (design D8). */
     private suspend fun person(): DonePerson? = accounts.account.first()?.loginName?.let { login ->

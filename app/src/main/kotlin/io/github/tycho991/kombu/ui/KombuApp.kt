@@ -39,6 +39,7 @@ import io.github.tycho991.kombu.report.TrackScreen
 import io.github.tycho991.kombu.report.screen
 import io.github.tycho991.kombu.ui.cooking.CookingRoute
 import io.github.tycho991.kombu.ui.cooking.CookingViewModel
+import io.github.tycho991.kombu.ui.household.TagRequest
 import io.github.tycho991.kombu.ui.login.LoginRoute
 import io.github.tycho991.kombu.ui.login.LoginViewModel
 import io.github.tycho991.kombu.ui.navigation.AppLink
@@ -51,6 +52,7 @@ import io.github.tycho991.kombu.ui.navigation.openLinkImport
 import io.github.tycho991.kombu.ui.navigation.root
 import io.github.tycho991.kombu.ui.navigation.showArea
 import io.github.tycho991.kombu.ui.navigation.showAreaFrom
+import io.github.tycho991.kombu.ui.navigation.showHouseholdFromOutside
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictRoute
 import io.github.tycho991.kombu.ui.recipes.conflict.ConflictViewModel
 import io.github.tycho991.kombu.ui.recipes.detail.RecipeDetailRoute
@@ -170,16 +172,13 @@ private fun SignedIn(
     }
 }
 
+/** Opens what a link from outside the app asks for, once, then reports it handled (spec navigation). */
 @Composable
-@Suppress("LongParameterList") // The signed-in part passes its state and the shared back stack on as they are.
-private fun SignedInScreens(
-    current: MainUiState.SignedIn,
-    main: MainViewModel,
-    dependencies: KombuDependencies,
-    backStack: NavBackStack<NavKey>,
+private fun OpenLinks(
     link: AppLink?,
+    backStack: NavBackStack<NavKey>,
+    dependencies: KombuDependencies,
     onLinkHandled: () -> Unit,
-    modifier: Modifier,
 ) {
     LaunchedEffect(link) {
         when (link) {
@@ -193,9 +192,36 @@ private fun SignedInScreens(
 
             // A shared link starts the link import (design D2 of recipe-from-link).
             is AppLink.ImportLink -> backStack.openLinkImport(link.url)
+
+            // A scanned tag shows the household area, which acts on it (design D3 of chores-by-tag).
+            is AppLink.ChoreTag -> showTag(TagRequest.Chore(link.uid), backStack, dependencies)
+
+            is AppLink.RoomTag -> showTag(TagRequest.Room(link.name), backStack, dependencies)
+
+            AppLink.UnknownTag -> showTag(TagRequest.Unknown, backStack, dependencies)
         }
         onLinkHandled()
     }
+}
+
+/** Leaves [request] for the household area and shows it (design D3 of chores-by-tag). */
+private fun showTag(request: TagRequest, backStack: NavBackStack<NavKey>, dependencies: KombuDependencies) {
+    dependencies.householdRequests.send(request)
+    backStack.showHouseholdFromOutside()
+}
+
+@Composable
+@Suppress("LongParameterList") // The signed-in part passes its state and the shared back stack on as they are.
+private fun SignedInScreens(
+    current: MainUiState.SignedIn,
+    main: MainViewModel,
+    dependencies: KombuDependencies,
+    backStack: NavBackStack<NavKey>,
+    link: AppLink?,
+    onLinkHandled: () -> Unit,
+    modifier: Modifier,
+) {
+    OpenLinks(link, backStack, dependencies, onLinkHandled)
     val showAppMessage = rememberAppMessages()
     NavDisplay(
         backStack = backStack,

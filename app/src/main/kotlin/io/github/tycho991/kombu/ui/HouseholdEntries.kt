@@ -38,6 +38,7 @@ internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackS
                     clock = dependencies.clock,
                     zone = dependencies.zone,
                     withoutSync = dependencies.withoutSync,
+                    requests = dependencies.householdRequests,
                 )
             }
         },

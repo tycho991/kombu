@@ -73,6 +73,20 @@ internal fun NavBackStack<NavKey>.showArea(
 }
 
 /**
+ * Shows the household area for a scanned tag, a link from outside the app (navigation spec, design D3 of
+ * chores-by-tag): when the area is on the back stack, the screens above it close; otherwise it opens above the
+ * current screen, so that back returns there. The back stack never holds it twice.
+ */
+internal fun NavBackStack<NavKey>.showHouseholdFromOutside() {
+    val index = indexOf(Route.Household)
+    if (index < 0) {
+        add(Route.Household)
+    } else {
+        while (size > index + 1) removeAt(lastIndex)
+    }
+}
+
+/**
  * Opens the link import of [url] afresh, with an attempt of its own, so that the back stack never holds two equal keys
  * and no state of an earlier import is reused. An earlier import of the same link is closed, whatever its state, as if
  * the user had cancelled it: a link shared again after a failure is loaded again, and a recipe Cookbook has already

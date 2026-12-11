@@ -9,6 +9,7 @@ import io.github.tycho991.kombu.chores.ChoreSchedule
 import io.github.tycho991.kombu.chores.Effort
 import io.github.tycho991.kombu.chores.RoomProgress
 import io.github.tycho991.kombu.chores.Urgency
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -108,6 +109,24 @@ fun defaultDue(oldSchedule: ChoreSchedule?, oldDue: LocalDate?, schedule: ChoreS
  * alone, so its [after] equals [before].
  */
 data class Tick(val before: LocalTask, val after: LocalTask, val completionId: Long)
+
+/** The outcome of scanning the tag of a chore (spec chore-tags, design D3 of chores-by-tag). */
+sealed interface ScanResult {
+    /** The chore [name] is ticked off; [tick] undoes it. */
+    data class Done(val name: String, val tick: Tick) : ScanResult
+
+    /**
+     * Nothing was stored: the chore [name] was done at [at], less than [ChoreRepository.JUST_DONE] ago, by [login]
+     * shown as [displayName], both `null` for a completion from another app.
+     */
+    data class JustDone(val name: String, val login: String?, val displayName: String?, val at: Instant) : ScanResult
+
+    /** The chore list holds no chore with the tag's unique id; nothing was stored. */
+    data object NotInList : ScanResult
+
+    /** The chore [name] could not be ticked off, for [reason]; nothing was stored. */
+    data class Refused(val name: String, val reason: EditResult) : ScanResult
+}
 
 /** The outcome of ticking off a chore. */
 sealed interface TickResult {

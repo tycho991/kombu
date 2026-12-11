@@ -19,6 +19,7 @@ import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.household.ChoreCatalogs
+import io.github.tycho991.kombu.ui.household.HouseholdRequests
 import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
@@ -78,4 +79,6 @@ class KombuDependencies(
     val errorLog: ErrorLogStore? = null,
     /** The bug reporter; `null` in builds without a report target and in tests that do not need it. */
     val reporting: Reporting? = null,
+    /** Scanned tags on their way to the household area (design D3 of chores-by-tag). */
+    val householdRequests: HouseholdRequests = HouseholdRequests(),
 )

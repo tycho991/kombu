@@ -128,6 +128,30 @@ internal interface TaskViewDao {
     )
     fun lastDoneOf(listId: Long): Flow<List<LastDone>>
 
+    /**
+     * The chore or one-off task of the chore list [listId] with the unique id [uid], if it is readable and not
+     * deleted (design D3 of chores-by-tag).
+     */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND uid = :uid AND state != 'DELETED' AND readable = 1 " +
+            "AND (kind IS NULL OR kind != 'DONE') ORDER BY localId LIMIT 1",
+    )
+    suspend fun choreByUid(listId: Long, uid: String): TaskEntity?
+
+    /** The newest completion entry of the chore with the unique id [uid] in the chore list [listId], if any. */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND relatedUid = :uid AND kind = 'DONE' AND state != 'DELETED' " +
+            "AND readable = 1 AND completedAt IS NOT NULL ORDER BY completedAt DESC, localId DESC LIMIT 1",
+    )
+    suspend fun newestCompletionOf(listId: Long, uid: String): TaskEntity?
+
+    /** The first categories of the open, readable tasks of the chore list [listId] that are no completion entries. */
+    @Query(
+        "SELECT categories FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 " +
+            "AND completed = 0 AND (kind IS NULL OR kind != 'DONE')",
+    )
+    suspend fun categoriesOf(listId: Long): List<String>
+
     /** The completion entries of the chore list [listId], oldest first. */
     @Query(
         "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 AND kind = 'DONE' " +

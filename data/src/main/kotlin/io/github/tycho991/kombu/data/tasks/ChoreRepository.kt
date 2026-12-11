@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.text.Collator
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -212,6 +213,32 @@ class ChoreRepository(
     }
 
     /**
+     * Ticks off the chore with the unique id [uid] in the chore list [listId] by [person] for a scanned tag (spec
+     * chore-tags, design D3 of chores-by-tag), unless its newest completion, by anyone, is less than [JUST_DONE]
+     * old. A one-off task counts as not in the list, since only chores have tags.
+     */
+    suspend fun scan(listId: Long, uid: String, person: DonePerson?): ScanResult = database.withTransaction {
+        val chore = views.choreByUid(listId, uid)?.takeIf { entity ->
+            entity.toModel().shown?.let { VTodo.parse(it, clock) }?.choreSchedule() != null
+        } ?: return@withTransaction ScanResult.NotInList
+        val newest = views.newestCompletionOf(listId, uid)
+        val doneAt = newest?.completedAt?.let(Instant::ofEpochMilli)
+        when {
+            doneAt != null && doneAt > clock.instant().minus(JUST_DONE) ->
+                ScanResult.JustDone(chore.summary, newest.doneBy, newest.doneByName, doneAt)
+
+            else -> when (val result = tick(chore.localId, person)) {
+                is TickResult.Done -> ScanResult.Done(chore.summary, result.tick)
+                is TickResult.Refused -> ScanResult.Refused(chore.summary, result.reason)
+            }
+        }
+    }
+
+    /** Whether the chore list [listId] has an open chore or one-off task in the room [name] (spec chore-tags). */
+    suspend fun hasRoom(listId: Long, name: String): Boolean =
+        views.categoriesOf(listId).any { it.split('\n').firstOrNull { room -> room.isNotEmpty() } == name }
+
+    /**
      * Undoes [tick] (design D5): its completion entry goes, and the chore gets back its state before the tick, or,
      * when it changed since, for example through a sync, its earlier due date or open state as a new change.
      * Returns `false` when the chore is gone or in conflict; the completion entry goes anyway.
@@ -260,6 +287,12 @@ class ChoreRepository(
     }
 
     private fun today(): LocalDate = LocalDate.now(clock.withZone(zone()))
+
+    /** Constants of scanning tags. */
+    companion object {
+        /** How long after a completion a scan of the same chore records nothing (spec chore-tags). */
+        val JUST_DONE: Duration = Duration.ofMinutes(10)
+    }
 
     private suspend fun insertChore(list: LocalTaskList, values: ChoreValues, due: LocalDate?): Long {
         val uid = newUid()
