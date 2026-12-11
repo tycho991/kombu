@@ -1,0 +1,27 @@
+## ADDED Requirements
+
+### Requirement: A tap opens a screen of its own when an equal one is further down
+When a tap asks for a screen that is already open further down the back stack, it SHALL open a screen of its own on top. That screen SHALL share no state with the screen further down. The screens further down SHALL stay where they are, in their order, with their state. The rule SHALL hold for every screen a tap opens.
+
+#### Scenario: Cook from a recipe view a link opened
+- **WHEN** the view of `Linsensuppe` and its cooking mode with two ticked steps are open, a shared link leads to `Linsensuppe`, and the user taps "Cook" in the view the link opened
+- **THEN** a cooking mode of its own opens with nothing ticked, back from it returns to the view the link opened, back again returns to the earlier cooking mode with its two ticked steps, and back again returns to the earlier view
+
+#### Scenario: Settings from a household a tag opened
+- **WHEN** the settings are open above the shopping list, the user scans the tag of the room `Kitchen`, and taps "Settings" in the household area
+- **THEN** the settings open above the household area, back returns to the household area, back again returns to the earlier settings, and back again returns to the shopping list
+
+#### Scenario: Edit from a recipe view a link opened
+- **WHEN** the editor of `Linsensuppe` holds an unsaved name, a shared link leads to the view of `Linsensuppe` above it, and the user taps "Edit" there
+- **THEN** a second editor of `Linsensuppe` opens, and back from it and from the view returns to the first editor with the unsaved name
+
+### Requirement: Closing a screen closes only that screen
+When a screen closes by itself or by its back arrow, for example after saving, cancelling or finishing, it SHALL close only itself. An equal screen further down SHALL stay open, with its state.
+
+#### Scenario: Closing the upper of two cooking modes
+- **WHEN** two cooking modes of `Linsensuppe` are on the back stack and the user closes the one on top
+- **THEN** the screen below it is shown, and the cooking mode further down stays open with its ticks
+
+#### Scenario: Saving the upper of two editors
+- **WHEN** two editors of `Linsensuppe` are on the back stack and the user saves the one on top
+- **THEN** only that editor closes, and the editor further down keeps its form; if both changed the same field, saving it later shows the usual collision question
