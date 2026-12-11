@@ -3,7 +3,7 @@
 ## 1. Routes
 
 - [x] 1.1 Add `attempt: String = ""` to every route a tap opens (design D1). `ManageLists`, `PlanCalendars`, `SlotTimes`, `ChoreLists`, `Fairness`, `Account` and `SignInAgain` become data classes. `Categories`, `TaskConflict`, `Conflict`, `MealConflict` and `Share` get the field. The KDoc on each route names design D1. Update all callers (`Route.Account` → `Route.Account()`, and so on) in `KombuApp.kt`, `HouseholdEntries.kt`, `ShoppingEntries.kt`, `PlanEntries.kt` and the tests. Switch `report/ScreenKeys.kt` to `is` checks (design D4). Verify: the app and all tests compile, and the existing navigation, report and screen-key tests pass.
-- [x] 1.2 Add `Route.again()` in `ui/navigation`, with KDoc (design D1). Verify with JVM tests: every route a tap opens comes back equal except for a fresh, non-empty attempt, and a root throws.
+- [x] 1.2 Add `Route.again()` in `ui/navigation`, with KDoc (design D1). Verify with JVM tests: every route a tap opens comes back equal except for a fresh, non-empty attempt, and an area root comes back as it is (changed in 2.3; at first a root threw).
 - [x] 1.3 Verify in `RouteSavingTest` that `Account`, saved by a stand-in `@SerialName` object as the earlier data object, restores as `Route.Account()` with the empty attempt.
 
 ## 2. The rule in the helpers

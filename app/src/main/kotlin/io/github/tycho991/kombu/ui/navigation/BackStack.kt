@@ -49,7 +49,7 @@ internal fun NavBackStack<NavKey>.closeFrom(key: NavKey) {
 
 /**
  * Closes every "Sign in again" screen once one of them has signed in: a tap may have opened a second one above the
- * first (design D3 of no-equal-keys), and the stored login is fine again for both.
+ * first (design D5 of no-equal-keys), and the stored login is fine again for both.
  */
 internal fun NavBackStack<NavKey>.finishSignIn() {
     removeAll { it is Route.SignInAgain }

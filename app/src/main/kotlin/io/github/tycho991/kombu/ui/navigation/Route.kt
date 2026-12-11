@@ -144,7 +144,10 @@ sealed interface Route : NavKey {
     data class SignInAgain(override val attempt: String = "") : Route
 }
 
-/** A new attempt for a screen opened from outside, unique so that its key equals no other on the back stack. */
+/**
+ * A new attempt, unique so that the key of a screen equals no other on the back stack, whether a link from outside or a
+ * tap opens it.
+ */
 internal fun newAttempt(): String = UUID.randomUUID().toString()
 
 /**

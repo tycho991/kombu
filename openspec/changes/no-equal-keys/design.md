@@ -47,7 +47,7 @@ private fun NavBackStack<NavKey>.unique(route: Route): Route = if (route in this
 
 ### D3 Closing stays by key
 
-`remove(key)`, `closeFrom(key)` and the outside helpers stay unchanged. With unique keys, `remove(key)` closes exactly its own screen. That covers the requirement "Closing a screen closes only that screen". A test checks it for the cooking mode and the editor.
+`remove(key)`, `closeFrom(key)` and the outside helpers stay unchanged. With unique keys, `remove(key)` closes exactly its own screen. The one exception is a finished sign-in, which closes every sign-in screen (D5). That covers the requirement "Closing a screen closes only that screen". A test checks it for the cooking mode and the editor.
 
 *Alternative:* close by index, from the last occurrence. Not needed while keys are unique, and an entry does not know its index.
 
@@ -57,7 +57,7 @@ private fun NavBackStack<NavKey>.unique(route: Route): Route = if (route in this
 
 ### D5 A finished sign-in closes every sign-in screen
 
-A tap can now put a second "Sign in again" above an earlier one, for example from the household area that a tag opened. Both ask for the same login. When one finishes, `finishSignIn()` removes every `Route.SignInAgain`, so the earlier one does not ask again for a login that is already accepted. A screen of another kind stays.
+A tap can now put a second "Sign in again" above an earlier one, for example from the household area that a tag opened. Both ask for the same login. When one finishes, `finishSignIn()` removes every `Route.SignInAgain`, so the earlier one does not ask again for a login that is already accepted. A screen of another kind stays. A login flow that was still running on the earlier screen ends as if the user had cancelled it: nothing is stored, and its unused token expires on the server.
 
 ## Risks / Trade-offs
 
