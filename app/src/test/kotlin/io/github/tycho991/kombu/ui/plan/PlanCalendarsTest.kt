@@ -1,5 +1,10 @@
 package io.github.tycho991.kombu.ui.plan
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.tycho991.kombu.data.meals.MealSlot
@@ -32,14 +37,21 @@ class PlanCalendarsTest : PlanTestBase() {
     fun choosingASharedCalendarShowsItsMeals() {
         start {
             calendars.add("privat", "Termine")
-            calendars.add("essensplan_shared_by_sam", "Essensplan", owned = false)
+            calendars.add("essensplan_shared_by_sam", "Essensplan", owned = false, ownerName = "Sam")
         }
         click("Choose plan calendar")
-        waitFor("Shared by another account")
+        waitFor("Essensplan")
+        // Task 4.3 of shared-list-names: the share symbol instead of a text about sharing; an own calendar has none.
+        composeRule.onNodeWithContentDescription("Shared by Sam", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Shared", substring = true, useUnmergedTree = true)
+            .assertCountEquals(1)
+        composeRule.onAllNodesWithText("Shared by", substring = true).assertCountEquals(0)
 
         click("Essensplan")
 
         waitFor("Wednesday, December 2, today")
+        // Task 4.4 of shared-list-names: the title of the plan area shows the symbol too.
+        composeRule.onNodeWithContentDescription("Shared by Sam", useUnmergedTree = true).assertIsDisplayed()
         val chosen = runBlocking { app.planCalendars.calendar().first() }
         assertEquals("Essensplan", chosen?.name)
         waitForSync()

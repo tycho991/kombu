@@ -22,10 +22,10 @@ import io.github.tycho991.kombu.data.tasks.choreSchedule
 import java.time.ZoneId
 
 internal fun TaskListEntity.toModel(): LocalTaskList =
-    LocalTaskList(localId, href, name, color, writable, ctag, state, purpose)
+    LocalTaskList(localId, href, name, color, writable, ctag, state, purpose, owned, ownerName, sharedByMe)
 
 internal fun LocalTaskList.toEntity(): TaskListEntity =
-    TaskListEntity(localId, href, name, color, writable, ctag, state, purpose)
+    TaskListEntity(localId, href, name, color, writable, ctag, state, purpose, owned, ownerName, sharedByMe)
 
 internal fun TaskEntity.toModel(): LocalTask = LocalTask(
     localId = localId,

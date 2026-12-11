@@ -309,7 +309,10 @@
     <string name="lists_offline">Your Nextcloud\'s lists cannot be loaded right now. Your chosen lists stay on this device.</string>
     <string name="lists_retry">Try again</string>
     <string name="lists_none">Your Nextcloud has no task lists yet. Create one to start a shopping list.</string>
-    <string name="lists_shared">Shared by another account</string>
+    <!-- Share symbol of shared lists and calendars (spec sharing). -->
+    <string name="share_by_owner">Shared by %1$s</string>
+    <string name="share_by_you">Shared by you</string>
+    <string name="share_by_other">Shared by another account</string>
     <string name="lists_read_only">Read only</string>
     <string name="lists_gone">No longer in your Nextcloud</string>
     <string name="lists_unnamed">Unnamed list</string>
@@ -558,7 +561,6 @@
     <string name="plan_calendars_title">Plan calendar</string>
     <string name="plan_calendars_back">Back</string>
     <string name="plan_calendars_intro">Choose the calendar your household plans its meals in, or create a new one.</string>
-    <string name="plan_calendars_shared">Shared by another account</string>
     <string name="plan_calendars_read_only">Read only</string>
     <string name="plan_calendars_unnamed">Unnamed calendar</string>
     <string name="plan_calendars_none">Your account has no calendar for events yet. Create one for the plan.</string>
@@ -752,7 +754,6 @@
     <string name="chore_lists_create_failed">The list could not be created. Nothing was changed.</string>
     <string name="chore_lists_used_for_shopping">Used for shopping</string>
     <string name="chore_lists_used_for_shopping_notice">This list is used for shopping and cannot hold the chores.</string>
-    <string name="chore_lists_shared">Shared by another account</string>
     <string name="chore_lists_read_only">Read only</string>
     <string name="chore_lists_stop">Stop using the chore list</string>
     <string name="chore_lists_change_title">Change the chore list?</string>

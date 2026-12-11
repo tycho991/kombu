@@ -41,6 +41,7 @@ import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.ui.AreaMenu
 import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -264,13 +265,31 @@ private fun ListSwitch(state: ShoppingUiState, onSelect: (Long) -> Unit) {
             Modifier.clickable { menu = true },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(state.list?.name ?: stringResource(R.string.shopping_title))
+            val list = state.list
+            if (list == null) {
+                Text(stringResource(R.string.shopping_title))
+            } else {
+                SharedName(
+                    list.name ?: stringResource(R.string.shopping_title),
+                    list.owned,
+                    list.ownerName,
+                    list.sharedByMe,
+                    Modifier.weight(1f, fill = false),
+                )
+            }
             Icon(painterResource(R.drawable.ic_arrow_drop_down), stringResource(R.string.shopping_switch_list))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             state.lists.forEach { list ->
                 DropdownMenuItem(
-                    text = { Text(list.name ?: stringResource(R.string.lists_unnamed)) },
+                    text = {
+                        SharedName(
+                            list.name ?: stringResource(R.string.lists_unnamed),
+                            list.owned,
+                            list.ownerName,
+                            list.sharedByMe,
+                        )
+                    },
                     onClick = {
                         menu = false
                         onSelect(list.localId)

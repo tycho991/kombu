@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -64,6 +67,31 @@ class ShoppingListTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Einkauf").assertIsDisplayed()
         val einkauf = runBlocking { app.taskLists.lists().first() }.single { it.name == "Einkauf" }
         assertEquals(einkauf.localId, runBlocking { app.shopping.lastListId.first() })
+    }
+
+    /** Task 4.4 of shared-list-names: the title and its menu show the share symbol (spec sharing). */
+    @Test
+    fun theTitleAndItsMenuMarkSharedLists() {
+        start {
+            runBlocking {
+                val einkauf = app.lists.add("einkauf_shared_by_bob", "Einkauf", owned = false, ownerName = "Bob")
+                app.taskLists.choose(einkauf)
+                app.taskLists.choose(app.lists.add("drogerie", "Drogerie", sharedByMe = true))
+                app.taskLists.choose(app.lists.add("baumarkt", "Baumarkt"))
+            }
+        }
+        waitFor("Baumarkt")
+        composeRule.onAllNodesWithContentDescription("Shared", substring = true, useUnmergedTree = true)
+            .assertCountEquals(0)
+
+        composeRule.onNode(hasContentDescription("Switch list")).performClick()
+
+        val inMenu = hasAnyAncestor(isPopup())
+        composeRule.onNode(hasContentDescription("Shared by Bob") and inMenu, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasContentDescription("Shared by you") and inMenu, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasText("Einkauf") and inMenu).performClick()
+        waitUntilGone("Baumarkt")
+        composeRule.onNodeWithContentDescription("Shared by Bob", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

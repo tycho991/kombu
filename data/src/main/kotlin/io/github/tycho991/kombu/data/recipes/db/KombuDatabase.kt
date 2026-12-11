@@ -29,10 +29,11 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
 /**
  * The local recipe copy (design D4 of recipe-sync), the chosen task lists (design D2 of task-sync) and the plan
  * calendar (design D4 of meal-plan), with the purchase and cooking histories (designs D4 and D5 of thumb-reach-layout).
- * Version 8; the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once more for the images of recipes
+ * Version 9; the schemas are exported to `data/schemas`. [MIGRATION_1_2] asks once more for the images of recipes
  * stored without one, [MIGRATION_2_3] adds the task tables, [MIGRATION_3_4] the task quantity, [MIGRATION_4_5] the
  * meal tables, [MIGRATION_5_6] the histories, [MIGRATION_6_7] the purpose of a list and the chore columns, and
- * [MIGRATION_7_8] the columns of chores on fixed months and anytime chores. There is no destructive migration
+ * [MIGRATION_7_8] the columns of chores on fixed months and anytime chores, and [MIGRATION_8_9] the owner and sharing
+ * of lists and the plan calendar. There is no destructive migration
  * fallback, because the database holds changes that are not on the server yet. Open it with [open] or [inMemory],
  * which also create the [PurchaseTriggers] of a new database and forget old history
  * entries on each open ([HistoryCallback]).
@@ -50,7 +51,7 @@ const val RECIPE_DATABASE_NAME = "recipes.db"
         PurchaseEntity::class,
         RecipeUseEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 // Room needs one abstract function per DAO; they belong to this class and cannot move elsewhere.
@@ -96,6 +97,7 @@ abstract class KombuDatabase : RoomDatabase() {
                 MIGRATION_5_6,
                 MIGRATION_6_7,
                 MIGRATION_7_8,
+                MIGRATION_8_9,
             )
             .addCallback(HistoryCallback(clock))
             .build()

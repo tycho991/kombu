@@ -306,7 +306,10 @@
     <string name="lists_offline">Die Listen deiner Nextcloud können gerade nicht geladen werden. Deine gewählten Listen bleiben auf diesem Gerät.</string>
     <string name="lists_retry">Erneut versuchen</string>
     <string name="lists_none">Deine Nextcloud hat noch keine Aufgabenlisten. Lege eine an, um eine Einkaufsliste zu beginnen.</string>
-    <string name="lists_shared">Von einem anderen Konto geteilt</string>
+    <!-- Share symbol of shared lists and calendars (spec sharing). -->
+    <string name="share_by_owner">Geteilt von %1$s</string>
+    <string name="share_by_you">Von dir geteilt</string>
+    <string name="share_by_other">Von einem anderen Konto geteilt</string>
     <string name="lists_read_only">Nur lesen</string>
     <string name="lists_gone">Nicht mehr in deiner Nextcloud</string>
     <string name="lists_unnamed">Liste ohne Namen</string>
@@ -555,7 +558,6 @@
     <string name="plan_calendars_title">Plankalender</string>
     <string name="plan_calendars_back">Zurück</string>
     <string name="plan_calendars_intro">Wähle den Kalender, in dem dein Haushalt seine Mahlzeiten plant, oder lege einen neuen an.</string>
-    <string name="plan_calendars_shared">Von einem anderen Konto geteilt</string>
     <string name="plan_calendars_read_only">Nur lesen</string>
     <string name="plan_calendars_unnamed">Kalender ohne Namen</string>
     <string name="plan_calendars_none">Dein Konto hat noch keinen Kalender für Termine. Lege einen für den Plan an.</string>
@@ -748,7 +750,6 @@
     <string name="chore_lists_create_failed">Die Liste konnte nicht angelegt werden. Es wurde nichts geändert.</string>
     <string name="chore_lists_used_for_shopping">Für den Einkauf genutzt</string>
     <string name="chore_lists_used_for_shopping_notice">Diese Liste wird für den Einkauf genutzt und kann die Haushaltsaufgaben nicht aufnehmen.</string>
-    <string name="chore_lists_shared">Von einem anderen Konto geteilt</string>
     <string name="chore_lists_read_only">Nur lesen</string>
     <string name="chore_lists_stop">Haushaltsliste nicht mehr nutzen</string>
     <string name="chore_lists_change_title">Haushaltsliste wechseln?</string>

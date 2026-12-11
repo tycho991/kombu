@@ -157,6 +157,23 @@ internal val MIGRATION_7_8: Migration =
         }
     }
 
+/**
+ * Adds who owns a chosen list or the plan calendar and whether it is shared (design D4 of shared-list-names). Rows
+ * start as owned and not shared, and the next sync fills them; a list whose address Nextcloud gave a sharee
+ * (`_shared_by_`) starts as not owned, so that it keeps its mark until then.
+ */
+internal val MIGRATION_8_9: Migration =
+    object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `owned` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `ownerName` TEXT")
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `sharedByMe` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE `task_lists` SET `owned` = 0 WHERE `href` LIKE '%\\_shared\\_by\\_%' ESCAPE '\\'")
+            db.execSQL("ALTER TABLE `plan_calendar` ADD COLUMN `ownerName` TEXT")
+            db.execSQL("ALTER TABLE `plan_calendar` ADD COLUMN `sharedByMe` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
 private fun extractScheduleAgain(db: SupportSQLiteDatabase) {
     val shown = "COALESCE(localIcs, baseIcs)"
     val rows = db.query(

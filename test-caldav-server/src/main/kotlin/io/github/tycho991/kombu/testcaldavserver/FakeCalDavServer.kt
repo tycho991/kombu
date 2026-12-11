@@ -24,6 +24,11 @@ import java.util.UUID
  * (design D10 of meal-plan). As in Nextcloud, a description that an account sets on a calendar another account owns
  * is kept for that account only, and every collection reports its owner.
  *
+ * As Nextcloud, every collection also reports its owner's display name (`nc:owner-displayname`), an own collection the
+ * accounts and groups it is shared with (`oc:invite`), and a collection another account owns its name with that
+ * owner's display name appended in parentheses (design D1 and D2 of shared-list-names). [nextcloud] turns these
+ * Nextcloud properties off, for a server that only speaks CalDAV.
+ *
  * Tests add and change collections and objects directly, as another client would, and inject failures.
  */
 // A fake server answers every method and keeps its own state, so it has more functions than a usual class.
@@ -37,7 +42,9 @@ public class FakeCalDavServer : Dispatcher() {
      * @property color its color as `#RRGGBB`, or `null` when it has none.
      * @property components the component names it accepts, such as [VTODO].
      * @property writable whether the account may write to it; a shared list may be read-only.
-     * @property owner the principal of the account that owns it; [PRINCIPAL] for the account's own collections.
+     * @property owner the principal of the account that owns it; [PRINCIPAL] for the account's own collections, or
+     *   `null` when the server reports no owner.
+     * @property ownerName the display name of the owner, or `null` when the server reports none.
      */
     public class Collection internal constructor(
         public val path: String,
@@ -45,8 +52,15 @@ public class FakeCalDavServer : Dispatcher() {
         public var color: String?,
         public val components: Set<String>,
         public var writable: Boolean,
-        public val owner: String = PRINCIPAL,
+        public val owner: String? = PRINCIPAL,
+        public val ownerName: String? = ACCOUNT_NAME,
     ) {
+        /**
+         * The principals the account shared this collection with, such as `principals/users/sam` or
+         * `principals/groups/family`; only an own collection reports them.
+         */
+        public val sharees: MutableList<String> = mutableListOf()
+
         /** The description every account sees, or `null` when it has none. */
         public var description: String? = null
 
@@ -79,6 +93,9 @@ public class FakeCalDavServer : Dispatcher() {
     /** The collections by path. */
     public val stored: Map<String, Collection> get() = collections
 
+    /** Whether collections report Nextcloud's properties: owner display names, share lists and the owner suffix. */
+    public var nextcloud: Boolean = true
+
     /** Adds a collection named [name] that accepts [components] and returns its path, ending with `/`. */
     public fun addCollection(
         name: String,
@@ -86,11 +103,14 @@ public class FakeCalDavServer : Dispatcher() {
         writable: Boolean = true,
         color: String? = "#0082C9",
         path: String = "$HOME${UUID.randomUUID()}/",
-        owner: String = PRINCIPAL,
+        owner: String? = PRINCIPAL,
         description: String? = null,
+        ownerName: String? = if (owner == PRINCIPAL) ACCOUNT_NAME else null,
+        sharees: List<String> = emptyList(),
     ): String {
-        collections[path] = Collection(path, name, color, components, writable, owner).also {
+        collections[path] = Collection(path, name, color, components, writable, owner, ownerName).also {
             it.description = description
+            it.sharees += sharees
         }
         return path
     }
@@ -313,16 +333,39 @@ public class FakeCalDavServer : Dispatcher() {
         val color = collection.color?.let { "<x1:calendar-color>$it</x1:calendar-color>" }.orEmpty()
         val description = (collection.personalDescription ?: collection.description)
             ?.let { "<cal:calendar-description>${escape(it)}</cal:calendar-description>" }.orEmpty()
+        val foreign = collection.owner != null && collection.owner != PRINCIPAL
+        val name = collection.ownerName
+            ?.takeIf { nextcloud && foreign }
+            ?.let { "${collection.name} ($it)" }
+            ?: collection.name
+        val owner = collection.owner?.let { "<d:owner><d:href>$it</d:href></d:owner>" }.orEmpty()
         return response(
             collection.path,
             "<d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>" +
-                "<d:displayname>${escape(collection.name)}</d:displayname>$color$description" +
-                "<d:owner><d:href>${collection.owner}</d:href></d:owner>" +
+                "<d:displayname>${escape(name)}</d:displayname>$color$description$owner" +
+                nextcloudProperties(collection, foreign) +
                 "<cal:supported-calendar-component-set>$components</cal:supported-calendar-component-set>" +
                 "<cs:getctag>ctag-${collection.tag}</cs:getctag>" +
                 "<d:sync-token>${HOME}sync/${collection.tag}</d:sync-token>" +
                 "<d:current-user-privilege-set>$privileges</d:current-user-privilege-set>",
         )
+    }
+
+    /** Nextcloud's owner display name and, for an own collection, its share list; nothing without [nextcloud]. */
+    private fun nextcloudProperties(collection: Collection, foreign: Boolean): String = if (!nextcloud) {
+        ""
+    } else {
+        val ownerName = collection.ownerName
+            ?.let { "<nc:owner-displayname>${escape(it)}</nc:owner-displayname>" }.orEmpty()
+        val invite = if (foreign) {
+            ""
+        } else {
+            "<oc:invite>" + collection.sharees.joinToString("") {
+                "<oc:user><d:href>principal:$it</d:href><oc:invite-accepted/>" +
+                    "<oc:access><oc:read-write/></oc:access></oc:user>"
+            } + "</oc:invite>"
+        }
+        ownerName + invite
     }
 
     private fun nextEtag(): String = "\"etag-${++etags}\""
@@ -336,6 +379,9 @@ public class FakeCalDavServer : Dispatcher() {
 
         /** The account's principal. */
         public const val PRINCIPAL: String = "/remote.php/dav/principals/users/alex/"
+
+        /** The account's display name, which Nextcloud reports as the owner name of its own collections. */
+        public const val ACCOUNT_NAME: String = "Alex"
 
         /** The account's calendar home. */
         public const val HOME: String = "/remote.php/dav/calendars/alex/"
@@ -414,7 +460,8 @@ public class FakeCalDavServer : Dispatcher() {
             .body(
                 """<?xml version="1.0" encoding="utf-8"?>""" +
                     """<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" """ +
-                    """xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/">""" +
+                    """xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/" """ +
+                    """xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.com/ns">""" +
                     responses + "</d:multistatus>",
             ).build()
 

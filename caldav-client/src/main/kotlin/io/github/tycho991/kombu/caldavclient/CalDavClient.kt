@@ -72,16 +72,18 @@ public class CalDavClient(httpClient: OkHttpClient) {
     /** The task lists of the account: its own and shared ones that accept tasks; calendars for events are left out. */
     public suspend fun taskLists(credentials: NextcloudCredentials): NextcloudResult<List<TaskList>> =
         call(credentials) {
-            collections(principal(credentials)).mapNotNull { it.toTaskList() }
+            val principal = principal(credentials)
+            collections(principal).mapNotNull { it.toTaskList(principal) }
         }
 
     /** Creates a task list named [name] in the account's calendar home; the new list accepts tasks only. */
     public suspend fun createTaskList(credentials: NextcloudCredentials, name: String): NextcloudResult<TaskList> =
         call(credentials) {
-            val href = newCollection(principal(credentials))
+            val principal = principal(credentials)
+            val href = newCollection(principal)
             DavResource(this, href.toKtor()).mkCol(mkCalendarBody(name, VTODO, null), MKCALENDAR) {}
             DavResource(this, href.toKtor()).propfind(0, *LIST_PROPERTIES).responses()
-                .mapNotNull { it.toTaskList() }
+                .mapNotNull { it.toTaskList(principal) }
                 .firstOrNull() ?: throw UnexpectedAnswer()
         }
 
@@ -301,6 +303,7 @@ public class CalDavClient(httpClient: OkHttpClient) {
         credentials: NextcloudCredentials,
         block: suspend HttpClient.() -> T,
     ): NextcloudResult<T> = try {
+        NextcloudProperties.register()
         authenticated(credentials).use { NextcloudResult.Success(it.block()) }
     } catch (_: UnauthorizedException) {
         NextcloudResult.Failure(NextcloudError.Unauthorized)
@@ -350,9 +353,12 @@ public class CalDavClient(httpClient: OkHttpClient) {
             CalDAV.GetCTag,
             WebDAV.SyncToken,
             WebDAV.CurrentUserPrivilegeSet,
+            WebDAV.Owner,
+            OwnerDisplayName.NAME,
+            Invite.NAME,
         )
 
-        val CALENDAR_PROPERTIES = LIST_PROPERTIES + arrayOf(WebDAV.Owner, CalDAV.CalendarDescription)
+        val CALENDAR_PROPERTIES = LIST_PROPERTIES + arrayOf(CalDAV.CalendarDescription)
 
         fun HttpUrl.toKtor(): Url = Url(toString())
 
@@ -360,18 +366,25 @@ public class CalDavClient(httpClient: OkHttpClient) {
 
         fun Response.etag(): String? = this[GetETag::class.java]?.rawETag
 
-        /** A task list for a calendar collection that declares tasks among its components, or `null`. */
-        fun Response.toTaskList(): TaskList? {
+        /**
+         * A task list for a calendar collection that declares tasks among its components, or `null`. It is
+         * [TaskList.owned] when its `DAV:owner` is [principal] or missing (design D3 of shared-list-names).
+         */
+        fun Response.toTaskList(principal: HttpUrl): TaskList? {
             val isCalendar = this[ResourceType::class.java]?.types?.contains(CalDAV.Calendar) == true
             val takesTasks = this[SupportedCalendarComponentSet::class.java]?.supportsTasks == true
             return if (isCalendar && takesTasks) {
+                val sharing = sharing(principal, ownerMissing = true)
                 TaskList(
                     href = href.toOkHttp(),
-                    name = this[DisplayName::class.java]?.displayName,
+                    name = sharing.name(this[DisplayName::class.java]?.displayName),
                     color = this[CalendarColor::class.java]?.color,
                     ctag = this[GetCTag::class.java]?.cTag,
                     syncToken = this[SyncToken::class.java]?.token,
                     writable = this[CurrentUserPrivilegeSet::class.java]?.mayWriteContent ?: true,
+                    owned = sharing.owned,
+                    ownerName = sharing.ownerName,
+                    sharedByMe = sharing.sharedByMe,
                 )
             } else {
                 null
@@ -381,24 +394,42 @@ public class CalDavClient(httpClient: OkHttpClient) {
         /**
          * A calendar for events that declares them among its components, or that declares no components and so
          * accepts all (RFC 4791); `null` for anything else. It is [EventCalendar.owned] when its `DAV:owner` is
-         * [principal].
+         * [principal]; unlike a task list, a calendar without an owner is not owned, so that Kombu never changes the
+         * description of a calendar it may not own (design D3 of meal-plan).
          */
         fun Response.toEventCalendar(principal: HttpUrl): EventCalendar? {
             val isCalendar = this[ResourceType::class.java]?.types?.contains(CalDAV.Calendar) == true
             val takesEvents = this[SupportedCalendarComponentSet::class.java]?.supportsEvents ?: true
             return if (isCalendar && takesEvents) {
+                val sharing = sharing(principal, ownerMissing = false)
                 EventCalendar(
                     href = href.toOkHttp(),
-                    name = this[DisplayName::class.java]?.displayName,
+                    name = sharing.name(this[DisplayName::class.java]?.displayName),
                     color = this[CalendarColor::class.java]?.color,
                     description = this[CalendarDescription::class.java]?.description,
                     ctag = this[GetCTag::class.java]?.cTag,
                     writable = this[CurrentUserPrivilegeSet::class.java]?.mayWriteContent ?: true,
-                    owned = this[Owner::class.java]?.href?.let { href.toOkHttp().resolve(it) } == principal,
+                    owned = sharing.owned,
+                    ownerName = sharing.ownerName,
+                    sharedByMe = sharing.sharedByMe,
                 )
             } else {
                 null
             }
+        }
+
+        /**
+         * Who owns this collection and whether it is shared (design D1 to D3 of shared-list-names): owned when its
+         * `DAV:owner` is [principal], or [ownerMissing] when the server reports no owner.
+         */
+        fun Response.sharing(principal: HttpUrl, ownerMissing: Boolean): Sharing {
+            val owner = this[Owner::class.java]?.href
+            val owned = if (owner == null) ownerMissing else href.toOkHttp().resolve(owner) == principal
+            return Sharing(
+                owned = owned,
+                ownerName = this[OwnerDisplayName::class.java]?.name.takeUnless { owned },
+                sharedByMe = owned && (this[Invite::class.java]?.sharees ?: 0) > 0,
+            )
         }
 
         fun mkCalendarBody(name: String, component: String, color: String?): String =
@@ -443,3 +474,16 @@ private suspend fun HttpClient.exists(href: HttpUrl): Boolean = try {
 /** The property [name] of the resource at [url], or `null` when the server does not report it. */
 private suspend fun <T : Property> HttpClient.property(url: HttpUrl, name: Property.Name, type: Class<T>): T? =
     DavResource(this, Url(url.toString())).propfind(0, name).responses().mapNotNull { it[type] }.firstOrNull()
+
+/** The owner and sharing of one collection, as the client reports them. */
+private data class Sharing(val owned: Boolean, val ownerName: String?, val sharedByMe: Boolean) {
+    /**
+     * The [name] as the household gave it: for a collection another account owns, without the owner's name that
+     * Nextcloud appends in parentheses, and only when it is exactly that owner (design D2 of shared-list-names).
+     */
+    fun name(name: String?): String? {
+        val suffix = ownerName?.let { " ($it)" } ?: return name
+        val stripped = name?.removeSuffix(suffix)
+        return if (stripped.isNullOrEmpty()) name else stripped
+    }
+}

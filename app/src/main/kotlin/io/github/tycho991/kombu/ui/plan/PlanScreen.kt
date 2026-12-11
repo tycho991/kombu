@@ -47,6 +47,7 @@ import io.github.tycho991.kombu.data.meals.PlannedMeal
 import io.github.tycho991.kombu.ui.AreaMenu
 import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeHost
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.plan.RecipeToPlan
@@ -260,9 +261,14 @@ private fun PlanTopBar(state: PlanUiState, actions: PlanActions, onShop: () -> U
     TopAppBar(
         title = {
             val days = state.days
-            if (state.calendar != null && days.isNotEmpty()) {
-                Text(
+            val calendar = state.calendar
+            if (calendar != null && days.isNotEmpty()) {
+                // The week instead of the calendar's name, with the share symbol of the plan calendar (spec sharing).
+                SharedName(
                     stringResource(R.string.plan_week_range, shortDate(days.first().date), shortDate(days.last().date)),
+                    calendar.owned,
+                    calendar.ownerName,
+                    calendar.sharedByMe,
                 )
             } else {
                 Text(stringResource(R.string.plan_title))

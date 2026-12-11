@@ -1,11 +1,16 @@
 package io.github.tycho991.kombu.ui.household
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.tycho991.kombu.data.tasks.Area
@@ -52,18 +57,36 @@ class ChoreListsTest : HouseholdTestBase() {
     fun choosingASharedListShowsItsChoresAndTheShoppingListDoesNotOfferIt() {
         start(Area.HOUSEHOLD) {
             lists.add("einkauf", "Einkauf")
-            lists.add("haushalt_shared_by_sam", "Haushalt")
+            lists.add("haushalt_shared_by_sam", "Haushalt", owned = false, ownerName = "Sam")
         }
         click("Choose chore list")
-        waitFor("Shared by another account")
+        waitFor("Haushalt")
+        // Task 4.3 of shared-list-names: the share symbol instead of a text about sharing; an own list has none.
+        composeRule.onNodeWithContentDescription("Shared by Sam", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Shared", substring = true, useUnmergedTree = true)
+            .assertCountEquals(1)
+        composeRule.onAllNodesWithText("Shared by", substring = true).assertCountEquals(0)
 
         click("Haushalt")
 
         waitFor("There are no chores yet", substring = true)
+        // Task 4.4 of shared-list-names: the title of the household area shows the symbol too.
+        composeRule.onNodeWithContentDescription("Shared by Sam", useUnmergedTree = true).assertIsDisplayed()
         val chosen = runBlocking { app.choreLists.list().first() }
         assertEquals("Haushalt" to TaskListPurpose.CHORES, chosen?.name to chosen?.purpose)
         assertEquals(emptyList<Any>(), runBlocking { app.taskLists.lists().first() })
         waitForSync()
+    }
+
+    /** Task 4.4 of shared-list-names: an own chore list shared with others is marked in the title (spec sharing). */
+    @Test
+    fun anOwnListSharedWithOthersIsMarkedInTheTitle() {
+        start(Area.HOUSEHOLD) {
+            runBlocking { choreLists.choose(lists.add("haushalt", "Haushalt", sharedByMe = true)) }
+        }
+
+        waitFor("There are no chores yet", substring = true)
+        composeRule.onNodeWithContentDescription("Shared by you", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

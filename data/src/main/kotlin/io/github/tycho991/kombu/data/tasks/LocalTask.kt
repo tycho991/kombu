@@ -80,6 +80,12 @@ data class LocalTaskList(
     val state: TaskListState = TaskListState.ACTIVE,
     /** What the list is used for. */
     val purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
+    /** Whether the account owns the list, as at the last sync or choice (design D4 of shared-list-names). */
+    val owned: Boolean = true,
+    /** The owner's display name for a list another account owns, or `null` when unknown. */
+    val ownerName: String? = null,
+    /** Whether the account owns the list and has shared it with another account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /**

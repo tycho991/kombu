@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.data.meals.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -27,6 +28,10 @@ internal data class PlanCalendarEntity(
     val breakfast: Int,
     val lunch: Int,
     val dinner: Int,
+    /** The owner's display name for a calendar another account owns, or `null` (design D4 of shared-list-names). */
+    val ownerName: String? = null,
+    /** Whether the account owns the calendar and has shared it with another account or group. */
+    @ColumnInfo(defaultValue = "0") val sharedByMe: Boolean = false,
 )
 
 /** Row of the `meals` table; the iCalendar columns hold the text exactly as it is sent and received. */

@@ -25,8 +25,12 @@ data class ManagedList(
     val color: Int?,
     /** Whether Kombu uses the list on this device. */
     val chosen: Boolean,
-    /** Whether another account shares the list with this one. */
-    val shared: Boolean,
+    /** Whether the account owns the list; `false` when another account shares it with this one. */
+    val owned: Boolean,
+    /** The display name of the owner of a list another account shares, when the server reported it. */
+    val ownerName: String?,
+    /** Whether the account shares its own list with other accounts. */
+    val sharedByMe: Boolean,
     /** Whether the account may only read the list. */
     val readOnly: Boolean,
     /** Whether a chosen list is no longer among the account's lists. */
@@ -143,7 +147,9 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
                     name = list.name,
                     color = list.color,
                     chosen = available.chosen,
-                    shared = isShared(list.href.toString()),
+                    owned = list.owned,
+                    ownerName = list.ownerName,
+                    sharedByMe = list.sharedByMe,
                     readOnly = !list.writable,
                     gone = false,
                     remote = list,
@@ -157,7 +163,9 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
                     name = local.name,
                     color = local.color,
                     chosen = true,
-                    shared = isShared(local.href),
+                    owned = local.owned,
+                    ownerName = local.ownerName,
+                    sharedByMe = local.sharedByMe,
                     readOnly = !local.writable,
                     gone = remote != null,
                     remote = null,
@@ -166,8 +174,5 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
             }
             return fromServer + onlyHere
         }
-
-        /** Nextcloud puts lists shared with the account into its home with `_shared_by_` in the name (design D4). */
-        fun isShared(href: String): Boolean = href.trimEnd('/').substringAfterLast('/').contains("_shared_by_")
     }
 }

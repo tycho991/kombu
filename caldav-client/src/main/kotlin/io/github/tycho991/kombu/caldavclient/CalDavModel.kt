@@ -6,7 +6,10 @@ import okhttp3.HttpUrl
 public data class TaskList(
     /** The address of the collection, ending with a slash. */
     val href: HttpUrl,
-    /** The name shown to users, or `null` when the server has none. */
+    /**
+     * The name shown to users, or `null` when the server has none. For a list another account owns, the owner's name
+     * that Nextcloud appends in parentheses is removed (design D2 of shared-list-names).
+     */
     val name: String?,
     /** The color as ARGB, or `null` when the server has none. */
     val color: Int?,
@@ -16,6 +19,12 @@ public data class TaskList(
     val syncToken: String?,
     /** Whether the account may create, change and delete tasks in the list. */
     val writable: Boolean,
+    /** Whether the account owns the list; a list without an owner on the server counts as owned (design D3). */
+    val owned: Boolean = true,
+    /** The display name of the owner when another account owns the list and the server reports it, else `null`. */
+    val ownerName: String? = null,
+    /** Whether the account owns the list and has shared it with at least one other account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /** The address and version of one task, as listed without its content. */
@@ -70,7 +79,10 @@ public sealed interface WriteResult {
 public data class EventCalendar(
     /** The address of the collection, ending with a slash. */
     val href: HttpUrl,
-    /** The name shown to users, or `null` when the server has none. */
+    /**
+     * The name shown to users, or `null` when the server has none. For a calendar another account owns, the owner's
+     * name that Nextcloud appends in parentheses is removed (design D2 of shared-list-names).
+     */
     val name: String?,
     /** The color as ARGB, or `null` when the server has none. */
     val color: Int?,
@@ -82,6 +94,10 @@ public data class EventCalendar(
     val writable: Boolean,
     /** Whether the account owns the calendar; `false` for a calendar shared by another account or of unknown owner. */
     val owned: Boolean,
+    /** The display name of the owner when another account owns the calendar and the server reports it, else `null`. */
+    val ownerName: String? = null,
+    /** Whether the account owns the calendar and has shared it with at least one other account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /** The address and version of one event, as listed without its content. */

@@ -45,6 +45,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.AvailableList
 import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.shopping.Notice
 
 /** The chore list choice with its view model (spec "Choosing the chore list"). */
@@ -174,11 +175,12 @@ private fun ListRow(available: AvailableList, onChoose: (AvailableList) -> Unit)
     val shopping = available.usedFor == TaskListPurpose.SHOPPING
     val notes = listOfNotNull(
         stringResource(R.string.chore_lists_used_for_shopping).takeIf { shopping },
-        stringResource(R.string.chore_lists_shared).takeIf { isShared(list.href.toString()) },
         stringResource(R.string.chore_lists_read_only).takeIf { !list.writable },
     )
     ListItem(
-        headlineContent = { Text(list.name ?: stringResource(R.string.lists_unnamed)) },
+        headlineContent = {
+            SharedName(list.name ?: stringResource(R.string.lists_unnamed), list.owned, list.ownerName, list.sharedByMe)
+        },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),
         leadingContent = {
             Box(
@@ -255,8 +257,5 @@ private fun ConfirmDialog(pending: PendingChoreList, onAnswer: (Boolean) -> Unit
         },
     )
 }
-
-/** Nextcloud puts lists shared with the account into its home with `_shared_by_` in the name. */
-private fun isShared(href: String): Boolean = href.trimEnd('/').substringAfterLast('/').contains("_shared_by_")
 
 private const val COLOR_DOT = 16

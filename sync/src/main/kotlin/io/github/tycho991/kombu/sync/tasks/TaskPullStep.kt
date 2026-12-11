@@ -42,6 +42,9 @@ internal class TaskPullStep(private val session: TaskSession) {
             color = server.color,
             writable = server.writable,
             state = TaskListState.ACTIVE,
+            owned = server.owned,
+            ownerName = server.ownerName,
+            sharedByMe = server.sharedByMe,
         )
         val current = refreshed.takeIf { it == list || store.replaceList(list, it) } ?: return
         if (server.ctag != null && server.ctag == current.ctag) return

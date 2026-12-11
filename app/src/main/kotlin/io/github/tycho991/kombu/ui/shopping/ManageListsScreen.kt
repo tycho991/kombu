@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.joined
 
 /** "Manage lists" with its view model (spec shopping-list, "Managing lists"). */
@@ -166,12 +167,13 @@ private fun ManageListsDialogs(
 private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
     val details = listOfNotNull(
         stringResource(R.string.lists_used_for_chores).takeIf { row.usedForChores },
-        stringResource(R.string.lists_shared).takeIf { row.shared },
         stringResource(R.string.lists_read_only).takeIf { row.readOnly },
         stringResource(R.string.lists_gone).takeIf { row.gone },
     )
     ListItem(
-        headlineContent = { Text(row.name ?: stringResource(R.string.lists_unnamed)) },
+        headlineContent = {
+            SharedName(row.name ?: stringResource(R.string.lists_unnamed), row.owned, row.ownerName, row.sharedByMe)
+        },
         supportingContent = if (details.isEmpty()) null else ({ Text(joined(details)) }),
         leadingContent = {
             Box(

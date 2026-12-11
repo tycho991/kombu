@@ -46,6 +46,8 @@ internal class MealPullStep(private val session: MealSession, private val period
             owned = server.owned,
             state = PlanState.ACTIVE,
             slots = SlotTimesLine.read(server.description),
+            ownerName = server.ownerName,
+            sharedByMe = server.sharedByMe,
         )
         val current = refreshed.takeIf { it == calendar || store.replaceCalendar(calendar, it) } ?: return
         val from = period.from.toEpochMilli()

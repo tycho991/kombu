@@ -49,6 +49,7 @@ import io.github.tycho991.kombu.ui.BottomInputBar
 import io.github.tycho991.kombu.ui.ComingFunction
 import io.github.tycho991.kombu.ui.InputField
 import io.github.tycho991.kombu.ui.InputSuggestions
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.TextAction
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.shopping.RefusalReason
@@ -326,7 +327,21 @@ private fun HouseholdTopBar(
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
-        title = { Text(roomName ?: state.list?.name ?: stringResource(R.string.household_title)) },
+        title = {
+            val list = state.list
+            when {
+                roomName != null -> Text(roomName)
+
+                list != null -> SharedName(
+                    list.name ?: stringResource(R.string.household_title),
+                    list.owned,
+                    list.ownerName,
+                    list.sharedByMe,
+                )
+
+                else -> Text(stringResource(R.string.household_title))
+            }
+        },
         navigationIcon = {
             if (roomName != null) {
                 IconButton(onClick = onCloseRoom) {

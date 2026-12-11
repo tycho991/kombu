@@ -5,7 +5,7 @@
 - `CalDavClient` discovers collections with one `PROPFIND` (depth 1) on the calendar home. Task lists ask for display name, color, components, ctag, sync token and privileges. Calendars ask for `DAV:owner` in addition and derive `owned` by comparing it with the principal.
 - The app decides "shared by another account" for task lists with a URL heuristic (`_shared_by_` in the last path segment), duplicated in `ManageListsViewModel` and `ChoreListsScreen`. The plan calendar screen uses `owned`.
 - The local lists (Room) and the plan calendar store the name; `TaskPullStep` and `MealPullStep` refresh it from the server on every sync.
-- Nextcloud appends ` (<owner display name>)` to the display name of a shared calendar for the invited account. It also offers `{http://nextcloud.com/ns}owner-displayname` and, to the owner, `{http://owncloud.org/ns}invite` with the list of sharees. These facts come from knowledge of Nextcloud's CalDAV backend and are confirmed by a spike on the household server before the client is built (task 1.1).
+- Nextcloud appends ` (<owner display name>)` to the display name of a shared calendar for the invited account. It also offers `{http://nextcloud.com/ns}owner-displayname` and, to the owner, `{http://owncloud.org/ns}invite` with the list of sharees. These facts come from knowledge of Nextcloud's CalDAV backend. The spike that was to confirm them on the household server (task 1.1) was skipped at the maintainer's request, so the fake server encodes this description and the device check (task 5.2) is the first contact with the real responses.
 
 See proposal.md for the motivation.
 
@@ -36,7 +36,7 @@ Both discoveries ask for `DAV:owner`, `nc:owner-displayname` and `oc:invite`. Th
 
 ### D3 Ownership from `DAV:owner` for task lists too
 
-`owned` for task lists is computed as for calendars: `DAV:owner` resolved against the response URL equals the principal. A missing `DAV:owner` counts as owned, so that servers without it do not mark every list as shared. The URL heuristic `_shared_by_` is removed from the app.
+`owned` for task lists is computed as for calendars: `DAV:owner` resolved against the response URL equals the principal. A missing `DAV:owner` counts as owned, so that servers without it do not mark every list as shared. The URL heuristic `_shared_by_` is removed from the app. Calendars keep their rule from meal-plan: without `DAV:owner` a calendar is not owned, because Kombu writes the slot times into the description only of a calendar it owns (design D3 of meal-plan).
 
 ### D4 Store the shared state with the local list and the plan calendar
 
@@ -59,7 +59,7 @@ New strings (en + de): `share_by_owner` ("Shared by %1$s" / "Geteilt von %1$s"),
 
 ## Migration Plan
 
-One Room migration adding three columns with defaults; the plan calendar preference gains three keys with defaults. No server change. Rollback: an older app version ignores the new columns only after a destructive downgrade; downgrades are not supported, as before.
+One Room migration (8 to 9) adds three columns with defaults to the task lists and two to the plan calendar, which is a Room table as well; lists whose address contains `_shared_by_` start as not owned. No server change. Rollback: an older app version ignores the new columns only after a destructive downgrade; downgrades are not supported, as before.
 
 ## Test Strategy
 

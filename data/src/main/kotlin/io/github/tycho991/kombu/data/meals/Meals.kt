@@ -48,6 +48,10 @@ data class PlanCalendar(
     val syncedFrom: Long? = null,
     /** The slot times read from the [description]. */
     val slots: SlotTimes = SlotTimes.DEFAULT,
+    /** The owner's display name for a calendar another account owns, or `null` when unknown (shared-list-names). */
+    val ownerName: String? = null,
+    /** Whether the account owns the calendar and has shared it with another account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /**

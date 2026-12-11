@@ -25,6 +25,12 @@ internal data class TaskListEntity(
     val state: TaskListState,
     /** What the list is used for; lists chosen before version 7 are shopping lists (design D1 of household-chores). */
     @ColumnInfo(defaultValue = "SHOPPING") val purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
+    /** Whether the account owns the list; refreshed on every sync (design D4 of shared-list-names). */
+    @ColumnInfo(defaultValue = "1") val owned: Boolean = true,
+    /** The owner's display name for a list another account owns, or `null`. */
+    val ownerName: String? = null,
+    /** Whether the account owns the list and has shared it with another account or group. */
+    @ColumnInfo(defaultValue = "0") val sharedByMe: Boolean = false,
 )
 
 /**

@@ -139,6 +139,8 @@ class PlanCalendarRepository(private val database: KombuDatabase, private val ap
                     writable = calendar.writable,
                     owned = calendar.owned,
                     slots = SlotTimesLine.read(calendar.description),
+                    ownerName = calendar.ownerName,
+                    sharedByMe = calendar.sharedByMe,
                 )
                 ChooseResult.Chosen(chosen.copy(localId = calendars.insert(chosen.toEntity())))
             }

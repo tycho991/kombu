@@ -1,9 +1,13 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -23,19 +27,25 @@ class ManageListsTest : ShoppingTestBase() {
     @Test
     fun choosingASharedListShowsItInTheShoppingList() {
         start {
-            lists.add("einkauf_shared_by_bob", "Einkauf (bob)")
+            lists.add("einkauf_shared_by_bob", "Einkauf", owned = false, ownerName = "Bob")
             lists.add("privat", "Privat")
         }
 
         openManageLists()
-        waitFor("Einkauf (bob)")
-        composeRule.onNodeWithText("Shared by another account").assertIsDisplayed()
+        waitFor("Einkauf")
+        // Task 4.3 of shared-list-names: the share symbol instead of a text about sharing; an own list has none.
+        composeRule.onNodeWithContentDescription("Shared by Bob", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Shared", substring = true, useUnmergedTree = true)
+            .assertCountEquals(1)
+        composeRule.onAllNodesWithText("Shared by", substring = true).assertCountEquals(0)
         composeRule.onAllNodes(isToggleable())[0].performClick()
         waitUntil("a list chosen") { runBlocking { app.taskLists.lists().first() }.isNotEmpty() }
         goBack()
 
         waitFor("Nothing on the list", substring = true)
-        composeRule.onNodeWithText("Einkauf (bob)").assertIsDisplayed()
+        composeRule.onNodeWithText("Einkauf", useUnmergedTree = true).assertIsDisplayed()
+        // Task 4.4 of shared-list-names: the title shows the symbol too.
+        composeRule.onNodeWithContentDescription("Shared by Bob", useUnmergedTree = true).assertIsDisplayed()
         // Choosing triggers a sync, after the choice is stored.
         waitForSyncCalls()
     }

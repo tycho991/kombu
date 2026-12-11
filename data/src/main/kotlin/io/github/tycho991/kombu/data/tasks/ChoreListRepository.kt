@@ -69,6 +69,9 @@ class ChoreListRepository(private val database: KombuDatabase, private val api: 
                     color = list.color,
                     writable = list.writable,
                     purpose = TaskListPurpose.CHORES,
+                    owned = list.owned,
+                    ownerName = list.ownerName,
+                    sharedByMe = list.sharedByMe,
                 )
                 ChoreListResult.Chosen(chosen.copy(localId = lists.insert(chosen.toEntity())))
             }

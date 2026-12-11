@@ -235,4 +235,59 @@ class FakeCalDavServerTest {
         assertEquals(404, call("PROPPATCH", "${FakeCalDavServer.HOME}none/", patch("x")).code)
         assertEquals(400, call("PROPPATCH", own, "<d:propertyupdate/>").code)
     }
+
+    /** Task 2.1 of shared-list-names: owners, owner names, share lists and the owner suffix, as in Nextcloud. */
+    @Test
+    fun `collections report their owner's name, own ones their sharees, shared ones the owner suffix`() {
+        server.addCollection("Drogerie", path = "${FakeCalDavServer.HOME}drogerie/")
+        server.addCollection(
+            "Haushalt",
+            path = "${FakeCalDavServer.HOME}haushalt/",
+            sharees = listOf("principals/groups/family"),
+        )
+        server.addCollection(
+            "Einkauf",
+            path = "${FakeCalDavServer.HOME}einkauf_shared_by_sam/",
+            owner = SAM,
+            ownerName = "Sam",
+        )
+        val home = call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1").body
+        val drogerie = home.answerFor("drogerie/")
+        val haushalt = home.answerFor("haushalt/")
+        val einkauf = home.answerFor("einkauf_shared_by_sam/")
+
+        assertTrue(home.contains("""xmlns:oc="http://owncloud.org/ns""""))
+        assertTrue(home.contains("""xmlns:nc="http://nextcloud.com/ns""""))
+        assertTrue(drogerie.contains("<d:displayname>Drogerie</d:displayname>"))
+        assertTrue(drogerie.contains("<nc:owner-displayname>Alex</nc:owner-displayname>"))
+        assertTrue(drogerie.contains("<oc:invite></oc:invite>"))
+        assertTrue(haushalt.contains("<oc:user><d:href>principal:principals/groups/family</d:href>"))
+        assertTrue(einkauf.contains("<d:displayname>Einkauf (Sam)</d:displayname>"))
+        assertTrue(einkauf.contains("<d:owner><d:href>$SAM</d:href></d:owner>"))
+        assertTrue(einkauf.contains("<nc:owner-displayname>Sam</nc:owner-displayname>"))
+        assertFalse(einkauf.contains("oc:invite"))
+    }
+
+    @Test
+    fun `without the Nextcloud properties a shared collection keeps its name and only reports its owner`() {
+        server.addCollection("Einkauf", path = "${FakeCalDavServer.HOME}einkauf/", owner = SAM, ownerName = "Sam")
+        server.addCollection("Ohne Besitzer", path = "${FakeCalDavServer.HOME}ohne/", owner = null)
+        server.nextcloud = false
+
+        val home = call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1").body
+
+        assertTrue(home.answerFor("einkauf/").contains("<d:displayname>Einkauf</d:displayname>"))
+        assertTrue(home.answerFor("einkauf/").contains("<d:owner><d:href>$SAM</d:href></d:owner>"))
+        assertFalse(home.contains("nc:owner-displayname"))
+        assertFalse(home.contains("oc:invite"))
+        assertFalse(home.answerFor("ohne/").contains("d:owner"))
+    }
+
+    /** The `d:response` of the collection whose path ends with [path]. */
+    private fun String.answerFor(path: String): String =
+        split("<d:response>").single { it.startsWith("<d:href>${FakeCalDavServer.HOME}$path</d:href>") }
+
+    private companion object {
+        const val SAM = "/remote.php/dav/principals/users/sam/"
+    }
 }

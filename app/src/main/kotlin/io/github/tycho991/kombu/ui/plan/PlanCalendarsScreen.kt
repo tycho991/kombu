@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.AvailableCalendar
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.shopping.Notice
 
 /** The plan calendar choice with its view model (spec "Choosing the plan calendar"). */
@@ -170,11 +171,17 @@ private fun Calendars(
 private fun CalendarItem(available: AvailableCalendar, onChoose: (AvailableCalendar) -> Unit) {
     val calendar = available.calendar
     val notes = listOfNotNull(
-        stringResource(R.string.plan_calendars_shared).takeIf { !calendar.owned },
         stringResource(R.string.plan_calendars_read_only).takeIf { !calendar.writable },
     )
     ListItem(
-        headlineContent = { Text(calendar.name ?: stringResource(R.string.plan_calendars_unnamed)) },
+        headlineContent = {
+            SharedName(
+                calendar.name ?: stringResource(R.string.plan_calendars_unnamed),
+                calendar.owned,
+                calendar.ownerName,
+                calendar.sharedByMe,
+            )
+        },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),
         leadingContent = {
             Box(

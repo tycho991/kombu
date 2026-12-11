@@ -45,7 +45,7 @@ abstract class MealSyncTestBase {
 
     /** Rewrites the fake server's answers, for answers it does not give itself. */
     protected var rewrite: (RecordedRequest, MockResponse) -> MockResponse = { _, response -> response }
-    private val web = MockWebServer()
+    protected val web = MockWebServer()
     private lateinit var credentials: NextcloudCredentials
     private lateinit var client: CalDavClient
 
