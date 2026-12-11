@@ -188,7 +188,8 @@ public class CalDavClient(httpClient: OkHttpClient) {
     /**
      * The users and groups the task list or calendar at [collection] is shared with, each with whether they may
      * write, as its owner sees them in Nextcloud's `oc:invite` (design D1 of list-sharing). Shares made outside Kombu
-     * are included. A collection shared with nobody, or one the account does not own, has none.
+     * are included. A collection shared with nobody, or one the account does not own, has none. Each user or group is
+     * listed once, with its first entry, also when the server reports it twice.
      */
     public suspend fun shares(credentials: NextcloudCredentials, collection: HttpUrl): NextcloudResult<List<Share>> =
         call(credentials) {
@@ -196,13 +197,14 @@ public class CalDavClient(httpClient: OkHttpClient) {
             property(collection, Invite.NAME, Invite::class.java)?.entries.orEmpty().map { entry ->
                 val principal = principalOf(entry.href, root)
                 Share(Sharee(principal, entry.commonName, group = !principal.startsWith(USERS)), entry.readWrite)
-            }
+            }.distinctBy { it.sharee.principal }
         }
 
     /**
      * The users and groups of the server whose display name or login name contains [text], found with a
      * `principal-property-search` (design D1 of list-sharing). The account itself and principals that are neither
-     * users nor groups, such as rooms, are left out. A blank [text] finds nobody and sends nothing.
+     * users nor groups, such as rooms, are left out, and each one found is listed once. A blank [text] finds nobody
+     * and sends nothing.
      */
     public suspend fun searchSharees(credentials: NextcloudCredentials, text: String): NextcloudResult<List<Sharee>> =
         if (text.isBlank()) {
@@ -225,6 +227,7 @@ public class CalDavClient(httpClient: OkHttpClient) {
                         }
                     }
                     .toList()
+                    .distinctBy { it.principal }
             }
         }
 
@@ -520,13 +523,22 @@ public class CalDavClient(httpClient: OkHttpClient) {
 
         /**
          * The principal in [href] relative to the DAV [root], such as `principals/users/kim`: Nextcloud names it as
-         * `principal:principals/users/kim` in shares and by its absolute path in search results.
+         * `principal:principals/users/kim` in shares and by its absolute, percent-encoded path in search results. The
+         * path is decoded, so that both give the principal as Nextcloud stores it, such as
+         * `principals/groups/Family+Members` for the path `principals/groups/Family%2BMembers`.
          */
         fun principalOf(href: String, root: HttpUrl): String {
             val path = href.removePrefix(PRINCIPAL_SCHEME)
-            val relative = root.resolve(path)?.encodedPath?.removePrefix(root.encodedPath)
-                ?.takeIf { path.startsWith("/") || path.contains("://") }
-            return (relative ?: path).trim('/')
+            val absolute = root.resolve(path)?.takeIf { path.startsWith("/") || path.contains("://") }
+                ?: return path.trim('/')
+            val segments = absolute.pathSegments.filter { it.isNotEmpty() }
+            val rootSegments = root.pathSegments.filter { it.isNotEmpty() }
+            val relative = if (segments.take(rootSegments.size) == rootSegments) {
+                segments.drop(rootSegments.size)
+            } else {
+                segments
+            }
+            return relative.joinToString("/")
         }
 
         fun principalSearchBody(text: String): String = """<?xml version="1.0" encoding="utf-8"?>""" +

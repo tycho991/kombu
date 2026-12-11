@@ -38,16 +38,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.caldavclient.Share
 import io.github.tycho991.kombu.caldavclient.Sharee
+import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.Notice
 
 /** The share screen with its view model (spec sharing, design D3 of list-sharing). */
 @Composable
-fun ShareRoute(viewModel: ShareViewModel, name: String?, onBack: () -> Unit) {
+fun ShareRoute(viewModel: ShareViewModel, name: String, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ShareScreen(
         state = state,
-        name = name ?: stringResource(R.string.lists_unnamed),
+        name = name,
         actions = ShareActions(
             onBack = onBack,
             onQuery = viewModel::query,
@@ -96,9 +97,13 @@ fun ShareScreen(state: ShareUiState, name: String, actions: ShareActions, modifi
                 CircularProgressIndicator()
             }
 
-            state.offline -> Box(Modifier.padding(padding)) {
-                val text = if (state.signInAgain) R.string.sync_problem_credentials else R.string.share_offline
-                Notice(stringResource(text), stringResource(R.string.share_retry), actions.onRetry)
+            state.loadError != null -> Box(Modifier.padding(padding)) {
+                val text = when (state.loadError) {
+                    NextcloudError.Unreachable -> stringResource(R.string.share_offline)
+                    NextcloudError.Unauthorized -> stringResource(R.string.sync_problem_credentials)
+                    else -> stringResource(R.string.share_load_failed, name)
+                }
+                Notice(text, stringResource(R.string.share_retry), actions.onRetry)
             }
 
             else -> ShareContent(state, actions, Modifier.padding(padding))
@@ -122,7 +127,9 @@ private fun ShareContent(state: ShareUiState, actions: ShareActions, modifier: M
         }
         when {
             state.searchFailed -> item { Hint(stringResource(R.string.share_search_failed)) }
-            state.searched && state.offered.isEmpty() -> item { Hint(stringResource(R.string.share_no_match)) }
+
+            // Matches that already have access are listed under "Shared with", so only an empty answer is "nobody".
+            state.searched && state.results.isEmpty() -> item { Hint(stringResource(R.string.share_no_match)) }
         }
         items(state.offered, key = { "found:${it.principal}" }) { sharee ->
             ShareeRow(sharee, sharing = sharee.principal in state.sharing, onShare = { actions.onShare(sharee) })

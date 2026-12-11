@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import io.github.tycho991.kombu.caldavclient.Share
+import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.ui.shopping.ShoppingTestBase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -123,6 +124,39 @@ class ShareScreenTest : ShoppingTestBase() {
         waitFor("Nobody found.")
     }
 
+    @Test
+    fun aMatchThatAlreadyHasAccessIsListedAmongTheSharesAndIsNotNobody() {
+        start {
+            lists.add("einkauf", "Einkauf")
+            people()
+            sharingApi.shares[einkauf] = mutableListOf(Share(sharingApi.directory[3], writable = true))
+        }
+        openShareScreen()
+
+        search("kim")
+
+        composeRule.waitForIdle()
+        assertEquals(listOf("kim"), app.sharingApi.searches)
+        assertEquals(0, count(hasText("Nobody found.")))
+        composeRule.onAllNodesWithText("Kim").assertCountEquals(1)
+    }
+
+    @Test
+    fun aChangedSearchDropsTheOldAnswerAtOnce() {
+        start {
+            lists.add("einkauf", "Einkauf")
+            people()
+        }
+        openShareScreen()
+        search("alexa")
+        waitFor("Alexandra")
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("x")
+
+        composeRule.onAllNodesWithText("Alexandra").assertCountEquals(0)
+        assertEquals(listOf("alexa"), app.sharingApi.searches)
+    }
+
     // "Shares from Kombu allow editing"
 
     @Test
@@ -194,7 +228,7 @@ class ShareScreenTest : ShoppingTestBase() {
     fun rejectedCredentialsAskToSignInAgain() {
         start {
             lists.add("einkauf", "Einkauf")
-            sharingApi.credentialsRejected = true
+            sharingApi.sharesError = NextcloudError.Unauthorized
         }
         openManageLists()
         waitFor("Einkauf")
@@ -204,6 +238,22 @@ class ShareScreenTest : ShoppingTestBase() {
         waitFor("Sign in again to keep syncing", substring = true)
         assertEquals(0, count(hasSetTextAction()))
         assertTrue(runBlocking { app.recipes.credentialsRejected() })
+    }
+
+    @Test
+    fun sharesTheServerCannotTellAreNotBlamedOnTheConnection() {
+        start {
+            lists.add("einkauf", "Einkauf")
+            sharingApi.sharesError = NextcloudError.ServerError(SERVER_ERROR)
+        }
+        openManageLists()
+        waitFor("Einkauf")
+
+        composeRule.onNodeWithContentDescription("Share Einkauf").performClick()
+
+        waitFor("Your Nextcloud did not tell who “Einkauf” is shared with. Try again later.")
+        assertEquals(0, count(hasText("Sharing needs a connection to your Nextcloud.")))
+        assertEquals(0, count(hasSetTextAction()))
     }
 
     @Test
@@ -263,5 +313,9 @@ class ShareScreenTest : ShoppingTestBase() {
         composeRule.onNodeWithText("New list", useUnmergedTree = true).performClick()
         composeRule.onNodeWithText("Name").performTextInput("Drogerie")
         composeRule.onNodeWithText("Create").performClick()
+    }
+
+    private companion object {
+        const val SERVER_ERROR = 500
     }
 }

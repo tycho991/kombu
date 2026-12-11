@@ -37,6 +37,17 @@ class PlanCalendarSharingTest : PlanTestBase() {
     }
 
     @Test
+    fun anUnnamedCalendarIsSharedAsACalendar() {
+        start { calendars.add("plan", null) }
+        click("Choose plan calendar")
+        waitFor("Unnamed calendar")
+
+        composeRule.onNodeWithContentDescription("Share Unnamed calendar").performClick()
+
+        waitFor("Share “Unnamed calendar”")
+    }
+
+    @Test
     fun aNewCalendarCanBeSharedRightAwayAndBackLeadsToThePlan() {
         start()
         click("Choose plan calendar")

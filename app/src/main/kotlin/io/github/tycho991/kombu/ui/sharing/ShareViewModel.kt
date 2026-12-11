@@ -21,10 +21,11 @@ import kotlinx.coroutines.launch
 data class ShareUiState(
     /** Whether the shares are being read. */
     val loading: Boolean = true,
-    /** Whether the shares could not be read, for example without network; then nothing can be searched or shared. */
-    val offline: Boolean = false,
-    /** Whether the server rejected the credentials when the shares were read; the user must sign in again. */
-    val signInAgain: Boolean = false,
+    /**
+     * Why the shares could not be read, such as [NextcloudError.Unreachable] without network, or `null` when they
+     * were; while it is set, nothing can be searched or shared.
+     */
+    val loadError: NextcloudError? = null,
     /** The text typed into the search field. */
     val query: String = "",
     /** The users and groups the last search for [query] found. */
@@ -74,13 +75,17 @@ class ShareViewModel(
 
     /** Changes the search text to [text] and searches after a pause. */
     fun query(text: String) {
-        screen.update { it.copy(query = text, searchFailed = false) }
-        search?.cancel()
         val trimmed = text.trim()
-        if (trimmed.length < MIN_QUERY) {
-            screen.update { it.copy(results = emptyList(), searched = false) }
-            return
+        screen.update {
+            // A changed search drops the old answer at once, so that nothing found for it can be chosen meanwhile.
+            if (it.query.trim() == trimmed) {
+                it.copy(query = text)
+            } else {
+                it.copy(query = text, results = emptyList(), searched = false, searchFailed = false)
+            }
         }
+        search?.cancel()
+        if (trimmed.length < MIN_QUERY) return
         search = viewModelScope.launch {
             delay(searchDelayMillis)
             val result = sharing.search(trimmed)
@@ -124,14 +129,8 @@ class ShareViewModel(
             val result = sharing.shares(href)
             screen.update {
                 when (result) {
-                    is NextcloudResult.Success ->
-                        it.copy(loading = false, offline = false, signInAgain = false, shares = result.value)
-
-                    is NextcloudResult.Failure -> it.copy(
-                        loading = false,
-                        offline = true,
-                        signInAgain = result.error == NextcloudError.Unauthorized,
-                    )
+                    is NextcloudResult.Success -> it.copy(loading = false, loadError = null, shares = result.value)
+                    is NextcloudResult.Failure -> it.copy(loading = false, loadError = result.error)
                 }
             }
         }

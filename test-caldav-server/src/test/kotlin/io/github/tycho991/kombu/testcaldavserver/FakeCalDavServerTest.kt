@@ -287,6 +287,7 @@ class FakeCalDavServerTest {
     @Test
     fun `the owner adds, changes and removes shares, which the share list reports with their access`() {
         server.directory += FakeCalDavServer.Principal("principals/users/kim", "Kim")
+        server.directory += FakeCalDavServer.Principal("principals/groups/family", "Family")
         val own = server.addCollection("Einkauf", path = "${FakeCalDavServer.HOME}einkauf/")
         val foreign = server.addCollection("Fremd", path = "${FakeCalDavServer.HOME}fremd/", owner = SAM)
 
@@ -309,12 +310,16 @@ class FakeCalDavServerTest {
                     "<oc:invite-accepted/><oc:access><oc:read-write/></oc:access></oc:user>",
             ),
         )
-        assertTrue(invite.contains("principals/groups/family</d:href><oc:invite-accepted/><oc:access><oc:read/>"))
+        assertTrue(invite.contains("principals/groups/family</d:href><oc:common-name>Family</oc:common-name>"))
+        assertTrue(invite.contains("Family</oc:common-name><oc:invite-accepted/><oc:access><oc:read/>"))
 
         call("POST", own, share("<o:remove>$kim</o:remove>"))
         assertEquals(listOf("principals/groups/family"), server.stored.getValue(own).shares.map { it.principal })
+        val unknown = call("POST", own, share("<o:set><d:href>principal:principals/users/nobody</d:href></o:set>"))
+        assertEquals(200, unknown.code)
+        assertEquals(listOf("principals/groups/family"), server.stored.getValue(own).shares.map { it.principal })
         assertEquals(403, call("POST", foreign, share("<o:set>$kim</o:set>")).code)
-        assertEquals(4, server.posts.size)
+        assertEquals(5, server.posts.size)
     }
 
     @Test

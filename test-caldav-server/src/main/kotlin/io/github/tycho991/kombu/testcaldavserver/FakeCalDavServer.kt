@@ -4,6 +4,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
+import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -32,7 +33,8 @@ import java.util.UUID
  * As Nextcloud's CalDAV sharing (design D1 of list-sharing), an own collection takes `oc:share` POSTs that add, change
  * or remove shares, and the principals collection at [PRINCIPALS] answers a `principal-property-search` with the users
  * and groups of [directory] whose display name or login name contains the searched text. As in Nextcloud, the search
- * also finds the account itself.
+ * also finds the account itself and names each principal by its percent-encoded path, and a share with a principal
+ * that is not in [directory] is skipped while the POST still succeeds.
  *
  * Tests add and change collections and objects directly, as another client would, and inject failures.
  */
@@ -94,7 +96,8 @@ public class FakeCalDavServer : Dispatcher() {
     /**
      * A user or group of the server.
      *
-     * @property principal its principal relative to the DAV root, such as `principals/users/sam`.
+     * @property principal its principal relative to the DAV root as Nextcloud stores it, such as `principals/users/sam`
+     *   or `principals/groups/Family+Members`: a group's id is form-encoded, a user's login name is not.
      * @property displayName its display name.
      */
     public data class Principal(val principal: String, val displayName: String) {
@@ -346,7 +349,7 @@ public class FakeCalDavServer : Dispatcher() {
             found.joinToString("") {
                 val type = if (it.principal.startsWith(USERS)) "INDIVIDUAL" else "GROUP"
                 response(
-                    "$ROOT${it.principal}/",
+                    "$ROOT${it.principal.split('/').joinToString("/", transform = ::encodeSegment)}/",
                     "<d:displayname>${escape(it.displayName)}</d:displayname>" +
                         "<cal:calendar-user-type>$type</cal:calendar-user-type>",
                 )
@@ -370,7 +373,8 @@ public class FakeCalDavServer : Dispatcher() {
 
             else -> {
                 SET.findAll(body).forEach { set ->
-                    val principal = shareePrincipal(set.groupValues[1]) ?: return@forEach
+                    val principal = shareePrincipal(set.groupValues[1])
+                        ?.takeIf { found -> directory.any { it.principal == found } } ?: return@forEach
                     collection.shares.removeAll { it.principal == principal }
                     collection.shares += Share(principal, readWrite = set.groupValues[1].contains("read-write"))
                 }
@@ -382,6 +386,9 @@ public class FakeCalDavServer : Dispatcher() {
             }
         }
     }
+
+    /** A path segment percent-encoded as Sabre writes it in an href, with `%20` for a space and `%2B` for a plus. */
+    private fun encodeSegment(segment: String): String = URLEncoder.encode(segment, Charsets.UTF_8).replace("+", "%20")
 
     /** The principal named by the `principal:` address in [element], relative to the DAV root. */
     private fun shareePrincipal(element: String): String? =

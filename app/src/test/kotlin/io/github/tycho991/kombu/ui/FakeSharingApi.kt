@@ -10,7 +10,7 @@ import okhttp3.HttpUrl
 
 /**
  * Nextcloud's sharing on a pretend server: its users and groups, the shares of each collection by address, and
- * switches to go offline, reject the credentials or refuse shares. A successful share is passed to [onShared], so
+ * switches to go offline, fail reading shares or refuse shares. A successful share is passed to [onShared], so
  * that the pretend list and calendar servers can report the collection as shared, as the next discovery would.
  */
 class FakeSharingApi(private val onShared: (String) -> Unit = {}) : SharingApi {
@@ -19,14 +19,14 @@ class FakeSharingApi(private val onShared: (String) -> Unit = {}) : SharingApi {
     val searches = mutableListOf<String>()
     var online = true
     var refuse = false
-    var credentialsRejected = false
+    var sharesError: NextcloudError? = null
 
     /** Adds a user or group to the server and returns it. */
     fun person(login: String, name: String, group: Boolean = false): Sharee =
         Sharee("principals/${if (group) "groups" else "users"}/$login", name, group).also { directory += it }
 
     override suspend fun shares(collection: HttpUrl): NextcloudResult<List<Share>> = when {
-        credentialsRejected -> NextcloudResult.Failure(NextcloudError.Unauthorized)
+        sharesError != null -> NextcloudResult.Failure(checkNotNull(sharesError))
         online -> NextcloudResult.Success(shares[collection.toString()].orEmpty().toList())
         else -> offline()
     }

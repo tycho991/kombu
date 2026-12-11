@@ -17,7 +17,7 @@ class FakePlanCalendarsApi : PlanCalendarsApi {
     /** A calendar at `calendars/alex/<path>/`, as Nextcloud names own and shared calendars. */
     fun add(
         path: String,
-        name: String,
+        name: String?,
         owned: Boolean = true,
         writable: Boolean = true,
         description: String? = null,

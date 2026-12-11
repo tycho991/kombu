@@ -171,6 +171,43 @@ class ShareTest {
         assertEquals(listOf(Share(familie, writable = true)), client.shares(credentials, url(path)).value())
     }
 
+    @Test
+    fun `a user or group whose id needs escaping is found and shared under the principal Nextcloud stores`() = runTest {
+        server.directory += listOf(
+            FakeCalDavServer.Principal("principals/users/kim x", "Kim X"),
+            FakeCalDavServer.Principal("principals/groups/Family+Members", "Family Members"),
+        )
+        val path = server.addCollection("Einkauf")
+
+        val found = client.searchSharees(credentials, "kim x").value() +
+            client.searchSharees(credentials, "members").value()
+        found.forEach { client.share(credentials, url(path), owned = true, it) }
+
+        assertEquals(
+            listOf(
+                Sharee("principals/users/kim x", "Kim X", group = false),
+                Sharee("principals/groups/Family+Members", "Family Members", group = true),
+            ),
+            found,
+        )
+        assertEquals(found, client.shares(credentials, url(path)).value().map { it.sharee })
+    }
+
+    @Test
+    fun `a user or group the server reports twice is listed once`() = runTest {
+        server.directory += FakeCalDavServer.Principal("principals/users/kim", "Kim")
+        val path = server.addCollection(
+            "Einkauf",
+            shares = listOf(
+                FakeCalDavServer.Share("principals/users/kim"),
+                FakeCalDavServer.Share("principals/users/kim", readWrite = false),
+            ),
+        )
+
+        assertEquals(listOf(kim), client.searchSharees(credentials, "kim").value())
+        assertEquals(listOf(Share(kim, writable = true)), client.shares(credentials, url(path)).value())
+    }
+
     // "Sharing failures are reported, not thrown"
 
     @Test

@@ -323,12 +323,13 @@
     <string name="share_read_only">Nur lesen</string>
     <string name="share_nextcloud_hint">Freigaben änderst oder entfernst du in Nextcloud.</string>
     <string name="share_offline">Zum Teilen braucht Kombu eine Verbindung zu deiner Nextcloud.</string>
+    <string name="share_load_failed">Deine Nextcloud hat nicht verraten, mit wem „%1$s“ geteilt ist. Versuche es später noch einmal.</string>
     <string name="share_retry">Erneut versuchen</string>
     <string name="share_search_failed">Die Suche hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.</string>
     <string name="share_no_match">Niemand gefunden.</string>
     <string name="share_failed">„%1$s“ konnte nicht mit %2$s geteilt werden.</string>
     <string name="share_now_title">„%1$s“ jetzt teilen?</string>
-    <string name="share_now_text">Andere Nextcloud-Konten oder Gruppen können sie dann sehen und ändern.</string>
+    <string name="share_now_text">Andere Nextcloud-Konten oder Gruppen können dann darauf zugreifen und Einträge ändern.</string>
     <string name="share_now_share">Teilen</string>
     <string name="share_now_later">Nicht jetzt</string>
     <string name="lists_read_only">Nur lesen</string>

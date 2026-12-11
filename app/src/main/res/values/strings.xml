@@ -326,6 +326,7 @@
     <string name="share_read_only">Read only</string>
     <string name="share_nextcloud_hint">Shares are changed or removed in Nextcloud.</string>
     <string name="share_offline">Sharing needs a connection to your Nextcloud.</string>
+    <string name="share_load_failed">Your Nextcloud did not tell who “%1$s” is shared with. Try again later.</string>
     <string name="share_retry">Try again</string>
     <string name="share_search_failed">The search did not work. Check the connection and try again.</string>
     <string name="share_no_match">Nobody found.</string>
