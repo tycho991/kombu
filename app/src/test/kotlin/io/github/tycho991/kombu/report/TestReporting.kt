@@ -79,7 +79,8 @@ class TestReporting(
      */
     fun close() {
         jobs.forEach { it.cancel() }
-        runBlocking { withTimeoutOrNull(CLOSE_WAIT) { jobs.joinAll() } }
+        val joined = runBlocking { withTimeoutOrNull(CLOSE_WAIT) { jobs.joinAll() } }
+        if (joined == null) System.err.println("TestReporting: the DataStores did not stop within $CLOSE_WAIT")
     }
 
     private companion object {

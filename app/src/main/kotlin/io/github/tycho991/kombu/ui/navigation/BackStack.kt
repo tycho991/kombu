@@ -95,8 +95,8 @@ internal fun NavBackStack<NavKey>.openRecipeFromOutside(localId: Long) {
 /**
  * Opens cooking mode of the recipe [localId] at [step] for a timer notification, above the view of that recipe (design
  * D2 of outside-link-guards). Nothing happens while cooking mode of the recipe is on top. Otherwise the recipe view
- * opens through [openRecipeFromOutside], and cooking mode opens above it at the view's servings, with an attempt of its
- * own.
+ * opens through [openRecipeFromOutside], and cooking mode opens above it at the servings in the view's key, with an
+ * attempt of its own.
  */
 internal fun NavBackStack<NavKey>.openCookingFromOutside(localId: Long, step: Int?) {
     val top = lastOrNull()

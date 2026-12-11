@@ -35,7 +35,8 @@ internal fun rememberAppMessages(): (String) -> Unit {
  *
  * Its result counts only while the import is on the back stack (design D4 of outside-link-guards): one the user left,
  * for example while it slides out after back, opens nothing and shows no message. The editor gets an attempt of its
- * own, and the recipe view moves to the top when it is open further down, so that no key is there twice.
+ * own, and the recipe view opens through [openRecipeFromOutside], also with an attempt of its own unless a view of the
+ * recipe is on top; the screens below stay in place.
  */
 @Composable
 internal fun LinkImportEntry(
