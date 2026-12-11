@@ -30,7 +30,8 @@
 ## 6. Integration
 
 - [x] 6.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
-- [ ] 6.2 On the Pixel, with the maintainer's OK: write an NFC tag for a chore and one for a room, scan them with Kombu open, closed and after unlocking the screen, undo a scan, scan twice within ten minutes, scan the QR code of a chore with the system camera, and scan a chore tag on the second household account; note the results without names of chores, rooms or people from the household (R4)
+- [x] 6.2 On the Pixel, with the maintainer's OK: write an NFC tag for a chore and one for a room, scan them with Kombu open, closed and after unlocking the screen, undo a scan, scan twice within ten minutes, scan the QR code of a chore with the system camera, and scan a chore tag on the second household account; note the results without names of chores, rooms or people from the household (R4)
+  Result (2026-12-11, Pixel 8 with Android 17, debug build): a QR scanner app opened `kombu://chore/test` in Kombu (task 1.1). Kombu wrote a chore tag (NTAG, NFC-A), but scanning it did nothing: the NFC service read the link and dispatched it nowhere, because from Android 17 it gives tags only to activities protected by `DISPATCH_NFC_MESSAGE`. Since c841e6f the invisible `NfcTagActivity` takes them (design D2); after that, scanning the chore tag with Kombu open, twice in a row, reached Kombu without any prompt from Android. During the check the maintainer changed one decision: a chore scan asks before ticking off (task 4.3, 3cc2c1a). The maintainer decided to skip the rest: the question on the device, the room tag, undo, two scans within ten minutes, scans with Kombu closed and after unlocking, sharing the QR image, and the second household account. Findings from a later check on the phone become a new change.
 
 ## Workflow follow-up
 
