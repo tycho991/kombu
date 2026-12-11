@@ -55,11 +55,15 @@ Without NFC on the phone, Kombu SHALL offer only the QR code. With NFC turned of
 - **THEN** Kombu says that NFC is off and offers to open the system setting
 
 ### Requirement: QR code of a tag
-Kombu SHALL show the link as a QR code with the name of the chore or room below it, and SHALL offer to share it as an image, for example to print it. The image SHALL show only the code and the name.
+Kombu SHALL show the link as a QR code with the name of the chore or room below it, and SHALL offer to share it as an image, for example to print it. The image SHALL show only the code and the name. When the link is too long for a QR code, Kombu SHALL say so instead of the code and offer no image.
 
 #### Scenario: Share for printing
 - **WHEN** the user shows the QR code of the room `Kitchen` and shares it
 - **THEN** the share sheet offers an image with the code and the name `Kitchen`
+
+#### Scenario: Link too long for a code
+- **WHEN** the user shows the QR code of a room whose name makes the link too long for a QR code
+- **THEN** Kombu says that the tag's link is too long for a QR code, and offers nothing to share
 
 ### Requirement: Scanning a chore's tag
 Scanning the tag of a chore SHALL show the household area and ask whether to tick the chore off, naming the chore and when it is due. Confirming SHALL tick the chore off for the signed-in person as ticking it off by hand does, also when it is not due yet, and without network, and SHALL show the message "<chore> done" with the usual undo. Cancelling SHALL record nothing.
@@ -93,11 +97,19 @@ Scanning the tag of a chore SHALL show the household area and ask whether to tic
 - **THEN** Kombu starts and the household area asks about `Clean the sink`
 
 ### Requirement: Where a scan shows the household area
-To show the household area for a scanned tag, Kombu SHALL return to it when it is on the back stack, closing the screens above it; otherwise it SHALL open it above the current screen, so that back returns there.
+To show the household area for a scanned tag, Kombu SHALL keep the household area when it is on top. Otherwise it SHALL open a household area above the current screen, so that back returns there, also when another household area lies further down. A scan SHALL close no screen, so that no unsaved work is lost. A household area opened above other screens SHALL offer no area bar, since switching areas would close the screens below.
 
 #### Scenario: Household area below
 - **WHEN** the settings are open above the household area and the user scans the tag of `Clean the sink`
-- **THEN** the settings close and the household area asks about `Clean the sink`
+- **THEN** a household area opens above the settings and asks about `Clean the sink`, back returns to the settings, and back again to the household area below them
+
+#### Scenario: Editor with unsaved changes above the household area
+- **WHEN** a shared recipe card opened the recipe editor above the household area, the user changed its name and scans the tag of the room `Kitchen`
+- **THEN** a household area opens above the editor with `Kitchen` open, and back returns to the editor with the changed name
+
+#### Scenario: No area bar above other screens
+- **WHEN** the recipe list is open and the user scans the tag of the room `Kitchen`
+- **THEN** a household area opens above the recipe list without the area bar, and back returns to the recipe list with its area bar
 
 ### Requirement: A chore just done is not done twice
 When the newest completion of a chore that Kombu knows is less than ten minutes old, scanning its tag SHALL NOT ask, SHALL record nothing and SHALL say that the chore was just done, by whom and when.
@@ -115,11 +127,15 @@ When the newest completion of a chore that Kombu knows is less than ten minutes 
 - **THEN** Kombu asks about `Clean the sink`, and confirming records a new completion
 
 ### Requirement: Scanning a room's tag
-Scanning the tag of a room SHALL show the household area with that room open, its due chores first as always. It SHALL tick nothing off.
+Scanning the tag of a room SHALL show the household area with that room open, its due chores first as always. It SHALL tick nothing off. The rename dialog of another room SHALL close.
 
 #### Scenario: Room
 - **WHEN** the user scans the tag of the room `Kitchen`
 - **THEN** the household area shows the chores of `Kitchen`, and no completion is recorded
+
+#### Scenario: Room tag while another room is being renamed
+- **WHEN** the rename dialog of the room `Bath` is open and the user scans the tag of the room `Kitchen`
+- **THEN** the rename dialog closes, `Kitchen` is open, and no room is renamed
 
 ### Requirement: Tags that lead nowhere
 When a scanned tag names a chore or a room that the chosen chore list does not hold, Kombu SHALL ask nothing, record nothing and SHALL say that the tag's chore or room is not in the chore list, so that the tag may need writing again. A link of the Kombu form that Kombu cannot read SHALL be reported as an unknown tag.
