@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.ui.recipes.link
 
 import android.content.Intent
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,13 +53,18 @@ class LinkImportTest {
     private var handled = 0
     private val pageUrl = "https://example.org/rezepte/linsensuppe"
 
+    private var back: OnBackPressedDispatcher? = null
+
     private fun show(accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials)): TestApp {
         val app = apps.create(accounts)
         composeRule.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             KombuTheme { KombuApp(app.dependencies, link = link, onLinkHandled = { handled++ }) }
         }
         return app
     }
+
+    private fun pressBack() = composeRule.runOnUiThread { checkNotNull(back).onBackPressed() }
 
     private fun shows(text: String) = composeRule.waitUntil(TIMEOUT) {
         composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -326,7 +334,55 @@ class LinkImportTest {
         assertTrue(absent("Kombu found no recipe"))
     }
 
+    // Task 2.3 of outside-link-guards: a link import acts only while it is on the back stack (spec navigation).
+
+    @Test
+    fun backWhileThePageLoadsOpensNoEditor() {
+        val app = show()
+        val page = CompletableDeferred<PageResult>()
+        app.links.pageAnswer = page
+        startImport(app)
+        shows("Loading the recipe from example.org")
+
+        // The recipe is read while the import slides out after back.
+        composeRule.mainClock.autoAdvance = false
+        pressBack()
+        composeRule.mainClock.advanceTimeByFrame()
+        page.complete(PageResult.Page(RECIPE_PAGE, pageUrl))
+        Thread.sleep(READ_MILLIS)
+        composeRule.mainClock.advanceTimeByFrame()
+        repeat(TRANSITION_FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.autoAdvance = true
+
+        shows("Search recipes")
+        assertTrue(absent("Imported from example.org"))
+        assertTrue(absent("Loading the recipe"))
+        assertFalse("a screen is open above the list", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    @Test
+    fun anImportOfTheRecipeOpenBelowShowsItsViewOnce() {
+        val app = show()
+        app.insert("""{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"]}""", remoteId = "77")
+        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("77"))
+        shows("Linsensuppe")
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        shows("200 g rote Linsen")
+
+        link = AppLink.ImportLink(pageUrl)
+        shows("Kombu found no recipe on this page.")
+        composeRule.onNodeWithText("Import with Cookbook").performClick()
+
+        shows("200 g rote Linsen")
+        assertTrue(absent("Kombu found no recipe"))
+        pressBack()
+        shows("Search recipes")
+        assertFalse("a second recipe view is below", checkNotNull(back).hasEnabledCallbacks())
+    }
+
     private companion object {
+        const val TRANSITION_FRAMES = 5
+        const val READ_MILLIS = 500L
         const val TIMEOUT = 5_000L
         const val POLL_MILLIS = 20L
         const val RECIPE_PAGE = """<html><head><script type="application/ld+json">

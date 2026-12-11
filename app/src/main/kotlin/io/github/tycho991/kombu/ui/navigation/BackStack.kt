@@ -11,7 +11,8 @@ import java.util.UUID
 /*
  * The rules for moving between the signed-in screens (spec navigation, design D1 of navigation-guards). During a
  * transition the outgoing screen still takes taps, so every tap that navigates names the screen it was made on and acts
- * only while that screen is on top. Links from outside the app do not go through these guards.
+ * only while that screen is on top. Links from outside the app do not go through these guards; they open their screens
+ * through [openFromOutside] instead (design D1 of outside-link-guards).
  */
 
 /**
@@ -72,7 +73,37 @@ internal fun NavBackStack<NavKey>.showArea(
 internal fun NavBackStack<NavKey>.openLinkImport(url: String, from: NavKey? = null) {
     if (from != null && lastOrNull() != from) return
     removeAll { it is Route.LinkImport && it.url == url }
-    add(Route.LinkImport(url, attempt = UUID.randomUUID().toString()))
+    add(Route.LinkImport(url, attempt = newAttempt()))
+}
+
+/** A new attempt for a screen opened from outside, unique so that its key equals no other on the back stack. */
+internal fun newAttempt(): String = UUID.randomUUID().toString()
+
+/**
+ * Opens [route] for a link from outside the app, which is not held back by the screen on top (spec navigation, "Links
+ * from outside never open a screen twice", design D1 of outside-link-guards). An equal screen further down moves to the
+ * top instead of being added again, so the back stack never holds two equal keys: Navigation 3 keeps saved state and
+ * view models per key.
+ *
+ * Only screens without edits of the user go through it. Such a screen moved to the top may lose its scroll position.
+ */
+internal fun NavBackStack<NavKey>.openFromOutside(route: NavKey) {
+    for (index in lastIndex - 1 downTo 0) {
+        if (this[index] == route) removeAt(index)
+    }
+    if (lastOrNull() != route) add(route)
+}
+
+/**
+ * Opens cooking mode of the recipe [localId] at [step] for a timer notification, above the view of that recipe (design
+ * D2 of outside-link-guards). Nothing happens while cooking mode of the recipe is on top. A view of the recipe on top,
+ * with any servings, stays and gets no second view; otherwise its view opens through [openFromOutside].
+ */
+internal fun NavBackStack<NavKey>.openCookingFromOutside(localId: Long, step: Int?) {
+    val top = lastOrNull()
+    if (top is Route.Cooking && top.localId == localId) return
+    if (top !is Route.RecipeDetail || top.localId != localId) openFromOutside(Route.RecipeDetail(localId))
+    openFromOutside(Route.Cooking(localId, step = step))
 }
 
 /** The root screen of an area. */

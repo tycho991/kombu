@@ -11,6 +11,8 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.newAttempt
+import io.github.tycho991.kombu.ui.navigation.openFromOutside
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportResult
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportRoute
 import io.github.tycho991.kombu.ui.recipes.link.LinkImportViewModel
@@ -30,6 +32,10 @@ internal fun rememberAppMessages(): (String) -> Unit {
 /**
  * The link import of [key]'s link (design D4 and D5 of recipe-from-link). It replaces itself with the editor or the
  * recipe view when it is done, and leaves with a message through [showMessage] when the recipe comes with a later sync.
+ *
+ * Its result counts only while the import is on the back stack (design D4 of outside-link-guards): one the user left,
+ * for example while it slides out after back, opens nothing and shows no message. The editor gets an attempt of its
+ * own, and the recipe view moves to the top when it is open further down, so that no key is there twice.
  */
 @Composable
 internal fun LinkImportEntry(
@@ -47,11 +53,12 @@ internal fun LinkImportEntry(
     LinkImportRoute(
         viewModel = import,
         onResult = { result ->
-            backStack.remove(key)
+            if (!backStack.remove(key)) return@LinkImportRoute
             when (result) {
-                is LinkImportResult.Editor -> backStack.add(Route.RecipeEditor(linkDraft = result.draft))
+                is LinkImportResult.Editor ->
+                    backStack.add(Route.RecipeEditor(linkDraft = result.draft, attempt = newAttempt()))
 
-                is LinkImportResult.Recipe -> backStack.add(Route.RecipeDetail(result.localId))
+                is LinkImportResult.Recipe -> backStack.openFromOutside(Route.RecipeDetail(result.localId))
 
                 LinkImportResult.StoredForNextSync ->
                     showMessage(resources.getString(R.string.link_import_stored_for_next_sync))

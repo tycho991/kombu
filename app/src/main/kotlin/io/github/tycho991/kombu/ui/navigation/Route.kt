@@ -39,11 +39,17 @@ sealed interface Route : NavKey {
     /**
      * The editor for the recipe with [localId], or for a new recipe when it is `null`; a new recipe starts from the
      * draft of [sharedText] when another app shared one (design D6 of recipe-share-import), or from [linkDraft], a
-     * recipe read from a page (design D4 of recipe-from-link).
+     * recipe read from a page (design D4 of recipe-from-link). An editor opened from outside the app has an [attempt]
+     * of its own, so that a draft shared twice opens a second editor and the first keeps its edits (design D3 of
+     * outside-link-guards); an editor opened by a tap keeps the empty default.
      */
     @Serializable
-    data class RecipeEditor(val localId: Long? = null, val sharedText: String? = null, val linkDraft: String? = null) :
-        Route
+    data class RecipeEditor(
+        val localId: Long? = null,
+        val sharedText: String? = null,
+        val linkDraft: String? = null,
+        val attempt: String = "",
+    ) : Route
 
     /**
      * The link import of [url]: it loads the page and reads its recipe (design D4 of recipe-from-link). The [attempt],

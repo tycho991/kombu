@@ -44,6 +44,8 @@ import io.github.tycho991.kombu.ui.login.LoginViewModel
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.navigation.closeFrom
+import io.github.tycho991.kombu.ui.navigation.newAttempt
+import io.github.tycho991.kombu.ui.navigation.openCookingFromOutside
 import io.github.tycho991.kombu.ui.navigation.openFrom
 import io.github.tycho991.kombu.ui.navigation.openLinkImport
 import io.github.tycho991.kombu.ui.navigation.root
@@ -185,8 +187,9 @@ private fun SignedInScreens(
 
             is AppLink.Cooking -> openCooking(link, backStack, dependencies)
 
-            // A shared recipe opens the editor with its draft (design D5 of recipe-share-import).
-            is AppLink.Import -> backStack.add(Route.RecipeEditor(sharedText = link.text))
+            // A shared recipe opens the editor with its draft (design D5 of recipe-share-import), always an editor of
+            // its own, so that an earlier one keeps its edits (design D3 of outside-link-guards).
+            is AppLink.Import -> backStack.add(Route.RecipeEditor(sharedText = link.text, attempt = newAttempt()))
 
             // A shared link starts the link import (design D2 of recipe-from-link).
             is AppLink.ImportLink -> backStack.openLinkImport(link.url)
@@ -389,17 +392,15 @@ private fun RecipeEditorEntry(
     RecipeEditorRoute(viewModel = editor, onDone = { backStack.remove(key) })
 }
 
-/** A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode). */
+/**
+ * A timer notification opens cooking mode at its step, above the recipe view (design D6 of cooking-mode), without a
+ * second equal screen (design D2 of outside-link-guards). A recipe deleted meanwhile opens nothing.
+ */
 private suspend fun openCooking(
     link: AppLink.Cooking,
     backStack: NavBackStack<NavKey>,
     dependencies: KombuDependencies,
 ) {
-    val top = backStack.lastOrNull()
-    val alreadyOpen = top is Route.Cooking && top.localId == link.localId
     val exists = dependencies.recipes.recipe(link.localId).first() != null
-    if (exists && !alreadyOpen) {
-        backStack.add(Route.RecipeDetail(link.localId))
-        backStack.add(Route.Cooking(link.localId, step = link.step))
-    }
+    if (exists) backStack.openCookingFromOutside(link.localId, link.step)
 }

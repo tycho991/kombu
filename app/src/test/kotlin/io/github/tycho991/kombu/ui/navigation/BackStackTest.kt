@@ -191,6 +191,107 @@ class BackStackTest {
         assertEquals(listOf(Route.RecipeList, Route.Account, import), backStack.toList())
     }
 
+    // Task 1.1 of outside-link-guards: links from outside never open a screen twice.
+
+    @Test
+    fun `a screen from outside opens on top of whatever is there`() {
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.Account)
+
+        backStack.openFromOutside(Route.RecipeDetail(3))
+
+        assertEquals(listOf(Route.RecipeList, Route.Account, Route.RecipeDetail(3)), backStack.toList())
+    }
+
+    @Test
+    fun `a screen from outside that is on top stays once`() {
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.RecipeDetail(3))
+
+        backStack.openFromOutside(Route.RecipeDetail(3))
+
+        assertEquals(listOf(Route.RecipeList, Route.RecipeDetail(3)), backStack.toList())
+    }
+
+    @Test
+    fun `a screen from outside that is further down moves to the top`() {
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.RecipeDetail(3), Route.Account)
+
+        backStack.openFromOutside(Route.RecipeDetail(3))
+
+        assertEquals(listOf(Route.RecipeList, Route.Account, Route.RecipeDetail(3)), backStack.toList())
+    }
+
+    @Test
+    fun `a notification opens cooking above a new recipe view on an empty back stack`() {
+        val backStack = NavBackStack<NavKey>()
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(listOf(Route.RecipeDetail(3), Route.Cooking(3, step = 2)), backStack.toList())
+    }
+
+    @Test
+    fun `a notification opens cooking directly above the recipe view on top`() {
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.RecipeDetail(3))
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(
+            listOf(Route.RecipeList, Route.RecipeDetail(3), Route.Cooking(3, step = 2)),
+            backStack.toList(),
+        )
+    }
+
+    @Test
+    fun `a notification keeps the recipe view on top also with other servings`() {
+        val backStack = NavBackStack<NavKey>(Route.Plan(), Route.RecipeDetail(3, servings = 6))
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(
+            listOf(Route.Plan(), Route.RecipeDetail(3, servings = 6), Route.Cooking(3, step = 2)),
+            backStack.toList(),
+        )
+    }
+
+    @Test
+    fun `a notification changes nothing while cooking of the recipe is on top`() {
+        val stack = listOf(Route.RecipeList, Route.RecipeDetail(3), Route.Cooking(3, step = 1))
+        val backStack = NavBackStack<NavKey>(*stack.toTypedArray())
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(stack, backStack.toList())
+    }
+
+    @Test
+    fun `a notification moves a recipe view further down to the top`() {
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.RecipeDetail(3), Route.Account)
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(
+            listOf(Route.RecipeList, Route.Account, Route.RecipeDetail(3), Route.Cooking(3, step = 2)),
+            backStack.toList(),
+        )
+    }
+
+    @Test
+    fun `a notification moves an equal cooking mode further down to the top`() {
+        val backStack = NavBackStack<NavKey>(
+            Route.RecipeList,
+            Route.RecipeDetail(3),
+            Route.Cooking(3, step = 2),
+            Route.RecipeDetail(5),
+        )
+
+        backStack.openCookingFromOutside(3, step = 2)
+
+        assertEquals(
+            listOf(Route.RecipeList, Route.RecipeDetail(5), Route.RecipeDetail(3), Route.Cooking(3, step = 2)),
+            backStack.toList(),
+        )
+    }
+
     private companion object {
         const val LINK = "https://example.org/a"
     }
