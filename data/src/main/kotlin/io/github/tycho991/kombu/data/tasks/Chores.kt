@@ -114,6 +114,9 @@ data class Tick(val before: LocalTask, val after: LocalTask, val completionId: L
 
 /** The outcome of scanning the tag of a chore (spec chore-tags, design D3 of chores-by-tag). */
 sealed interface ScanResult {
+    /** The [chore] can be ticked off; nothing was stored yet, the user is asked first. */
+    data class Ready(val chore: Chore) : ScanResult
+
     /** The chore [name] is ticked off; [tick] undoes it. */
     data class Done(val name: String, val tick: Tick) : ScanResult
 

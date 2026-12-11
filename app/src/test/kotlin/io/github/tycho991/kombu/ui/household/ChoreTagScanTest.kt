@@ -2,7 +2,11 @@ package io.github.tycho991.kombu.ui.household
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.caldavclient.DonePerson
 import io.github.tycho991.kombu.chores.Completion
@@ -27,8 +31,8 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 
 /**
- * Tasks 4.1 and 4.2 of chores-by-tag: a scanned tag shows the household area, which ticks off its chore or opens its
- * room, or says why not (spec chore-tags and the navigation delta, design D3).
+ * Tasks 4.1 to 4.3 of chores-by-tag: a scanned tag shows the household area, which asks whether to tick off its chore
+ * or opens its room, or says why not (spec chore-tags and the navigation delta, design D3).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PlanTestBase.SCREEN)
@@ -54,6 +58,16 @@ class ChoreTagScanTest : HouseholdTestBase() {
         composeRule.waitForIdle()
     }
 
+    /** Waits for the question about the chore [name] after a scan. */
+    private fun asked(name: String) = waitFor("Mark “$name” as done?")
+
+    /** Confirms the question about the chore [name]. */
+    private fun confirm(name: String) {
+        asked(name)
+        composeRule.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
+        composeRule.waitForIdle()
+    }
+
     private fun minutesLater(minutes: Long) {
         app.now += minutes * 60_000
     }
@@ -66,9 +80,13 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         scan(AppLink.ChoreTag("sink"))
 
+        asked("Clean the sink")
+        assertTrue(shown("Due · due today · every week"))
+        assertTrue(completions().isEmpty())
+        assertNull(app.dependencies.householdRequests.pending.value)
+        confirm("Clean the sink")
         waitFor("“Clean the sink” done")
         assertEquals(listOf("alex"), completions().map { it.login })
-        assertNull(app.dependencies.householdRequests.pending.value)
         click("Undo")
         composeRule.waitUntil(5_000) { completions().isEmpty() }
     }
@@ -79,6 +97,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         scan(AppLink.ChoreTag("tub"))
 
+        confirm("Scrub the tub")
         waitFor("“Scrub the tub” done")
         assertEquals(1, completions().size)
     }
@@ -90,6 +109,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         scan(AppLink.ChoreTag("sink"))
 
+        confirm("Clean the sink")
         waitFor("“Clean the sink” done")
         assertEquals(1, completions().size)
         pressBack()
@@ -105,8 +125,10 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         scan(AppLink.ChoreTag("sink"))
 
-        waitFor("“Clean the sink” done")
+        asked("Clean the sink")
         assertFalse(shown("Step 1 of 1"))
+        confirm("Clean the sink")
+        waitFor("“Clean the sink” done")
         pressBack()
         waitFor("Step 1 of 1")
     }
@@ -119,7 +141,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         scan(AppLink.ChoreTag("sink"))
 
-        waitFor("“Clean the sink” done")
+        asked("Clean the sink")
         assertFalse(shown("Chore list"))
     }
 
@@ -141,12 +163,56 @@ class ChoreTagScanTest : HouseholdTestBase() {
             KombuTheme { KombuApp(app.dependencies, link = outsideLink, onLinkHandled = { outsideLink = null }) }
         }
         scan(AppLink.ChoreTag("sink"))
-        waitFor("“Clean the sink” done")
+        asked("Clean the sink")
 
         restoration.emulateSavedInstanceStateRestore()
         composeRule.waitForIdle()
 
+        // The request was taken once: restoring neither repeats it nor records anything. (A real configuration
+        // change keeps the view model and so the question; this emulation starts a new one.)
+        assertTrue(count(hasText("Mark “Clean the sink” as done?")) <= 1)
+        assertNull(app.dependencies.householdRequests.pending.value)
+        assertTrue(completions().isEmpty())
+    }
+
+    @Test
+    fun cancellingTheQuestionRecordsNothing() {
+        startWithChores()
+        scan(AppLink.ChoreTag("sink"))
+        asked("Clean the sink")
+
+        click("Cancel")
+
+        waitForGone("Mark “Clean the sink” as done?")
+        assertTrue(completions().isEmpty())
+        assertFalse(shown("“Clean the sink” done"))
+    }
+
+    @Test
+    fun aSecondScanReplacesTheQuestion() {
+        startWithChores()
+        scan(AppLink.ChoreTag("sink"))
+        asked("Clean the sink")
+
+        scan(AppLink.ChoreTag("tub"))
+
+        confirm("Scrub the tub")
+        waitFor("“Scrub the tub” done")
+        assertFalse(shown("Mark “Clean the sink” as done?"))
         assertEquals(1, completions().size)
+    }
+
+    @Test
+    fun aCompletionThatArrivesWhileAskingIsPointedOutOnConfirming() {
+        startWithChores()
+        scan(AppLink.ChoreTag("sink"))
+        asked("Clean the sink")
+
+        assertTrue(runBlocking { app.chores.tick(sink, DonePerson("sam", "Sam")) } is TickResult.Done)
+        confirm("Clean the sink")
+
+        waitFor("Sam just did “Clean the sink” at ", substring = true)
+        assertEquals(listOf("sam"), completions().map { it.login })
     }
 
     // "A chore just done is not done twice"
@@ -155,12 +221,14 @@ class ChoreTagScanTest : HouseholdTestBase() {
     fun aSecondScanWithinTenMinutesCountsNothing() {
         startWithChores()
         scan(AppLink.ChoreTag("sink"))
+        confirm("Clean the sink")
         waitFor("“Clean the sink” done")
         minutesLater(5)
 
         scan(AppLink.ChoreTag("sink"))
 
         waitFor("You just did “Clean the sink” at ", substring = true)
+        assertFalse(shown("Mark “Clean the sink” as done?"))
         assertEquals(1, completions().size)
     }
 
@@ -174,6 +242,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
         scan(AppLink.ChoreTag("sink"))
 
         waitFor("Sam just did “Clean the sink” at ", substring = true)
+        assertFalse(shown("Mark “Clean the sink” as done?"))
         assertEquals(listOf("sam"), completions().map { it.login })
     }
 
@@ -186,6 +255,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
         scan(AppLink.ChoreTag("sink"))
 
+        confirm("Clean the sink")
         waitFor("“Clean the sink” done")
         assertEquals(listOf("sam", "alex"), completions().map { it.login })
     }
@@ -209,6 +279,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
     fun twoScansInTheHouseholdKeepOneHouseholdArea() {
         startWithChores()
         scan(AppLink.ChoreTag("tub"))
+        confirm("Scrub the tub")
         waitFor("“Scrub the tub” done")
 
         scan(AppLink.RoomTag("Kitchen"))

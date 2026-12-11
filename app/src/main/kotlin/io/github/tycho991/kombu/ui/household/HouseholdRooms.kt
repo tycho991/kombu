@@ -35,6 +35,7 @@ import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.Notice
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** The notices for a read-only chore list and one gone from the account (spec "Read-only and gone chore lists"). */
@@ -138,16 +139,7 @@ internal fun RoomChores(
 private fun ChoreRow(chore: Chore, state: HouseholdUiState, onTick: () -> Unit, onOpen: () -> Unit) {
     val urgency = chore.urgency
     val clickable = chore.conflict != null || state.editable
-    val schedule = chore.schedule
-    val details = listOfNotNull(
-        stringResource(R.string.household_conflict).takeIf { chore.conflict != null },
-        stringResource(R.string.chore_anytime).takeIf { chore.anytime },
-        urgency?.let { levelText(it.level) },
-        chore.due?.takeIf { !chore.anytime }?.let { dueText(it, state.today) },
-        schedule?.takeIf { !chore.anytime }?.let { scheduleText(it) },
-        lastDoneText(chore.lastDone, state.today).takeIf { chore.anytime },
-        stringResource(R.string.household_one_off).takeIf { chore.oneOff },
-    )
+    val details = choreDetails(chore, state.today)
     ListItem(
         headlineContent = { Text(chore.name) },
         supportingContent = {
@@ -175,6 +167,18 @@ private fun ChoreRow(chore: Chore, state: HouseholdUiState, onTick: () -> Unit, 
         modifier = if (clickable) Modifier.clickable(onClick = onOpen) else Modifier,
     )
 }
+
+/** What the row of [chore] says about it on [today]: conflict, urgency, due date, schedule or when it was last done. */
+@Composable
+internal fun choreDetails(chore: Chore, today: LocalDate): List<String> = listOfNotNull(
+    stringResource(R.string.household_conflict).takeIf { chore.conflict != null },
+    stringResource(R.string.chore_anytime).takeIf { chore.anytime },
+    chore.urgency?.let { levelText(it.level) },
+    chore.due?.takeIf { !chore.anytime }?.let { dueText(it, today) },
+    chore.schedule?.takeIf { !chore.anytime }?.let { scheduleText(it) },
+    lastDoneText(chore.lastDone, today).takeIf { chore.anytime },
+    stringResource(R.string.household_one_off).takeIf { chore.oneOff },
+)
 
 /** The bar's color for an urgency level: calm until due, then warm. */
 @Composable

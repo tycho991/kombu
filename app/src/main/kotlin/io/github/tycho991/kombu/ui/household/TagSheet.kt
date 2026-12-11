@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.tags.ChoreTagLink
 import io.github.tycho991.kombu.tags.NfcAvailability
 import io.github.tycho991.kombu.tags.QrCodes
@@ -48,9 +50,11 @@ import io.github.tycho991.kombu.tags.TagWriter
 import io.github.tycho991.kombu.tags.qrImage
 import io.github.tycho991.kombu.tags.shareImage
 import io.github.tycho991.kombu.tags.storeForSharing
+import io.github.tycho991.kombu.ui.joined
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /** What the tag sheet shows. */
 private enum class TagMode { CHOOSE, WRITE, QR }
@@ -176,4 +180,19 @@ private fun TagQr(target: TagTarget) {
             }
         },
     ) { Text(stringResource(R.string.tag_share)) }
+}
+
+/**
+ * Asks whether to tick off the [chore] of a scanned tag (spec chore-tags, "Scanning a chore's tag"), with what its row
+ * says about it on [today].
+ */
+@Composable
+internal fun ScanQuestion(chore: Chore, today: LocalDate, onDone: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.tag_question, chore.name)) },
+        text = { Text(joined(choreDetails(chore, today))) },
+        confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.tag_question_done)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.household_cancel)) } },
+    )
 }

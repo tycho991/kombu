@@ -94,6 +94,8 @@ fun HouseholdRoute(
             onEndRefusal = viewModel::endRefusal,
             onEndTagMessage = viewModel::endTagMessage,
             onRoomOpened = viewModel::roomOpened,
+            onConfirmScan = viewModel::confirmScan,
+            onCancelScan = viewModel::cancelScan,
             onSyncNow = viewModel::syncNow,
             onChooseList = onChooseList,
             onOpenSettings = onOpenSettings,
@@ -120,6 +122,10 @@ data class HouseholdActions(
     val onEndTagMessage: (TagMessage) -> Unit = {},
     /** Tells that the room a scanned tag asked for is open. */
     val onRoomOpened: () -> Unit = {},
+    /** Ticks off the chore asked about after a scan. */
+    val onConfirmScan: (Chore) -> Unit = {},
+    /** Drops the question about a scanned chore. */
+    val onCancelScan: (Chore) -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onChooseList: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
@@ -229,6 +235,9 @@ fun HouseholdScreen(
     }
     HouseholdDialogs(state, actions, panels, room)
     panels.tag?.let { target -> TagSheet(target, tagWriter, onDismiss = { panels.tag = null }) }
+    state.scanQuestion?.let { chore ->
+        ScanQuestion(chore, state.today, { actions.onConfirmScan(chore) }, { actions.onCancelScan(chore) })
+    }
 }
 
 @Composable

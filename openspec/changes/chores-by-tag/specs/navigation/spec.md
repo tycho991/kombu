@@ -9,7 +9,7 @@ Links that open a screen from outside the app SHALL still open their screen what
 
 #### Scenario: Tag scanned during cooking
 - **WHEN** cooking mode is on top and the user scans the tag of the chore `Clean the sink`
-- **THEN** the household area opens above cooking mode and shows "Clean the sink done", and back returns to cooking mode
+- **THEN** the household area opens above cooking mode and asks about `Clean the sink`, and back returns to cooking mode
 
 ### Requirement: Links from outside never open a screen twice
 When the screen that a link from outside the app asks for is on top already, no second one SHALL open. Such links are a timer notification, shared text, a shared link, the result of a link import and a scanned tag of a chore or a room. A view of a recipe counts as on top whatever its servings. When a timer notification opens cooking mode and the view of its recipe is on top, cooking mode SHALL open directly above it, at the servings that view was opened with.

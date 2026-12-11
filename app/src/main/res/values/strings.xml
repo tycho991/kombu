@@ -707,6 +707,8 @@
     <string name="tag_qr_description">QR code for “%1$s”</string>
     <string name="tag_share">Share</string>
     <string name="tag_close">Close</string>
+    <string name="tag_question">Mark “%1$s” as done?</string>
+    <string name="tag_question_done">Done</string>
     <string name="household_refused_conflict">“%1$s” was not saved because it is in conflict. Solve the conflict first.</string>
     <string name="household_refused_read_only">“%1$s” was not saved because the chore list can only be read.</string>
     <string name="household_refused_list_gone">“%1$s” was not saved because the chore list is no longer in your account.</string>

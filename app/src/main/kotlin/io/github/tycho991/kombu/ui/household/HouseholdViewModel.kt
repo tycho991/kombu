@@ -95,6 +95,8 @@ data class HouseholdUiState(
     val tagMessage: TagMessage? = null,
     /** The room a scanned tag asks to open, until the screen opened it. */
     val roomToOpen: String? = null,
+    /** The chore of a scanned tag, about which the area asks whether to tick it off (spec chore-tags). */
+    val scanQuestion: Chore? = null,
 ) {
     /** Whether the user may add, tick off and edit chores (spec "Read-only and gone chore lists"). */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -184,6 +186,7 @@ class HouseholdViewModel(
                 refused = current.refused,
                 tagMessage = current.tagMessage,
                 roomToOpen = current.roomToOpen,
+                scanQuestion = current.scanQuestion,
             )
             val typed = current.input.trim()
             val offered = current.focused && shown.editable
@@ -290,6 +293,27 @@ class HouseholdViewModel(
         screen.update { it.copy(roomToOpen = null) }
     }
 
+    /**
+     * Ticks off the chore [asked] about after a scan, once the user confirmed it (spec chore-tags, "Scanning a
+     * chore's tag"), with the same undo offer as a tick. A question about another chore that came meanwhile stays.
+     */
+    fun confirmScan(asked: Chore) {
+        screen.update { if (it.scanQuestion == asked) it.copy(scanQuestion = null) else it }
+        viewModelScope.launch {
+            screen.value.ticked?.let { endTick(it, undone = false) }
+            val me = person()
+            when (val result = chores.scan(asked.listId, asked.uid, me)) {
+                is ScanResult.Done -> screen.update { it.copy(ticked = TickNotice(result.name, result.tick)) }
+                else -> show(result, me)
+            }
+        }
+    }
+
+    /** Drops the question about the chore [asked]; nothing is recorded. */
+    fun cancelScan(asked: Chore) {
+        screen.update { if (it.scanQuestion == asked) it.copy(scanQuestion = null) else it }
+    }
+
     /** Syncs at once. */
     fun syncNow() {
         sync.syncNow()
@@ -307,6 +331,7 @@ class HouseholdViewModel(
         val refused: Refused? = null,
         val tagMessage: TagMessage? = null,
         val roomToOpen: String? = null,
+        val scanQuestion: Chore? = null,
     )
 
     /**
@@ -337,13 +362,24 @@ class HouseholdViewModel(
         }
     }
 
-    /** Ticks off the chore [uid] for a scanned tag, unless it was just done, with the same undo offer as a tick. */
+    /**
+     * Asks whether to tick off the chore [uid] of a scanned tag, or says why it cannot be: just done, not in the list
+     * or refused (design D3 of chores-by-tag). Nothing is stored before the user confirms.
+     */
     private suspend fun scanChore(listId: Long, uid: String) {
-        screen.value.ticked?.let { endTick(it, undone = false) }
-        val me = person()
-        when (val result = chores.scan(listId, uid, me)) {
-            is ScanResult.Done -> screen.update { it.copy(ticked = TickNotice(result.name, result.tick)) }
+        when (val result = chores.checkScan(listId, uid)) {
+            is ScanResult.Ready -> screen.update { it.copy(scanQuestion = result.chore) }
 
+            else -> {
+                screen.update { it.copy(scanQuestion = null) }
+                show(result, person())
+            }
+        }
+    }
+
+    /** Shows why a scan ticked nothing off; [me] is the signed-in person. */
+    private fun show(result: ScanResult, me: DonePerson?) {
+        when (result) {
             is ScanResult.JustDone -> {
                 val by = result.login?.let { result.displayName ?: it }
                 val at = result.at.atZone(zone()).toLocalTime()
@@ -354,6 +390,8 @@ class HouseholdViewModel(
             ScanResult.NotInList -> screen.update { it.copy(tagMessage = TagMessage.ChoreNotInList) }
 
             is ScanResult.Refused -> refuse(result.name, result.reason)
+
+            is ScanResult.Ready, is ScanResult.Done -> Unit
         }
     }
 

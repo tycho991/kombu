@@ -30,8 +30,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Tasks 3.1 and 3.2 of chores-by-tag: scanning the tag of a chore ticks it off unless it was just done, and rooms are
- * found by name (spec chore-tags, design D3).
+ * Tasks 3.1, 3.2 and 4.3 of chores-by-tag: checking a scanned chore stores nothing, a confirmed scan ticks it off
+ * unless it was just done, and rooms are found by name (spec chore-tags, design D3).
  */
 @RunWith(RobolectricTestRunner::class)
 class ChoreScanTest {
@@ -208,6 +208,59 @@ class ChoreScanTest {
         assertEquals(ScanResult.Refused("Wipe the hob", EditResult.ReadOnly), repository.scan(readOnly, "hob", alex))
         assertEquals(TaskState.SYNCED, task(hob.localId).state)
         assertTrue(completions(haushalt).isEmpty() && completions(readOnly).isEmpty())
+    }
+
+    // Task 4.3: checking before asking
+
+    @Test
+    fun checkingAScanStoresNothingAndGivesTheChore() = runTest {
+        val haushalt = list()
+        val sink = add(haushalt, "Clean the sink", due = today.minusDays(1))
+        val before = task(sink)
+
+        val ready = repository.checkScan(haushalt, uid(sink)) as ScanResult.Ready
+
+        assertEquals("Clean the sink", ready.chore.name)
+        assertEquals(sink, ready.chore.localId)
+        assertEquals(uid(sink), ready.chore.uid)
+        assertEquals(today.minusDays(1), ready.chore.due)
+        assertEquals(before, task(sink))
+        assertTrue(completions(haushalt).isEmpty())
+    }
+
+    @Test
+    fun checkingGivesTheSameReasonsAsAScan() = runTest {
+        val haushalt = list()
+        val sink = add(haushalt, "Clean the sink")
+        val samsTime = clock.now
+        repository.tick(sink, sam)
+        later(3)
+        val readOnly = list(writable = false)
+        checkNotNull(store.insert(synced(readOnly, "hob", "Wipe the hob").copy(base = choreIcs("hob"))))
+
+        val justDone = ScanResult.JustDone("Clean the sink", "sam", "Sam", samsTime)
+        assertEquals(justDone, repository.checkScan(haushalt, uid(sink)))
+        assertEquals(ScanResult.NotInList, repository.checkScan(haushalt, "unknown"))
+        assertEquals(ScanResult.Refused("Wipe the hob", EditResult.ReadOnly), repository.checkScan(readOnly, "hob"))
+        later(8)
+        val ready = repository.checkScan(haushalt, uid(sink)) as ScanResult.Ready
+        assertEquals(today, ready.chore.lastDone)
+        assertEquals(1, completions(haushalt).size)
+    }
+
+    @Test
+    fun aCompletionThatArrivesWhileAskingMakesTheConfirmedScanJustDone() = runTest {
+        val haushalt = list()
+        val sink = add(haushalt, "Clean the sink")
+        assertTrue(repository.checkScan(haushalt, uid(sink)) is ScanResult.Ready)
+
+        val samsTime = clock.now
+        repository.tick(sink, sam)
+        later(1)
+
+        val justDone = ScanResult.JustDone("Clean the sink", "sam", "Sam", samsTime)
+        assertEquals(justDone, repository.scan(haushalt, uid(sink), alex))
+        assertEquals(listOf("sam"), completions(haushalt).map { it.login })
     }
 
     // Task 3.2: rooms by name

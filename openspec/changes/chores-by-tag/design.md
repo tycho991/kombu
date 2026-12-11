@@ -11,6 +11,7 @@ See proposal.md for the motivation. The relevant current state:
 - Links from outside reach `MainActivity` (launch mode `singleTask`) as an `AppLink`, read in `onCreate` and `onNewIntent`, and `SignedInScreens` handles each once.
 - The household area keeps the open room as screen state (`HouseholdPanels.openRoom`), not as a route.
 - The maintainer decided on 2026-12-07: own scheme `kombu://`, scan ticks off at once with undo, also when not due, a ten-minute guard against double scans, tags for a chore or a room, Kombu writes NFC tags and shows QR codes, no scanner library, no Play Services, and whether the Pixel camera opens a `kombu://` QR code is checked during implementation.
+- The maintainer changed one decision on 2026-12-11, during the device check: a scan of a chore tag asks before ticking off, with "Done" and "Cancel"; the messages for a chore just done, a tag that leads nowhere and a refused edit stay as they are, without asking.
 
 ## Goals / Non-Goals
 
@@ -55,14 +56,18 @@ Two intent filters:
 - Navigation: when `Route.Household` is on the back stack, Kombu closes the screens above it; otherwise it adds `Route.Household` on top, so that back returns to the screen before (for example cooking mode). This never adds a second `Route.Household`.
 - Request: an app-wide `HouseholdRequests` holder (one `MutableStateFlow` of a pending `TagRequest`) is set by the link handler and taken exactly once by the household view model when it is active; the screen opens the room of a room request. A request taken once is cleared, so a configuration change does not repeat it.
 
-For a chore request, the view model calls a new `ChoreRepository.scan(listId, uid, person, now)`, which in one transaction finds the open chore with that UID in the chosen list, checks the newest completion of that UID (by any person), and either ticks it off through the existing `tick` or returns why not:
+For a chore request, the view model first calls `ChoreRepository.checkScan(listId, uid)`, which stores nothing: it finds the open chore with that UID in the chosen list, checks the newest completion of that UID (by any person) and whether the chore could be ticked off. When it could, the area asks "Mark <name> as done?" with when it is due, and only "Done" calls `ChoreRepository.scan(listId, uid, person)`, which in one transaction checks the same again and ticks off through the existing `tick` (so a completion that arrived while the question was open still counts as just done):
 
 ```
-ScanResult = Done(tick, name)            -> TickNotice "<name> done" with undo
-           | JustDone(name, person, at)  -> message "<name> was just done by <person> at <time>"
-           | NotInList                   -> message "This tag's chore is not in the chore list"
-           | Refused(reason)             -> the existing notice for refused edits
+checkScan = Ready(chore)                  -> question "Mark <name> as done?" with Done and Cancel
+          | JustDone(name, person, at)    -> message "<name> was just done by <person> at <time>"
+          | NotInList                     -> message "This tag's chore is not in the chore list"
+          | Refused(name, reason)         -> the existing notice for refused edits
+scan      = Done(name, tick)              -> TickNotice "<name> done" with undo
+          | JustDone | NotInList | Refused, as above
 ```
+
+The question lives in the view model's state, so it survives a configuration change; a newer scan replaces it, and cancelling only clears it.
 
 `JustDone` applies when the newest completion is less than ten minutes before `now`; the ten minutes are a constant in the repository. A one-off task with the UID counts as not in the list, since tags are only offered for chores. Without a chosen list the area shows its existing offer to choose one and the request is dropped; without an account the login shows and the link is dropped, as for the other links.
 
@@ -93,7 +98,7 @@ Nothing in this change talks to the server. A scan ticks off on the device like 
 
 - [The Pixel camera does not offer to open a `kombu://` QR code] → checked first on the device (task 1.1, the maintainer's decision of 2026-12-07). If it does not, implementation pauses and the maintainer chooses between keeping QR codes as NFC-only fallback text, dropping QR codes, or a follow-up change that reads QR codes inside Kombu with CameraX and ZXing (camera permission, no Play Services).
   Result of the check on 2026-12-11: a QR scanner app on the Pixel opened the `kombu://chore/test` code in Kombu through the `VIEW` intent filter. The maintainer scans with such an app and does not need the system camera to open the link, so QR codes stay as planned and no in-app scanner is needed.
-- [Tags on Android before 17] → `DISPATCH_NFC_MESSAGE` is a platform permission that the NFC service holds on earlier releases too, so the protected activity should receive tags there as well; this rests on the platform's NFC documentation and could only be checked on the Pixel with Android 17. A report of a phone with an earlier Android that does not open Kombu from a tag would point here.
+- [Tags on Android before 17] → the protected activity should receive tags on earlier releases too, if the NFC service holds `DISPATCH_NFC_MESSAGE` there as well. The platform's NFC documentation does not say so; it rests on the report of another app that made the same change, and it could only be checked on the Pixel with Android 17. A report of a phone with an earlier Android that does not open Kombu from a tag would point here.
 - [Android 17 does not dispatch tags to a stopped app] → after a force stop, or before Kombu was first opened, a scan does nothing until Kombu is opened once; this is the platform's rule and is accepted.
 - [A room tag breaks when the room is renamed] → the scan says so and names the room; the tag is written again. Accepted for now (D1).
 - [Any app can send a `kombu://chore/…` link] → only completions, only for known UIDs, always with undo (D2).

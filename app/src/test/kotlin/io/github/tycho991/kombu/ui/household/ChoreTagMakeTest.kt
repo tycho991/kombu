@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.tycho991.kombu.data.tasks.Area
@@ -151,6 +154,8 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertNull(app.tagWriter.writing)
 
         outsideLink = AppLink.ChoreTag("hob")
+        waitFor("Mark “Wipe the hob” as done?")
+        composeRule.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
         waitFor("“Wipe the hob” done")
         assertEquals(1, runBlocking { app.chores.completions(haushalt.localId).first() }.size)
     }

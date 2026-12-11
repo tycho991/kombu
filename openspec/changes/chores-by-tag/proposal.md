@@ -7,7 +7,7 @@ Chores happen away from the phone: at the washing machine, by the plants, at the
 ## What Changes
 
 - Kombu links a chore or a room to an NFC tag or a QR code. Both carry the same Kombu link, which names the chore by its unique id or the room by its name, and nothing about the server or the account.
-- Scanning a chore's tag ticks the chore off at once for the signed-in person, also when it is not due yet, and shows the household area with "<chore> done" and the usual undo.
+- Scanning a chore's tag asks whether to tick the chore off, naming it and when it is due; confirming ticks it off for the signed-in person, also when it is not due yet, and shows the household area with "<chore> done" and the usual undo.
 - A second scan of the same chore within ten minutes of its last completion records nothing and says that it was just done.
 - Scanning a room's tag opens that room in the household area, due chores first; the user ticks off by hand.
 - Kombu writes NFC tags itself and shows a QR code for a chore or a room, which the user can share, for example to print it.

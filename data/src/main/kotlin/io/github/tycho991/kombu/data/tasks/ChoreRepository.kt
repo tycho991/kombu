@@ -213,26 +213,50 @@ class ChoreRepository(
     }
 
     /**
-     * Ticks off the chore with the unique id [uid] in the chore list [listId] by [person] for a scanned tag (spec
+     * What ticking off the chore with the unique id [uid] in the chore list [listId] for a scanned tag would give,
+     * without storing anything (spec chore-tags, design D3 of chores-by-tag): [ScanResult.Ready] with the chore when
+     * it can be ticked off, so that the user is asked first, or why not.
+     */
+    suspend fun checkScan(listId: Long, uid: String): ScanResult = database.withTransaction {
+        val chore = scannedChore(listId, uid) ?: return@withTransaction ScanResult.NotInList
+        val newest = views.newestCompletionOf(listId, uid)
+        justDone(chore, newest)
+            ?: refusalOf(chore.toModel())?.let { ScanResult.Refused(chore.summary, it) }
+            ?: ScanResult.Ready(chore.toChore(today(), newest?.completedAt?.let(::dayOf)))
+    }
+
+    /**
+     * Ticks off the chore with the unique id [uid] in the chore list [listId] by [person] for a confirmed scan (spec
      * chore-tags, design D3 of chores-by-tag), unless its newest completion, by anyone, is less than [JUST_DONE]
-     * old. A one-off task counts as not in the list, since only chores have tags.
+     * old, also when that completion arrived after [checkScan]. A one-off task counts as not in the list, since only
+     * chores have tags.
      */
     suspend fun scan(listId: Long, uid: String, person: DonePerson?): ScanResult = database.withTransaction {
-        val chore = views.choreByUid(listId, uid)?.takeIf { entity ->
-            entity.toModel().shown?.let { VTodo.parse(it, clock) }?.choreSchedule() != null
-        } ?: return@withTransaction ScanResult.NotInList
-        val newest = views.newestCompletionOf(listId, uid)
-        val doneAt = newest?.completedAt?.let(Instant::ofEpochMilli)
-        when {
-            doneAt != null && doneAt > clock.instant().minus(JUST_DONE) ->
-                ScanResult.JustDone(chore.summary, newest.doneBy, newest.doneByName, doneAt)
-
-            else -> when (val result = tick(chore.localId, person)) {
+        val chore = scannedChore(listId, uid) ?: return@withTransaction ScanResult.NotInList
+        justDone(chore, views.newestCompletionOf(listId, uid))
+            ?: when (val result = tick(chore.localId, person)) {
                 is TickResult.Done -> ScanResult.Done(chore.summary, result.tick)
                 is TickResult.Refused -> ScanResult.Refused(chore.summary, result.reason)
             }
+    }
+
+    /** The open chore with the unique id [uid] in the chore list [listId]; `null` also for a one-off task. */
+    private suspend fun scannedChore(listId: Long, uid: String): TaskEntity? =
+        views.choreByUid(listId, uid)?.takeIf { entity ->
+            entity.toModel().shown?.let { VTodo.parse(it, clock) }?.choreSchedule() != null
+        }
+
+    /** [ScanResult.JustDone] when the [newest] completion of [chore] is less than [JUST_DONE] old. */
+    private fun justDone(chore: TaskEntity, newest: TaskEntity?): ScanResult? {
+        val doneAt = newest?.completedAt?.let(Instant::ofEpochMilli) ?: return null
+        return if (doneAt > clock.instant().minus(JUST_DONE)) {
+            ScanResult.JustDone(chore.summary, newest.doneBy, newest.doneByName, doneAt)
+        } else {
+            null
         }
     }
+
+    private fun dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone()).toLocalDate()
 
     /** Whether the chore list [listId] has an open chore or one-off task in the room [name] (spec chore-tags). */
     suspend fun hasRoom(listId: Long, name: String): Boolean =
