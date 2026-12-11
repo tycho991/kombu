@@ -209,16 +209,17 @@ private fun SignedInScreens(
         entryProvider = entryProvider {
             entry<Route.RecipeList> { RecipeListEntry(dependencies, backStack) }
             entry<Route.Plan> { key -> PlanEntry(key, dependencies, backStack) }
-            entry<Route.PlanCalendars> { key -> PlanCalendarsEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.PlanCalendars> { key -> PlanCalendarsEntry(key, dependencies, backStack) }
             entry<Route.MealConflict> { key -> MealConflictEntry(key, dependencies) { backStack.closeFrom(key) } }
             entry<Route.SlotTimes> { key -> SlotTimesEntry(dependencies) { backStack.closeFrom(key) } }
             entry<Route.ShoppingList> { ShoppingListEntry(dependencies, backStack) }
-            entry<Route.ManageLists> { key -> ManageListsEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.ManageLists> { key -> ManageListsEntry(key, dependencies, backStack) }
             entry<Route.Categories> { key -> CategoriesEntry(key, dependencies) { backStack.closeFrom(key) } }
             entry<Route.TaskConflict> { key -> TaskConflictEntry(key, dependencies) { backStack.closeFrom(key) } }
             entry<Route.Household> { HouseholdEntry(dependencies, backStack) }
-            entry<Route.ChoreLists> { key -> ChoreListsEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.ChoreLists> { key -> ChoreListsEntry(key, dependencies, backStack) }
             entry<Route.Fairness> { key -> FairnessEntry(dependencies) { backStack.closeFrom(key) } }
+            entry<Route.Share> { key -> ShareEntry(key, dependencies) { backStack.closeFrom(key) } }
             entry<Route.RecipeDetail> { key -> RecipeDetailEntry(key, dependencies, backStack) }
             entry<Route.RecipeEditor> { key -> RecipeEditorEntry(key, dependencies, backStack) }
             entry<Route.LinkImport> { key -> LinkImportEntry(key, dependencies, backStack, showAppMessage) }

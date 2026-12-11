@@ -85,6 +85,9 @@ public enum class Screen(public val key: String, public val area: Area) {
     /** The conflict view of a shopping item. */
     ITEM_CONFLICT("item conflict", Area.SHOPPING),
 
+    /** Sharing a shopping list. */
+    SHARE_SHOPPING_LIST("share shopping list", Area.SHOPPING),
+
     /** The week of the meal plan. */
     PLAN("meal plan", Area.PLAN),
 
@@ -97,6 +100,9 @@ public enum class Screen(public val key: String, public val area: Area) {
     /** The slot times of the plan calendar. */
     SLOT_TIMES("slot times", Area.PLAN),
 
+    /** Sharing the plan calendar. */
+    SHARE_PLAN_CALENDAR("share plan calendar", Area.PLAN),
+
     /** The rooms of the household. */
     HOUSEHOLD("household", Area.HOUSEHOLD),
 
@@ -105,6 +111,9 @@ public enum class Screen(public val key: String, public val area: Area) {
 
     /** The fairness view. */
     FAIRNESS("fairness", Area.HOUSEHOLD),
+
+    /** Sharing the chore list. */
+    SHARE_CHORE_LIST("share chore list", Area.HOUSEHOLD),
 }
 
 /**

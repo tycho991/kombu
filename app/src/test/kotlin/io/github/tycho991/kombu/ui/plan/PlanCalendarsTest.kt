@@ -65,6 +65,7 @@ class PlanCalendarsTest : PlanTestBase() {
         click("Create calendar")
         composeRule.onNodeWithText("Create").performClick()
 
+        click("Not now")
         waitFor("Today")
         assertEquals(listOf("Meal plan"), app.calendars.created)
         assertEquals(listOf("Kombu meal times: 08:00, 12:30, 18:30"), app.calendars.descriptions)

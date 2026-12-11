@@ -8,6 +8,7 @@ import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.SyncStatus
+import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
@@ -49,6 +50,8 @@ class KombuDependencies(
     val chores: ChoreRepository,
     /** Which task list holds the chores (design D1 of household-chores). */
     val choreLists: ChoreListRepository,
+    /** Sharing lists and the plan calendar (design D3 of list-sharing). */
+    val sharing: SharingRepository,
     /** The chore starter catalogs, loaded once (design D11 of household-chores). */
     val choreCatalogs: ChoreCatalogs = ChoreCatalogs(),
     /** The starter catalogs, loaded once (design D8 of shopping-suggestions). */

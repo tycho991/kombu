@@ -24,8 +24,9 @@ sealed interface PendingChoice {
     /** The number of meals whose pending changes or conflicts would be lost. */
     val count: Int
 
-    /** Choosing [calendar] instead of the current one. */
-    data class Choose(val calendar: EventCalendar, override val count: Int) : PendingChoice
+    /** Choosing [calendar] instead of the current one; [created] when the user has just created it. */
+    data class Choose(val calendar: EventCalendar, override val count: Int, val created: Boolean = false) :
+        PendingChoice
 
     /** Creating a calendar named [name] and using it. */
     data class Create(val name: String, override val count: Int) : PendingChoice
@@ -46,6 +47,8 @@ data class PlanCalendarsUiState(
     val createFailed: Boolean = false,
     /** Whether a choice was made, so that the screen goes back to the plan. */
     val done: Boolean = false,
+    /** A calendar just created and chosen, which the user is offered to share now (spec sharing). */
+    val created: PlanCalendar? = null,
 )
 
 /** Choosing, creating and stopping the plan calendar (spec meal-plan, "Choosing the plan calendar"). */
@@ -58,6 +61,7 @@ class PlanCalendarsViewModel(
     private val color: String,
 ) : ViewModel() {
     private val screen = MutableStateFlow(PlanCalendarsUiState())
+    private var refreshWhenShown = false
 
     /** The state of the screen. */
     val state: StateFlow<PlanCalendarsUiState> =
@@ -81,14 +85,17 @@ class PlanCalendarsViewModel(
         }
     }
 
-    /** Uses [calendar] as the plan, asking first when the current one has pending changes. */
-    fun choose(calendar: EventCalendar, confirmed: Boolean = false) {
+    /**
+     * Uses [calendar] as the plan, asking first when the current one has pending changes; a calendar the user has
+     * just [created] is then offered for sharing.
+     */
+    fun choose(calendar: EventCalendar, confirmed: Boolean = false, created: Boolean = false) {
         viewModelScope.launch {
             when (val result = calendars.choose(calendar, confirmed)) {
-                is ChooseResult.Chosen -> chosen()
+                is ChooseResult.Chosen -> chosen(result.calendar.takeIf { created })
 
                 is ChooseResult.NeedsConfirmation ->
-                    screen.update { it.copy(pending = PendingChoice.Choose(calendar, result.count)) }
+                    screen.update { it.copy(pending = PendingChoice.Choose(calendar, result.count, created)) }
             }
         }
     }
@@ -102,13 +109,13 @@ class PlanCalendarsViewModel(
                 is NextcloudResult.Failure -> screen.update { it.copy(createFailed = true) }
 
                 is NextcloudResult.Success -> when (val choice = result.value) {
-                    is ChooseResult.Chosen -> chosen()
+                    is ChooseResult.Chosen -> chosen(choice.calendar)
 
                     is ChooseResult.NeedsConfirmation -> {
                         // A calendar already created is chosen on confirmation, not created a second time.
                         val created = choice.created
                         val pending = if (created != null) {
-                            PendingChoice.Choose(created, choice.count)
+                            PendingChoice.Choose(created, choice.count, created = true)
                         } else {
                             PendingChoice.Create(trimmed, choice.count)
                         }
@@ -135,7 +142,7 @@ class PlanCalendarsViewModel(
         screen.update { it.copy(pending = null) }
         if (!confirmed) return
         when (pending) {
-            is PendingChoice.Choose -> choose(pending.calendar, confirmed = true)
+            is PendingChoice.Choose -> choose(pending.calendar, confirmed = true, created = pending.created)
             is PendingChoice.Create -> create(pending.name, confirmed = true)
             is PendingChoice.Stop -> stop(confirmed = true)
         }
@@ -144,9 +151,25 @@ class PlanCalendarsViewModel(
     /** Hides the notice that creating a calendar failed. */
     fun dismissCreateFailed() = screen.update { it.copy(createFailed = false) }
 
-    private fun chosen() {
+    /** Notes that the share screen opens above this one, so that the calendars are read again on the way back. */
+    fun sharing() {
+        refreshWhenShown = true
+    }
+
+    /** Reads the calendars again when the user comes back from sharing, so that new shares show their symbol. */
+    fun shown() {
+        if (!refreshWhenShown) return
+        refreshWhenShown = false
+        refresh()
+    }
+
+    /** Ends the offer to share the calendar just created; the screen then goes back to the plan. */
+    fun dismissShareNow() = screen.update { it.copy(created = null, done = true) }
+
+    /** After a choice: a [created] calendar is offered for sharing first, otherwise the screen goes back. */
+    private fun chosen(created: PlanCalendar? = null) {
         sync.afterLocalChange()
-        screen.update { it.copy(done = true) }
+        screen.update { if (created != null) it.copy(created = created) else it.copy(done = true) }
     }
 
     private companion object {

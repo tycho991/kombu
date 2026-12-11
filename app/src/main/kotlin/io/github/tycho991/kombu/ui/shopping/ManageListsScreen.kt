@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui.shopping
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,13 +39,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.joined
+import io.github.tycho991.kombu.ui.sharing.ShareButton
+import io.github.tycho991.kombu.ui.sharing.ShareNowDialog
 
 /** "Manage lists" with its view model (spec shopping-list, "Managing lists"). */
 @Composable
-fun ManageListsRoute(viewModel: ManageListsViewModel, onBack: () -> Unit) {
+fun ManageListsRoute(viewModel: ManageListsViewModel, onBack: () -> Unit, onShare: (String, String?) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.shown() }
     ManageListsScreen(
         state = state,
         actions = ManageListsActions(
@@ -54,6 +60,18 @@ fun ManageListsRoute(viewModel: ManageListsViewModel, onBack: () -> Unit) {
             onConfirmStop = viewModel::confirmStop,
             onCancelStop = viewModel::cancelStop,
             onDismissCreateFailed = viewModel::dismissCreateFailed,
+            onShare = { row ->
+                row.href?.let {
+                    viewModel.sharing()
+                    onShare(it, row.name)
+                }
+            },
+            onShareNew = { list ->
+                viewModel.dismissShareNow()
+                viewModel.sharing()
+                onShare(list.href, list.name)
+            },
+            onDismissShareNow = viewModel::dismissShareNow,
         ),
     )
 }
@@ -67,6 +85,11 @@ data class ManageListsActions(
     val onConfirmStop: () -> Unit = {},
     val onCancelStop: () -> Unit = {},
     val onDismissCreateFailed: () -> Unit = {},
+    /** Opens the share screen of a list the account owns (spec sharing, "Sharing a list from Kombu"). */
+    val onShare: (ManagedList) -> Unit = {},
+    /** Opens the share screen of the list just created. */
+    val onShareNew: (LocalTaskList) -> Unit = {},
+    val onDismissShareNow: () -> Unit = {},
 )
 
 /** The account's task lists with their choice, a way to create one, and the confirmation to stop one. */
@@ -111,7 +134,7 @@ fun ManageListsScreen(state: ManageListsUiState, actions: ManageListsActions, mo
             } else {
                 LazyColumn {
                     items(state.lists, key = { it.local?.href ?: it.remote?.href.toString() }) { row ->
-                        ListRow(row, onToggle = { actions.onToggle(row) })
+                        ListRow(row, onToggle = { actions.onToggle(row) }, onShare = { actions.onShare(row) })
                     }
                 }
             }
@@ -152,6 +175,13 @@ private fun ManageListsDialogs(
             },
         )
     }
+    state.created?.let { list ->
+        ShareNowDialog(
+            name = list.name ?: stringResource(R.string.lists_unnamed),
+            onShare = { actions.onShareNew(list) },
+            onDismiss = actions.onDismissShareNow,
+        )
+    }
     if (state.createFailed) {
         AlertDialog(
             onDismissRequest = actions.onDismissCreateFailed,
@@ -164,7 +194,8 @@ private fun ManageListsDialogs(
 }
 
 @Composable
-private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
+private fun ListRow(row: ManagedList, onToggle: () -> Unit, onShare: () -> Unit) {
+    val name = row.name ?: stringResource(R.string.lists_unnamed)
     val details = listOfNotNull(
         stringResource(R.string.lists_used_for_chores).takeIf { row.usedForChores },
         stringResource(R.string.lists_read_only).takeIf { row.readOnly },
@@ -172,7 +203,7 @@ private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
     )
     ListItem(
         headlineContent = {
-            SharedName(row.name ?: stringResource(R.string.lists_unnamed), row.owned, row.ownerName, row.sharedByMe)
+            SharedName(name, row.owned, row.ownerName, row.sharedByMe)
         },
         supportingContent = if (details.isEmpty()) null else ({ Text(joined(details)) }),
         leadingContent = {
@@ -184,7 +215,10 @@ private fun ListRow(row: ManagedList, onToggle: () -> Unit) {
         },
         // The chore list is not offered for shopping (spec "The chore list is not a shopping list").
         trailingContent = {
-            Checkbox(checked = row.chosen, onCheckedChange = { onToggle() }, enabled = !row.usedForChores)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (row.shareable) ShareButton(name, onShare)
+                Checkbox(checked = row.chosen, onCheckedChange = { onToggle() }, enabled = !row.usedForChores)
+            }
         },
     )
 }

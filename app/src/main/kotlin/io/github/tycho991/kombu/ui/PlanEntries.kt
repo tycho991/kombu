@@ -11,9 +11,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.data.sharing.ShareKind
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.closeFrom
 import io.github.tycho991.kombu.ui.navigation.openFrom
+import io.github.tycho991.kombu.ui.navigation.replaceFrom
 import io.github.tycho991.kombu.ui.navigation.showAreaFrom
 import io.github.tycho991.kombu.ui.plan.MealConflictRoute
 import io.github.tycho991.kombu.ui.plan.MealConflictViewModel
@@ -84,7 +87,11 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
 }
 
 @Composable
-internal fun PlanCalendarsEntry(dependencies: KombuDependencies, back: () -> Unit) {
+internal fun PlanCalendarsEntry(
+    key: Route.PlanCalendars,
+    dependencies: KombuDependencies,
+    backStack: NavBackStack<NavKey>,
+) {
     val label = stringResource(R.string.slot_times_label)
     val color = stringResource(R.string.plan_calendar_color)
     val calendars = viewModel<PlanCalendarsViewModel>(
@@ -92,7 +99,13 @@ internal fun PlanCalendarsEntry(dependencies: KombuDependencies, back: () -> Uni
             initializer { PlanCalendarsViewModel(dependencies.planCalendars, dependencies.sync, label, color) }
         },
     )
-    PlanCalendarsRoute(calendars, onBack = back)
+    PlanCalendarsRoute(
+        calendars,
+        onBack = { backStack.closeFrom(key) },
+        onShare = { href, name -> backStack.openFrom(key, Route.Share(href, name, ShareKind.PLAN_CALENDAR)) },
+        // The choice screen closes after a choice, so the share screen takes its place (design D4 of list-sharing).
+        onShareNew = { href, name -> backStack.replaceFrom(key, Route.Share(href, name, ShareKind.PLAN_CALENDAR)) },
+    )
 }
 
 @Composable

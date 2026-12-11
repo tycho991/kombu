@@ -313,6 +313,27 @@
     <string name="share_by_owner">Shared by %1$s</string>
     <string name="share_by_you">Shared by you</string>
     <string name="share_by_other">Shared by another account</string>
+    <!-- Sharing a list or calendar from Kombu (spec sharing, design D3 to D5 of list-sharing). -->
+    <string name="share_title">Share “%1$s”</string>
+    <string name="share_button">Share %1$s</string>
+    <string name="share_back">Back</string>
+    <string name="share_search">Search users and groups</string>
+    <string name="share_group">Group</string>
+    <string name="share_with">Share with %1$s</string>
+    <string name="share_in_progress">Sharing with %1$s</string>
+    <string name="share_shared_with">Shared with</string>
+    <string name="share_nobody">Not shared with anyone yet.</string>
+    <string name="share_read_only">Read only</string>
+    <string name="share_nextcloud_hint">Shares are changed or removed in Nextcloud.</string>
+    <string name="share_offline">Sharing needs a connection to your Nextcloud.</string>
+    <string name="share_retry">Try again</string>
+    <string name="share_search_failed">The search did not work. Check the connection and try again.</string>
+    <string name="share_no_match">Nobody found.</string>
+    <string name="share_failed">“%1$s” could not be shared with %2$s.</string>
+    <string name="share_now_title">Share “%1$s” now?</string>
+    <string name="share_now_text">Other Nextcloud users or groups can then see and change it.</string>
+    <string name="share_now_share">Share</string>
+    <string name="share_now_later">Not now</string>
     <string name="lists_read_only">Read only</string>
     <string name="lists_gone">No longer in your Nextcloud</string>
     <string name="lists_unnamed">Unnamed list</string>

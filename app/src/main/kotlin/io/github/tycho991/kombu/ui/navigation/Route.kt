@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
+import io.github.tycho991.kombu.data.sharing.ShareKind
 import kotlinx.serialization.Serializable
 
 /**
@@ -80,6 +81,13 @@ sealed interface Route : NavKey {
      */
     @Serializable
     data class Plan(val day: Long? = null) : Route
+
+    /**
+     * The share screen of the task list or calendar of [kind] at [href], shown with its [name] (design D3 of
+     * list-sharing); opened only for lists and calendars the account owns.
+     */
+    @Serializable
+    data class Share(val href: String, val name: String?, val kind: ShareKind) : Route
 
     /** Choosing, creating and stopping the plan calendar (design D8 of meal-plan). */
     @Serializable

@@ -112,6 +112,7 @@ class ChoreListsTest : HouseholdTestBase() {
         click("Create list")
         composeRule.onNodeWithText("Create").performClick()
 
+        click("Not now")
         waitFor("There are no chores yet", substring = true)
         assertEquals(listOf("Household"), app.lists.created)
         assertEquals("Household", runBlocking { app.choreLists.list().first() }?.name)

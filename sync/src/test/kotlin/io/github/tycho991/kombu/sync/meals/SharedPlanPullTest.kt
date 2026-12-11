@@ -42,12 +42,12 @@ class SharedPlanPullTest : MealSyncTestBase() {
     @Test
     fun sharingTheOwnPlanAndEndingItArrive() = runTest {
         val (path, _) = plan()
-        server.stored.getValue(path).sharees += "principals/users/sam"
+        server.stored.getValue(path).shares += FakeCalDavServer.Share("principals/users/sam")
 
         sync()
         assertTrue(checkNotNull(store.current).sharedByMe)
 
-        server.stored.getValue(path).sharees.clear()
+        server.stored.getValue(path).shares.clear()
         sync()
         assertFalse(checkNotNull(store.current).sharedByMe)
     }
@@ -55,10 +55,10 @@ class SharedPlanPullTest : MealSyncTestBase() {
     @Test
     fun aFailedDiscoveryKeepsTheStoredState() = runTest {
         val (path, _) = plan()
-        server.stored.getValue(path).sharees += "principals/groups/family"
+        server.stored.getValue(path).shares += FakeCalDavServer.Share("principals/groups/family")
         sync()
         server.stored.getValue(path).name = "Wochenplan"
-        server.stored.getValue(path).sharees.clear()
+        server.stored.getValue(path).shares.clear()
         server.fail(500) { it.method == "PROPFIND" && it.url.encodedPath == FakeCalDavServer.HOME }
 
         val (result, _) = sync()

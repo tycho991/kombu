@@ -27,6 +27,8 @@ import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.sharing.CalDavSharingApi
+import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.CalDavTaskListsApi
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
@@ -150,6 +152,10 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** Which task list holds the chores (design D1 of household-chores). */
     val choreLists: ChoreListRepository =
         ChoreListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
+
+    /** Sharing lists and the plan calendar with other accounts (design D1 and D3 of list-sharing). */
+    val sharing: SharingRepository =
+        SharingRepository(database, CalDavSharingApi(calDav) { accounts.account.first() }, recipes)
 
     /** The meals of the plan (design D5 of meal-plan); servings are written in the app's language. */
     val meals: MealRepository =

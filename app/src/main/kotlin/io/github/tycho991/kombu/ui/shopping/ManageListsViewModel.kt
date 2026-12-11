@@ -41,7 +41,13 @@ data class ManagedList(
     val local: LocalTaskList?,
     /** Whether the list is the chore list, which cannot be chosen for shopping (design D1 of household-chores). */
     val usedForChores: Boolean = false,
-)
+) {
+    /** The address of the list on the server. */
+    val href: String? get() = remote?.href?.toString() ?: local?.href
+
+    /** Whether the user may share the list from Kombu: the account owns it and the server still has it. */
+    val shareable: Boolean get() = owned && !gone && href != null
+}
 
 /** What the "Manage lists" screen shows (design D4 of shopping-list). */
 data class ManageListsUiState(
@@ -53,12 +59,15 @@ data class ManageListsUiState(
     val confirmStop: Pair<LocalTaskList, Int>? = null,
     /** Whether creating a list failed. */
     val createFailed: Boolean = false,
+    /** A list just created, which the user is offered to share now (spec sharing, "Sharing a new list"). */
+    val created: LocalTaskList? = null,
 )
 
 /** Choosing, creating and stopping lists (spec shopping-list, "Managing lists"). */
 class ManageListsViewModel(private val lists: TaskListRepository, private val sync: SyncControl) : ViewModel() {
     private val available = MutableStateFlow<List<AvailableList>?>(null)
     private val screen = MutableStateFlow(ManageListsUiState())
+    private var refreshWhenShown = false
 
     /** The state of the screen. */
     val state: StateFlow<ManageListsUiState> =
@@ -101,7 +110,10 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             val result = lists.createList(trimmed)
-            screen.value = screen.value.copy(createFailed = result is NextcloudResult.Failure)
+            screen.value = screen.value.copy(
+                createFailed = result is NextcloudResult.Failure,
+                created = (result as? NextcloudResult.Success)?.value,
+            )
             if (result is NextcloudResult.Success) {
                 sync.afterLocalChange()
                 refresh()
@@ -119,6 +131,23 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
     /** Keeps the list waiting for confirmation. */
     fun cancelStop() {
         screen.value = screen.value.copy(confirmStop = null)
+    }
+
+    /** Notes that the share screen opens above this one, so that the lists are read again on the way back. */
+    fun sharing() {
+        refreshWhenShown = true
+    }
+
+    /** Reads the lists again when the user comes back from the share screen, so that new shares show their symbol. */
+    fun shown() {
+        if (!refreshWhenShown) return
+        refreshWhenShown = false
+        refresh()
+    }
+
+    /** Hides the offer to share the list just created. */
+    fun dismissShareNow() {
+        screen.value = screen.value.copy(created = null)
     }
 
     /** Hides the notice that creating a list failed. */

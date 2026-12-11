@@ -306,10 +306,31 @@
     <string name="lists_offline">Die Listen deiner Nextcloud können gerade nicht geladen werden. Deine gewählten Listen bleiben auf diesem Gerät.</string>
     <string name="lists_retry">Erneut versuchen</string>
     <string name="lists_none">Deine Nextcloud hat noch keine Aufgabenlisten. Lege eine an, um eine Einkaufsliste zu beginnen.</string>
-    <!-- Share symbol of shared lists and calendars (spec sharing). -->
+    <!-- Teilen-Symbol geteilter Listen und Kalender (Spec sharing). -->
     <string name="share_by_owner">Geteilt von %1$s</string>
     <string name="share_by_you">Von dir geteilt</string>
     <string name="share_by_other">Von einem anderen Konto geteilt</string>
+    <!-- Eine Liste oder einen Kalender aus Kombu teilen (Spec sharing, Design D3 bis D5 von list-sharing). -->
+    <string name="share_title">„%1$s“ teilen</string>
+    <string name="share_button">%1$s teilen</string>
+    <string name="share_back">Zurück</string>
+    <string name="share_search">Personen und Gruppen suchen</string>
+    <string name="share_group">Gruppe</string>
+    <string name="share_with">Mit %1$s teilen</string>
+    <string name="share_in_progress">Wird mit %1$s geteilt</string>
+    <string name="share_shared_with">Geteilt mit</string>
+    <string name="share_nobody">Noch mit niemandem geteilt.</string>
+    <string name="share_read_only">Nur lesen</string>
+    <string name="share_nextcloud_hint">Freigaben änderst oder entfernst du in Nextcloud.</string>
+    <string name="share_offline">Zum Teilen braucht Kombu eine Verbindung zu deiner Nextcloud.</string>
+    <string name="share_retry">Erneut versuchen</string>
+    <string name="share_search_failed">Die Suche hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="share_no_match">Niemand gefunden.</string>
+    <string name="share_failed">„%1$s“ konnte nicht mit %2$s geteilt werden.</string>
+    <string name="share_now_title">„%1$s“ jetzt teilen?</string>
+    <string name="share_now_text">Andere Nextcloud-Konten oder Gruppen können sie dann sehen und ändern.</string>
+    <string name="share_now_share">Teilen</string>
+    <string name="share_now_later">Nicht jetzt</string>
     <string name="lists_read_only">Nur lesen</string>
     <string name="lists_gone">Nicht mehr in deiner Nextcloud</string>
     <string name="lists_unnamed">Liste ohne Namen</string>

@@ -60,6 +60,7 @@ class UpdateMessageTest {
             KombuDependencies(
                 accounts, recipes, browse, sync, timers, tasks, taskLists, shopping, meals, planCalendars, chores,
                 choreLists,
+                sharing,
                 clock = { now },
                 links = FakeLinkImports(),
                 updates = updates,

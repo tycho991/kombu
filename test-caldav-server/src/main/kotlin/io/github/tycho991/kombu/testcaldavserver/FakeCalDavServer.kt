@@ -29,6 +29,11 @@ import java.util.UUID
  * owner's display name appended in parentheses (design D1 and D2 of shared-list-names). [nextcloud] turns these
  * Nextcloud properties off, for a server that only speaks CalDAV.
  *
+ * As Nextcloud's CalDAV sharing (design D1 of list-sharing), an own collection takes `oc:share` POSTs that add, change
+ * or remove shares, and the principals collection at [PRINCIPALS] answers a `principal-property-search` with the users
+ * and groups of [directory] whose display name or login name contains the searched text. As in Nextcloud, the search
+ * also finds the account itself.
+ *
  * Tests add and change collections and objects directly, as another client would, and inject failures.
  */
 // A fake server answers every method and keeps its own state, so it has more functions than a usual class.
@@ -55,11 +60,8 @@ public class FakeCalDavServer : Dispatcher() {
         public val owner: String? = PRINCIPAL,
         public val ownerName: String? = ACCOUNT_NAME,
     ) {
-        /**
-         * The principals the account shared this collection with, such as `principals/users/sam` or
-         * `principals/groups/family`; only an own collection reports them.
-         */
-        public val sharees: MutableList<String> = mutableListOf()
+        /** The accounts and groups the account shared this collection with; only an own collection reports them. */
+        public val shares: MutableList<Share> = mutableListOf()
 
         /** The description every account sees, or `null` when it has none. */
         public var description: String? = null
@@ -80,6 +82,26 @@ public class FakeCalDavServer : Dispatcher() {
      */
     public data class StoredObject(val etag: String, val ics: String)
 
+    /**
+     * A share of a collection.
+     *
+     * @property principal the principal it is shared with, relative to the DAV root, such as `principals/users/sam` or
+     *   `principals/groups/family`.
+     * @property readWrite whether they may write; `false` for a read-only share.
+     */
+    public data class Share(val principal: String, val readWrite: Boolean = true)
+
+    /**
+     * A user or group of the server.
+     *
+     * @property principal its principal relative to the DAV root, such as `principals/users/sam`.
+     * @property displayName its display name.
+     */
+    public data class Principal(val principal: String, val displayName: String) {
+        /** The login name of a user, or the id of a group: the last segment of [principal]. */
+        val login: String get() = principal.substringAfterLast('/')
+    }
+
     private val collections = linkedMapOf<String, Collection>()
     private val failures = mutableListOf<Pair<(RecordedRequest) -> Boolean, MockResponse>>()
     private var etags = 0
@@ -89,6 +111,12 @@ public class FakeCalDavServer : Dispatcher() {
 
     /** The bodies of every PUT, in order. */
     public val puts: MutableList<String> = mutableListOf()
+
+    /** The bodies of every POST, in order. */
+    public val posts: MutableList<String> = mutableListOf()
+
+    /** The users and groups of the server, the account itself first. */
+    public val directory: MutableList<Principal> = mutableListOf(Principal("principals/users/alex", ACCOUNT_NAME))
 
     /** The collections by path. */
     public val stored: Map<String, Collection> get() = collections
@@ -106,11 +134,11 @@ public class FakeCalDavServer : Dispatcher() {
         owner: String? = PRINCIPAL,
         description: String? = null,
         ownerName: String? = if (owner == PRINCIPAL) ACCOUNT_NAME else null,
-        sharees: List<String> = emptyList(),
+        shares: List<Share> = emptyList(),
     ): String {
         collections[path] = Collection(path, name, color, components, writable, owner, ownerName).also {
             it.description = description
-            it.sharees += sharees
+            it.shares += shares
         }
         return path
     }
@@ -163,11 +191,12 @@ public class FakeCalDavServer : Dispatcher() {
         failures.firstOrNull { it.first(request) }?.let { return it.second }
         return when (request.method) {
             "PROPFIND" -> propfind(request, path)
-            "REPORT" -> report(request, path)
+            "REPORT" -> if (path == PRINCIPALS) principalSearch(request) else report(request, path)
             "PUT" -> put(request, path)
             "DELETE" -> delete(request, path)
             "MKCALENDAR" -> mkcalendar(request, path)
             "PROPPATCH" -> proppatch(request, path)
+            "POST" -> post(request, path)
             else -> status(METHOD_NOT_ALLOWED)
         }
     }
@@ -307,6 +336,57 @@ public class FakeCalDavServer : Dispatcher() {
         }
     }
 
+    /** The users and groups whose display name or login name contains the searched text, as Nextcloud finds them. */
+    private fun principalSearch(request: RecordedRequest): MockResponse {
+        val text = MATCH.find(request.body?.utf8().orEmpty())?.groupValues?.get(1)?.let(::unescape).orEmpty()
+        val found = directory.filter {
+            text.isNotEmpty() && (it.displayName.contains(text, ignoreCase = true) || it.login.contains(text, true))
+        }
+        return multiStatus(
+            found.joinToString("") {
+                val type = if (it.principal.startsWith(USERS)) "INDIVIDUAL" else "GROUP"
+                response(
+                    "$ROOT${it.principal}/",
+                    "<d:displayname>${escape(it.displayName)}</d:displayname>" +
+                        "<cal:calendar-user-type>$type</cal:calendar-user-type>",
+                )
+            },
+        )
+    }
+
+    /**
+     * An `oc:share` POST on a collection: every `oc:set` adds a share or changes its access, read-write with
+     * `oc:read-write`, and every `oc:remove` ends one. As in Nextcloud, only the owner may share; any other POST is
+     * not supported.
+     */
+    private fun post(request: RecordedRequest, path: String): MockResponse {
+        val collection = collections[path.withSlash()] ?: return status(NOT_FOUND)
+        val body = request.body?.utf8().orEmpty()
+        posts += body
+        return when {
+            !body.contains("share") -> status(METHOD_NOT_ALLOWED)
+
+            collection.owner != PRINCIPAL -> status(FORBIDDEN)
+
+            else -> {
+                SET.findAll(body).forEach { set ->
+                    val principal = shareePrincipal(set.groupValues[1]) ?: return@forEach
+                    collection.shares.removeAll { it.principal == principal }
+                    collection.shares += Share(principal, readWrite = set.groupValues[1].contains("read-write"))
+                }
+                REMOVE.findAll(body).mapNotNull { shareePrincipal(it.groupValues[1]) }.forEach { principal ->
+                    collection.shares.removeAll { it.principal == principal }
+                }
+                collection.tag++
+                status(OK)
+            }
+        }
+    }
+
+    /** The principal named by the `principal:` address in [element], relative to the DAV root. */
+    private fun shareePrincipal(element: String): String? =
+        HREF.find(element)?.groupValues?.get(1)?.removePrefix("principal:")?.trim('/')
+
     /** `412` when `If-None-Match: *` meets an object or `If-Match` does not match, also for a missing one. */
     private fun precondition(request: RecordedRequest, existing: StoredObject?): MockResponse? {
         val ifNoneMatch = request.headers["If-None-Match"]
@@ -360,9 +440,12 @@ public class FakeCalDavServer : Dispatcher() {
         val invite = if (foreign) {
             ""
         } else {
-            "<oc:invite>" + collection.sharees.joinToString("") {
-                "<oc:user><d:href>principal:$it</d:href><oc:invite-accepted/>" +
-                    "<oc:access><oc:read-write/></oc:access></oc:user>"
+            "<oc:invite>" + collection.shares.joinToString("") { share ->
+                val commonName = directory.firstOrNull { it.principal == share.principal }
+                    ?.let { "<oc:common-name>${escape(it.displayName)}</oc:common-name>" }.orEmpty()
+                val access = if (share.readWrite) "<oc:read-write/>" else "<oc:read/>"
+                "<oc:user><d:href>principal:${share.principal}</d:href>$commonName<oc:invite-accepted/>" +
+                    "<oc:access>$access</oc:access></oc:user>"
             } + "</oc:invite>"
         }
         ownerName + invite
@@ -386,13 +469,20 @@ public class FakeCalDavServer : Dispatcher() {
         /** The account's calendar home. */
         public const val HOME: String = "/remote.php/dav/calendars/alex/"
 
+        /** The principals collection, which answers the search of users and groups. */
+        public const val PRINCIPALS: String = "/remote.php/dav/principals/"
+
+        private const val USERS = "principals/users/"
+
         /** The component name of tasks. */
         public const val VTODO: String = "VTODO"
 
         /** The component name of events. */
         public const val VEVENT: String = "VEVENT"
 
+        private const val OK = 200
         private const val BAD_REQUEST = 400
+        private const val FORBIDDEN = 403
         private const val CREATED = 201
         private const val NO_CONTENT = 204
         private const val NOT_FOUND = 404
@@ -409,6 +499,10 @@ public class FakeCalDavServer : Dispatcher() {
         private val DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE
         private val COLOR = Regex("""<(?:[a-zA-Z0-9]+:)?calendar-color>([^<]*)</(?:[a-zA-Z0-9]+:)?calendar-color>""")
         private val COMPONENT = Regex("""<(?:[a-zA-Z]+:)?comp\s+name="([A-Z]+)"""")
+        private val MATCH = Regex("""<(?:[a-zA-Z0-9]+:)?match[^>]*>([^<]*)</(?:[a-zA-Z0-9]+:)?match>""")
+        private val SET = Regex("""<(?:[a-zA-Z0-9]+:)?set>(.*?)</(?:[a-zA-Z0-9]+:)?set>""", RegexOption.DOT_MATCHES_ALL)
+        private val REMOVE =
+            Regex("""<(?:[a-zA-Z0-9]+:)?remove>(.*?)</(?:[a-zA-Z0-9]+:)?remove>""", RegexOption.DOT_MATCHES_ALL)
 
         private fun utc(text: String): Instant = LocalDateTime.parse(text, UTC_FORMAT).toInstant(ZoneOffset.UTC)
 

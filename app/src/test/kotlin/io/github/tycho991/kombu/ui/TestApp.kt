@@ -14,6 +14,7 @@ import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
@@ -100,6 +101,13 @@ class TestApp(
     val choreLists = ChoreListRepository(database, lists)
     val mealStore = RoomMealStore(database) { zone }
     val links = FakeLinkImports()
+
+    /** Sharing on the pretend server; a share marks the list or calendar as shared in the pretend listings. */
+    val sharingApi = FakeSharingApi { href ->
+        lists.remote.replaceAll { if (it.href.toString() == href) it.copy(sharedByMe = true) else it }
+        calendars.remote.replaceAll { if (it.href.toString() == href) it.copy(sharedByMe = true) else it }
+    }
+    val sharing = SharingRepository(database, sharingApi, recipes)
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,
@@ -113,6 +121,7 @@ class TestApp(
         planCalendars = planCalendars,
         chores = chores,
         choreLists = choreLists,
+        sharing = sharing,
         status = status ?: recipes.status(),
         clock = { now },
         zone = { zone },

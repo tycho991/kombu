@@ -24,8 +24,8 @@ sealed interface PendingChoreList {
     /** The number of tasks whose pending changes or conflicts would be lost. */
     val count: Int
 
-    /** Choosing [list] instead of the current one. */
-    data class Choose(val list: TaskList, override val count: Int) : PendingChoreList
+    /** Choosing [list] instead of the current one; [created] when the user has just created it. */
+    data class Choose(val list: TaskList, override val count: Int, val created: Boolean = false) : PendingChoreList
 
     /** Creating a list named [name] and using it. */
     data class Create(val name: String, override val count: Int) : PendingChoreList
@@ -48,11 +48,14 @@ data class ChoreListsUiState(
     val usedForShopping: Boolean = false,
     /** Whether a choice was made, so that the screen goes back to the area. */
     val done: Boolean = false,
+    /** A list just created and chosen, which the user is offered to share now (spec sharing, "Sharing a new list"). */
+    val created: LocalTaskList? = null,
 )
 
 /** Choosing, creating and stopping the chore list (spec household-chores, "Choosing the chore list"). */
 class ChoreListsViewModel(private val choreLists: ChoreListRepository, private val sync: SyncControl) : ViewModel() {
     private val screen = MutableStateFlow(ChoreListsUiState())
+    private var refreshWhenShown = false
 
     /** The state of the screen. */
     val state: StateFlow<ChoreListsUiState> =
@@ -81,9 +84,14 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
         }
     }
 
-    /** Uses [list] for the chores, asking first when the current one has pending changes. */
-    fun choose(list: TaskList, confirmed: Boolean = false) {
-        viewModelScope.launch { handle(choreLists.choose(list, confirmed)) { PendingChoreList.Choose(list, it) } }
+    /**
+     * Uses [list] for the chores, asking first when the current one has pending changes; a list the user has just
+     * [created] is then offered for sharing.
+     */
+    fun choose(list: TaskList, confirmed: Boolean = false, created: Boolean = false) {
+        viewModelScope.launch {
+            handle(choreLists.choose(list, confirmed), created) { PendingChoreList.Choose(list, it, created) }
+        }
     }
 
     /** Creates a list named [name] and uses it, asking first when the current one has pending changes. */
@@ -92,11 +100,11 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             val result = choreLists.create(trimmed, confirmed)
-            handle(result) { count ->
+            handle(result, created = true) { count ->
                 // A list already created is chosen on confirmation, not created a second time.
                 val created = (result as? ChoreListResult.NeedsConfirmation)?.created
                 if (created != null) {
-                    PendingChoreList.Choose(created, count)
+                    PendingChoreList.Choose(created, count, created = true)
                 } else {
                     PendingChoreList.Create(trimmed, count)
                 }
@@ -125,7 +133,7 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
         screen.update { it.copy(pending = null) }
         if (!confirmed) return
         when (pending) {
-            is PendingChoreList.Choose -> choose(pending.list, confirmed = true)
+            is PendingChoreList.Choose -> choose(pending.list, confirmed = true, created = pending.created)
             is PendingChoreList.Create -> create(pending.name, confirmed = true)
             is PendingChoreList.Stop -> stop(confirmed = true)
         }
@@ -134,11 +142,27 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
     /** Hides the notice that creating a list failed or that a list is used for shopping. */
     fun dismissNotice() = screen.update { it.copy(createFailed = false, usedForShopping = false) }
 
-    private fun handle(result: ChoreListResult, pending: (Int) -> PendingChoreList) {
+    /** Notes that the share screen opens above this one, so that the lists are read again on the way back. */
+    fun sharing() {
+        refreshWhenShown = true
+    }
+
+    /** Reads the lists again when the user comes back from the share screen, so that new shares show their symbol. */
+    fun shown() {
+        if (!refreshWhenShown) return
+        refreshWhenShown = false
+        refresh()
+    }
+
+    /** Ends the offer to share the list just created; the screen then goes back to the area. */
+    fun dismissShareNow() = screen.update { it.copy(created = null, done = true) }
+
+    private fun handle(result: ChoreListResult, created: Boolean, pending: (Int) -> PendingChoreList) {
         when (result) {
             is ChoreListResult.Chosen -> {
                 sync.afterLocalChange()
-                screen.update { it.copy(done = true) }
+                // A new list is offered for sharing first; the screen goes back when the offer ends.
+                screen.update { if (created) it.copy(created = result.list) else it.copy(done = true) }
             }
 
             is ChoreListResult.NeedsConfirmation -> screen.update { it.copy(pending = pending(result.count)) }

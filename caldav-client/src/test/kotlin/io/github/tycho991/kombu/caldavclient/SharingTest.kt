@@ -62,7 +62,7 @@ class SharingTest {
 
     @Test
     fun `an own list shared with a group is owned and shared`() = runTest {
-        server.addCollection("Haushalt", sharees = listOf("principals/groups/family"))
+        server.addCollection("Haushalt", shares = listOf(FakeCalDavServer.Share("principals/groups/family")))
 
         val list = lists().getValue("Haushalt")
 
@@ -156,7 +156,11 @@ class SharingTest {
 
     @Test
     fun `an own calendar shared with another account is owned and shared`() = runTest {
-        server.addCollection("Essensplan", components = setOf(VEVENT), sharees = listOf("principals/users/sam"))
+        server.addCollection(
+            "Essensplan",
+            components = setOf(VEVENT),
+            shares = listOf(FakeCalDavServer.Share("principals/users/sam")),
+        )
 
         val calendar = calendars().getValue("Essensplan")
 

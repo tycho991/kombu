@@ -32,12 +32,12 @@ class SharedListPullTest : TaskSyncTestBase() {
     @Test
     fun sharingAnOwnListAndEndingItArrive() = runTest {
         val (path, list) = shared()
-        server.stored.getValue(path).sharees += "principals/users/sam"
+        server.stored.getValue(path).shares += FakeCalDavServer.Share("principals/users/sam")
 
         sync()
         assertTrue(checkNotNull(store.list(list.localId)).sharedByMe)
 
-        server.stored.getValue(path).sharees.clear()
+        server.stored.getValue(path).shares.clear()
         sync()
         assertFalse(checkNotNull(store.list(list.localId)).sharedByMe)
     }
@@ -45,10 +45,10 @@ class SharedListPullTest : TaskSyncTestBase() {
     @Test
     fun aFailedDiscoveryKeepsTheStoredState() = runTest {
         val (path, list) = shared()
-        server.stored.getValue(path).sharees += "principals/groups/family"
+        server.stored.getValue(path).shares += FakeCalDavServer.Share("principals/groups/family")
         sync()
         server.stored.getValue(path).name = "Wocheneinkauf"
-        server.stored.getValue(path).sharees.clear()
+        server.stored.getValue(path).shares.clear()
         server.fail(500) { it.method == "PROPFIND" && it.url.encodedPath == FakeCalDavServer.HOME }
 
         val (result, _) = sync()

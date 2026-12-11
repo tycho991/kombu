@@ -26,6 +26,16 @@ internal fun NavBackStack<NavKey>.openFrom(from: NavKey, route: NavKey) {
 }
 
 /**
+ * Replaces the screen [from] with [route], but only while [from] is on top: back from [route] then leads to the screen
+ * below [from], as after a choice screen that closes itself (design D4 of list-sharing).
+ */
+internal fun NavBackStack<NavKey>.replaceFrom(from: NavKey, route: NavKey) {
+    if (lastOrNull() != from) return
+    add(route)
+    removeAt(lastIndex - 1)
+}
+
+/**
  * Closes the screen [key], but only while it is on top and not the only screen. A second tap on a back arrow then never
  * closes the screen below or empties the back stack (spec navigation, "Back closes only its own screen").
  */

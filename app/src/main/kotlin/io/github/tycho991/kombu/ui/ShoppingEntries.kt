@@ -8,7 +8,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import io.github.tycho991.kombu.data.sharing.ShareKind
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.closeFrom
 import io.github.tycho991.kombu.ui.navigation.openFrom
 import io.github.tycho991.kombu.ui.shopping.CategoriesRoute
 import io.github.tycho991.kombu.ui.shopping.CategoriesViewModel
@@ -22,11 +24,19 @@ import io.github.tycho991.kombu.ui.shopping.TaskConflictViewModel
 /* The entries of the shopping area on the signed-in back stack (design D1 of shopping-list). */
 
 @Composable
-internal fun ManageListsEntry(dependencies: KombuDependencies, back: () -> Unit) {
+internal fun ManageListsEntry(
+    key: Route.ManageLists,
+    dependencies: KombuDependencies,
+    backStack: NavBackStack<NavKey>,
+) {
     val lists = viewModel<ManageListsViewModel>(
         factory = viewModelFactory { initializer { ManageListsViewModel(dependencies.taskLists, dependencies.sync) } },
     )
-    ManageListsRoute(lists, onBack = back)
+    ManageListsRoute(
+        lists,
+        onBack = { backStack.closeFrom(key) },
+        onShare = { href, name -> backStack.openFrom(key, Route.Share(href, name, ShareKind.SHOPPING_LIST)) },
+    )
 }
 
 @Composable

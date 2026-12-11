@@ -29,6 +29,10 @@ internal interface TaskListDao {
     @Query("SELECT * FROM task_lists WHERE href = :href")
     suspend fun byHref(href: String): TaskListEntity?
 
+    /** Marks the own list at [href] as shared by the account (design D3 of list-sharing). */
+    @Query("UPDATE task_lists SET sharedByMe = 1 WHERE href = :href AND owned = 1")
+    suspend fun markSharedByMe(href: String)
+
     @Query("SELECT * FROM task_lists ORDER BY name COLLATE NOCASE, localId")
     suspend fun all(): List<TaskListEntity>
 

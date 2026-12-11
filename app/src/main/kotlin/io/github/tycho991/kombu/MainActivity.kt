@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
             container.planCalendars,
             chores = container.chores,
             choreLists = container.choreLists,
+            sharing = container.sharing,
             catalogs = container.catalogs,
             links = container.links,
             updates = container.updates,

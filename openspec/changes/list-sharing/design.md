@@ -4,7 +4,7 @@
 
 - After `shared-list-names`, the CalDAV client reports `owned`, `ownerName` and `sharedByMe` for task lists and calendars and reads `oc:invite` during discovery, and the device stores the shared state of each list and of the plan calendar.
 - Lists and calendars are chosen and created on three screens: "Manage lists" (shopping), the chore list choice and the plan calendar choice. Each already creates a collection by name with `MKCALENDAR`.
-- Nextcloud shares calendars and task lists through the ownCloud/Nextcloud CalDAV sharing extension, which the Nextcloud Calendar web app also uses: a `POST` with an `oc:share` body on the collection, the current shares in the property `oc:invite`, and principals found with a `principal-property-search` `REPORT`. The exact requests and answers are confirmed by a spike on the household server (task 1.1).
+- Nextcloud shares calendars and task lists through the ownCloud/Nextcloud CalDAV sharing extension, which the Nextcloud Calendar web app also uses: a `POST` with an `oc:share` body on the collection, the current shares in the property `oc:invite`, and principals found with a `principal-property-search` `REPORT`. The spike on the household server (task 1.1) was skipped at the maintainer's request; the requests and answers follow the Nextcloud sharing extension as described here and are first checked against a real server in the device check (task 5.2).
 
 See proposal.md for the motivation.
 

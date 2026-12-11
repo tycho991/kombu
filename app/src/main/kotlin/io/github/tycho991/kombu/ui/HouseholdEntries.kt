@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import io.github.tycho991.kombu.data.sharing.ShareKind
 import io.github.tycho991.kombu.ui.household.ChoreListsRoute
 import io.github.tycho991.kombu.ui.household.ChoreListsViewModel
 import io.github.tycho991.kombu.ui.household.FairnessRoute
@@ -14,7 +15,9 @@ import io.github.tycho991.kombu.ui.household.FairnessViewModel
 import io.github.tycho991.kombu.ui.household.HouseholdRoute
 import io.github.tycho991.kombu.ui.household.HouseholdViewModel
 import io.github.tycho991.kombu.ui.navigation.Route
+import io.github.tycho991.kombu.ui.navigation.closeFrom
 import io.github.tycho991.kombu.ui.navigation.openFrom
+import io.github.tycho991.kombu.ui.navigation.replaceFrom
 
 /* The entries of the household area on the signed-in back stack (design D12 of household-chores). */
 
@@ -51,11 +54,17 @@ internal fun HouseholdEntry(dependencies: KombuDependencies, backStack: NavBackS
 }
 
 @Composable
-internal fun ChoreListsEntry(dependencies: KombuDependencies, back: () -> Unit) {
+internal fun ChoreListsEntry(key: Route.ChoreLists, dependencies: KombuDependencies, backStack: NavBackStack<NavKey>) {
     val lists = viewModel<ChoreListsViewModel>(
         factory = viewModelFactory { initializer { ChoreListsViewModel(dependencies.choreLists, dependencies.sync) } },
     )
-    ChoreListsRoute(lists, onBack = back)
+    ChoreListsRoute(
+        lists,
+        onBack = { backStack.closeFrom(key) },
+        onShare = { href, name -> backStack.openFrom(key, Route.Share(href, name, ShareKind.CHORE_LIST)) },
+        // The choice screen closes after a choice, so the share screen takes its place (design D4 of list-sharing).
+        onShareNew = { href, name -> backStack.replaceFrom(key, Route.Share(href, name, ShareKind.CHORE_LIST)) },
+    )
 }
 
 @Composable
