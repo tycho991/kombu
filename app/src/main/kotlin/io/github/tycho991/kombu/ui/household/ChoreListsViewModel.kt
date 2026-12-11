@@ -77,10 +77,11 @@ class ChoreListsViewModel(private val choreLists: ChoreListRepository, private v
         if (!quietly) screen.update { it.copy(loading = true) }
         viewModelScope.launch {
             when (val result = choreLists.availableLists()) {
+                // A quiet load leaves the spinner of a load the user started alone.
                 is NextcloudResult.Success -> screen.update {
                     it.copy(
-                        loading = false,
-                        loadError = null,
+                        loading = if (quietly) it.loading else false,
+                        loadError = if (quietly) it.loadError else null,
                         lists = result.value,
                     )
                 }

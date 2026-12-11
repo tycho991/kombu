@@ -83,8 +83,14 @@ class PlanCalendarsViewModel(
         if (!quietly) screen.update { it.copy(loading = true) }
         viewModelScope.launch {
             when (val result = calendars.availableCalendars()) {
-                is NextcloudResult.Success ->
-                    screen.update { it.copy(loading = false, loadError = null, calendars = result.value) }
+                // A quiet load leaves the spinner of a load the user started alone.
+                is NextcloudResult.Success -> screen.update {
+                    it.copy(
+                        loading = if (quietly) it.loading else false,
+                        loadError = if (quietly) it.loadError else null,
+                        calendars = result.value,
+                    )
+                }
 
                 is NextcloudResult.Failure ->
                     if (!quietly) screen.update { it.copy(loading = false, loadError = result.error) }

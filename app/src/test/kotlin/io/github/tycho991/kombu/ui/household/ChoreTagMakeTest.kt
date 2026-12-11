@@ -270,7 +270,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
 
         click("Show QR code")
 
-        waitFor("The name is too long for a QR code. Shorten it and try again.")
+        waitFor("This tag's link is too long for a QR code.")
         assertEquals(0, count(hasText("Share")))
     }
 

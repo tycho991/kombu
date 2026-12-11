@@ -22,6 +22,15 @@
 
 - [x] 4.1 Run `./gradlew check` and verify every quality gate is green, with no new baseline or suppression.
 
+## 5. Findings of the review high over the change
+
+- [x] 5.1 The area bar shows only when the back stack holds just an area's root (design D5). Verify with a Robolectric test: a room tag over the recipe list opens a household area without the area bar; back to the recipe list shows it again; the test fails with the old area bar.
+- [x] 5.2 Only the household area on top of the back stack takes scans (design D2). Verify: the scan tests pass. Result: the race during a transition cannot be shown in Robolectric, where the screens in a transition expose no semantics; covered by review.
+- [x] 5.3 The NFC check runs only while the activity is resumed, and writing is keyed on whether NFC is on (design D4). Verify: `ChoreTagMakeTest` passes.
+- [x] 5.4 `tag_qr_too_long` names the link, not the name (en, de). Verify: `ChoreTagMakeTest` waits for the new text.
+- [x] 5.5 A quiet load leaves the spinner and error of a load the user started (design D4). Verify: `ChoreListSharingTest` passes.
+- [x] 5.6 Run `./gradlew check` and verify every quality gate is green, with no new baseline or suppression.
+
 ## Workflow follow-up
 
 - Review at level high, archive, then tag v0.2.0-dev.22 with a review high over everything since v0.2.0-dev.21.

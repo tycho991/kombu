@@ -130,7 +130,9 @@ private fun SignedIn(
     val backStack = rememberNavBackStack(current.startArea.root)
     TrackScreen((backStack.lastOrNull() as? Route).screen())
     val scope = rememberCoroutineScope()
-    val area = when (backStack.lastOrNull()) {
+    // The area bar shows only on an area's root as the only screen: switching areas replaces the whole back stack, so
+    // a household area a tag opened above other screens must not offer it (design D5 of tag-scan-keeps-screens).
+    val area = when (backStack.singleOrNull()) {
         Route.RecipeList -> Area.RECIPES
         is Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING

@@ -62,10 +62,14 @@ import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 
-/** The household area with its view model (spec household-chores). */
+/**
+ * The household area with its view model (spec household-chores); [onTop] says whether it is the screen on top, which
+ * alone takes scanned tags.
+ */
 @Composable
 fun HouseholdRoute(
     viewModel: HouseholdViewModel,
+    onTop: Boolean,
     tagWriter: TagWriter,
     onChooseList: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -74,8 +78,9 @@ fun HouseholdRoute(
     onSignInAgain: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // Only the household area on screen takes scanned tags (design D2 of tag-scan-keeps-screens).
-    LaunchedEffect(viewModel) { viewModel.takeRequests() }
+    // Only the household area on top takes scanned tags, not one that slides out or lies below during a back gesture
+    // (design D2 of tag-scan-keeps-screens).
+    LaunchedEffect(viewModel, onTop) { if (onTop) viewModel.takeRequests() }
     // Urgency counts from the current day, also when the area comes back after midnight.
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshDay()

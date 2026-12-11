@@ -190,6 +190,27 @@ class ChoreTagScanTest : HouseholdTestBase() {
         assertEquals(1, count(nameField()))
     }
 
+    /**
+     * Task 5.1 of tag-scan-keeps-screens: a household area a tag opened above other screens offers no area bar, since
+     * switching areas would drop the screens below (design D5); back to the root brings the bar back.
+     */
+    @Test
+    fun aHouseholdAboveOtherScreensOffersNoAreaBar() {
+        startWithChores(Area.RECIPES) { recipe("Linsensuppe") }
+        waitFor("Shopping")
+
+        scan(AppLink.RoomTag("Kitchen"))
+
+        waitFor("Clean the sink")
+        assertFalse(shown("Shopping"))
+        pressBack()
+        waitFor("Bath")
+        assertFalse(shown("Shopping"))
+        pressBack()
+        waitFor("Linsensuppe")
+        assertTrue(shown("Shopping"))
+    }
+
     /** Task 2.1 of tag-scan-keeps-screens: a room tag ends the renaming of another room, which keeps its name. */
     @Test
     fun aRoomTagClosesTheRenamingOfAnotherRoom() {

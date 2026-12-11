@@ -45,6 +45,7 @@ internal fun HouseholdEntry(key: Route.Household, dependencies: KombuDependencie
     )
     HouseholdRoute(
         viewModel = household,
+        onTop = backStack.lastOrNull() == key,
         tagWriter = dependencies.tagWriter,
         onChooseList = { backStack.openFrom(key, Route.ChoreLists()) },
         onOpenSettings = { backStack.openFrom(key, Route.Account()) },
