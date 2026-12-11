@@ -53,6 +53,8 @@ internal fun HouseholdEntry(key: Route.Household, dependencies: KombuDependencie
         onOpenConflict = { backStack.openFrom(key, Route.TaskConflict(it)) },
         onFairness = { backStack.openFrom(key, Route.Fairness()) },
         onSignInAgain = { backStack.openFrom(key, Route.SignInAgain()) },
+        // Only a household area above other screens has a way back (design D5 of tag-scan-keeps-screens).
+        onBack = { backStack.closeFrom(key) }.takeIf { backStack.firstOrNull() != key },
     )
 }
 

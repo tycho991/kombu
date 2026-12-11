@@ -114,9 +114,9 @@ internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Uni
 
 /**
  * Writes [link] to each tag held to the phone while the sheet is open and Kombu is in front (spec chore-tags, "Writing
- * an NFC tag"), and says what became of the last one. With NFC turned off it offers the system setting and, while
- * Kombu is in front, checks again each second, because turning NFC on in the quick settings does not pause Kombu
- * (design D4 of tag-scan-keeps-screens).
+ * an NFC tag"), and says what became of the last one. With NFC turned off it offers the system setting. While Kombu
+ * is in front it checks the NFC state each second, because turning NFC on or off in the quick settings does not pause
+ * Kombu (design D4 of tag-scan-keeps-screens).
  */
 @Composable
 private fun TagWriting(link: String, writer: TagWriter) {
@@ -127,15 +127,15 @@ private fun TagWriting(link: String, writer: TagWriter) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(writer, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            availability = writer.availability()
-            while (availability == NfcAvailability.OFF) {
-                delay(NFC_CHECK_MILLIS)
+            while (true) {
                 availability = writer.availability()
+                delay(NFC_CHECK_MILLIS)
             }
         }
     }
     LifecycleResumeEffect(writer, link, activity, availability == NfcAvailability.ON) {
-        val writing = activity?.takeIf { availability == NfcAvailability.ON }
+        // Read afresh: the state may have changed while Kombu was in the background.
+        val writing = activity?.takeIf { writer.availability() == NfcAvailability.ON }
         writing?.let { writer.start(it, link) { result -> outcome = result } }
         onPauseOrDispose { writing?.let(writer::stop) }
     }

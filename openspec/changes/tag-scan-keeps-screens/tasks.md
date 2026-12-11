@@ -31,6 +31,15 @@
 - [x] 5.5 A quiet load leaves the spinner and error of a load the user started (design D4). Verify: `ChoreListSharingTest` passes.
 - [x] 5.6 Run `./gradlew check` and verify every quality gate is green, with no new baseline or suppression.
 
+## 6. Findings of the second review high
+
+- [x] 6.1 A root on top shows the app's messages only in its own host, also without the area bar (design D5). Verify by review: only one host for the app's messages is composed.
+- [x] 6.2 A root on top without the area bar keeps its input clear of the system navigation (design D5). Verify by review; Robolectric has no navigation bar inset.
+- [x] 6.3 A household area above other screens has a back arrow when no room is open (design D5). Verify: `aHouseholdAboveOtherScreensOffersNoAreaBar` leaves by the arrow.
+- [x] 6.4 The NFC state is checked each second while resumed and read afresh on resume (design D4). Verify: `ChoreTagMakeTest` passes.
+- [x] 6.5 A quiet load that succeeds while no user load runs clears an old error (design D4). Verify: `ChoreListSharingTest` passes.
+- [x] 6.6 Run `./gradlew check` and verify every quality gate is green, with no new baseline or suppression.
+
 ## Workflow follow-up
 
 - Review at level high, archive, then tag v0.2.0-dev.22 with a review high over everything since v0.2.0-dev.21.

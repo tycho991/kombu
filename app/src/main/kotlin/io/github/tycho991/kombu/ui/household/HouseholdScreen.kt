@@ -76,6 +76,7 @@ fun HouseholdRoute(
     onOpenConflict: (Long) -> Unit,
     onFairness: () -> Unit,
     onSignInAgain: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Only the household area on top takes scanned tags, not one that slides out or lies below during a back gesture
@@ -109,6 +110,7 @@ fun HouseholdRoute(
             onOpenConflict = onOpenConflict,
             onFairness = onFairness,
             onSignInAgain = onSignInAgain,
+            onBack = onBack,
         ),
     )
 }
@@ -139,6 +141,11 @@ data class HouseholdActions(
     val onOpenConflict: (Long) -> Unit = {},
     val onFairness: () -> Unit = {},
     val onSignInAgain: () -> Unit = {},
+    /**
+     * Leaves a household area opened above other screens; `null` on the area's root (design D5 of
+     * tag-scan-keeps-screens).
+     */
+    val onBack: (() -> Unit)? = null,
 )
 
 /** The test tag value of the room without a name, which the open room is saved as. */
@@ -406,10 +413,11 @@ private fun HouseholdTopBar(
             }
         },
         navigationIcon = {
-            if (roomName != null) {
-                IconButton(onClick = onCloseRoom) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.household_rooms))
-                }
+            // An open room closes; otherwise a household area above other screens goes back.
+            val back = if (roomName != null) onCloseRoom else actions.onBack
+            val label = if (roomName != null) R.string.household_rooms else R.string.household_back
+            back?.let {
+                IconButton(onClick = it) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(label)) }
             }
         },
         actions = {

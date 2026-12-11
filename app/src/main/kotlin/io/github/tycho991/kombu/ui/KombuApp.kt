@@ -1,10 +1,13 @@
 package io.github.tycho991.kombu.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -130,15 +133,17 @@ private fun SignedIn(
     val backStack = rememberNavBackStack(current.startArea.root)
     TrackScreen((backStack.lastOrNull() as? Route).screen())
     val scope = rememberCoroutineScope()
-    // The area bar shows only on an area's root as the only screen: switching areas replaces the whole back stack, so
-    // a household area a tag opened above other screens must not offer it (design D5 of tag-scan-keeps-screens).
-    val area = when (backStack.singleOrNull()) {
+    // The area whose root is on top, and the area bar only when that root is the only screen: switching areas
+    // replaces the whole back stack, so a household area a tag opened above other screens must not offer it (design
+    // D5 of tag-scan-keeps-screens).
+    val root = when (backStack.lastOrNull()) {
         Route.RecipeList -> Area.RECIPES
         is Route.Plan -> Area.PLAN
         Route.ShoppingList -> Area.SHOPPING
         is Route.Household -> Area.HOUSEHOLD
         else -> null
     }
+    val area = root.takeIf { backStack.size == 1 }
     val open: (Area) -> Unit = { target ->
         if (target != area) backStack.showArea(target, scope, dependencies.shopping)
     }
@@ -156,9 +161,17 @@ private fun SignedIn(
         }
     }
     Scaffold(
-        bottomBar = { if (area != null) AreaBar(selected = area, onSelect = open) },
+        bottomBar = {
+            when {
+                area != null -> AreaBar(selected = area, onSelect = open)
+
+                // A root without the bar still keeps its input clear of the system navigation, as the bar does
+                // (design D2 of thumb-reach-layout).
+                root != null -> Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            }
+        },
         // On an area's root, the area shows these messages above its bottom bar instead.
-        snackbarHost = { if (area == null) SnackbarHost(snackbars) },
+        snackbarHost = { if (root == null) SnackbarHost(snackbars) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         CompositionLocalProvider(LocalAppSnackbars provides snackbars) {

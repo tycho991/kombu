@@ -34,13 +34,15 @@ When `roomToOpen` arrives, the screen also sets `renaming = false`. The rename d
 ### D4 Smaller findings
 
 - `talk()` in `NfcTagWriter.kt` also maps `SecurityException` and `IllegalStateException` to `LOST`. Both are thrown by a stale tag object; catching the two named types keeps detekt's rule against generic catches.
-- `TagWriting` checks the NFC state again each second while it says NFC is off, and only while the activity is resumed (`repeatOnLifecycle`); writing is keyed on whether NFC is on, not on each change of the state. The activity does not pause for the quick settings, and a receiver for `ACTION_ADAPTER_STATE_CHANGED` would need registering and unregistering with the composition for the same effect.
+- `TagWriting` checks the NFC state each second while the activity is resumed (`repeatOnLifecycle`), so that turning NFC on or off in the quick settings shows. Writing is keyed on whether NFC is on, not on each change of the state, and reads the state afresh when Kombu comes back to the front. The activity does not pause for the quick settings, and a receiver for `ACTION_ADAPTER_STATE_CHANGED` would need registering and unregistering with the composition for the same effect.
 - `QrCodes.modules()` returns `null` when ZXing throws `WriterException`. `TagQr` then shows the new string `tag_qr_too_long` and no share button. The string blames the link, not the name: a chore's link carries its UID, not its name.
-- `ChoreListsViewModel.shown()` and `PlanCalendarsViewModel.shown()` reload quietly: lists already shown stay during the reload and also when it fails. A quiet load changes neither the spinner nor the error of a load the user started. A quiet load that fails because the sign-in expired stays quiet too: the household and plan areas point an expired sign-in out on their own.
+- `ChoreListsViewModel.shown()` and `PlanCalendarsViewModel.shown()` reload quietly: lists already shown stay during the reload and also when it fails. A quiet load changes neither the spinner nor the error of a load the user started while that load runs; otherwise its fresh lists also clear an old error. A quiet load that fails because the sign-in expired stays quiet too: the household and plan areas point an expired sign-in out on their own.
 
 ### D5 The area bar shows only on an area's root as the only screen
 
-Switching areas replaces the whole back stack. Once a household area can open above other screens, offering the area bar there would let one tap drop the screens below, editors with unsaved work included. `KombuApp` therefore shows the area bar only when the back stack holds just an area's root. A household area opened above other screens behaves like any other screen above a root: back leads down.
+Switching areas replaces the whole back stack. Once a household area can open above other screens, offering the area bar there would let one tap drop the screens below, editors with unsaved work included. `KombuApp` therefore shows the area bar only when the back stack holds just an area's root. A household area opened above other screens behaves like any other screen above a root: its top bar has a back arrow, and back leads down.
+
+Two things the area bar did for a root stay: in its place a spacer of the system navigation's height keeps the household's input field clear of the navigation (design D2 of thumb-reach-layout), and the app's own messages still show only in the root's message host, never in a second one of the app.
 
 ## Risks / Trade-offs
 

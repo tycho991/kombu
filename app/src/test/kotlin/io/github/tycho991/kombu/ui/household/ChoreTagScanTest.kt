@@ -192,7 +192,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
 
     /**
      * Task 5.1 of tag-scan-keeps-screens: a household area a tag opened above other screens offers no area bar, since
-     * switching areas would drop the screens below (design D5); back to the root brings the bar back.
+     * switching areas would drop the screens below (design D5), but a back arrow; back to the root brings the bar back.
      */
     @Test
     fun aHouseholdAboveOtherScreensOffersNoAreaBar() {
@@ -206,7 +206,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
         pressBack()
         waitFor("Bath")
         assertFalse(shown("Shopping"))
-        pressBack()
+        composeRule.onNode(hasContentDescription("Back")).performClick()
         waitFor("Linsensuppe")
         assertTrue(shown("Shopping"))
     }
