@@ -56,6 +56,19 @@ class RouteSavingTest {
         assertEquals("", restored.attempt)
     }
 
+    /** The settings key as versions before no-equal-keys saved it: a data object without fields. */
+    @Serializable
+    @SerialName(ACCOUNT_NAME)
+    private data object AccountBeforeAttempt
+
+    @Test
+    fun aScreenSavedAsDataObjectRestoresWithTheEmptyAttempt() {
+        assertEquals(ACCOUNT_NAME, Route.Account.serializer().descriptor.serialName)
+        val saved = encodeToSavedState(AccountBeforeAttempt.serializer(), AccountBeforeAttempt)
+
+        assertEquals(Route.Account(), decodeFromSavedState(Route.Account.serializer(), saved))
+    }
+
     @Test
     fun anEditorWithAttemptRestoresIt() {
         val key = Route.RecipeEditor(linkDraft = "{}", attempt = "a1")
@@ -72,5 +85,6 @@ class RouteSavingTest {
         const val EDITOR_NAME = "io.github.tycho991.kombu.ui.navigation.Route.RecipeEditor"
         const val VIEW_NAME = "io.github.tycho991.kombu.ui.navigation.Route.RecipeDetail"
         const val COOKING_NAME = "io.github.tycho991.kombu.ui.navigation.Route.Cooking"
+        const val ACCOUNT_NAME = "io.github.tycho991.kombu.ui.navigation.Route.Account"
     }
 }

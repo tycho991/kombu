@@ -74,12 +74,12 @@ internal fun PlanEntry(key: Route.Plan, dependencies: KombuDependencies, backSta
     val scope = rememberCoroutineScope()
     PlanRoute(
         viewModel = plan,
-        onChooseCalendar = { backStack.openFrom(key, Route.PlanCalendars) },
-        onMealTimes = { backStack.openFrom(key, Route.SlotTimes) },
-        onOpenSettings = { backStack.openFrom(key, Route.Account) },
+        onChooseCalendar = { backStack.openFrom(key, Route.PlanCalendars()) },
+        onMealTimes = { backStack.openFrom(key, Route.SlotTimes()) },
+        onOpenSettings = { backStack.openFrom(key, Route.Account()) },
         onOpenConflict = { backStack.openFrom(key, Route.MealConflict(it)) },
         onOpenRecipe = { localId, servings -> backStack.openFrom(key, Route.RecipeDetail(localId, servings)) },
-        onSignInAgain = { backStack.openFrom(key, Route.SignInAgain) },
+        onSignInAgain = { backStack.openFrom(key, Route.SignInAgain()) },
         shopping = shopping,
         onOpenList = { backStack.showAreaFrom(key, Area.SHOPPING, scope, dependencies.shopping) },
         planning = planning,

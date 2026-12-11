@@ -39,25 +39,25 @@ class BackStackTest {
     fun `a screen opens on top of the screen it was opened from`() {
         val backStack = NavBackStack<NavKey>(Route.ShoppingList)
 
-        backStack.openFrom(Route.ShoppingList, Route.Account)
+        backStack.openFrom(Route.ShoppingList, Route.Account())
 
-        assertEquals(listOf(Route.ShoppingList, Route.Account), backStack.toList())
+        assertEquals(listOf(Route.ShoppingList, Route.Account()), backStack.toList())
     }
 
     @Test
     fun `the plan opens its screens also when it shows a chosen day`() {
         val backStack = NavBackStack<NavKey>(Route.Plan(day = 1L))
 
-        backStack.openFrom(Route.Plan(day = 1L), Route.SlotTimes)
+        backStack.openFrom(Route.Plan(day = 1L), Route.SlotTimes())
 
-        assertEquals(listOf(Route.Plan(day = 1L), Route.SlotTimes), backStack.toList())
+        assertEquals(listOf(Route.Plan(day = 1L), Route.SlotTimes()), backStack.toList())
     }
 
     @Test
     fun `the plan of another day is another screen`() {
         val backStack = NavBackStack<NavKey>(Route.Plan(day = 1L))
 
-        backStack.openFrom(Route.Plan(), Route.SlotTimes)
+        backStack.openFrom(Route.Plan(), Route.SlotTimes())
 
         assertEquals(listOf(Route.Plan(day = 1L)), backStack.toList())
     }
@@ -94,19 +94,19 @@ class BackStackTest {
 
     @Test
     fun `back closes the screen on top`() {
-        val backStack = NavBackStack<NavKey>(Route.ShoppingList, Route.ManageLists)
+        val backStack = NavBackStack<NavKey>(Route.ShoppingList, Route.ManageLists())
 
-        backStack.closeFrom(Route.ManageLists)
+        backStack.closeFrom(Route.ManageLists())
 
         assertEquals(listOf(Route.ShoppingList), backStack.toList())
     }
 
     @Test
     fun `a second back on the same screen closes nothing more`() {
-        val backStack = NavBackStack<NavKey>(Route.ShoppingList, Route.ManageLists)
+        val backStack = NavBackStack<NavKey>(Route.ShoppingList, Route.ManageLists())
 
-        backStack.closeFrom(Route.ManageLists)
-        backStack.closeFrom(Route.ManageLists)
+        backStack.closeFrom(Route.ManageLists())
+        backStack.closeFrom(Route.ManageLists())
 
         assertEquals(listOf(Route.ShoppingList), backStack.toList())
     }
@@ -122,11 +122,11 @@ class BackStackTest {
 
     @Test
     fun `back never closes the only screen`() {
-        val backStack = NavBackStack<NavKey>(Route.Account)
+        val backStack = NavBackStack<NavKey>(Route.Account())
 
-        backStack.closeFrom(Route.Account)
+        backStack.closeFrom(Route.Account())
 
-        assertEquals(listOf(Route.Account), backStack.toList())
+        assertEquals(listOf(Route.Account()), backStack.toList())
     }
 
     @Test
@@ -182,25 +182,25 @@ class BackStackTest {
 
     @Test
     fun `a shared link opens its import whatever is on top and replaces an earlier one`() {
-        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.LinkImport(LINK, "old"), Route.Account)
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.LinkImport(LINK, "old"), Route.Account())
 
         backStack.openLinkImport(LINK)
 
         val import = backStack.last() as Route.LinkImport
         assertEquals(LINK, import.url)
         assertNotEquals("old", import.attempt)
-        assertEquals(listOf(Route.RecipeList, Route.Account, import), backStack.toList())
+        assertEquals(listOf(Route.RecipeList, Route.Account(), import), backStack.toList())
     }
 
     // Task 1.1 of outside-link-guards: links from outside never open a screen twice.
 
     @Test
     fun `a recipe from outside opens a view of its own on top of whatever is there`() {
-        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.Account)
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.Account())
 
         backStack.openRecipeFromOutside(3)
 
-        assertEquals(listOf(Route.RecipeList, Route.Account, Route.RecipeDetail(3)), backStack.plain())
+        assertEquals(listOf(Route.RecipeList, Route.Account(), Route.RecipeDetail(3)), backStack.plain())
         assertTrue(backStack.allKeysDiffer())
     }
 
@@ -215,7 +215,7 @@ class BackStackTest {
 
     @Test
     fun `a recipe from outside open further down gets a view of its own and leaves the rest in place`() {
-        val below = listOf(Route.Plan(), Route.RecipeDetail(3), Route.Cooking(3, servings = 4), Route.Account)
+        val below = listOf(Route.Plan(), Route.RecipeDetail(3), Route.Cooking(3, servings = 4), Route.Account())
         val backStack = NavBackStack<NavKey>(*below.toTypedArray())
 
         backStack.openRecipeFromOutside(3)

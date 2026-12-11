@@ -19,21 +19,26 @@ import java.util.UUID
 /**
  * Opens [route] from the screen [from], but only while [from] is on top. A tap on a screen that slides or fades out, or
  * a second tap on the same screen, then opens nothing (spec navigation, "A tap opens a screen only from the screen on
- * top").
+ * top"). When an equal screen is open further down, [route] opens with an attempt of its own, and the screens further
+ * down stay as they are (design D2 of no-equal-keys).
  */
-internal fun NavBackStack<NavKey>.openFrom(from: NavKey, route: NavKey) {
-    if (lastOrNull() == from) add(route)
+internal fun NavBackStack<NavKey>.openFrom(from: NavKey, route: Route) {
+    if (lastOrNull() == from) add(unique(route))
 }
 
 /**
  * Replaces the screen [from] with [route], but only while [from] is on top: back from [route] then leads to the screen
- * below [from], as after a choice screen that closes itself (design D4 of list-sharing).
+ * below [from], as after a choice screen that closes itself (design D4 of list-sharing). Like [openFrom], it gives
+ * [route] an attempt of its own when an equal screen is open further down.
  */
-internal fun NavBackStack<NavKey>.replaceFrom(from: NavKey, route: NavKey) {
+internal fun NavBackStack<NavKey>.replaceFrom(from: NavKey, route: Route) {
     if (lastOrNull() != from) return
-    add(route)
+    add(unique(route))
     removeAt(lastIndex - 1)
 }
+
+/** [route], or a copy of it with an attempt of its own when an equal key is on the back stack already. */
+private fun NavBackStack<NavKey>.unique(route: Route): Route = if (route in this) route.again() else route
 
 /**
  * Closes the screen [key], but only while it is on top and not the only screen. A second tap on a back arrow then never

@@ -302,6 +302,32 @@ class ChoreTagScanTest : HouseholdTestBase() {
         waitFor("Bath")
     }
 
+    /**
+     * Task 2.2 of no-equal-keys: the settings opened from a household a tag opened above the settings are a screen of
+     * their own; the earlier settings keep their open question (spec navigation, "A tap opens a screen of its own when
+     * an equal one is further down").
+     */
+    @Test
+    fun settingsFromAHouseholdATagOpenedAreAScreenOfTheirOwn() {
+        startWithChores(Area.RECIPES)
+        openMenuItem("Settings")
+        click("Sign out")
+        waitFor("Sign out?")
+        scan(AppLink.RoomTag("Kitchen"))
+        waitFor("Clean the sink")
+
+        openMenuItem("Settings")
+
+        waitFor("Sign out")
+        assertFalse(shown("Sign out?"))
+        pressBack()
+        waitFor("Clean the sink")
+        pressBack()
+        waitFor("Bath")
+        pressBack()
+        waitFor("Sign out?")
+    }
+
     // "Tags that lead nowhere"
 
     @Test

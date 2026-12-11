@@ -299,9 +299,9 @@ private fun RecipeListEntry(dependencies: KombuDependencies, backStack: NavBackS
         viewModel = list,
         onOpenRecipe = { backStack.openFrom(Route.RecipeList, Route.RecipeDetail(it)) },
         onCreate = { backStack.openFrom(Route.RecipeList, Route.RecipeEditor()) },
-        onOpenSettings = { backStack.openFrom(Route.RecipeList, Route.Account) },
+        onOpenSettings = { backStack.openFrom(Route.RecipeList, Route.Account()) },
         onSyncNow = dependencies.sync::syncNow,
-        onSignInAgain = { backStack.openFrom(Route.RecipeList, Route.SignInAgain) },
+        onSignInAgain = { backStack.openFrom(Route.RecipeList, Route.SignInAgain()) },
         onImportLink = { backStack.openLinkImport(it, from = Route.RecipeList) },
     )
 }
@@ -357,7 +357,7 @@ private fun RecipeDetailEntry(
             onShowPlan = { day ->
                 backStack.showAreaFrom(key, Area.PLAN, scope, dependencies.shopping, Route.Plan(day.toEpochDay()))
             },
-            onChooseCalendar = { backStack.openFrom(key, Route.PlanCalendars) },
+            onChooseCalendar = { backStack.openFrom(key, Route.PlanCalendars()) },
         ),
     )
 }
