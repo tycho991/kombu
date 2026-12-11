@@ -3,6 +3,7 @@ package io.github.tycho991.kombu.ui.navigation
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.data.sharing.ShareKind
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 /**
  * The destinations of the signed-in part of the app (design D1 of recipe-browse-edit). The back stack is a list of
@@ -143,17 +144,20 @@ sealed interface Route : NavKey {
     data class SignInAgain(override val attempt: String = "") : Route
 }
 
+/** A new attempt for a screen opened from outside, unique so that its key equals no other on the back stack. */
+internal fun newAttempt(): String = UUID.randomUUID().toString()
+
 /**
  * A copy of this route with a new attempt, so that its key equals no other on the back stack (design D1 of
- * no-equal-keys). The area roots are never opened by a tap and have no attempt to change; asking for one is a
- * programming error.
+ * no-equal-keys). The area roots are never opened by a tap and have no attempt to change; they come back as they
+ * are.
  */
 @Suppress("CyclomaticComplexMethod") // One branch per route type; exhaustive, so that a new route needs its own copy.
 internal fun Route.again(): Route {
     val attempt = newAttempt()
     return when (this) {
-        Route.RecipeList, Route.ShoppingList, Route.Household, is Route.Plan ->
-            error("An area root is never opened by a tap")
+        // No tap opens an area root; should one ever ask for it, it opens as before rather than crash.
+        Route.RecipeList, Route.ShoppingList, Route.Household, is Route.Plan -> this
 
         is Route.ManageLists -> copy(attempt = attempt)
 

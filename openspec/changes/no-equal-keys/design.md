@@ -26,7 +26,7 @@ The routes that a tap opens are listed in the proposal. Seven of them are data o
 
 ### D1 Every route a tap opens carries an attempt
 
-All routes that `openFrom` or `replaceFrom` can open get `val attempt: String = ""`. That is every route except the area roots and `LinkImport`, which has one already. The seven data objects become data classes with only that field. `Route` gets an internal extension `Route.again(): Route`. It copies the route with `attempt = newAttempt()`. For a root it throws, because a tap never opens a root and a call there is a programming error.
+All routes that `openFrom` or `replaceFrom` can open get `val attempt: String = ""`. That is every route except the area roots and `LinkImport`, which has one already. The seven data objects become data classes with only that field. `Route` gets an internal extension `Route.again(): Route`. It copies the route with `attempt = newAttempt()`. A root comes back unchanged. No tap opens a root, and if one ever did, it would open as before instead of crashing the app (review of no-equal-keys).
 
 *Alternatives:*
 - **Wrap the key** in a `Tapped(route, attempt)` key. Rejected: every `entry<Route.X>` would have to unwrap it, and the screen keys of bug reports too.
@@ -55,12 +55,17 @@ private fun NavBackStack<NavKey>.unique(route: Route): Route = if (route in this
 
 `ScreenKeys.screen()` matches the former data objects with `is Route.Account` and so on, as it already does for the routes with parameters. The mapping stays exhaustive, so a new route still needs its own key.
 
+### D5 A finished sign-in closes every sign-in screen
+
+A tap can now put a second "Sign in again" above an earlier one, for example from the household area that a tag opened. Both ask for the same login. When one finishes, `finishSignIn()` removes every `Route.SignInAgain`, so the earlier one does not ask again for a login that is already accepted. A screen of another kind stays.
+
 ## Risks / Trade-offs
 
 - **[Back stacks saved by an earlier version]** → A data object is saved by its serial name with no fields. As a data class whose field has a default, it decodes to the empty attempt. `RouteSavingTest` gets a case for one of them (`Account`) that encodes it the old way, through a stand-in `@SerialName` object. A restored back stack that already held equal keys stays as it was; this change only keeps new ones from appearing.
 - **[Two editors of one recipe]** → The lower editor keeps its form. The editor compares the recipe it opened with the stored one when it saves, so a field both editors changed shows the usual collision question (R2). No edit is lost silently.
 - **[Two screens of the same list, such as two "Manage lists" screens]** → Both read the same repository. A change in one shows in the other, as with two devices.
-- **[`again()` on a root throws]** → Only reachable through a programming error. The rule test opens every route a tap can open, so a missing branch fails on the JVM, not on a device.
+- **[`again()` on a root]** → It returns the root unchanged, so such a tap would behave as before this change. The rule test opens every route a tap can open, so a route without its own branch fails on the JVM. `again()` carries a justified `@Suppress("CyclomaticComplexMethod")`: one branch per route, kept exhaustive on purpose.
+- **[The link import is the exception]** → A tap that imports a link closes an earlier import of the same link, as a link shared again does (recipe-from-link, outside-link-guards). The spec says so.
 
 Test strategy:
 - JVM (`BackStackTest`):

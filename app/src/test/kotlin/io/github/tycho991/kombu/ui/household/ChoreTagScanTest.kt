@@ -309,7 +309,7 @@ class ChoreTagScanTest : HouseholdTestBase() {
      */
     @Test
     fun settingsFromAHouseholdATagOpenedAreAScreenOfTheirOwn() {
-        startWithChores(Area.RECIPES)
+        startWithChores(Area.SHOPPING)
         openMenuItem("Settings")
         click("Sign out")
         waitFor("Sign out?")
@@ -326,6 +326,10 @@ class ChoreTagScanTest : HouseholdTestBase() {
         waitFor("Bath")
         pressBack()
         waitFor("Sign out?")
+        click("Cancel")
+        pressBack()
+        waitFor("No list chosen yet.", substring = true)
+        assertFalse(shown("Sign out"))
     }
 
     // "Tags that lead nowhere"

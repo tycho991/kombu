@@ -24,9 +24,11 @@
 
   Result: all four pass. With the route added unchanged, all four fail, as do the four behaviour tests in `EqualKeysTest`. The JVM tests are in a new `EqualKeysTest` rather than in `BackStackTest`. The KDoc that 1.1 asks for is on `Route.attempt`, which every route overrides.
 
+- [x] 2.3 Fix the findings of the high review. A finished sign-in closes every sign-in screen (design D5). `again()` returns an area root unchanged. The spec names the link import as the exception. The chore-tag test starts in the shopping area as the scenario does. Verify with JVM tests in `EqualKeysTest` (`finishSignIn`, roots) and the updated `ChoreTagScanTest`.
+
 ## 3. Integration
 
-- [x] 3.1 Run `./gradlew check` and verify every quality gate is green, with no new baseline or suppression.
+- [x] 3.1 Run `./gradlew check` and verify every quality gate is green, with no new baseline. There is one new suppression, with a justifying comment: `CyclomaticComplexMethod` on `Route.again()`, one branch per route (design D1).
 - [ ] 3.2 Check on a device: open the settings from the shopping list, scan a room tag, tap "Settings" in the household area, then press back three times. Expected: household area, earlier settings, shopping list.
 
 ## Workflow follow-up

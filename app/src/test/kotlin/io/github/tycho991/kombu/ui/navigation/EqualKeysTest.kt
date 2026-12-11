@@ -5,7 +5,6 @@ import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.data.sharing.ShareKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,10 +27,21 @@ class EqualKeysTest {
     }
 
     @Test
-    fun `again refuses an area root`() {
+    fun `again leaves an area root as it is`() {
         listOf(Route.RecipeList, Route.ShoppingList, Route.Household, Route.Plan()).forEach { root ->
-            assertThrows("$root", IllegalStateException::class.java) { root.again() }
+            assertEquals(root, root.again())
         }
+    }
+
+    @Test
+    fun `a finished sign-in closes every sign-in screen and nothing else`() {
+        val outside = Route.Household
+        val backStack = NavBackStack<NavKey>(Route.RecipeList, Route.SignInAgain(), outside)
+        backStack.openFrom(outside, Route.SignInAgain())
+
+        backStack.finishSignIn()
+
+        assertEquals(listOf(Route.RecipeList, outside), backStack.toList())
     }
 
     @Test

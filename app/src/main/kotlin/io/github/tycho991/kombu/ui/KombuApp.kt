@@ -45,6 +45,7 @@ import io.github.tycho991.kombu.ui.login.LoginViewModel
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.navigation.closeFrom
+import io.github.tycho991.kombu.ui.navigation.finishSignIn
 import io.github.tycho991.kombu.ui.navigation.newAttempt
 import io.github.tycho991.kombu.ui.navigation.openCookingFromOutside
 import io.github.tycho991.kombu.ui.navigation.openFrom
@@ -252,7 +253,7 @@ private fun SignedInScreens(
             entry<Route.Conflict> { key -> ConflictEntry(key, dependencies, backStack) }
             entry<Route.Cooking> { key -> CookingEntry(key, dependencies, backStack) }
             entry<Route.Account> { key -> AccountEntry(current, main, dependencies) { backStack.closeFrom(key) } }
-            entry<Route.SignInAgain> { key ->
+            entry<Route.SignInAgain> {
                 val signInAgain = viewModelFactory {
                     initializer {
                         LoginViewModel(
@@ -267,9 +268,9 @@ private fun SignedInScreens(
                     viewModel = viewModel<LoginViewModel>(factory = signInAgain),
                     offlineLogoutNotice = false,
                     onDismissNotice = {},
-                    // Only a finished sign-in calls this, once: it closes the screen wherever it is, as the editor
-                    // does, so that a screen from outside on top cannot leave it open.
-                    onFinished = { backStack.remove(key) },
+                    // Only a finished sign-in calls this, once: it closes every sign-in screen wherever it is, so
+                    // that neither a screen from outside on top nor an earlier sign-in below is left open.
+                    onFinished = { backStack.finishSignIn() },
                 )
             }
         },

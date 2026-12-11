@@ -6,7 +6,6 @@ import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /*
  * The rules for moving between the signed-in screens (spec navigation, design D1 of navigation-guards). During a
@@ -46,6 +45,14 @@ private fun NavBackStack<NavKey>.unique(route: Route): Route = if (route in this
  */
 internal fun NavBackStack<NavKey>.closeFrom(key: NavKey) {
     if (size > 1 && lastOrNull() == key) removeAt(lastIndex)
+}
+
+/**
+ * Closes every "Sign in again" screen once one of them has signed in: a tap may have opened a second one above the
+ * first (design D3 of no-equal-keys), and the stored login is fine again for both.
+ */
+internal fun NavBackStack<NavKey>.finishSignIn() {
+    removeAll { it is Route.SignInAgain }
 }
 
 /**
@@ -105,9 +112,6 @@ internal fun NavBackStack<NavKey>.openLinkImport(url: String, from: NavKey? = nu
     removeAll { it is Route.LinkImport && it.url == url }
     add(Route.LinkImport(url, attempt = newAttempt()))
 }
-
-/** A new attempt for a screen opened from outside, unique so that its key equals no other on the back stack. */
-internal fun newAttempt(): String = UUID.randomUUID().toString()
 
 /**
  * Opens the view of the recipe [localId] for a link from outside the app, which is not held back by the screen on top
