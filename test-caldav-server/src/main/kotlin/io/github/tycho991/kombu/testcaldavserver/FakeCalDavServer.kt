@@ -27,8 +27,9 @@ import java.util.UUID
  *
  * As Nextcloud, every collection also reports its owner's display name (`nc:owner-displayname`), an own collection the
  * accounts and groups it is shared with (`oc:invite`), and a collection another account owns its name with that
- * owner's display name appended in parentheses (design D1 and D2 of shared-list-names). [nextcloud] turns these
- * Nextcloud properties off, for a server that only speaks CalDAV.
+ * owner's display name appended in parentheses (design D1 and D2 of shared-list-names). A read-only collection, such
+ * as Nextcloud's contact birthdays calendar, grants `write-properties` but not `write-content`. [nextcloud] turns these
+ * Nextcloud properties and that privilege off, for a server that only speaks CalDAV.
  *
  * As Nextcloud's CalDAV sharing (design D1 of list-sharing), an own collection takes `oc:share` POSTs that add, change
  * or remove shares, and the principals collection at [PRINCIPALS] answers a `principal-property-search` with the users
@@ -124,7 +125,10 @@ public class FakeCalDavServer : Dispatcher() {
     /** The collections by path. */
     public val stored: Map<String, Collection> get() = collections
 
-    /** Whether collections report Nextcloud's properties: owner display names, share lists and the owner suffix. */
+    /**
+     * Whether collections report Nextcloud's properties: owner display names, share lists, the owner suffix and
+     * `write-properties` on read-only collections.
+     */
     public var nextcloud: Boolean = true
 
     /** Adds a collection named [name] that accepts [components] and returns its path, ending with `/`. */
