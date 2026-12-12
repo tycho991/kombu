@@ -30,7 +30,7 @@ When the user is signed in, Kombu SHALL show a navigation bar with the areas "Re
 - **THEN** the navigation bar is at most 64 dp high, shows "Recipes", "Plan", "Shopping" and "Household" each with its symbol and name, and marks "Shopping"
 
 ### Requirement: Managing lists
-Kombu SHALL offer a screen to manage the lists it uses for shopping. It SHALL show the account's task lists from the server with their name and color, whether they are shared by another account, and whether the account may only read them. The user SHALL be able to choose a list, to create a new one by name, and to stop using a chosen list. Without network, the screen SHALL say that the lists cannot be loaded, and SHALL still show the chosen lists and let the user stop using them.
+Kombu SHALL offer a screen to manage the lists it uses for shopping. It SHALL show the account's task lists from the server with their name and color, a share symbol when they are shared, and whether the account may only read them. The user SHALL be able to choose a list, to create a new one by name, and to stop using a chosen list. Without network, the screen SHALL say that the lists cannot be loaded, and SHALL still show the chosen lists and let the user stop using them.
 
 #### Scenario: Choosing a shared list
 - **WHEN** the user opens "Manage lists" and chooses the list `Einkauf` shared by another account
@@ -43,6 +43,10 @@ Kombu SHALL offer a screen to manage the lists it uses for shopping. It SHALL sh
 #### Scenario: Managing offline
 - **WHEN** the user opens "Manage lists" without network
 - **THEN** Kombu says that the account's lists cannot be loaded and still shows the chosen lists
+
+#### Scenario: Shared lists are marked
+- **WHEN** the user opens "Manage lists" with the list `Einkauf` shared by another account and the own list `Drogerie` shared with nobody
+- **THEN** `Einkauf` shows the share symbol and no text about sharing, and `Drogerie` shows no share symbol
 
 ### Requirement: Stopping to use a list asks first
 When the user stops using a list that has pending changes or conflicts, Kombu SHALL say how many and remove the list only after the user confirms. Otherwise it SHALL remove the list from the device at once. The list in Nextcloud SHALL stay unchanged.
