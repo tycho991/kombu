@@ -411,9 +411,10 @@ public class FakeCalDavServer : Dispatcher() {
     private fun collectionResponse(collection: Collection): String {
         val components = collection.components.joinToString("") { """<cal:comp name="$it"/>""" }
         val privileges = buildString {
-            // Like Nextcloud, a read-only collection still lets the account change its own properties: the contact
+            append("<d:privilege><d:read/></d:privilege>")
+            // Nextcloud lets the account change its own properties even of a read-only collection: the contact
             // birthdays calendar and read-only shares report read and write-properties, but not write-content.
-            append("<d:privilege><d:read/></d:privilege><d:privilege><d:write-properties/></d:privilege>")
+            if (nextcloud || collection.writable) append("<d:privilege><d:write-properties/></d:privilege>")
             if (collection.writable) {
                 append("<d:privilege><d:write/></d:privilege><d:privilege><d:write-content/></d:privilege>")
                 append("<d:privilege><d:bind/></d:privilege><d:privilege><d:unbind/></d:privilege>")

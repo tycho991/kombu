@@ -123,6 +123,20 @@ class FakeCalDavServerTest {
     }
 
     @Test
+    fun `a read-only collection grants write-properties only with the Nextcloud properties`() {
+        val shared = server.addCollection("Geteilt", writable = false)
+        val privileges = {
+            call("PROPFIND", shared, null, "Depth" to "0").body.substringAfter("current-user-privilege-set")
+        }
+
+        assertTrue(privileges().contains("<d:write-properties/>"))
+        assertFalse(privileges().contains("<d:write-content/>"))
+        server.nextcloud = false
+        assertTrue(privileges().contains("<d:read/>"))
+        assertFalse(privileges().contains("<d:write-properties/>"))
+    }
+
+    @Test
     fun `mkcalendar creates a collection with the given name and components`() {
         val path = "${FakeCalDavServer.HOME}neu/"
         val body = """<cal:mkcalendar><d:set><d:prop><d:displayname>Einkauf</d:displayname>""" +

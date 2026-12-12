@@ -72,6 +72,16 @@ class CalDavEventsTest {
         assertTrue(client.taskLists(credentials).value().any { it.name == "Persönlich" })
     }
 
+    /** list-sharing 5.3: Nextcloud's contact birthdays calendar grants write-properties, yet no content writes. */
+    @Test
+    fun `a read-only calendar is not writable, whether or not the server grants write-properties`() = runTest {
+        server.addCollection("Geburtstage", components = setOf(FakeCalDavServer.VEVENT), writable = false)
+
+        assertFalse(client.calendars(credentials).value().single().writable)
+        server.nextcloud = false
+        assertFalse(client.calendars(credentials).value().single().writable)
+    }
+
     @Test
     fun `an account without calendars finds none and no error`() = runTest {
         server.addCollection("Einkauf")
