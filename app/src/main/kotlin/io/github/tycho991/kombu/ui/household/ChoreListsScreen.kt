@@ -234,7 +234,8 @@ private fun ListRow(available: AvailableList, onChoose: (AvailableList) -> Unit,
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (list.owned) ShareButton(name, onShare)
+                // Not on read-only lists (spec sharing, "Sharing a list from Kombu").
+                if (list.owned && list.writable) ShareButton(name, onShare)
                 RadioButton(selected = chosen, onClick = null, enabled = !shopping)
             }
         },

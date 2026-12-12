@@ -63,7 +63,7 @@ The search starts after the user typed two characters and paused for 300 ms; ear
 
 ### D4 Entry points
 
-- The three choice screens show a trailing "share" icon button (Material Symbols `person_add`) on every row the account owns, with the description "Share <name>". Rows of other accounts show no button (spec sharing, "Sharing a list from Kombu").
+- The three choice screens show a trailing "share" icon button (Material Symbols `person_add`) on every row the account owns and may change, with the description "Share <name>". Rows of other accounts and read-only rows, such as the contact birthdays calendar Nextcloud makes for every account, show no button (spec sharing, "Sharing a list from Kombu").
 - After a successful create on any of the three screens, a dialog asks "Share <name> now?" with "Share" and "Not now". "Share" opens the share screen; "Not now" closes the dialog and leaves the new list as created.
 
 ### D5 Offline and failures

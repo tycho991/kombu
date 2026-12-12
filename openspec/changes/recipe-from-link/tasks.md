@@ -70,12 +70,14 @@
 
 ## 5. Device
 
-- [ ] 5.1 Device check on the Pixel with a build of this change, only with the maintainer's OK; restore the screen timeout afterwards:
+- [x] 5.1 Device check on the Pixel with a build of this change, only with the maintainer's OK; restore the screen timeout afterwards:
   - share a public recipe page from the browser, check the editor's fields and the host note, and cancel unless the maintainer wants to keep the recipe;
   - paste a link into the search, and try the link symbol with and without a link in the clipboard;
   - try a page without recipe data and see the fallback offer, without importing unless the maintainer wants it.
 
   Note the results without naming sites the household uses (R4). Fix or file anything found.
+
+  - Done on 2026-12-12 on the Pixel 8 (Android 17, `v0.2.0-dev.22`) with a public recipe page the household does not use, shared from Chrome: the editor showed the host note and filled name, description, category, keywords, servings, the three times, six ingredients and five steps; "Discard" saved nothing. The same link typed into the search offered "Get the recipe from this link" and opened the same editor. The link symbol with plain text on the clipboard showed the hint to paste a recipe link and opened the keyboard; with a link on the clipboard it put the link into the search. A page without recipe data showed "Kombu found no recipe on this page" with the offer to import with Cookbook, which was cancelled. Nothing found to fix. The screen timeout was unchanged (60 s).
 
 ## Workflow follow-up
 

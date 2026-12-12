@@ -228,7 +228,9 @@ private fun CalendarItem(available: AvailableCalendar, onChoose: (AvailableCalen
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (calendar.owned) ShareButton(name, onShare)
+                // Not on read-only calendars such as the contact birthdays (spec sharing, "Sharing a list from
+                // Kombu").
+                if (calendar.owned && calendar.writable) ShareButton(name, onShare)
                 RadioButton(selected = available.chosen, onClick = null)
             }
         },

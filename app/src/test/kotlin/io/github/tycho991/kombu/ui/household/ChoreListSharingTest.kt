@@ -25,15 +25,18 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = PlanTestBase.SCREEN)
 class ChoreListSharingTest : HouseholdTestBase() {
     @Test
-    fun aListOfAnotherAccountOffersNoSharingAndAnOwnListDoes() {
+    fun aListOfAnotherAccountOrAReadOnlyListOffersNoSharingAndAnOwnListDoes() {
         start(Area.HOUSEHOLD) {
             lists.add("haushalt_shared_by_sam", "Haushalt", owned = false, ownerName = "Sam")
             lists.add("putzen", "Putzen")
+            lists.add("vorlage", "Vorlage", writable = false)
         }
         click("Choose chore list")
         waitFor("Putzen")
+        waitFor("Vorlage")
 
         composeRule.onAllNodesWithContentDescription("Share Haushalt").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Share Vorlage").assertCountEquals(0)
         composeRule.onNodeWithContentDescription("Share Putzen").performClick()
 
         waitFor("Share “Putzen”")

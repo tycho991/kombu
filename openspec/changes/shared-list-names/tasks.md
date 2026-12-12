@@ -27,7 +27,8 @@
 ## 5. Integration
 
 - [x] 5.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
-- [ ] 5.2 On a device with a list shared between two real accounts, check that the invited account sees the name without the owner, both accounts see the share symbol, and TalkBack announces it
+- [x] 5.2 On a device with a list shared between two real accounts, check that the invited account sees the name without the owner, both accounts see the share symbol, and TalkBack announces it
+  - Skipped in part at the maintainer's request on 2026-12-12: the invited account's view was not checked, as the maintainer's account has no list another account shares. Checked on the maintainer's account (Pixel 8, Android 17, `v0.2.0-dev.22`): the shopping list title, the list switcher, the household title and the chore list choice show the share symbol on the lists the account shares, and its accessibility description reads "Von dir geteilt" ("Shared by you"), which TalkBack announces; TalkBack itself was not switched on.
 
 ## Workflow follow-up
 

@@ -59,16 +59,19 @@ class ShareScreenTest : ShoppingTestBase() {
     // "Sharing a list from Kombu"
 
     @Test
-    fun ownListsOfferSharingAndListsOfOtherAccountsDoNot() {
+    fun ownListsOfferSharingAndListsOfOtherAccountsOrReadOnlyListsDoNot() {
         start {
             lists.add("einkauf", "Einkauf")
             lists.add("haushalt_shared_by_sam", "Haushalt", owned = false, ownerName = "Sam")
+            lists.add("vorrat", "Vorrat", writable = false)
         }
 
         openManageLists()
         waitFor("Haushalt")
+        waitFor("Vorrat")
 
         composeRule.onAllNodesWithContentDescription("Share Haushalt").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Share Vorrat").assertCountEquals(0)
         composeRule.onNodeWithContentDescription("Share Einkauf").performClick()
         waitFor("Share “Einkauf”")
     }

@@ -25,7 +25,9 @@
 ## 5. Integration
 
 - [x] 5.1 Run `./gradlew check` and verify every quality gate is green with no new baseline or suppression
-- [ ] 5.2 On a device, share a new shopping list with a second real account and a chore list with a group; verify the shares in Nextcloud Calendar and Tasks and in Kombu on the second account
+- [x] 5.2 On a device, share a new shopping list with a second real account and a chore list with a group; verify the shares in Nextcloud Calendar and Tasks and in Kombu on the second account
+  - Skipped at the maintainer's request on 2026-12-12: no list was shared from the device. Checked on the maintainer's account (Pixel 8, Android 17, `v0.2.0-dev.22`): the three choice screens offer "Share" on the account's own rows. Found: the read-only contact birthdays calendar offered "Share" too, which 5.3 fixes.
+- [x] 5.3 Hide the share button on read-only rows of the three screens, and verify with UI tests for the scenario "Read-only calendar" and a read-only chore list
 
 ## Workflow follow-up
 

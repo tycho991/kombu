@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Sharing a list from Kombu
-The screens to manage shopping lists, to choose the chore list and to choose the plan calendar SHALL offer "Share" for every list or calendar the account owns. They SHALL NOT offer it for one another account owns. "Share" SHALL open the share screen of that list or calendar.
+The screens to manage shopping lists, to choose the chore list and to choose the plan calendar SHALL offer "Share" for every list or calendar the account owns and may change. They SHALL NOT offer it for one another account owns, nor for a read-only one such as Nextcloud's contact birthdays calendar. "Share" SHALL open the share screen of that list or calendar.
 
 #### Scenario: Own shopping list
 - **WHEN** the user opens "Manage lists" and the account owns the list `Einkauf`
@@ -16,6 +16,10 @@ The screens to manage shopping lists, to choose the chore list and to choose the
 #### Scenario: List of another account
 - **WHEN** the user opens the chore list choice and the list `Haushalt` is shared by another account
 - **THEN** `Haushalt` does not offer "Share"
+
+#### Scenario: Read-only calendar
+- **WHEN** the user opens the plan calendar choice and the account owns the read-only calendar `Geburtstage`
+- **THEN** `Geburtstage` does not offer "Share"
 
 ### Requirement: Finding people to share with
 The share screen SHALL let the user search the Nextcloud users and groups by name and SHALL show each match with its display name and whether it is a group. Users and groups the list is already shared with SHALL NOT be offered again.

@@ -45,8 +45,11 @@ data class ManagedList(
     /** The address of the list on the server. */
     val href: String? get() = remote?.href?.toString() ?: local?.href
 
-    /** Whether the user may share the list from Kombu: the account owns it and the server still has it. */
-    val shareable: Boolean get() = owned && !gone && href != null
+    /**
+     * Whether the user may share the list from Kombu: the account owns it, may change it and the server still has it
+     * (spec sharing, "Sharing a list from Kombu").
+     */
+    val shareable: Boolean get() = owned && !readOnly && !gone && href != null
 }
 
 /** What the "Manage lists" screen shows (design D4 of shopping-list). */

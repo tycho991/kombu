@@ -22,15 +22,19 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = PlanTestBase.SCREEN)
 class PlanCalendarSharingTest : PlanTestBase() {
     @Test
-    fun anOwnCalendarOffersSharingAndOneOfAnotherAccountDoesNot() {
+    fun anOwnCalendarOffersSharingAndOneOfAnotherAccountOrAReadOnlyOneDoesNot() {
         start {
             calendars.add("essensplan", "Essensplan")
             calendars.add("termine_shared_by_sam", "Termine", owned = false, ownerName = "Sam")
+            // Nextcloud's contact birthdays calendar: owned by the account, but read-only (task 5.3).
+            calendars.add("contact_birthdays", "Birthdays", writable = false)
         }
         click("Choose plan calendar")
         waitFor("Essensplan")
+        waitFor("Birthdays")
 
         composeRule.onAllNodesWithContentDescription("Share Termine").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Share Birthdays").assertCountEquals(0)
         composeRule.onNodeWithContentDescription("Share Essensplan").performClick()
 
         waitFor("Share “Essensplan”")
