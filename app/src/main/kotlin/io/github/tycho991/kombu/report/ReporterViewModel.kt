@@ -118,6 +118,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     private val drafts = MutableStateFlow(ReportDraft())
 
     /** Counts each opening and closing, so that a load that finishes after the sheet was closed opens nothing. */
+    @Volatile
     private var openings = 0
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
@@ -157,6 +158,8 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
             val prompted = reporting.preferences.promptedCrashAt.first()
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
             if (phase.value == ReportPhase.Closed) {
+                // A sheet still loading would replace the prompt, which then never shows again.
+                openings++
                 phase.value = ReportPhase.CrashPrompt
                 reporting.preferences.setPromptedCrashAt(crash.time)
             }
@@ -252,7 +255,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         lastText = null
         snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
         viewModelScope.launch {
-            val loaded = reporting.drafts.load(initial)
+            // A load for an opening dropped meanwhile stores nothing: the stored draft stays as the user left it.
+            val loaded = reporting.drafts.load { stored -> if (opening == openings) initial(stored) else null }
+                ?: return@launch
             if (opening != openings) return@launch
             draft = loaded
             phase.value = ReportPhase.Draft

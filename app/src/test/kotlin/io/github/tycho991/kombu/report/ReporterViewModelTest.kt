@@ -110,6 +110,8 @@ class ReporterViewModelTest {
         model.open(Screen.RECIPE_LIST)
         model.close()
 
+        // Queued behind the load on the store's lock, so it returns only after the load is through.
+        runBlocking { reporting.drafts.load { it } }
         Thread.sleep(SETTLE_MILLIS)
         assertEquals(ReportPhase.Closed, model.phase)
     }
@@ -415,7 +417,7 @@ class ReporterViewModelTest {
         /** Enough rounds that a save still running when the sheet reopens shows. */
         const val REOPENINGS = 50
 
-        /** Long enough for a draft load to finish. */
-        const val SETTLE_MILLIS = 500L
+        /** Long enough for the view model to act on a finished load. */
+        const val SETTLE_MILLIS = 100L
     }
 }

@@ -124,7 +124,7 @@ private fun TagWriting(link: String, writer: TagWriter) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var availability by remember(writer) { mutableStateOf(writer.availability()) }
-    var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
+    var outcome by remember(writer, link) { mutableStateOf<TagWriteResult?>(null) }
     // Counts up each time NFC is seen off, across pauses, so that a result posted after that is dropped.
     val session = remember(writer, link) { intArrayOf(0) }
     LifecycleResumeEffect(writer, link, activity) {

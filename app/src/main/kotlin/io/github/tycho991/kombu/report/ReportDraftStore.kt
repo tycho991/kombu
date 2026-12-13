@@ -94,10 +94,10 @@ class ReportDraftStore(private val dataStore: DataStore<Preferences>) {
 
     /**
      * Reads the stored draft, turns it into the draft to go on with by [keep] and stores that, with no save or clear
-     * in between.
+     * in between. When [keep] gives `null`, nothing is stored and the result is `null`.
      */
-    suspend fun load(keep: (ReportDraft?) -> ReportDraft): ReportDraft = lock.withLock {
-        keep(current()).also { write(it) }
+    suspend fun load(keep: (ReportDraft?) -> ReportDraft?): ReportDraft? = lock.withLock {
+        keep(current())?.also { write(it) }
     }
 
     private suspend fun write(draft: ReportDraft) {
