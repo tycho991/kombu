@@ -360,7 +360,7 @@ class ReporterViewModelTest {
         assertEquals(github.sent[0], github.sent[1])
     }
 
-    /** Design D9 of in-app-bug-reporter: a crash found while the sheet is open is asked about once it closes. */
+    /** Review fix since v0.2.0-dev.23: a crash found while the sheet is open is asked about once it closes. */
     @Test
     fun aCrashFoundWhileTheSheetIsOpenIsPromptedWhenItCloses() {
         runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
@@ -377,6 +377,27 @@ class ReporterViewModelTest {
 
         eventually { model.phase == ReportPhase.CrashPrompt }
         eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
+    }
+
+    /** Review fix since v0.2.0-dev.23: a report sent by hand does not stand in for the held-back crash prompt. */
+    @Test
+    fun aHeldBackCrashIsStillAskedAboutAfterAReportSentByHand() {
+        runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
+        signedIn()
+        val model = model()
+        model.open(Screen.RECIPE_LIST)
+        eventually { model.phase == ReportPhase.Draft }
+        test.errorLog.record(ErrorEntry.of(IllegalStateException("x"), Area.APP, 5_000L, crash = true))
+        model.checkCrash()
+        eventually { model.crashPromptWaiting }
+
+        model.edit { bug }
+        model.preview()
+        eventually { model.phase is ReportPhase.Preview }
+        assertTrue(model.sendAndWait() is ReportPhase.Sent)
+        model.close()
+
+        eventually { model.phase == ReportPhase.CrashPrompt }
     }
 
     @Test
