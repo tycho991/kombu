@@ -123,6 +123,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
 
     /** The opening whose draft is still loading, or 0; the crash prompt waits while one loads. */
     private val loading = AtomicInteger(0)
+
+    /** Whether a crash prompt waited for a loading sheet; closing the sheet checks again. */
+    private val crashWaiting = AtomicBoolean(false)
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
@@ -161,7 +164,8 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
             val prompted = reporting.preferences.promptedCrashAt.first()
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
             // Not while a sheet the user opened is loading: it would replace the prompt, which would then never show
-            // again. The crash is prompted at the next check instead.
+            // again. Closing the sheet checks again.
+            if (loading.get() != 0) crashWaiting.set(true)
             if (phase.value == ReportPhase.Closed && loading.get() == 0) {
                 phase.value = ReportPhase.CrashPrompt
                 reporting.preferences.setPromptedCrashAt(crash.time)
@@ -246,6 +250,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         openings.incrementAndGet()
         loading.set(0)
         phase.value = ReportPhase.Closed
+        if (crashWaiting.getAndSet(false)) checkCrash()
     }
 
     /** Discards the draft. */
