@@ -86,6 +86,23 @@ class ReporterViewModelTest {
         eventually { second.phase == ReportPhase.Draft && second.state.value.draft == bug }
     }
 
+    /** Flake of ReportSheetTest: reopening at once read the draft before its last save and stored it over that. */
+    @Test
+    fun reopeningAtOnceKeepsTheLastEdit() {
+        val model = model()
+        repeat(REOPENINGS) { round ->
+            model.open(Screen.RECIPE_LIST)
+            eventually { model.phase == ReportPhase.Draft }
+            model.edit { it.copy(title = "Round $round") }
+            model.close()
+            model.open(Screen.RECIPE_LIST)
+
+            eventually { model.phase == ReportPhase.Draft }
+            assertEquals("Round $round", model.state.value.draft.title)
+            model.close()
+        }
+    }
+
     @Test
     fun discardingEmptiesTheDraft() {
         val model = model()
@@ -381,5 +398,10 @@ class ReporterViewModelTest {
         on.checkCrash()
         Thread.sleep(200)
         assertEquals(ReportPhase.Closed, on.phase)
+    }
+
+    private companion object {
+        /** Enough rounds that a save still running when the sheet reopens shows. */
+        const val REOPENINGS = 50
     }
 }

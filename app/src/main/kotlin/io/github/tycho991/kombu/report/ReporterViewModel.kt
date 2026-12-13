@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -116,6 +118,12 @@ data class ReporterUiState(
 class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     private val phase = MutableStateFlow<ReportPhase>(ReportPhase.Closed)
     private val drafts = MutableStateFlow(ReportDraft())
+
+    /**
+     * Orders the accesses to the stored draft. A save runs after the edit returned; without the lock, reopening the
+     * sheet at once could read the draft before that save and store the older draft over it.
+     */
+    private val store = Mutex()
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
@@ -176,7 +184,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         val changed = change(draft)
         val limited = changed.copy(description = changed.description.take(ReportDraft.MAX_DESCRIPTION))
         draft = limited
-        viewModelScope.launch { reporting.drafts.save(limited) }
+        viewModelScope.launch { store.withLock { reporting.drafts.save(limited) } }
     }
 
     /** Shows the preview of exactly what is sent, if the title is not blank. */
@@ -240,16 +248,17 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     /** Discards the draft. */
     fun discard() {
         draft = ReportDraft()
-        viewModelScope.launch { reporting.drafts.clear() }
+        viewModelScope.launch { store.withLock { reporting.drafts.clear() } }
     }
 
     private fun start(screen: Screen, initial: suspend () -> ReportDraft) {
         lastText = null
         snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
         viewModelScope.launch {
-            val loaded = initial()
+            val loaded = store.withLock {
+                initial().also { reporting.drafts.save(it) }
+            }
             draft = loaded
-            reporting.drafts.save(loaded)
             phase.value = ReportPhase.Draft
         }
     }
