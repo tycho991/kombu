@@ -159,7 +159,10 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals(Settings.ACTION_NFC_SETTINGS, nextStarted()?.action)
     }
 
-    /** Task 3.2 of tag-scan-keeps-screens: NFC turned on in the quick settings starts writing without leaving Kombu. */
+    /**
+     * Task 3.2 of tag-scan-keeps-screens; spec chore-tags, "NFC turned on or off while writing", scenario
+     * "NFC turned on while writing".
+     */
     @Test
     fun nfcTurnedOnWhileTheSheetIsOpenStartsWriting() {
         startWithChores { tagWriter.availability = NfcAvailability.OFF }
@@ -174,7 +177,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         waitFor("Hold an NFC tag", substring = true)
     }
 
-    /** Round-5 follow-up of tag-scan-keeps-screens: NFC turned off and on again forgets the last outcome. */
+    /** Spec chore-tags, "NFC turned on or off while writing", scenario "NFC turned off and on again". */
     @Test
     fun nfcTurnedOffAndOnWhileTheSheetIsOpenStopsWritingAndStartsAfresh() {
         startWithChores()
@@ -196,7 +199,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals(2, app.tagWriter.starts)
     }
 
-    /** Round-5 follow-up of tag-scan-keeps-screens: the state is read on resume, and writing starts only once. */
+    /** Task 1.2 of nfc-write-state: the state is read on resume, and writing starts only once. */
     @Test
     fun nfcTurnedOnWhileKombuWasAwayStartsWritingOnceOnResume() {
         startWithChores { tagWriter.availability = NfcAvailability.OFF }
@@ -218,7 +221,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals("kombu://chore/hob", app.tagWriter.writing)
     }
 
-    /** Review fix of nfc-write-state: NFC turned off while Kombu was away also forgets the last outcome. */
+    /** Task 1.3 of nfc-write-state: NFC turned off while Kombu was away also forgets the last outcome. */
     @Test
     fun nfcTurnedOffWhileKombuWasAwayForgetsTheLastOutcome() {
         startWithChores()
@@ -240,7 +243,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals("kombu://chore/hob", app.tagWriter.writing)
     }
 
-    /** Review fix of nfc-write-state: a result that arrives after its writing stopped is dropped. */
+    /** Task 1.3 of nfc-write-state: a result that arrives after its writing stopped is dropped. */
     @Test
     fun aResultArrivingAfterWritingStoppedIsDropped() {
         startWithChores()
@@ -259,7 +262,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals(2, app.tagWriter.starts)
     }
 
-    /** Second review of nfc-write-state: a tag written just before Kombu left the front still reports. */
+    /** Task 1.4 of nfc-write-state: a tag written just before Kombu left the front still reports. */
     @Test
     fun aTagWrittenJustBeforeAPauseStillReports() {
         startWithChores()
@@ -278,7 +281,7 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals("kombu://chore/hob", app.tagWriter.writing)
     }
 
-    /** Third review of nfc-write-state: a result from before a pause is dropped once NFC was seen off. */
+    /** Task 1.5 of nfc-write-state: a result from before a pause is dropped once NFC was seen off. */
     @Test
     fun aResultFromBeforeAPauseIsDroppedOnceNfcWasSeenOff() {
         startWithChores()
