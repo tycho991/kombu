@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -13,7 +14,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.tycho991.kombu.data.tasks.Area
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.tags.NfcAvailability
@@ -167,6 +172,60 @@ class ChoreTagMakeTest : HouseholdTestBase() {
 
         waitUntil("writing starts") { app.tagWriter.writing != null }
         waitFor("Hold an NFC tag", substring = true)
+    }
+
+    /** Round-5 follow-up of tag-scan-keeps-screens: NFC turned off and on again forgets the last outcome. */
+    @Test
+    fun nfcTurnedOffAndOnWhileTheSheetIsOpenStopsWritingAndStartsAfresh() {
+        startWithChores()
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("Hold an NFC tag to the back of the phone.")
+        hold(TagWriteResult.WRITTEN)
+        waitFor("Tag written. You can hold another tag to the phone to write it too.")
+
+        app.tagWriter.availability = NfcAvailability.OFF
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+        assertNull(app.tagWriter.writing)
+        app.tagWriter.availability = NfcAvailability.ON
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+
+        waitFor("Hold an NFC tag to the back of the phone.")
+        assertEquals("kombu://chore/hob", app.tagWriter.writing)
+        assertEquals(2, app.tagWriter.starts)
+    }
+
+    /** Round-5 follow-up of tag-scan-keeps-screens: the state is read on resume, and writing starts only once. */
+    @Test
+    fun nfcTurnedOnWhileKombuWasAwayStartsWritingOnceOnResume() {
+        startWithChores { tagWriter.availability = NfcAvailability.OFF }
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+        val lifecycle = resumedActivity().lifecycle as LifecycleRegistry
+
+        composeRule.runOnUiThread { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        assertNull(app.tagWriter.writing)
+        app.tagWriter.availability = NfcAvailability.ON
+        composeRule.runOnUiThread { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+
+        assertEquals("kombu://chore/hob", app.tagWriter.writing)
+        waitFor("Hold an NFC tag to the back of the phone.")
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+        composeRule.waitForIdle()
+        assertEquals(1, app.tagWriter.starts)
+        assertEquals("kombu://chore/hob", app.tagWriter.writing)
+    }
+
+    /** The activity the rule shows Kombu in; its lifecycle is what the sheet follows. */
+    private fun resumedActivity(): ComponentActivity {
+        var activity: ComponentActivity? = null
+        composeRule.runOnUiThread {
+            activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .single() as ComponentActivity
+        }
+        return checkNotNull(activity)
     }
 
     // "Writing an NFC tag"

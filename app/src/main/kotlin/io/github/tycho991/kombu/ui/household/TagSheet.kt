@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.household
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -23,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,10 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.chores.ChoreTagLink
 import io.github.tycho991.kombu.data.tasks.Chore
@@ -116,29 +113,40 @@ internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Uni
  * Writes [link] to each tag held to the phone while the sheet is open and Kombu is in front (spec chore-tags, "Writing
  * an NFC tag"), and says what became of the last one. With NFC turned off it offers the system setting. While Kombu
  * is in front it checks the NFC state each second, because turning NFC on or off in the quick settings does not pause
- * Kombu (design D4 of tag-scan-keeps-screens).
+ * Kombu (design D4 of tag-scan-keeps-screens). One effect owns writing: it reads the state on resume and on each
+ * check, starts or stops writing when the state changes and stops on pause, so a state changed while Kombu was away
+ * starts writing once. Turning NFC off forgets the last outcome, so writing starts afresh with the hint to hold a tag.
  */
 @Composable
 private fun TagWriting(link: String, writer: TagWriter) {
     val activity = LocalActivity.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var availability by remember(writer) { mutableStateOf(writer.availability()) }
     var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(writer, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    LifecycleResumeEffect(writer, link, activity) {
+        var writing: Activity? = null
+        fun check() {
+            availability = writer.availability()
+            val wanted = activity?.takeIf { availability == NfcAvailability.ON }
+            if (wanted == writing) return
+            writing?.let(writer::stop)
+            if (wanted == null) outcome = null
+            wanted?.let { writer.start(it, link) { result -> outcome = result } }
+            writing = wanted
+        }
+        // Read afresh, and show it at once: the state may have changed while Kombu was in the background.
+        check()
+        val checks = scope.launch {
             while (true) {
-                availability = writer.availability()
                 delay(NFC_CHECK_MILLIS)
+                check()
             }
         }
-    }
-    LifecycleResumeEffect(writer, link, activity, availability == NfcAvailability.ON) {
-        // Read afresh, and show it at once: the state may have changed while Kombu was in the background.
-        availability = writer.availability()
-        val writing = activity?.takeIf { availability == NfcAvailability.ON }
-        writing?.let { writer.start(it, link) { result -> outcome = result } }
-        onPauseOrDispose { writing?.let(writer::stop) }
+        onPauseOrDispose {
+            checks.cancel()
+            writing?.let(writer::stop)
+        }
     }
     if (availability == NfcAvailability.OFF) {
         Text(stringResource(R.string.tag_nfc_off))
