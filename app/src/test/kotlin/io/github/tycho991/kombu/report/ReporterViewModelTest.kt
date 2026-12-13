@@ -103,6 +103,17 @@ class ReporterViewModelTest {
         }
     }
 
+    /** Third review of the draft fix: a sheet closed while its draft loads stays closed. */
+    @Test
+    fun aSheetClosedWhileItsDraftLoadsStaysClosed() {
+        val model = model()
+        model.open(Screen.RECIPE_LIST)
+        model.close()
+
+        Thread.sleep(SETTLE_MILLIS)
+        assertEquals(ReportPhase.Closed, model.phase)
+    }
+
     @Test
     fun discardingEmptiesTheDraft() {
         val model = model()
@@ -403,5 +414,8 @@ class ReporterViewModelTest {
     private companion object {
         /** Enough rounds that a save still running when the sheet reopens shows. */
         const val REOPENINGS = 50
+
+        /** Long enough for a draft load to finish. */
+        const val SETTLE_MILLIS = 500L
     }
 }

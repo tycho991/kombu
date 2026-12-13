@@ -125,21 +125,22 @@ private fun TagWriting(link: String, writer: TagWriter) {
     val scope = rememberCoroutineScope()
     var availability by remember(writer) { mutableStateOf(writer.availability()) }
     var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
+    // Counts up each time NFC is seen off, across pauses, so that a result posted after that is dropped.
+    val session = remember(writer, link) { intArrayOf(0) }
     LifecycleResumeEffect(writer, link, activity) {
         var writing: Activity? = null
-        // Counts each start and stop on a change of the NFC state, so that a result posted after NFC was seen off is
-        // dropped.
-        var session = 0
         fun check() {
             availability = writer.availability()
-            if (availability != NfcAvailability.ON) outcome = null
+            if (availability != NfcAvailability.ON) {
+                outcome = null
+                session[0]++
+            }
             val wanted = activity?.takeIf { availability == NfcAvailability.ON }
             if (wanted == writing) return
-            session++
             writing?.let(writer::stop)
             wanted?.let {
-                val current = session
-                writer.start(it, link) { result -> if (session == current) outcome = result }
+                val current = session[0]
+                writer.start(it, link) { result -> if (session[0] == current) outcome = result }
             }
             writing = wanted
         }
@@ -153,7 +154,7 @@ private fun TagWriting(link: String, writer: TagWriter) {
         }
         onPauseOrDispose {
             checks.cancel()
-            // No new session: a tag written just before the pause still reports, and the sheet keeps its outcome.
+            // The session stays: a tag written just before the pause still reports, as the sheet keeps its outcome.
             writing?.let(writer::stop)
         }
     }

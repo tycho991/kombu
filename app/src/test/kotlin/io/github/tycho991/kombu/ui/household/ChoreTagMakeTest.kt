@@ -278,6 +278,28 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals("kombu://chore/hob", app.tagWriter.writing)
     }
 
+    /** Third review of nfc-write-state: a result from before a pause is dropped once NFC was seen off. */
+    @Test
+    fun aResultFromBeforeAPauseIsDroppedOnceNfcWasSeenOff() {
+        startWithChores()
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("Hold an NFC tag to the back of the phone.")
+        val lifecycle = resumedActivity().lifecycle as LifecycleRegistry
+
+        composeRule.runOnUiThread { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        app.tagWriter.availability = NfcAvailability.OFF
+        composeRule.runOnUiThread {
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            app.tagWriter.answerLate(TagWriteResult.WRITTEN)
+        }
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+        app.tagWriter.availability = NfcAvailability.ON
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+
+        waitFor("Hold an NFC tag to the back of the phone.")
+    }
+
     /** The activity the rule shows Kombu in; its lifecycle is what the sheet follows. */
     private fun resumedActivity(): ComponentActivity {
         var activity: ComponentActivity? = null

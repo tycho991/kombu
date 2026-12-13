@@ -20,8 +20,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -119,11 +117,8 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     private val phase = MutableStateFlow<ReportPhase>(ReportPhase.Closed)
     private val drafts = MutableStateFlow(ReportDraft())
 
-    /**
-     * Orders the accesses to the stored draft. A save runs after the edit returned; without the lock, reopening the
-     * sheet at once could read the draft before that save and store the older draft over it.
-     */
-    private val store = Mutex()
+    /** Counts each opening and closing, so that a load that finishes after the sheet was closed opens nothing. */
+    private var openings = 0
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
@@ -149,7 +144,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
 
     /** Opens the report sheet for [screen], the screen the button was tapped on, with the stored draft. */
     fun open(screen: Screen) {
-        start(screen) { reporting.drafts.current() ?: ReportDraft() }
+        start(screen) { it ?: ReportDraft() }
     }
 
     /**
@@ -171,7 +166,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     /** Opens the sheet for the crash as a bug with the app state and the error log. */
     fun reportCrash(screen: Screen) {
         start(screen) {
-            (reporting.drafts.current() ?: ReportDraft()).copy(
+            (it ?: ReportDraft()).copy(
                 kind = ReportKind.BUG,
                 includeState = true,
                 includeLog = true,
@@ -184,7 +179,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         val changed = change(draft)
         val limited = changed.copy(description = changed.description.take(ReportDraft.MAX_DESCRIPTION))
         draft = limited
-        viewModelScope.launch { store.withLock { reporting.drafts.save(limited) } }
+        viewModelScope.launch { reporting.drafts.save(limited) }
     }
 
     /** Shows the preview of exactly what is sent, if the title is not blank. */
@@ -242,22 +237,23 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         if (phase.value == ReportPhase.Working) return
         signInCancelled.set(true)
         work?.cancel()
+        openings++
         phase.value = ReportPhase.Closed
     }
 
     /** Discards the draft. */
     fun discard() {
         draft = ReportDraft()
-        viewModelScope.launch { store.withLock { reporting.drafts.clear() } }
+        viewModelScope.launch { reporting.drafts.clear() }
     }
 
-    private fun start(screen: Screen, initial: suspend () -> ReportDraft) {
+    private fun start(screen: Screen, initial: (ReportDraft?) -> ReportDraft) {
+        val opening = ++openings
         lastText = null
         snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
         viewModelScope.launch {
-            val loaded = store.withLock {
-                initial().also { reporting.drafts.save(it) }
-            }
+            val loaded = reporting.drafts.load(initial)
+            if (opening != openings) return@launch
             draft = loaded
             phase.value = ReportPhase.Draft
         }

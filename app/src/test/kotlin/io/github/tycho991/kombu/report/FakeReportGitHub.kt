@@ -12,12 +12,18 @@ import java.util.Collections
 /** GitHub for the reporter's tests: answers what the test sets and records what was asked. */
 class FakeReportGitHub : ReportGitHub {
     val code = CodeResult.Code("dev-code", "WDJB-MJHT", "https://github.com/login/device", 900, 5)
+
+    @Volatile
     var codeResult: CodeResult = code
+
+    @Volatile
     var repositoryResult: LookupResult<Long> = LookupResult.Found(7L)
 
     /** The sign-in's answer; a test may complete it later to hold the sign-in open. */
     @Volatile
     var token = CompletableDeferred<TokenResult>(TokenResult.Signed(GitHubToken("ghu_new", null, "ghr_new", null)))
+
+    @Volatile
     var refreshResult: RefreshResult = RefreshResult.Renewed(GitHubToken("ghu_renewed", null, "ghr_renewed", null))
 
     private val created = IssueResult.Created(42, "https://github.com/owner/repo/issues/42")
