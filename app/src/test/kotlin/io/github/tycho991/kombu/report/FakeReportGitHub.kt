@@ -7,6 +7,7 @@ import io.github.tycho991.kombu.githubclient.LookupResult
 import io.github.tycho991.kombu.githubclient.RefreshResult
 import io.github.tycho991.kombu.githubclient.TokenResult
 import kotlinx.coroutines.CompletableDeferred
+import java.util.Collections
 
 /** GitHub for the reporter's tests: answers what the test sets and records what was asked. */
 class FakeReportGitHub : ReportGitHub {
@@ -20,8 +21,11 @@ class FakeReportGitHub : ReportGitHub {
 
     /** The answers to creating issues, in order; the last one repeats. */
     val issueResults = mutableListOf<IssueResult>(IssueResult.Created(42, "https://github.com/owner/repo/issues/42"))
-    val calls = mutableListOf<String>()
+    val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val sent = mutableListOf<Triple<String, String, String>>()
+
+    /** The cancel check of the last sign-in; set from the sender's thread and read from the test's. */
+    @Volatile
     var cancelled: () -> Boolean = { false }
 
     /** Holds the creation of issues until a test completes it. */

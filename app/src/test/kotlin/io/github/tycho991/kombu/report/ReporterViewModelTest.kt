@@ -235,7 +235,8 @@ class ReporterViewModelTest {
         github.waitForSignIn()
         val model = model().previewOf()
         model.confirm()
-        eventually { model.phase is ReportPhase.SigningIn }
+        // The sender shows SigningIn just before it hands GitHub its cancel check; wait for that too.
+        eventually { model.phase is ReportPhase.SigningIn && "await 7" in github.calls }
 
         model.cancelSignIn()
 
