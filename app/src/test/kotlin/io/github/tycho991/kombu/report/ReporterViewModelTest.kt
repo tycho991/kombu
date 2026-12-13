@@ -24,7 +24,10 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Tasks 6.3 to 6.7 of in-app-bug-reporter: the report flow behind the sheet (design D2, D4, D8, D9). */
+/**
+ * Tasks 6.3 to 6.7 of in-app-bug-reporter: the report flow behind the sheet (design D2, D4, D8, D9), and task 1 of
+ * crash-prompt-waits: the stored draft and the crash prompt with the sheet open.
+ */
 @RunWith(RobolectricTestRunner::class)
 class ReporterViewModelTest {
     @get:Rule(order = 0)
@@ -86,7 +89,7 @@ class ReporterViewModelTest {
         eventually { second.phase == ReportPhase.Draft && second.state.value.draft == bug }
     }
 
-    /** Flake of ReportSheetTest: reopening at once read the draft before its last save and stored it over that. */
+    /** Task 1.1 of crash-prompt-waits: reopening at once must not store the draft read before the last save over it. */
     @Test
     fun reopeningAtOnceKeepsTheLastEdit() {
         val model = model()
@@ -103,7 +106,7 @@ class ReporterViewModelTest {
         }
     }
 
-    /** Third review of the draft fix: a sheet closed while its draft loads stays closed. */
+    /** Task 1.1 of crash-prompt-waits: a sheet closed while its draft loads stays closed. */
     @Test
     fun aSheetClosedWhileItsDraftLoadsStaysClosed() {
         val model = model()
@@ -360,7 +363,7 @@ class ReporterViewModelTest {
         assertEquals(github.sent[0], github.sent[1])
     }
 
-    /** Review fix since v0.2.0-dev.23: a crash found while the sheet is open is asked about once it closes. */
+    /** Spec bug-reporting, "Crash prompt at the next start", scenario "Sheet open". */
     @Test
     fun aCrashFoundWhileTheSheetIsOpenIsPromptedWhenItCloses() {
         runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
@@ -379,7 +382,7 @@ class ReporterViewModelTest {
         eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
     }
 
-    /** Review fix since v0.2.0-dev.23: a report sent by hand does not stand in for the held-back crash prompt. */
+    /** Spec bug-reporting, "Crash prompt at the next start", scenario "Reported by hand". */
     @Test
     fun aHeldBackCrashIsStillAskedAboutAfterAReportSentByHand() {
         runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
@@ -391,13 +394,15 @@ class ReporterViewModelTest {
         model.checkCrash()
         eventually { model.crashPromptWaiting }
 
-        model.edit { bug }
+        model.edit { bug.copy(includeLog = true) }
         model.preview()
         eventually { model.phase is ReportPhase.Preview }
         assertTrue(model.sendAndWait() is ReportPhase.Sent)
+        assertTrue(github.sent.single().third.contains("IllegalStateException"))
         model.close()
 
         eventually { model.phase == ReportPhase.CrashPrompt }
+        eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
     }
 
     @Test
