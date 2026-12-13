@@ -116,7 +116,7 @@ internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Uni
  * Kombu (design D4 of tag-scan-keeps-screens). One effect owns writing: it reads the state on resume and on each
  * check, starts or stops writing when the state changes and stops on pause, so a state changed while Kombu was away
  * starts writing once. NFC seen off forgets the last outcome, so writing starts afresh with the hint to hold a tag,
- * and a result that arrives after its writing stopped is dropped.
+ * and a result that arrives after that is dropped.
  */
 @Composable
 private fun TagWriting(link: String, writer: TagWriter) {
@@ -127,7 +127,8 @@ private fun TagWriting(link: String, writer: TagWriter) {
     var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
     LifecycleResumeEffect(writer, link, activity) {
         var writing: Activity? = null
-        // Counts each start and stop, so that a result posted after its writing stopped is dropped.
+        // Counts each start and stop on a change of the NFC state, so that a result posted after NFC was seen off is
+        // dropped.
         var session = 0
         fun check() {
             availability = writer.availability()
@@ -152,7 +153,7 @@ private fun TagWriting(link: String, writer: TagWriter) {
         }
         onPauseOrDispose {
             checks.cancel()
-            session++
+            // No new session: a tag written just before the pause still reports, and the sheet keeps its outcome.
             writing?.let(writer::stop)
         }
     }

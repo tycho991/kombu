@@ -259,6 +259,25 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals(2, app.tagWriter.starts)
     }
 
+    /** Second review of nfc-write-state: a tag written just before Kombu left the front still reports. */
+    @Test
+    fun aTagWrittenJustBeforeAPauseStillReports() {
+        startWithChores()
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("Hold an NFC tag to the back of the phone.")
+        val lifecycle = resumedActivity().lifecycle as LifecycleRegistry
+
+        composeRule.runOnUiThread {
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            app.tagWriter.answerLate(TagWriteResult.WRITTEN)
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+
+        waitFor("Tag written. You can hold another tag to the phone to write it too.")
+        assertEquals("kombu://chore/hob", app.tagWriter.writing)
+    }
+
     /** The activity the rule shows Kombu in; its lifecycle is what the sheet follows. */
     private fun resumedActivity(): ComponentActivity {
         var activity: ComponentActivity? = null

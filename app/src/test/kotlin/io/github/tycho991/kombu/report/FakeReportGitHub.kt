@@ -16,6 +16,7 @@ class FakeReportGitHub : ReportGitHub {
     var repositoryResult: LookupResult<Long> = LookupResult.Found(7L)
 
     /** The sign-in's answer; a test may complete it later to hold the sign-in open. */
+    @Volatile
     var token = CompletableDeferred<TokenResult>(TokenResult.Signed(GitHubToken("ghu_new", null, "ghr_new", null)))
     var refreshResult: RefreshResult = RefreshResult.Renewed(GitHubToken("ghu_renewed", null, "ghr_renewed", null))
 
@@ -31,6 +32,7 @@ class FakeReportGitHub : ReportGitHub {
     var cancelled: () -> Boolean = { false }
 
     /** Holds the creation of issues until a test completes it. */
+    @Volatile
     var issueGate = CompletableDeferred(Unit)
 
     fun waitForSignIn() {
@@ -61,6 +63,8 @@ class FakeReportGitHub : ReportGitHub {
         calls += "issue $token"
         issueGate.await()
         sent += Triple(token, title, body)
-        return if (issueResults.size > 1) issueResults.removeAt(0) else issueResults.single()
+        return synchronized(issueResults) {
+            if (issueResults.size > 1) issueResults.removeAt(0) else issueResults.single()
+        }
     }
 }

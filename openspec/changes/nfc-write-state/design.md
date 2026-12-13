@@ -12,11 +12,11 @@ Design D4 of tag-scan-keeps-screens made `TagWriting` check the NFC state each s
 
 Reading the state synchronously on resume keeps what 47e899d fixed: the state changed in the background shows at once, not after the first check. `enableReaderMode` needs a resumed activity; the effect starts writing only from its resume callback or from a check that runs while resumed, because the checks are cancelled on pause.
 
-### D2 NFC turned off forgets the outcome
+### D2 NFC seen off forgets the outcome
 
-Each check that reads NFC as not on sets `outcome` back to `null`, also when writing was already stopped, as after a resume with NFC turned off in the background. Writing that starts again then shows the hint to hold a tag, not the result of a tag held before NFC went off.
+Each check that reads NFC as not on sets `outcome` back to `null`, so the outcome is forgotten once the sheet has seen NFC off. NFC turned off and on again entirely while Kombu is in the background is not seen and keeps the outcome; a broadcast receiver could see it, but design D4 of tag-scan-keeps-screens rejected one. The check clears it also when writing was already stopped, as after a resume with NFC turned off in the background. Writing that starts again then shows the hint to hold a tag, not the result of a tag held before NFC went off.
 
-The real writer posts each result to the main thread, so a tag that was being written when writing stopped can report after the outcome was cleared. Each start and stop counts up a session number in the effect, and a start's callback sets `outcome` only while its session is the current one.
+The real writer posts each result to the main thread, so a tag that was being written when writing stopped can report after the outcome was cleared. Each start and stop on a change of the NFC state counts up a session number in the effect, and a start's callback sets `outcome` only while its session is the current one. A pause does not count up: a tag written just before Kombu leaves the front still reports, since the sheet keeps its outcome over a pause.
 
 ## Risks
 
