@@ -394,6 +394,7 @@ class ReporterViewModelTest {
         model.checkCrash()
         eventually { model.crashPromptWaiting }
 
+        // Set here, not left to the default, since the scenario is about a report with the error log.
         model.edit { bug.copy(includeLog = true) }
         model.preview()
         eventually { model.phase is ReportPhase.Preview }

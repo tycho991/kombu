@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** Where the report UI is (design D8 of in-app-bug-reporter). */
 sealed interface ReportPhase {
@@ -132,6 +133,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
      */
     private val crashWaiting = AtomicBoolean(false)
 
+    /** The time of the crash the prompt last showed for, or 0; stored too, but this is known at once. */
+    private val shownCrash = AtomicLong(0L)
+
     /** Whether a crash prompt is held back until the sheet closes; for tests. */
     @get:VisibleForTesting
     internal val crashPromptWaiting: Boolean get() = crashWaiting.get()
@@ -172,6 +176,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         viewModelScope.launch {
             val crash = withContext(Dispatchers.IO) { reporting.errorLog.newestCrash() } ?: return@launch
             val prompted = reporting.preferences.promptedCrashAt.first()
+            if (crash.time <= shownCrash.get()) return@launch
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
             // Not while the sheet is open or a sheet the user opened is loading: a loading sheet would replace the
             // prompt, which would then never show again. Closing the sheet checks again.
@@ -179,6 +184,8 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
                 crashWaiting.set(true)
             } else {
                 phase.value = ReportPhase.CrashPrompt
+                // Kept at once, so that no other check sees the crash as new before the stored time is written.
+                shownCrash.set(crash.time)
                 reporting.preferences.setPromptedCrashAt(crash.time)
             }
         }

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Crash prompt at the next start
-When the reporter is on and Kombu ended with a crash, Kombu SHALL ask at the next start whether to report it, once per crash. While the report sheet is open, the prompt SHALL wait until it closes. Accepting SHALL open the report sheet as a bug with the app state and the error log included, and the crash in the log.
+When the reporter is on and Kombu ended with a crash, Kombu SHALL ask at the next start whether to report it, once per crash. While the report sheet is open or opening, the prompt SHALL wait until it closes. Accepting SHALL open the report sheet as a bug with the app state and the error log included, and the crash in the log.
 
 #### Scenario: After a crash
 - **WHEN** Kombu crashed while the reporter was on, and the user starts it again
