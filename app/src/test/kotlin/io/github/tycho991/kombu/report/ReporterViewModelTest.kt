@@ -360,6 +360,25 @@ class ReporterViewModelTest {
         assertEquals(github.sent[0], github.sent[1])
     }
 
+    /** Reviews since dev.23: a crash found while the sheet is open waits and is asked about once it closes. */
+    @Test
+    fun aCrashFoundWhileTheSheetIsOpenIsPromptedWhenItCloses() {
+        runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
+        val model = model()
+        model.open(Screen.RECIPE_LIST)
+        eventually { model.phase == ReportPhase.Draft }
+        test.errorLog.record(ErrorEntry.of(IllegalStateException("x"), Area.APP, 5_000L, crash = true))
+
+        model.checkCrash()
+        Thread.sleep(SETTLE_MILLIS)
+        assertEquals(ReportPhase.Draft, model.phase)
+        assertEquals(1_000L, runBlocking { reporting.preferences.promptedCrashAt.first() })
+        model.close()
+
+        eventually { model.phase == ReportPhase.CrashPrompt }
+        eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
+    }
+
     @Test
     fun aCrashIsPromptedOnceWhenTheReporterIsOn() {
         runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }

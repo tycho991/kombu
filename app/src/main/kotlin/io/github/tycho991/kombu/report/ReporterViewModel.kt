@@ -228,12 +228,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         work?.cancel()
         signInCancelled.set(false)
         phase.value = ReportPhase.Working
-        val withLog = draft.includeLog
         work = viewModelScope.launch {
             val result = sender.send(text)
             if (result is ReportPhase.Sent) draft = ReportDraft()
-            // A sent report with the error log holds the crash a waiting prompt would ask about.
-            if (result is ReportPhase.Sent && withLog) crashWaiting.set(false)
             phase.value = result
         }
     }
