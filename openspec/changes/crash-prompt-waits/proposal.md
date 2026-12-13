@@ -7,7 +7,7 @@ Fixing a flaky test after v0.2.0-dev.23 showed a race in the reporter: reopening
 - A user who opened the report sheet just as Kombu started could make the crash prompt vanish, unanswered and never shown again, because the sheet replaced it after its time was already stored.
 - A crash check that found the sheet open dropped the prompt for the session.
 
-This change is written after the code: it grew out of review findings on a test fix, one round at a time, and records the behaviour the rounds settled on. The code now holds the prompt back while the sheet is open or loading, and shows it once the sheet closes. A report the user sends by hand does not stand in for the prompt: Kombu cannot tell whether the crash reached GitHub, because the issue text drops the oldest log entries to fit. The spec bug-reporting does not say any of this yet.
+This change is written after the code: it is a bug fix that grew out of review findings on a test fix, one round at a time, not a planned feature, and it records the behaviour the rounds settled on for the maintainer to review before it is archived. The code now holds the prompt back while the sheet is open or loading, and shows it once the sheet closes. A report the user sends by hand does not stand in for the prompt: Kombu cannot tell whether the crash reached GitHub, because the issue text drops the oldest log entries to fit. The spec bug-reporting does not say any of this yet.
 
 ## What Changes
 

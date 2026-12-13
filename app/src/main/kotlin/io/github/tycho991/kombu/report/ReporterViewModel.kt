@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -176,8 +177,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         viewModelScope.launch {
             val crash = withContext(Dispatchers.IO) { reporting.errorLog.newestCrash() } ?: return@launch
             val prompted = reporting.preferences.promptedCrashAt.first()
-            if (crash.time <= shownCrash.get()) return@launch
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
+            // Checked after the last suspension: another check may have shown the prompt meanwhile.
+            if (crash.time <= shownCrash.get()) return@launch
             // Not while the sheet is open or a sheet the user opened is loading: a loading sheet would replace the
             // prompt, which would then never show again. Closing the sheet checks again.
             if (phase.value != ReportPhase.Closed || loading.get() != 0) {
@@ -186,7 +188,11 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
                 phase.value = ReportPhase.CrashPrompt
                 // Kept at once, so that no other check sees the crash as new before the stored time is written.
                 shownCrash.set(crash.time)
-                reporting.preferences.setPromptedCrashAt(crash.time)
+                try {
+                    reporting.preferences.setPromptedCrashAt(crash.time)
+                } catch (_: IOException) {
+                    // Not stored: shownCrash still keeps the prompt from coming back in this session.
+                }
             }
         }
     }
