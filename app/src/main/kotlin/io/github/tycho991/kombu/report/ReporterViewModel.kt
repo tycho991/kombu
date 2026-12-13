@@ -163,10 +163,11 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
             val crash = withContext(Dispatchers.IO) { reporting.errorLog.newestCrash() } ?: return@launch
             val prompted = reporting.preferences.promptedCrashAt.first()
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
-            // Not while a sheet the user opened is loading: it would replace the prompt, which would then never show
-            // again. Closing the sheet checks again.
-            if (loading.get() != 0) crashWaiting.set(true)
-            if (phase.value == ReportPhase.Closed && loading.get() == 0) {
+            // Not while the sheet is open or a sheet the user opened is loading: a loading sheet would replace the
+            // prompt, which would then never show again. Closing the sheet checks again.
+            if (phase.value != ReportPhase.Closed || loading.get() != 0) {
+                crashWaiting.set(true)
+            } else {
                 phase.value = ReportPhase.CrashPrompt
                 reporting.preferences.setPromptedCrashAt(crash.time)
             }
@@ -227,9 +228,12 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         work?.cancel()
         signInCancelled.set(false)
         phase.value = ReportPhase.Working
+        val withLog = draft.includeLog
         work = viewModelScope.launch {
             val result = sender.send(text)
             if (result is ReportPhase.Sent) draft = ReportDraft()
+            // A sent report with the error log holds the crash a waiting prompt would ask about.
+            if (result is ReportPhase.Sent && withLog) crashWaiting.set(false)
             phase.value = result
         }
     }
