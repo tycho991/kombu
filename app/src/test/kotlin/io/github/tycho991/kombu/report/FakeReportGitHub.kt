@@ -19,10 +19,12 @@ class FakeReportGitHub : ReportGitHub {
     var token = CompletableDeferred<TokenResult>(TokenResult.Signed(GitHubToken("ghu_new", null, "ghr_new", null)))
     var refreshResult: RefreshResult = RefreshResult.Renewed(GitHubToken("ghu_renewed", null, "ghr_renewed", null))
 
+    private val created = IssueResult.Created(42, "https://github.com/owner/repo/issues/42")
+
     /** The answers to creating issues, in order; the last one repeats. */
-    val issueResults = mutableListOf<IssueResult>(IssueResult.Created(42, "https://github.com/owner/repo/issues/42"))
+    val issueResults: MutableList<IssueResult> = Collections.synchronizedList(mutableListOf<IssueResult>(created))
     val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
-    val sent = mutableListOf<Triple<String, String, String>>()
+    val sent: MutableList<Triple<String, String, String>> = Collections.synchronizedList(mutableListOf())
 
     /** The cancel check of the last sign-in; set from the sender's thread and read from the test's. */
     @Volatile
@@ -43,8 +45,9 @@ class FakeReportGitHub : ReportGitHub {
     override suspend fun requestCode(): CodeResult = codeResult.also { calls += "code" }
 
     override suspend fun awaitToken(code: CodeResult.Code, repositoryId: Long, cancelled: () -> Boolean): TokenResult {
-        calls += "await $repositoryId"
+        // The check first: a test that sees the call may cancel at once and read the check right after.
         this.cancelled = cancelled
+        calls += "await $repositoryId"
         return token.await()
     }
 

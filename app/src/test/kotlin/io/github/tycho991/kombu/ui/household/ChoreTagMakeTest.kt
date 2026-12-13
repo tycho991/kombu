@@ -218,6 +218,47 @@ class ChoreTagMakeTest : HouseholdTestBase() {
         assertEquals("kombu://chore/hob", app.tagWriter.writing)
     }
 
+    /** Review fix of nfc-write-state: NFC turned off while Kombu was away also forgets the last outcome. */
+    @Test
+    fun nfcTurnedOffWhileKombuWasAwayForgetsTheLastOutcome() {
+        startWithChores()
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("Hold an NFC tag to the back of the phone.")
+        hold(TagWriteResult.WRITTEN)
+        waitFor("Tag written. You can hold another tag to the phone to write it too.")
+        val lifecycle = resumedActivity().lifecycle as LifecycleRegistry
+
+        composeRule.runOnUiThread { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        app.tagWriter.availability = NfcAvailability.OFF
+        composeRule.runOnUiThread { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+        app.tagWriter.availability = NfcAvailability.ON
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+
+        waitFor("Hold an NFC tag to the back of the phone.")
+        assertEquals("kombu://chore/hob", app.tagWriter.writing)
+    }
+
+    /** Review fix of nfc-write-state: a result that arrives after its writing stopped is dropped. */
+    @Test
+    fun aResultArrivingAfterWritingStoppedIsDropped() {
+        startWithChores()
+        tagChore("Kitchen", "Wipe the hob")
+        click("Write NFC tag")
+        waitFor("Hold an NFC tag to the back of the phone.")
+
+        app.tagWriter.availability = NfcAvailability.OFF
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+        waitFor("NFC is turned off. Turn it on to write a tag.")
+        composeRule.runOnUiThread { app.tagWriter.answerLate(TagWriteResult.LOST) }
+        app.tagWriter.availability = NfcAvailability.ON
+        composeRule.mainClock.advanceTimeBy(NFC_CHECK)
+
+        waitFor("Hold an NFC tag to the back of the phone.")
+        assertEquals(2, app.tagWriter.starts)
+    }
+
     /** The activity the rule shows Kombu in; its lifecycle is what the sheet follows. */
     private fun resumedActivity(): ComponentActivity {
         var activity: ComponentActivity? = null

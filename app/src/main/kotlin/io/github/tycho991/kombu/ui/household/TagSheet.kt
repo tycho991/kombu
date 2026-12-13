@@ -115,7 +115,8 @@ internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Uni
  * is in front it checks the NFC state each second, because turning NFC on or off in the quick settings does not pause
  * Kombu (design D4 of tag-scan-keeps-screens). One effect owns writing: it reads the state on resume and on each
  * check, starts or stops writing when the state changes and stops on pause, so a state changed while Kombu was away
- * starts writing once. Turning NFC off forgets the last outcome, so writing starts afresh with the hint to hold a tag.
+ * starts writing once. NFC seen off forgets the last outcome, so writing starts afresh with the hint to hold a tag,
+ * and a result that arrives after its writing stopped is dropped.
  */
 @Composable
 private fun TagWriting(link: String, writer: TagWriter) {
@@ -126,13 +127,19 @@ private fun TagWriting(link: String, writer: TagWriter) {
     var outcome by remember(link) { mutableStateOf<TagWriteResult?>(null) }
     LifecycleResumeEffect(writer, link, activity) {
         var writing: Activity? = null
+        // Counts each start and stop, so that a result posted after its writing stopped is dropped.
+        var session = 0
         fun check() {
             availability = writer.availability()
+            if (availability != NfcAvailability.ON) outcome = null
             val wanted = activity?.takeIf { availability == NfcAvailability.ON }
             if (wanted == writing) return
+            session++
             writing?.let(writer::stop)
-            if (wanted == null) outcome = null
-            wanted?.let { writer.start(it, link) { result -> outcome = result } }
+            wanted?.let {
+                val current = session
+                writer.start(it, link) { result -> if (session == current) outcome = result }
+            }
             writing = wanted
         }
         // Read afresh, and show it at once: the state may have changed while Kombu was in the background.
@@ -145,6 +152,7 @@ private fun TagWriting(link: String, writer: TagWriter) {
         }
         onPauseOrDispose {
             checks.cancel()
+            session++
             writing?.let(writer::stop)
         }
     }
@@ -160,16 +168,18 @@ private fun TagWriting(link: String, writer: TagWriter) {
             },
         ) { Text(stringResource(R.string.tag_nfc_settings)) }
     } else {
-        val message = when (outcome) {
-            null -> R.string.tag_hold
-            TagWriteResult.WRITTEN -> R.string.tag_written
-            TagWriteResult.READ_ONLY -> R.string.tag_read_only
-            TagWriteResult.TOO_SMALL -> R.string.tag_too_small
-            TagWriteResult.NOT_NDEF -> R.string.tag_not_ndef
-            TagWriteResult.LOST -> R.string.tag_lost
-        }
-        Text(stringResource(message))
+        Text(stringResource(writeMessage(outcome)))
     }
+}
+
+/** What the write sheet says after [outcome], or before the first tag when it is `null`. */
+private fun writeMessage(outcome: TagWriteResult?): Int = when (outcome) {
+    null -> R.string.tag_hold
+    TagWriteResult.WRITTEN -> R.string.tag_written
+    TagWriteResult.READ_ONLY -> R.string.tag_read_only
+    TagWriteResult.TOO_SMALL -> R.string.tag_too_small
+    TagWriteResult.NOT_NDEF -> R.string.tag_not_ndef
+    TagWriteResult.LOST -> R.string.tag_lost
 }
 
 /**
