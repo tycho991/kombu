@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.report
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -124,8 +125,17 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     /** The opening whose draft is still loading, or 0; the crash prompt waits while one loads. */
     private val loading = AtomicInteger(0)
 
-    /** Whether a crash prompt waited for a loading sheet; closing the sheet checks again. */
+    /**
+     * Whether a crash prompt was held back because the sheet was open or loading; closing the sheet checks again.
+     * A report the user sent by hand does not clear it: Kombu cannot tell whether the crash reached GitHub, since the
+     * issue text drops the oldest log entries to fit, so it rather asks once more.
+     */
     private val crashWaiting = AtomicBoolean(false)
+
+    /** Whether a crash prompt is held back until the sheet closes; for tests. */
+    @get:VisibleForTesting
+    internal val crashPromptWaiting: Boolean get() = crashWaiting.get()
+
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
