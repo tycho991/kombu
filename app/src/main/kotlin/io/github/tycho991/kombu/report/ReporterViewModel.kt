@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Where the report UI is (design D8 of in-app-bug-reporter). */
 sealed interface ReportPhase {
@@ -118,8 +119,10 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     private val drafts = MutableStateFlow(ReportDraft())
 
     /** Counts each opening and closing, so that a load that finishes after the sheet was closed opens nothing. */
-    @Volatile
-    private var openings = 0
+    private val openings = AtomicInteger(0)
+
+    /** The opening whose draft is still loading, or 0; the crash prompt waits while one loads. */
+    private val loading = AtomicInteger(0)
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
@@ -157,9 +160,9 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
             val crash = withContext(Dispatchers.IO) { reporting.errorLog.newestCrash() } ?: return@launch
             val prompted = reporting.preferences.promptedCrashAt.first()
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
-            if (phase.value == ReportPhase.Closed) {
-                // A sheet still loading would replace the prompt, which then never shows again.
-                openings++
+            // Not while a sheet the user opened is loading: it would replace the prompt, which would then never show
+            // again. The crash is prompted at the next check instead.
+            if (phase.value == ReportPhase.Closed && loading.get() == 0) {
                 phase.value = ReportPhase.CrashPrompt
                 reporting.preferences.setPromptedCrashAt(crash.time)
             }
@@ -240,7 +243,8 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         if (phase.value == ReportPhase.Working) return
         signInCancelled.set(true)
         work?.cancel()
-        openings++
+        openings.incrementAndGet()
+        loading.set(0)
         phase.value = ReportPhase.Closed
     }
 
@@ -251,14 +255,16 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     }
 
     private fun start(screen: Screen, initial: (ReportDraft?) -> ReportDraft) {
-        val opening = ++openings
+        val opening = openings.incrementAndGet()
+        loading.set(opening)
         lastText = null
         snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
         viewModelScope.launch {
-            // A load for an opening dropped meanwhile stores nothing: the stored draft stays as the user left it.
-            val loaded = reporting.drafts.load { stored -> if (opening == openings) initial(stored) else null }
-                ?: return@launch
-            if (opening != openings) return@launch
+            // A load for an opening dropped before it read the draft stores nothing, so the stored draft stays as the
+            // user left it.
+            val loaded = reporting.drafts.load { stored -> if (opening == openings.get()) initial(stored) else null }
+            loading.compareAndSet(opening, 0)
+            if (loaded == null || opening != openings.get()) return@launch
             draft = loaded
             phase.value = ReportPhase.Draft
         }
