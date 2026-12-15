@@ -41,16 +41,23 @@ import kotlinx.coroutines.launch
 
 /**
  * What the shopping list shows of store detection above the items of [list] (design D8 of store-detection): the
- * one-time hint while detection is off, or the store line while it is on. [afterChange] runs after a link changed.
+ * one-time hint while detection is off, or the store line while it is on, saying whether the list is [sorted] by the
+ * store's learned order (design D5 of store-order). [afterChange] runs after a link changed.
  */
 @Composable
-fun StoreTop(stores: StoreDetection, list: LocalTaskList, editable: Boolean, afterChange: () -> Unit) {
+fun StoreTop(
+    stores: StoreDetection,
+    list: LocalTaskList,
+    editable: Boolean,
+    sorted: Boolean,
+    afterChange: () -> Unit,
+) {
     val settings by stores.preferences.settings.collectAsStateWithLifecycle(initialValue = null)
     val current = settings ?: return
     // Kept here, so that its question stays when the hint it was started from is gone.
     val turnOn = rememberTurnOnStores(stores.preferences, current)
     when {
-        current.enabled -> StoreLine(stores, list, editable, afterChange)
+        current.enabled -> StoreLine(stores, list, editable, sorted, afterChange)
         !current.hintAnswered -> StoreHint(stores, turnOn)
     }
 }
@@ -81,11 +88,18 @@ private fun StoreHint(stores: StoreDetection, turnOn: () -> Unit) {
 }
 
 /**
- * The store of the visit with its address and a mark when it is linked to [list], or "Choose store"; a tap opens the
- * store sheet. While it is shown and the screen is started, it looks for the store once a minute.
+ * The store of the visit with its address, whether the list is [sorted] for it, and a mark when it is linked to
+ * [list], or "Choose store"; a tap opens the store sheet. While it is shown and the screen is started, it looks for
+ * the store once a minute.
  */
 @Composable
-private fun StoreLine(stores: StoreDetection, list: LocalTaskList, editable: Boolean, afterChange: () -> Unit) {
+private fun StoreLine(
+    stores: StoreDetection,
+    list: LocalTaskList,
+    editable: Boolean,
+    sorted: Boolean,
+    afterChange: () -> Unit,
+) {
     val visit by stores.detector.visit.collectAsStateWithLifecycle()
     val linked by remember(stores) { stores.links.linkedStores() }.collectAsStateWithLifecycle(emptyList())
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -113,6 +127,13 @@ private fun StoreLine(stores: StoreDetection, list: LocalTaskList, editable: Boo
             )
             store?.address?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (store != null && sorted) {
+                Text(
+                    stringResource(R.string.store_sorted),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
         if (store != null && linked.isLinked(store, list.localId)) {

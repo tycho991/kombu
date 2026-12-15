@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import io.github.tycho991.kombu.data.sharing.ShareKind
+import io.github.tycho991.kombu.stores.StoreOrderSource
 import io.github.tycho991.kombu.ui.navigation.Route
 import io.github.tycho991.kombu.ui.navigation.closeFrom
 import io.github.tycho991.kombu.ui.navigation.openFrom
@@ -86,7 +87,7 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
                     catalogs = dependencies.catalogs,
                     locale = locale,
                     clock = dependencies.clock,
-                    storeOfVisit = { dependencies.stores?.currentStore() },
+                    stores = dependencies.stores ?: StoreOrderSource.None,
                 )
             }
         },
@@ -98,8 +99,16 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
         onManageCategories = { backStack.openFrom(Route.ShoppingList, Route.Categories(it)) },
         onOpenConflict = { backStack.openFrom(Route.ShoppingList, Route.TaskConflict(it)) },
         onSignInAgain = { backStack.openFrom(Route.ShoppingList, Route.SignInAgain()) },
-        storeTop = { list, editable ->
-            dependencies.stores?.let { StoreTop(it, list, editable, afterChange = dependencies.sync::afterLocalChange) }
+        storeTop = { list, editable, sorted ->
+            dependencies.stores?.let {
+                StoreTop(
+                    it,
+                    list,
+                    editable,
+                    sorted,
+                    afterChange = dependencies.sync::afterLocalChange,
+                )
+            }
         },
     )
 }

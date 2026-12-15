@@ -9,7 +9,6 @@ import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.StopResult
-import io.github.tycho991.kombu.data.tasks.StoreMark
 import io.github.tycho991.kombu.data.tasks.TaskEdit
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskListState
@@ -21,6 +20,8 @@ import io.github.tycho991.kombu.shoppingcatalog.CatalogLanguage
 import io.github.tycho991.kombu.shoppingcatalog.GroupOrder
 import io.github.tycho991.kombu.shoppingcatalog.PastItem
 import io.github.tycho991.kombu.shoppingcatalog.ShoppingCatalog
+import io.github.tycho991.kombu.stores.SortingStore
+import io.github.tycho991.kombu.stores.StoreOrderSource
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.ui.sync.SyncLight
 import io.github.tycho991.kombu.ui.sync.syncLight
@@ -89,6 +90,8 @@ data class ShoppingUiState(
     val refused: Refused? = null,
     /** The status light of the open list's sync (design D7 of shopping-list-layout). */
     val light: SyncLight = SyncLight(),
+    /** The store whose learned order sorts the groups now, or `null` for the usual order (design D5 of store-order). */
+    val sortedFor: String? = null,
     /** The catalog groups' order, for the category symbols; `null` while the catalogs load. */
     val groupOrder: GroupOrder? = null,
     /** The catalog of the app language, for the group names in the category grid; `null` while it loads. */
@@ -123,8 +126,11 @@ class ShoppingListViewModel(
     private val catalogs: ShoppingCatalogs,
     locale: Locale,
     private val clock: () -> Long,
-    /** The store of the current visit, which a tick records (design D3 of store-detection); `null` without one. */
-    private val storeOfVisit: suspend () -> StoreMark? = { null },
+    /**
+     * The store of the current visit, which a tick records (design D3 of store-detection), learns from and sorts by
+     * (design D4 of store-order).
+     */
+    private val stores: StoreOrderSource = StoreOrderSource.None,
 ) : ViewModel() {
     private val collator: Collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
     private val grouping = ItemGrouping(collator)
@@ -147,6 +153,17 @@ class ShoppingListViewModel(
 
     private val items: Flow<List<ShoppingItem>> =
         open.flatMapLatest { list -> list?.let { tasks.items(it.localId) } ?: flowOf(emptyList()) }
+
+    private val sorting: Flow<SortingStore?> =
+        open.flatMapLatest { list -> list?.let { stores.sorting(it.localId) } ?: flowOf(null) }
+
+    /** The chosen lists, the open one, its items and the store that sorts them. */
+    private data class Rows(
+        val lists: List<LocalTaskList>,
+        val list: LocalTaskList?,
+        val items: List<ShoppingItem>,
+        val sorting: SortingStore?,
+    )
 
     /**
      * What the suggestions are made of besides the open list's items; the [past] items are weighted once per change
@@ -173,23 +190,27 @@ class ShoppingListViewModel(
     /** The state of the screen. */
     val state: StateFlow<ShoppingUiState> =
         combine(
-            combine(taskLists.lists(), open, items, ::Triple),
+            combine(taskLists.lists(), open, items, sorting, ::Rows),
             status,
             sync.running,
             screen,
             sources,
-        ) { (lists, list, rows), synced, running, current, sources ->
+        ) { listRows, synced, running, current, sources ->
+            val (lists, list, rows) = listRows
+            val store = listRows.sorting
             val order = sources.order
             val visible = rows.filter { it.localId != current.deleting?.localId }
             val now = clock()
             val counts = synced.lists.firstOrNull { it.list.localId == list?.localId }
             val (bought, openItems) = visible.partition { it.completed }
             val history = bought.sortedWith(compareBy(nullsLast(reverseOrder())) { it.completedAt })
+            val grouped = grouping.grouped(openItems, order, store?.order)
             ShoppingUiState(
                 loading = false,
                 lists = lists,
                 list = list,
-                groups = grouping.groups(openItems, order),
+                groups = grouped.groups,
+                sortedFor = store?.name?.takeIf { grouped.learned },
                 done = history.filter { it.completedAt?.let { at -> now - at <= DONE_WINDOW_MILLIS } == true },
                 bought = history,
                 categories = visible.flatMap { it.categories }.distinctBy { collator.getCollationKey(it) }
@@ -266,9 +287,12 @@ class ShoppingListViewModel(
         edit(item.summary) {
             val edit = when {
                 item.completed -> TaskEdit.Reopen
-                else -> storeOfVisit()?.let(TaskEdit::CompleteIn) ?: TaskEdit.Complete
+                else -> stores.currentStore()?.let(TaskEdit::CompleteIn) ?: TaskEdit.Complete
             }
-            tasks.change(item.localId, edit)
+            tasks.change(item.localId, edit).also { result ->
+                // The first tick of a category in a linked store teaches its order (design D4 of store-order).
+                if (!item.completed && result is EditResult.Done) item.category?.let { stores.ticked(item.listId, it) }
+            }
         }
     }
 

@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.util.concurrent.atomic.AtomicLong
 
 /** Where shops near a position come from: the Overpass server at an address (design D5 of store-detection). */
 fun interface ShopSource {
@@ -76,9 +77,11 @@ enum class VisitSource {
 /**
  * The current visit (design D5 of store-detection): its [store], how it came about, the stores [nearby] the last
  * position, and whether the last lookup of shops failed. [matched] is the store the last position matched; a
- * position that matches another store or none ends the visit.
+ * position that matches another store or none ends the visit. [number] changes with every new visit and with every
+ * other store chosen, so that what was ticked off can be told apart per visit (design D4 of store-order).
  */
 data class Visit(
+    val number: Long = 0,
     val store: KnownStore? = null,
     val source: VisitSource? = null,
     val nearby: List<KnownStore> = emptyList(),
@@ -123,6 +126,7 @@ class StoreDetector(
     }
     private val failedAt = mutableMapOf<GridCell, Long>()
     private var lastRead: Long? = null
+    private val visits = AtomicLong()
 
     /** The current visit. */
     val visit: StateFlow<Visit> = visitState.asStateFlow()
@@ -148,7 +152,10 @@ class StoreDetector(
     }
 
     /** Makes [store] the store of the visit (spec "The store of a visit"). */
-    fun choose(store: KnownStore) = visitState.update { it.copy(store = store, source = VisitSource.CHOSEN) }
+    fun choose(store: KnownStore) = visitState.update {
+        val number = if (it.store?.id == store.id) it.number else visits.incrementAndGet()
+        it.copy(number = number, store = store, source = VisitSource.CHOSEN)
+    }
 
     /** Clears the store of the visit until a position matches another store or none. */
     fun notInStore() = visitState.update { it.copy(store = null, source = VisitSource.NOT_IN_STORE) }
@@ -170,7 +177,7 @@ class StoreDetector(
                 }
                 old.copy(store = store)
             } else {
-                Visit(store = match, source = match?.let { VisitSource.DETECTED })
+                Visit(visits.incrementAndGet(), store = match, source = match?.let { VisitSource.DETECTED })
             }
             event = next.store
                 ?.takeIf { arrival && !next.arrived && it.links.isNotEmpty() }

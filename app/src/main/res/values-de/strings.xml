@@ -905,6 +905,7 @@
     <string name="store_hint_no">Nein danke</string>
     <string name="store_choose">Laden wählen</string>
     <string name="store_linked_mark">Mit dieser Liste verknüpft</string>
+    <string name="store_sorted">Nach Ladenreihenfolge sortiert</string>
     <string name="store_sheet_title">Laden</string>
     <string name="store_not_in_store">In keinem Laden</string>
     <string name="store_link">Mit %1$s verknüpfen</string>

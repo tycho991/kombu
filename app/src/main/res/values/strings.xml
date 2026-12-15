@@ -909,6 +909,7 @@
     <string name="store_hint_no">No thanks</string>
     <string name="store_choose">Choose store</string>
     <string name="store_linked_mark">Linked to this list</string>
+    <string name="store_sorted">Sorted for this store</string>
     <string name="store_sheet_title">Store</string>
     <string name="store_not_in_store">Not in a store</string>
     <string name="store_link">Link to %1$s</string>

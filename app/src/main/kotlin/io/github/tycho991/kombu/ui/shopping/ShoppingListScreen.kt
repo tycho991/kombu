@@ -59,7 +59,7 @@ fun ShoppingListRoute(
     onManageCategories: (Long) -> Unit,
     onOpenConflict: (Long) -> Unit,
     onSignInAgain: () -> Unit,
-    storeTop: @Composable (LocalTaskList, Boolean) -> Unit = { _, _ -> },
+    storeTop: @Composable (LocalTaskList, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ShoppingListScreen(
@@ -127,7 +127,7 @@ fun ShoppingListScreen(
     actions: ShoppingActions,
     modifier: Modifier = Modifier,
     /** The store hint or line above the items of the open list and whether it is editable (spec store-detection). */
-    storeTop: @Composable (LocalTaskList, Boolean) -> Unit = { _, _ -> },
+    storeTop: @Composable (LocalTaskList, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val snackbars = remember { SnackbarHostState() }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -149,7 +149,7 @@ fun ShoppingListScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Notices(state, actions)
-            state.list?.takeIf { !state.loading }?.let { storeTop(it, state.editable) }
+            state.list?.takeIf { !state.loading }?.let { storeTop(it, state.editable, state.sortedFor != null) }
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

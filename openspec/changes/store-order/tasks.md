@@ -27,8 +27,8 @@
 
 ## 3. App
 
-- [ ] 3.1 Give `Visit` a `number` that the detector raises on each new visit and on choosing a different store. Add `StoreOrderLearner` and the `StoreOrderSource` interface implemented by `StoreDetection`, and wire it in `AppContainer` and `ShoppingEntries` (design D4). Let `toggle` report completed ticks of items with a category. Verify with JVM tests, on a fake detector state and fake links, for every scenario of "Learning the order of a store" and "No learning without a linked store", and that reopening reports nothing.
-- [ ] 3.2 Sort the groups by the learned order in `ItemGrouping`, carry `sortedFor` in `ShoppingUiState`, and show "Sorted for this store" in the store line, in `values/` and `values-de/` (design D5). Verify:
+- [x] 3.1 Give `Visit` a `number` that the detector raises on each new visit and on choosing a different store. Add `StoreOrderLearner` and the `StoreOrderSource` interface implemented by `StoreDetection`, and wire it in `AppContainer` and `ShoppingEntries` (design D4). Let `toggle` report completed ticks of items with a category. Verify with JVM tests, on a fake detector state and fake links, for every scenario of "Learning the order of a store" and "No learning without a linked store", and that reopening reports nothing.
+- [x] 3.2 Sort the groups by the learned order in `ItemGrouping`, carry `sortedFor` in `ShoppingUiState`, and show "Sorted for this store" in the store line, in `values/` and `values-de/` (design D5). Verify:
   - with JVM tests of `ItemGrouping` for "Sorting the list in a store": the spec's example, the threshold of two, ties, and categories that differ only in case;
   - with Robolectric tests of the shopping screen for "Sorted for the store", "Leaving the store", "Another list", and the shopping-list scenario "Learned order of the store".
 

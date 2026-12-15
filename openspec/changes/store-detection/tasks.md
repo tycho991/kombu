@@ -64,7 +64,7 @@
 
 ## 6. Checks
 
-- [ ] 6.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors). Verify that it is green, and that CI is green on the pushed commit.
+- [x] 6.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors). Verify that it is green, and that CI is green on the pushed commit.
 - [ ] 6.2 With the maintainer, check on the phone and note the results in this task:
   - turning detection on with the precise or approximate system dialog;
   - a real supermarket visit: is the store detected, how accurate is the position, and how long does it take;
