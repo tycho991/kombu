@@ -99,6 +99,10 @@ internal class TaskPushStep(private val session: TaskSession) {
 
             same(server.ics, sent) -> outcomes.adopt(task, server)
 
+            // A link another app made something else is kept as that, without what was learned here (design D2 of
+            // store-order).
+            isStoreLink(sent) && !isStoreLink(server.ics) -> outcomes.adopt(task, server)
+
             // No screen shows store links: a link that does not merge keeps the server's version, whatever another
             // app made of it (design D2 of store-order).
             ics == null && isStoreLink(sent) -> outcomes.adopt(task, server)

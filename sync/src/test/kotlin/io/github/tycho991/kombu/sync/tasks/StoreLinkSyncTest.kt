@@ -155,6 +155,8 @@ class StoreLinkSyncTest : TaskSyncTestBase() {
         val stored = checkNotNull(store.byHref(link.href))
         assertEquals(TaskState.SYNCED, stored.state)
         assertEquals("Markt-Einkauf", summaryOf(stored))
+        assertEquals(emptyList<StoreAisle>(), stored.shown?.let { VTodo.parse(it) }?.storeAisles)
+        assertEquals(emptyList<StoreAisle>(), onServer(path, "link")?.storeAisles)
     }
 
     @Test

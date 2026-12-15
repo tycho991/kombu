@@ -136,25 +136,32 @@ class StoreLinkRepository(
         val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
         refusal(list)?.let { return@withTransaction it }
         val results = views.storeLinksOf(listId, storeId).map { row ->
-            if (row.conflict == null) return@map tasks.delete(row.localId)
-            // The deletion is aimed at the server's version, as keeping one's own side of a conflict does.
-            val model = row.toModel()
-            val deleted = model.copy(
-                base = model.server ?: model.base,
-                baseEtag = model.serverEtag ?: model.baseEtag,
-                local = null,
-                state = TaskState.DELETED,
-                conflict = null,
-                server = null,
-                serverEtag = null,
-                uploadError = null,
-                localChangeAt = clock.millis(),
-            )
-            rows.update(deleted.toEntity())
-            status.bumpLocalChangeSeq()
-            EditResult.Done(row.localId)
+            if (row.conflict == null) tasks.delete(row.localId) else settle(row.toModel())
         }
         results.firstOrNull { it !is EditResult.Done } ?: EditResult.Done(listId)
+    }
+
+    /**
+     * Removes a link in conflict, aimed at the server's version as keeping one's own side of a conflict does. A server
+     * version that another app made something other than a link is kept as that instead (design D2 of store-order).
+     */
+    private suspend fun settle(link: LocalTask): EditResult {
+        val server = link.server
+        val keep = server != null && VTodo.parse(server)?.isStoreLink != true
+        val settled = link.copy(
+            base = server ?: link.base,
+            baseEtag = link.serverEtag ?: link.baseEtag,
+            local = null,
+            state = if (keep) TaskState.SYNCED else TaskState.DELETED,
+            conflict = null,
+            server = null,
+            serverEtag = null,
+            uploadError = null,
+            localChangeAt = if (keep) null else clock.millis(),
+        )
+        rows.update(settled.toEntity())
+        if (!keep) status.bumpLocalChangeSeq()
+        return EditResult.Done(link.localId)
     }
 }
 

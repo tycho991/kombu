@@ -211,6 +211,29 @@ class StoreLinksTest {
     }
 
     @Test
+    fun unlinkingKeepsWhatAnotherAppMadeOfALinkInConflict() = runTest {
+        val listId = list()
+        val link = syncedLink(listId, "a")
+        val item = VTodo.new("a", "Markt-Einkauf", taskClock).toIcs()
+        store.replace(
+            link,
+            link.copy(
+                state = TaskState.CONFLICT,
+                conflict = TaskConflict.BOTH_CHANGED,
+                server = item,
+                serverEtag = "\"a-2\"",
+            ),
+        )
+
+        assertEquals(EditResult.Done(listId), links.unlink(listId, "way/456"))
+
+        val kept = checkNotNull(tasks.task(link.localId))
+        assertEquals(TaskState.SYNCED to null, kept.state to kept.conflict)
+        assertEquals("\"a-2\"" to item, kept.baseEtag to kept.base)
+        assertTrue(links.linkedStores().first().isEmpty())
+    }
+
+    @Test
     fun theSameStoreLinkedToTwoListsShowsOncePerList() = runTest {
         val einkauf = list()
         val markt2 = list("markt")

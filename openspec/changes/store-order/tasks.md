@@ -59,6 +59,10 @@
   - removing a link in conflict aims at the server's version;
   - a link that another app turned into something else is kept as that, whether it was changed or removed here;
   - `./gradlew build` is green.
+- [x] 5.4 Fix the important finding of the fourth review round over 5.3. Verify with tests:
+  - removing a link in conflict keeps a server version that is no link, as it is;
+  - a link changed here whose server version is no link takes that version without what was learned here;
+  - `./gradlew build` is green.
 
 ## Workflow follow-up
 
