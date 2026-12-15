@@ -1,0 +1,18 @@
+## ADDED Requirements
+
+### Requirement: Learned store orders merge by adding
+When the learned order of a store link (`X-KOMBU-STORE-AISLE`) was changed differently on the device and on the server, the merge SHALL take for each category the server's visits and sum plus what the device added since the last sync, instead of marking a conflict. Values that Kombu cannot read SHALL be kept from the server. Other properties SHALL merge as before.
+
+#### Scenario: Two phones in the same store
+- **GIVEN** the last synced link has `X-KOMBU-STORE-AISLE:2 5 Kühlregal`
+- **WHEN** the user's phone adds a visit at place 1 offline, while another member's phone added a visit at place 3 and uploaded `3 8 Kühlregal`
+- **THEN** the next sync uploads `X-KOMBU-STORE-AISLE:4 9 Kühlregal` and reports no conflict
+
+#### Scenario: Different categories
+- **GIVEN** the last synced link has no learned order
+- **WHEN** the user's phone adds `Kühlregal` at place 0 while another member's phone uploaded `Tiefkühl` at place 0
+- **THEN** after the next sync the link holds both categories, each with one visit, and no conflict is reported
+
+#### Scenario: Name changed on both sides
+- **WHEN** the order of a link changed on both sides and its `LOCATION` was changed differently on both sides
+- **THEN** the next sync marks a conflict for the link, as for any task

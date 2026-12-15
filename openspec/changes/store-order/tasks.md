@@ -1,0 +1,49 @@
+# Tasks
+
+## 1. CalDAV
+
+- [ ] 1.1 In `caldav-client`, add `StoreAisle`, `VTodo.storeAisles` and `VTodo.addToAisle(category, place)` for `X-KOMBU-STORE-AISLE` (design D1), with KDoc. Verify with JVM tests:
+  - the scenarios of caldav-tasks "Learned order on a store link";
+  - a category with spaces, a comma and a semicolon round-trips through `toIcs()` and `parse()`;
+  - adding to a category that differs only in case changes its line and adds none;
+  - unreadable lines stay unchanged;
+  - `./gradlew :caldav-client:check` is green.
+- [ ] 1.2 In `TaskMerge.merge`, merge the unit `X-KOMBU-STORE-AISLE` additively when both sides changed it (design D2). Verify with JVM tests:
+  - the three scenarios of task-sync "Learned store orders merge by adding";
+  - a local count below the base is clamped and takes nothing away;
+  - an unreadable line only on the device is dropped and one on the server is kept;
+  - a link whose `LOCATION` collides still returns a collision;
+  - `./gradlew :caldav-client:check` is green.
+
+## 2. Data
+
+- [ ] 2.1 Add `TaskEdit.AddToAisle`, `StoreOrder`, and `StoreLinkRepository.learn` and `order` (design D3). Verify with Robolectric tests:
+  - learning offline makes the link a pending change with the new line;
+  - learning with two links changes only the newest;
+  - a read-only list and a gone list are refused and change nothing;
+  - `order` adds two links' lines ignoring case and gives the averages;
+  - `order` is `null` without learned lines;
+  - a synced version of the link from another member reaches the flow.
+
+## 3. App
+
+- [ ] 3.1 Give `Visit` a `number` that the detector raises on each new visit and on choosing a different store. Add `StoreOrderLearner` and the `StoreOrderSource` interface implemented by `StoreDetection`, and wire it in `AppContainer` and `ShoppingEntries` (design D4). Let `toggle` report completed ticks of items with a category. Verify with JVM tests, on a fake detector state and fake links, for every scenario of "Learning the order of a store" and "No learning without a linked store", and that reopening reports nothing.
+- [ ] 3.2 Sort the groups by the learned order in `ItemGrouping`, carry `sortedFor` in `ShoppingUiState`, and show "Sorted for this store" in the store line, in `values/` and `values-de/` (design D5). Verify:
+  - with JVM tests of `ItemGrouping` for "Sorting the list in a store": the spec's example, the threshold of two, ties, and categories that differ only in case;
+  - with Robolectric tests of the shopping screen for "Sorted for the store", "Leaving the store", "Another list", and the shopping-list scenario "Learned order of the store".
+
+## 4. Checks
+
+- [ ] 4.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors). Verify that it is green, and that CI is green on the pushed commit.
+- [ ] 4.2 With the maintainer, check on the phone and note the results in this task:
+  - a real visit in a linked store, with the order learned over two visits;
+  - the sorted list and its line on the next visit;
+  - two phones learning in the same store, and the merged order after sync;
+  - the link in Nextcloud Tasks with its `X-KOMBU-STORE-AISLE` lines;
+  - TalkBack on the store line.
+
+## Workflow follow-up
+
+- Review the change at level high before the next dev tag, as AGENTS.md requires.
+- Archive `store-order` after `store-detection` and after the maintainer's approval, creating the main spec `store-order` and syncing `shopping-list`, `caldav-tasks` and `task-sync`.
+- Update the status doc "Kombu – Projektstatus".
