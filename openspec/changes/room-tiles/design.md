@@ -20,7 +20,7 @@ The look was chosen on the mockup canvas of the room screen, variant K; see prop
 
 - No change to `HouseholdViewModel.tick()`, the undo offer, the sync or the stored data.
 - No sticky headings, no animation of chores moving between groups beyond what `LazyColumn`'s `animateItem()` gives.
-- No custom gesture code beyond what Material 3 offers.
+- No custom gesture code beyond Foundation's `anchoredDraggable` and a positional fling.
 
 ## Decisions
 
@@ -38,13 +38,13 @@ Alternatives: a `LinearProgressIndicator` stretched behind the content (it draws
 
 Alternative: grouping inside the composable. Rejected because the edge cases (empty groups, a chore without urgency) are easier to test as plain Kotlin.
 
-### D3 The swipe is Material 3's `SwipeToDismissBox`
+### D3 The swipe settles by position alone
 
-Each tile that can be ticked off sits in a `SwipeToDismissBox` with only start-to-end enabled and `gesturesEnabled` false for a read-only list or a chore in conflict. The positional threshold is 40 % of the tile's width. The background content is a green area (`Color` from the theme's tertiary family is not green enough; a fixed pair of greens in `ui/theme`, light and dark, that pass 4.5:1 against white text) with the check icon and "Done", which turns into "Release: done" and a darker green while a finger holds the tile past 40 % of its width. Crossing the threshold gives `HapticFeedbackType.GestureThresholdActivate`. The box also settles at the end after a fast flick that never reached the threshold, so the tile follows the finger's travel towards the end edge, counted after the touch slop as the swipe counts it, and ticks off only when the finger was lifted past 40 %; otherwise the box goes back. A release past the threshold is kept until the box has settled, so a touch right after it does not drop the tick. Label, haptic and tick go by this one measure, the label and haptic only while a finger is down, so a flick that runs on shows neither. In a right-to-left layout the swipe goes to the left, and the hint says so.
+Each tile that can be ticked off sits in a box with Foundation's `anchoredDraggable` and two anchors: at rest, and at the end edge (the tile's width). Tiles of a read-only list and chores in conflict get no box. The box drags only towards the end edge; in a right-to-left layout that is the left (`reverseDirection`), and the hint says so. The threshold is 40 % of the tile's width. When the finger is lifted, a fling behavior of our own sends the box to the end if it stands past the threshold and back otherwise, whatever the speed, so a fast flick short of the threshold never ticks off. The revealed area is green (`Color` from the theme's tertiary family is not green enough; a fixed pair of greens in `ui/theme`, light and dark, that pass 4.5:1 against white text) with the check icon and "Done", which turns into "Release: done" and a darker green while the box stands past the threshold. Crossing it gives `HapticFeedbackType.GestureThresholdActivate`. Label, haptic and tick all go by the box's own position.
 
-When the box settles at start-to-end after a release past the threshold, the tile calls `onTick` and resets its state, because the chore does not leave the room (except a one-off task): it moves to its new place with a fresh tile. The state is remembered per `localId`, so a tile that moved does not keep an old offset.
+When the box settles at the end, the tile calls `onTick` and snaps back, because the chore does not leave the room (except a one-off task): it moves to its new place with a fresh tile. The state is remembered per `localId`, so a tile that moved does not keep an old offset.
 
-Alternative: our own `anchoredDraggable` with two anchors. It would allow a different feel, but needs the threshold, reset and accessibility handling that `SwipeToDismissBox` already has. Revisit only if the device check finds the feel wrong.
+Alternative: Material 3's `SwipeToDismissBox`, used first. Its box also settles at the end after a fast flick that never reached the positional threshold, by a velocity threshold that cannot be changed, and its way to reject that (`confirmValueChange`) is deprecated; following the finger from outside to tell the two apart missed edge cases in review.
 
 ### D4 Ticking off without a swipe
 
@@ -81,9 +81,9 @@ Nothing here talks to the server. Ticking off keeps its path, which works withou
 ## Risks / Trade-offs
 
 - [With gesture navigation, a swipe that starts at the left screen edge is Android's back gesture] → Tiles keep a 12 dp margin, and a swipe can start anywhere on the tile; the device check tries it. No system gesture exclusion, because Android limits it and it would weaken back on the whole screen.
-- [A sideways move while scrolling ticks off by accident] → `SwipeToDismissBox` only starts after horizontal touch slop, the threshold is 40 %, and undo takes it back without loss.
+- [A sideways move while scrolling ticks off by accident] → The swipe only starts after horizontal touch slop, the threshold is 40 %, and undo takes it back without loss.
 - [The fill colors carry the level, which is hard for some color vision] → The level is also a word in the line, and the fill differs in lightness between fine/soon and due/overdue.
-- [Robolectric does not run real gesture physics] → The swipe tests use `performTouchInput { swipeRight() }` with the test clock; the feel is left to the device check.
+- [Robolectric does not run real gesture physics] → The swipe tests use `performTouchInput` with the test clock, including a fast short flick; the feel is left to the device check.
 - [The check button that people know goes away] → The hint explains the swipe once, and the sheet offers "Done".
 
 ## Migration Plan

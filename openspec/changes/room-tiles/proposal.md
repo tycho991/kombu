@@ -21,7 +21,7 @@ Out of scope:
 - No confirmation before a swipe ticks off; undo covers mistakes (decided by the maintainer). A tag scan keeps its question.
 - The dark theme gets the same tiles from the theme's colors; no separate dark design.
 
-The change relies on the fixed decisions (Android, Kotlin and Compose, no Google Play Services) and on R2 (an accidental tick is undone without loss), R3 (urgency, not deadlines, drives the screen) and R5 (all new words in `values/` and `values-de/`, counts as plurals). It needs no new dependency: the swipe uses `SwipeToDismissBox` from Material 3, which Kombu already uses through the Compose BOM.
+The change relies on the fixed decisions (Android, Kotlin and Compose, no Google Play Services) and on R2 (an accidental tick is undone without loss), R3 (urgency, not deadlines, drives the screen) and R5 (all new words in `values/` and `values-de/`, counts as plurals). It needs no new dependency: the swipe uses `anchoredDraggable` from Compose Foundation, which Kombu already uses through the Compose BOM.
 
 ## Capabilities
 

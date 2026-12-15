@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.dueDate
 import io.github.tycho991.kombu.caldavclient.isAnytime
@@ -49,6 +51,7 @@ class RoomTilesTest : HouseholdTestBase() {
     private val tenDays = ChoreInterval(10, IntervalUnit.DAYS)
     private val fourteenDays = ChoreInterval(14, IntervalUnit.DAYS)
     private val hint = "Swipe right to tick off a chore"
+    private val seenKey = booleanPreferencesKey("swipe_hint_seen")
 
     private fun TestApp.anytime(list: LocalTaskList, uid: String, name: String, room: String) = synced(
         list,
@@ -326,16 +329,15 @@ class RoomTilesTest : HouseholdTestBase() {
         click("OK")
 
         waitForGone(hint)
-        waitUntil("the dismissal is stored") { runBlocking { app.household.swipeHintSeen.first() } }
+        waitUntil("the dismissal is stored") { runBlocking { app.householdStore.data.first()[seenKey] == true } }
         pressBack()
         click("Bath")
         waitFor("Clean the mirror")
         assertFalse(shown(hint))
     }
 
-    /** Review finding: in a right-to-left layout the swipe goes to the left, and the hint says so. */
-    @Test
-    fun inARightToLeftLayoutTheHintSaysLeft() {
+    /** A room with the due chore `Clean the sink` composed alone, in a right-to-left layout. */
+    private fun rightToLeftRoom(onTick: (Chore) -> Unit = {}) {
         val chore = Chore(
             localId = 1,
             listId = 1,
@@ -356,18 +358,39 @@ class RoomTilesTest : HouseholdTestBase() {
         )
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                RoomChores(state, listOf(chore), onTick = {}, onOpen = {})
+                RoomChores(state, listOf(chore), onTick = onTick, onOpen = {})
             }
         }
+    }
+
+    /** Review finding: in a right-to-left layout the swipe goes to the left, and the hint says so. */
+    @Test
+    fun inARightToLeftLayoutTheHintSaysLeft() {
+        rightToLeftRoom()
 
         waitFor("Swipe left to tick off a chore")
         assertFalse(shown(hint))
     }
 
+    /** In a right-to-left layout a swipe to the left ticks off, one to the right does nothing. */
+    @Test
+    fun inARightToLeftLayoutASwipeToTheLeftTicksOff() {
+        val ticked = mutableListOf<String>()
+        rightToLeftRoom { ticked += it.name }
+
+        tile("Clean the sink").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), ticked)
+
+        tile("Clean the sink").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals(listOf("Clean the sink"), ticked)
+    }
+
     @Test
     fun aHintDismissedBeforeAStartIsNotShown() {
         start(Area.HOUSEHOLD) {
-            runBlocking { household.dismissSwipeHint() }
+            runBlocking { householdStore.edit { it[seenKey] = true } }
             val list = choreList()
             chore(list, "Clean the sink", "Kitchen", today)
         }

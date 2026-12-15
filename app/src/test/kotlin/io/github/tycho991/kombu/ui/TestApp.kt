@@ -114,9 +114,11 @@ class TestApp(
     val sharing = SharingRepository(database, sharingApi, recipes)
 
     /** What the household area remembers, such as the dismissed swipe hint. */
-    val household = HouseholdPreferences(
-        PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "household.preferences_pb") }),
+    val householdStore = PreferenceDataStoreFactory.create(
+        scope = scope,
+        produceFile = { File(directory, "household.preferences_pb") },
     )
+    val household = HouseholdPreferences(householdStore)
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,

@@ -1,16 +1,24 @@
 package io.github.tycho991.kombu.ui.household
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,20 +28,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxState
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,9 +44,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +58,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
@@ -66,6 +66,7 @@ import io.github.tycho991.kombu.chores.UrgencyLevel
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.ui.theme.swipeColors
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * The chores of a room as tiles under their group headings, the most urgent first, then its anytime chores, then its
@@ -167,99 +168,90 @@ private fun ChoreTile(chore: Chore, state: HouseholdUiState, onTick: () -> Unit,
         TileFace(chore, state.today, onTick = null, onOpen = onOpen.takeIf { clickable }, modifier = outer)
         return
     }
-    val swipe = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * SWIPE_THRESHOLD })
-    val track = remember(swipe) { SwipeTrack(swipe) }
-    track.rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val tick by rememberUpdatedState(onTick)
-    // Only a swipe let go past the threshold ticks off: a fast flick settles at the end by its speed alone, so the
-    // box goes back without a tick. The chore stays in the room, so its tile goes back for its new place too (design
-    // D3 of room-tiles).
-    LaunchedEffect(swipe.settledValue) {
-        if (swipe.settledValue == SwipeToDismissBoxValue.StartToEnd) {
-            if (track.takeRelease()) {
-                tick()
-                swipe.snapTo(SwipeToDismissBoxValue.Settled)
-            } else {
-                swipe.reset()
-            }
-        }
-    }
-    val past = track.past
-    val haptics = LocalHapticFeedback.current
-    LaunchedEffect(past) {
-        if (past) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-    }
-    SwipeToDismissBox(
-        state = swipe,
-        backgroundContent = {
-            if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) SwipeReveal(past)
-        },
-        modifier = outer
-            .onSizeChanged { track.width = it.width }
-            .pointerInput(track) { awaitEachGesture { with(track) { follow() } } },
-        enableDismissFromEndToStart = false,
-    ) {
+    SwipeBox(onTick = onTick, modifier = outer) {
         TileFace(chore, state.today, onTick = onTick, onOpen = onOpen)
     }
 }
 
+/** Where a swiped tile rests: in place, or at the end edge, which ticks it off. */
+private enum class SwipeAnchor { REST, DONE }
+
 /**
- * How far the finger has swiped a tile towards its end edge, as a share of the tile's width, and whether it was let go
- * past the threshold (design D3 of room-tiles). The travel counts after the touch slop, as the swipe itself does, so
- * the label "Release: done", its haptic and the tick go by the same number as the box. Label and haptic show only while
- * a finger is down, so a flick that runs on after the finger is up shows neither.
+ * A box whose [content] a swipe towards the end edge moves, revealing the green area (design D3 of room-tiles). Only
+ * the position decides where it goes when the finger is lifted: past [SWIPE_THRESHOLD] of the width it runs to the end
+ * and [onTick] is called, otherwise it goes back, however fast the swipe was. The label "Release: done" and its haptic
+ * go by the same position.
  */
-private class SwipeTrack(private val swipe: SwipeToDismissBoxState) {
-    /** The tile's width in pixels. */
-    var width = 0
-
-    /** Whether the layout runs from right to left, where the end edge is on the left. */
-    var rtl = false
-    private var share by mutableFloatStateOf(0f)
-    private var pressed by mutableStateOf(false)
-
-    /** A release past the threshold whose settle at the end has not ticked off yet. */
-    private var pending = false
-
-    /** Whether a finger holds the tile past the threshold now. */
-    val past: Boolean get() = pressed && share >= SWIPE_THRESHOLD
-
-    /** Whether the box settled at the end after a release past the threshold; asking takes the answer. */
-    fun takeRelease(): Boolean = pending.also { pending = false }
-
-    /** Follows one gesture before the swipe handles it, to see how far the finger went when it is lifted. */
-    suspend fun AwaitPointerEventScope.follow() {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        // A box at rest has no release waiting; one still on its way to the end keeps the one it carries.
-        val atRest = swipe.settledValue == SwipeToDismissBoxValue.Settled &&
-            swipe.currentValue == SwipeToDismissBoxValue.Settled &&
-            swipe.targetValue == SwipeToDismissBoxValue.Settled
-        if (atRest) pending = false
-        pressed = true
-        share = 0f
-        do {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            event.changes.firstOrNull { it.id == down.id }?.let { change ->
-                share = travel(change.position.x - down.position.x, viewConfiguration.touchSlop)
-            }
-        } while (event.changes.any { it.pressed })
-        if (share >= SWIPE_THRESHOLD) pending = true
-        pressed = false
+@Composable
+private fun SwipeBox(onTick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val swipe = remember { AnchoredDraggableState(SwipeAnchor.REST) }
+    val fling = remember(swipe) { PositionalFling(swipe) }
+    val tick by rememberUpdatedState(onTick)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // The chore stays in the room after a tick, so its tile goes back for its new place.
+    LaunchedEffect(swipe.settledValue) {
+        if (swipe.settledValue == SwipeAnchor.DONE) {
+            tick()
+            swipe.snapTo(SwipeAnchor.REST)
+        }
     }
+    val moved by remember { derivedStateOf { swipe.shift() > 0f } }
+    val past by remember { derivedStateOf { swipe.shift() >= swipe.threshold() } }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(past) {
+        if (past) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+    }
+    Box(
+        modifier
+            .onSizeChanged { size ->
+                swipe.updateAnchors(
+                    DraggableAnchors {
+                        SwipeAnchor.REST at 0f
+                        SwipeAnchor.DONE at size.width.toFloat()
+                    },
+                )
+            }
+            .anchoredDraggable(
+                state = swipe,
+                reverseDirection = rtl,
+                orientation = Orientation.Horizontal,
+                flingBehavior = fling,
+            ),
+    ) {
+        if (moved) SwipeReveal(past, Modifier.matchParentSize())
+        // `offset` follows the layout direction, so the face moves towards the end edge in both.
+        Box(Modifier.offset { IntOffset(swipe.shift().roundToInt(), 0) }) { content() }
+    }
+}
 
-    private fun travel(dx: Float, slop: Float): Float {
-        val along = if (rtl) -dx else dx
-        return if (width > 0) (along - slop).coerceAtLeast(0f) / width else 0f
+/** How far the box is swiped towards the end edge, in pixels; nothing before its width is known. */
+private fun AnchoredDraggableState<SwipeAnchor>.shift(): Float = offset.takeIf { !it.isNaN() } ?: 0f
+
+/** The shift past which letting go ticks off; never reached before the width is known. */
+private fun AnchoredDraggableState<SwipeAnchor>.threshold(): Float =
+    anchors.positionOf(SwipeAnchor.DONE).takeIf { !it.isNaN() && it > 0f }?.let { it * SWIPE_THRESHOLD }
+        ?: Float.POSITIVE_INFINITY
+
+/** Settles a swipe by its position alone, so that a fast flick short of the threshold goes back (design D3). */
+private class PositionalFling(private val swipe: AnchoredDraggableState<SwipeAnchor>) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        val from = swipe.shift()
+        val target = if (from >= swipe.threshold()) SwipeAnchor.DONE else SwipeAnchor.REST
+        var last = from
+        animate(from, swipe.anchors.positionOf(target)) { value, _ ->
+            scrollBy(value - last)
+            last = value
+        }
+        return 0f
     }
 }
 
 /** The green area a swipe reveals: "Done", or "Release: done" past the threshold. */
 @Composable
-private fun SwipeReveal(past: Boolean) {
+private fun SwipeReveal(past: Boolean, modifier: Modifier = Modifier) {
     val colors = swipeColors()
     Row(
-        Modifier
-            .fillMaxSize()
+        modifier
             .background(if (past) colors.release else colors.reveal)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

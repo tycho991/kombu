@@ -12,7 +12,7 @@
 
 ## 3. Swipe
 
-- [x] 3.1 Wrap each tile that can be ticked off in a start-to-end `SwipeToDismissBox` with a 40 % threshold, the green area with "Done" turning into "Release: done", haptic feedback at the threshold, and a reset after the tick (design D3); add the strings and the two greens (light and dark) in English and German. Verify with Robolectric tests: a swipe right past the threshold ticks off and shows undo; a short swipe and a swipe left tick nothing; no swipe in a read-only list and on a chore in conflict.
+- [x] 3.1 Wrap each tile that can be ticked off in a start-to-end swipe box with a 40 % threshold, the green area with "Done" turning into "Release: done", haptic feedback at the threshold, and a reset after the tick (design D3); add the strings and the two greens (light and dark) in English and German. Verify with Robolectric tests: a swipe right past the threshold ticks off and shows undo; a short swipe and a swipe left tick nothing; no swipe in a read-only list and on a chore in conflict.
 
 ## 4. Sheet
 
