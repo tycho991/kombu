@@ -34,7 +34,7 @@
 
 ## 4. Checks
 
-- [ ] 4.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors). Verify that it is green, and that CI is green on the pushed commit.
+- [x] 4.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors). Verify that it is green, and that CI is green on the pushed commit.
 - [ ] 4.2 With the maintainer, check on the phone and note the results in this task:
   - a real visit in a linked store, with the order learned over two visits;
   - the sorted list and its line on the next visit;
