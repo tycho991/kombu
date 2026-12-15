@@ -153,6 +153,7 @@ class StoreArrivalTest {
         waitFor("Search recipes")
 
         app.location.fix = atMarkt
+        app.now += 60_000
         runBlocking { app.stores.detector.detect(arrival = false) }
 
         barItem("Recipes").assertIsSelected()

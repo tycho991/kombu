@@ -9,6 +9,7 @@ import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.StopResult
+import io.github.tycho991.kombu.data.tasks.StoreMark
 import io.github.tycho991.kombu.data.tasks.TaskEdit
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskListState
@@ -122,6 +123,8 @@ class ShoppingListViewModel(
     private val catalogs: ShoppingCatalogs,
     locale: Locale,
     private val clock: () -> Long,
+    /** The store of the current visit, which a tick records (design D3 of store-detection); `null` without one. */
+    private val storeOfVisit: suspend () -> StoreMark? = { null },
 ) : ViewModel() {
     private val collator: Collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
     private val grouping = ItemGrouping(collator)
@@ -260,8 +263,13 @@ class ShoppingListViewModel(
 
     /** Ticks [item] off, or opens it again when it is done. */
     fun toggle(item: ShoppingItem) {
-        val edit = if (item.completed) TaskEdit.Reopen else TaskEdit.Complete
-        edit(item.summary) { tasks.change(item.localId, edit) }
+        edit(item.summary) {
+            val edit = when {
+                item.completed -> TaskEdit.Reopen
+                else -> storeOfVisit()?.let(TaskEdit::CompleteIn) ?: TaskEdit.Complete
+            }
+            tasks.change(item.localId, edit)
+        }
     }
 
     /**

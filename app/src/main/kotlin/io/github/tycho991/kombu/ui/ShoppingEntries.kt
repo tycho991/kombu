@@ -20,6 +20,7 @@ import io.github.tycho991.kombu.ui.shopping.ShoppingListRoute
 import io.github.tycho991.kombu.ui.shopping.ShoppingListViewModel
 import io.github.tycho991.kombu.ui.shopping.TaskConflictRoute
 import io.github.tycho991.kombu.ui.shopping.TaskConflictViewModel
+import io.github.tycho991.kombu.ui.stores.StoreTop
 
 /* The entries of the shopping area on the signed-in back stack (design D1 of shopping-list). */
 
@@ -85,6 +86,7 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
                     catalogs = dependencies.catalogs,
                     locale = locale,
                     clock = dependencies.clock,
+                    storeOfVisit = { dependencies.stores?.currentStore() },
                 )
             }
         },
@@ -96,5 +98,8 @@ internal fun ShoppingListEntry(dependencies: KombuDependencies, backStack: NavBa
         onManageCategories = { backStack.openFrom(Route.ShoppingList, Route.Categories(it)) },
         onOpenConflict = { backStack.openFrom(Route.ShoppingList, Route.TaskConflict(it)) },
         onSignInAgain = { backStack.openFrom(Route.ShoppingList, Route.SignInAgain()) },
+        storeTop = { list, editable ->
+            dependencies.stores?.let { StoreTop(it, list, editable, afterChange = dependencies.sync::afterLocalChange) }
+        },
     )
 }

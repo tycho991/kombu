@@ -52,6 +52,12 @@ class StoreDetectorTest {
         linkedAt = at,
     )
 
+    /** A detection while Kombu stays in the foreground, a minute after the last. */
+    private suspend fun later() {
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = false)
+    }
+
     private fun shop(number: Long, name: String, point: GeoPoint, radius: Int = 40) =
         ShopCandidate(StoreId(ElementType.NODE, number), name, null, point, radius)
 
@@ -80,11 +86,11 @@ class StoreDetectorTest {
     fun turningOffForgetsTheVisit() = runTest {
         links.value = listOf(link(1, 10))
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
-        detector.detect(arrival = false)
+        later()
         assertEquals("Markt am Platz", detector.visit.value.store?.name)
 
         settings.value = settings.value.copy(enabled = false)
-        detector.detect(arrival = false)
+        later()
 
         assertEquals(Visit(), detector.visit.value)
         assertEquals(1, location.reads)
@@ -99,7 +105,7 @@ class StoreDetectorTest {
         // 30 m north of the center, with an accuracy of 20 m.
         location.fix = Fix(52.52027, 13.4050, 20.0)
 
-        detector.detect(arrival = false)
+        later()
 
         val visit = detector.visit.value
         assertEquals("way/456", visit.store?.id.toString())
@@ -115,7 +121,7 @@ class StoreDetectorTest {
         )
         location.fix = Fix(52.5200, 13.40530, 10.0)
 
-        detector.detect(arrival = false)
+        later()
 
         val visit = detector.visit.value
         assertEquals("Bäckerei Korn", visit.store?.name)
@@ -135,7 +141,7 @@ class StoreDetectorTest {
         )
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
 
-        detector.detect(arrival = false)
+        later()
 
         val store = checkNotNull(detector.visit.value.store)
         assertEquals("Markt am Platz", store.name)
@@ -157,12 +163,36 @@ class StoreDetectorTest {
     fun noPositionKeepsTheVisit() = runTest {
         links.value = listOf(link(1, 10))
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
-        detector.detect(arrival = false)
+        later()
 
         location.fix = null
-        detector.detect(arrival = false)
+        later()
 
         assertEquals("Markt am Platz", detector.visit.value.store?.name)
+    }
+
+    @Test
+    fun aListOpenForFiveMinutesReadsAtMostFivePositions() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+
+        // The list asks every ten seconds, more often than it does.
+        repeat(29) {
+            clock += 10_000
+            detector.detect(arrival = false)
+        }
+
+        assertEquals(5, location.reads)
+    }
+
+    @Test
+    fun aReturnToTheForegroundAlwaysReads() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+
+        detector.detect(arrival = true)
+        detector.detect(arrival = true)
+
+        assertEquals(2, location.reads)
     }
 
     // Limits of the lookup
@@ -172,10 +202,7 @@ class StoreDetectorTest {
         shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei)))
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
 
-        repeat(10) {
-            clock += 60_000
-            detector.detect(arrival = false)
-        }
+        repeat(10) { later() }
 
         assertEquals(1, shops.asked.size)
         assertEquals(10, location.reads)
@@ -187,15 +214,15 @@ class StoreDetectorTest {
         shops.result = OverpassResult.Failure(OverpassFailure.LIMITED)
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
 
-        detector.detect(arrival = false)
+        detector.detect(arrival = true)
         clock += LOOKUP_BACKOFF_MILLIS - 1
-        detector.detect(arrival = false)
+        detector.detect(arrival = true)
         assertEquals(1, shops.asked.size)
         assertTrue(detector.visit.value.lookupFailed)
 
         shops.result = OverpassResult.Shops(emptyList())
         clock += 1
-        detector.detect(arrival = false)
+        detector.detect(arrival = true)
 
         assertEquals(2, shops.asked.size)
         assertFalse(detector.visit.value.lookupFailed)
@@ -208,17 +235,17 @@ class StoreDetectorTest {
         links.value = listOf(link(1, 10))
         shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei, radius = 10)))
         location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
-        detector.detect(arrival = false)
+        later()
         assertEquals("Bäckerei Korn", detector.visit.value.store?.name)
 
         val markt = detector.visit.value.nearby.first { it.name == "Markt am Platz" }
         detector.choose(markt)
-        detector.detect(arrival = false)
+        later()
         assertEquals("Markt am Platz", detector.visit.value.store?.name)
         assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
 
         location.fix = Fix(this@StoreDetectorTest.markt.latitude, this@StoreDetectorTest.markt.longitude, 5.0)
-        detector.detect(arrival = false)
+        later()
         assertEquals(VisitSource.DETECTED, detector.visit.value.source)
     }
 
@@ -226,19 +253,19 @@ class StoreDetectorTest {
     fun notInAStoreHoldsUntilNoStoreIsMatchedThenTheNextStoreShows() = runTest {
         links.value = listOf(link(1, 10))
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
-        detector.detect(arrival = false)
+        later()
 
         detector.notInStore()
-        detector.detect(arrival = false)
+        later()
         assertNull(detector.visit.value.store)
         assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
 
         location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 10.0)
-        detector.detect(arrival = false)
+        later()
         assertNull(detector.visit.value.source)
 
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
-        detector.detect(arrival = false)
+        later()
         assertEquals("Markt am Platz", detector.visit.value.store?.name)
     }
 
@@ -256,7 +283,7 @@ class StoreDetectorTest {
         assertTrue(arrivals.isEmpty())
 
         location.fix = Fix(markt.latitude, markt.longitude, 5.0)
-        detector.detect(arrival = false)
+        later()
         assertTrue(arrivals.isEmpty())
 
         detector.detect(arrival = true)
@@ -266,7 +293,7 @@ class StoreDetectorTest {
         assertEquals(listOf(1L, 2L), arrivals.single().lists)
 
         location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 5.0)
-        detector.detect(arrival = false)
+        later()
         location.fix = Fix(markt.latitude, markt.longitude, 5.0)
         detector.detect(arrival = true)
         assertEquals(2, arrivals.size)
@@ -278,7 +305,7 @@ class StoreDetectorTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
         links.value = listOf(link(1, 10))
         location.fix = Fix(markt.latitude, markt.longitude, 5.0)
-        detector.detect(arrival = false)
+        later()
         detector.notInStore()
 
         detector.detect(arrival = true)

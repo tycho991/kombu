@@ -889,4 +889,31 @@
     <string name="report_crash_dismiss">Nicht jetzt</string>
     <!-- Ladenerkennung (Spec store-detection). -->
     <string name="store_arrival">%1$s für %2$s geöffnet</string>
+    <string name="store_detection">Ladenerkennung</string>
+    <string name="store_detection_hint">Solange Kombu offen ist, erkennt es den Laden, in dem du bist, öffnet die damit verknüpfte Liste und merkt sich bei abgehakten Einträgen, wo sie gekauft wurden.</string>
+    <string name="store_agree_title">Läden in der Nähe nachschlagen?</string>
+    <string name="store_agree_text">Um Läden zu finden, sendet Kombu eine gerundete Position, ein Gebiet von etwa 1 km, an den OpenStreetMap-Server %1$s. Deine genaue Position sendet es nie, und es speichert keine Positionen.</string>
+    <string name="store_agree">Zustimmen</string>
+    <string name="store_agree_cancel">Abbrechen</string>
+    <string name="store_location_approximate">Kombu erkennt einen Laden nur mit genauem Standort. In der Einkaufsliste kannst du trotzdem einen Laden wählen.</string>
+    <string name="store_location_denied">Der Standort ist nicht erlaubt. Kombu erkennt einen Laden nur mit genauem Standort; in der Einkaufsliste kannst du trotzdem einen Laden wählen.</string>
+    <string name="store_server">OpenStreetMap-Server</string>
+    <string name="store_server_save">Diesen Server verwenden</string>
+    <string name="store_server_https">Die Adresse muss mit https:// beginnen</string>
+    <string name="store_hint_text">Kombu kann den Laden erkennen, in dem du bist, die damit verknüpfte Liste öffnen und sich merken, wo Einträge gekauft wurden.</string>
+    <string name="store_hint_turn_on">Einschalten</string>
+    <string name="store_hint_no">Nein danke</string>
+    <string name="store_choose">Laden wählen</string>
+    <string name="store_linked_mark">Mit dieser Liste verknüpft</string>
+    <string name="store_sheet_title">Laden</string>
+    <string name="store_not_in_store">In keinem Laden</string>
+    <string name="store_link">Mit %1$s verknüpfen</string>
+    <string name="store_unlink">Verknüpfung mit %1$s entfernen</string>
+    <string name="store_linked_read_only">Mit %1$s verknüpft</string>
+    <string name="store_not_linked_read_only">Nicht mit %1$s verknüpft</string>
+    <string name="store_lookup_failed">Läden in der Nähe konnten nicht geladen werden.</string>
+    <string name="store_none_nearby">Keine Läden in der Nähe bekannt.</string>
+    <string name="store_attribution">© OpenStreetMap-Mitwirkende</string>
+    <string name="store_distance_m">%1$d m</string>
+    <string name="store_distance_km">%1$s km</string>
 </resources>

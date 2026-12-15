@@ -94,6 +94,12 @@ data class Arrival(val store: KnownStore, val lists: List<Long>)
 /** How long no lookup of a block follows a failed one, in milliseconds (spec "Limits of the lookup"). */
 internal const val LOOKUP_BACKOFF_MILLIS = 5 * 60_000L
 
+/**
+ * How long after a position another one is read while Kombu stays in the foreground, in milliseconds (spec "Position
+ * only while Kombu is open"); a return to the foreground always reads one.
+ */
+internal const val MIN_READ_INTERVAL_MILLIS = 60_000L
+
 /** How many blocks of shops stay in memory. */
 private const val CACHED_BLOCKS = 9
 
@@ -116,6 +122,7 @@ class StoreDetector(
             size > CACHED_BLOCKS
     }
     private val failedAt = mutableMapOf<GridCell, Long>()
+    private var lastRead: Long? = null
 
     /** The current visit. */
     val visit: StateFlow<Visit> = visitState.asStateFlow()
@@ -126,13 +133,16 @@ class StoreDetector(
     /**
      * Reads the position once and updates the visit, when detection is on, agreed for the current server and the
      * precise location is granted; otherwise reads nothing. With [arrival], Kombu has just come to the foreground,
-     * and a linked store that has not opened a list in this visit gives an [Arrival].
+     * and a linked store that has not opened a list in this visit gives an [Arrival]; without it, nothing is read
+     * within [MIN_READ_INTERVAL_MILLIS] of the last position.
      */
     suspend fun detect(arrival: Boolean) = mutex.withLock {
         val current = settings.first()
+        val due = arrival || lastRead?.let { now() - it >= MIN_READ_INTERVAL_MILLIS } ?: true
         if (!current.enabled) {
             visitState.value = Visit()
-        } else if (current.agreed && location.precise) {
+        } else if (due && current.agreed && location.precise) {
+            lastRead = now()
             location.current()?.let { fix -> update(fix, current.endpoint, arrival) }
         }
     }

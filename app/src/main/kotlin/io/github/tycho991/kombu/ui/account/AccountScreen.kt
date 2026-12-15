@@ -50,6 +50,8 @@ fun AccountScreen(
     /** The reporter's part of the section "App" (spec bug-reporting); left out when `null`. */
     reporter: ReporterSettingsState? = null,
     reporterActions: ReporterSettingsActions = ReporterSettingsActions(),
+    /** The store detection part of the section "App" (spec store-detection); left out when `null`. */
+    stores: (@Composable () -> Unit)? = null,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
@@ -66,6 +68,12 @@ fun AccountScreen(
                 Text(stringResource(R.string.account_sign_out))
             }
             updates?.let { AppSection(it, updateActions, reporter, reporterActions) }
+            stores?.let {
+                if (updates == null) {
+                    Text(stringResource(R.string.account_app_section), style = MaterialTheme.typography.titleMedium)
+                }
+                it()
+            }
         }
     }
     if (confirming) {

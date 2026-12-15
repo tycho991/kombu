@@ -51,9 +51,9 @@
 
 ## 5. Screens
 
-- [ ] 5.1 In the settings section "App", add the switch "Store detection" with its hint, the agreement dialog naming the host, the permission request, the hints for approximate and denied location, and the server field that accepts only `https` (design D8). Add every text in `values/` and `values-de/`. Verify with Robolectric tests for the scenarios of "Turning store detection on", "Without precise location", "Turning store detection off" and "OpenStreetMap server", with permissions granted, approximate or denied through the shadow application.
-- [ ] 5.2 In the shopping list, add the one-time hint, the store line ("Choose store" without a store, the name and address, the mark when linked), and detection once a minute while the list is started. Add the texts in English and German. Verify with Robolectric tests for "Hint in the shopping list" and "The store in the shopping list", and that no position is read while the activity is stopped.
-- [ ] 5.3 Add the store sheet with:
+- [x] 5.1 In the settings section "App", add the switch "Store detection" with its hint, the agreement dialog naming the host, the permission request, the hints for approximate and denied location, and the server field that accepts only `https` (design D8). Add every text in `values/` and `values-de/`. Verify with Robolectric tests for the scenarios of "Turning store detection on", "Without precise location", "Turning store detection off" and "OpenStreetMap server", with permissions granted, approximate or denied through the shadow application.
+- [x] 5.2 In the shopping list, add the one-time hint, the store line ("Choose store" without a store, the name and address, the mark when linked), and detection once a minute while the list is started. Add the texts in English and German. Verify with Robolectric tests for "Hint in the shopping list" and "The store in the shopping list", and that no position is read while the activity is stopped.
+- [x] 5.3 Add the store sheet with:
   - nearby and linked stores in the spec's order, with distances;
   - "Not in a store";
   - link and unlink to the open list, with no actions on a read-only list;

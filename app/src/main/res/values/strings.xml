@@ -893,4 +893,31 @@
     <string name="report_crash_dismiss">Not now</string>
     <!-- Store detection (spec store-detection). -->
     <string name="store_arrival">%1$s opened for %2$s</string>
+    <string name="store_detection">Store detection</string>
+    <string name="store_detection_hint">While Kombu is open, it finds the store you are in, opens the list linked to it and notes on ticked items where they were bought.</string>
+    <string name="store_agree_title">Look up shops nearby?</string>
+    <string name="store_agree_text">To find shops, Kombu sends a rounded position, an area of about 1 km, to the OpenStreetMap server %1$s. It never sends your exact position and keeps no positions.</string>
+    <string name="store_agree">Agree</string>
+    <string name="store_agree_cancel">Cancel</string>
+    <string name="store_location_approximate">Kombu detects a store only with precise location. You can still choose a store in the shopping list.</string>
+    <string name="store_location_denied">Location is not allowed. Kombu detects a store only with precise location; you can still choose a store in the shopping list.</string>
+    <string name="store_server">OpenStreetMap server</string>
+    <string name="store_server_save">Use this server</string>
+    <string name="store_server_https">The address must start with https://</string>
+    <string name="store_hint_text">Kombu can detect the store you are in, open the list linked to it and note where items were bought.</string>
+    <string name="store_hint_turn_on">Turn on</string>
+    <string name="store_hint_no">No thanks</string>
+    <string name="store_choose">Choose store</string>
+    <string name="store_linked_mark">Linked to this list</string>
+    <string name="store_sheet_title">Store</string>
+    <string name="store_not_in_store">Not in a store</string>
+    <string name="store_link">Link to %1$s</string>
+    <string name="store_unlink">Remove link to %1$s</string>
+    <string name="store_linked_read_only">Linked to %1$s</string>
+    <string name="store_not_linked_read_only">Not linked to %1$s</string>
+    <string name="store_lookup_failed">Shops nearby could not be loaded.</string>
+    <string name="store_none_nearby">No stores known nearby.</string>
+    <string name="store_attribution">© OpenStreetMap contributors</string>
+    <string name="store_distance_m">%1$d m</string>
+    <string name="store_distance_km">%1$s km</string>
 </resources>

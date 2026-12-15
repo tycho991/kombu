@@ -37,6 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.ui.AreaMenu
 import io.github.tycho991.kombu.ui.AreaMenuEntry
@@ -58,9 +59,11 @@ fun ShoppingListRoute(
     onManageCategories: (Long) -> Unit,
     onOpenConflict: (Long) -> Unit,
     onSignInAgain: () -> Unit,
+    storeTop: @Composable (LocalTaskList, Boolean) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ShoppingListScreen(
+        storeTop = storeTop,
         state = state,
         actions = ShoppingActions(
             onSelect = viewModel::select,
@@ -119,7 +122,13 @@ data class ShoppingActions(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifier: Modifier = Modifier) {
+fun ShoppingListScreen(
+    state: ShoppingUiState,
+    actions: ShoppingActions,
+    modifier: Modifier = Modifier,
+    /** The store hint or line above the items of the open list and whether it is editable (spec store-detection). */
+    storeTop: @Composable (LocalTaskList, Boolean) -> Unit = { _, _ -> },
+) {
     val snackbars = remember { SnackbarHostState() }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
     DeletionSnackbar(state, actions, snackbars)
@@ -140,6 +149,7 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Notices(state, actions)
+            state.list?.takeIf { !state.loading }?.let { storeTop(it, state.editable) }
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
