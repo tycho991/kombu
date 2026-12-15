@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
@@ -277,6 +278,26 @@ class RoomTilesTest : HouseholdTestBase() {
         assertEquals(today, todo(ids.single())?.dueDate(berlin))
     }
 
+    /** Review finding: a tap on a tile that slides back catches it instead of opening the sheet. */
+    @Test
+    fun aTapOnATileSlidingBackCatchesItAndOpensNothing() {
+        start(Area.HOUSEHOLD) { chore(choreList(), "Clean the sink", "Kitchen", today) }
+        click("Kitchen")
+        val tile = tile("Clean the sink")
+        composeRule.mainClock.autoAdvance = false
+
+        tile.performTouchInput {
+            swipeRight(startX = left + 20f, endX = left + 20f + width * 0.3f, durationMillis = SLOW)
+        }
+        composeRule.mainClock.advanceTimeBy(FRAME)
+        tile.performTouchInput { click(center) }
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.waitForIdle()
+        assertFalse(shown("Edit chore"))
+        assertFalse(shown("“Clean the sink” done"))
+    }
+
     @Test
     fun aChoreInConflictCannotBeSwipedNorTickedOff() {
         start(Area.HOUSEHOLD) {
@@ -404,5 +425,6 @@ class RoomTilesTest : HouseholdTestBase() {
         const val STEPS = 10
         const val SLOW = 2_000L
         const val FAST = 50L
+        const val FRAME = 32L
     }
 }

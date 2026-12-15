@@ -1,6 +1,5 @@
 package io.github.tycho991.kombu.ui.household
 
-import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -9,6 +8,7 @@ import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.animateToWithDecay
 import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -189,6 +191,9 @@ private fun SwipeBox(onTick: () -> Unit, modifier: Modifier = Modifier, content:
     val tick by rememberUpdatedState(onTick)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The chore stays in the room after a tick, so its tile goes back for its new place.
+    LaunchedEffect(fling.release) {
+        fling.release?.let { swipe.animateToWithDecay(it.target, it.velocity) }
+    }
     LaunchedEffect(swipe.settledValue) {
         if (swipe.settledValue == SwipeAnchor.DONE) {
             tick()
@@ -232,16 +237,24 @@ private fun AnchoredDraggableState<SwipeAnchor>.threshold(): Float =
     anchors.positionOf(SwipeAnchor.DONE).takeIf { !it.isNaN() && it > 0f }?.let { it * SWIPE_THRESHOLD }
         ?: Float.POSITIVE_INFINITY
 
-/** Settles a swipe by its position alone, so that a fast flick short of the threshold goes back (design D3). */
+/** Where a released swipe goes, with the speed it carries there; [id] tells two equal releases apart. */
+private data class SwipeRelease(val target: SwipeAnchor, val velocity: Float, val id: Long)
+
+/**
+ * Settles a swipe by its position alone, so that a fast flick short of the threshold goes back (design D3). It only
+ * notes where the box goes, as [release]; the box then animates there with a targeted animation, which a touch
+ * catches at once. The release's speed carries on only towards where the position sends the box.
+ */
 private class PositionalFling(private val swipe: AnchoredDraggableState<SwipeAnchor>) : FlingBehavior {
+    var release by mutableStateOf<SwipeRelease?>(null)
+        private set
+
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
         val from = swipe.shift()
         val target = if (from >= swipe.threshold()) SwipeAnchor.DONE else SwipeAnchor.REST
-        var last = from
-        animate(from, swipe.anchors.positionOf(target)) { value, _ ->
-            scrollBy(value - last)
-            last = value
-        }
+        val towards = swipe.anchors.positionOf(target) - from
+        val velocity = initialVelocity.takeIf { towards * it > 0f } ?: 0f
+        release = SwipeRelease(target, velocity, (release?.id ?: 0L) + 1)
         return 0f
     }
 }
