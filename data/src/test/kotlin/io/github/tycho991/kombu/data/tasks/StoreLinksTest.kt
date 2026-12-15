@@ -192,7 +192,12 @@ class StoreLinksTest {
         val server = checkNotNull(second.base)
         store.replace(
             second,
-            second.copy(state = TaskState.CONFLICT, conflict = TaskConflict.BOTH_CHANGED, server = server),
+            second.copy(
+                state = TaskState.CONFLICT,
+                conflict = TaskConflict.BOTH_CHANGED,
+                server = server,
+                serverEtag = "\"b-2\"",
+            ),
         )
 
         assertEquals(EditResult.Done(listId), links.unlink(listId, "way/456"))
@@ -201,7 +206,7 @@ class StoreLinksTest {
         val removed = checkNotNull(tasks.task(second.localId))
         assertEquals(TaskState.DELETED to null, removed.state to removed.conflict)
         assertNull(removed.server)
-        assertEquals(second.baseEtag, removed.baseEtag)
+        assertEquals("\"b-2\"" to server, removed.baseEtag to removed.base)
         assertTrue(links.linkedStores().first().isEmpty())
     }
 

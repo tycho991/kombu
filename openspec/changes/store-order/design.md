@@ -52,9 +52,9 @@ Alternative: let the last writer win. One phone's whole visit would be lost on e
 No screen shows store links, so a link can never be a conflict the user has to decide (found in the review before the dev tag). The sync decides it instead:
 
 - a link changed here and deleted on the server is removed here, on the pull and on the push;
-- a link deleted here and changed on the server is deleted on the server in its new version;
-- a link whose changes collide in other units keeps the server's version, and what this device learned since the last sync is dropped; so does a new link that meets another version at its address;
-- removing a store from a list removes its links in conflict too, and learning skips them.
+- a link deleted here and changed on the server is deleted on the server in its new version, unless another app made it something other than a link: then that version is kept;
+- a link whose changes collide in other units keeps the server's version, whatever it is, and what this device learned since the last sync is dropped; so does a new link that meets another version at its address;
+- removing a store from a list removes its links in conflict too, aiming at the server's version, and learning skips them.
 
 Removing a link is a person's decision, while learned counts are derived from ticks, so the removal wins. A collision needs another app to edit the link, which is rare, and losing one device's few visits there is cheap.
 

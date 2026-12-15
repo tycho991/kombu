@@ -140,4 +140,32 @@ class StoreLinkSyncTest : TaskSyncTestBase() {
         assertEquals(false, store.lists().single().writable)
         assertTrue(onServer(path, "link") != null)
     }
+
+    @Test
+    fun aLinkAnotherAppTurnedIntoAnItemIsKeptAsThat() = runTest {
+        val (path, link) = linked()
+        edit(link) { addToAisle("Kühlregal", 0) }
+        elsewhere(path) {
+            isStoreLink = false
+            summary = "Markt-Einkauf"
+        }
+
+        sync()
+
+        val stored = checkNotNull(store.byHref(link.href))
+        assertEquals(TaskState.SYNCED, stored.state)
+        assertEquals("Markt-Einkauf", summaryOf(stored))
+    }
+
+    @Test
+    fun removedHereAndTurnedIntoAnItemElsewhereIsKept() = runTest {
+        val (path, link) = linked()
+        store.edit(link, link.copy(state = TaskState.DELETED, localChangeAt = 3))
+        elsewhere(path) { isStoreLink = false }
+
+        sync()
+
+        assertEquals(TaskState.SYNCED, store.byHref(link.href)?.state)
+        assertTrue(onServer(path, "link") != null)
+    }
 }

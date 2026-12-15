@@ -55,6 +55,10 @@
   - a new link meeting another version at its address takes the server's version;
   - a read-only answer to the second delete keeps the removal pending and marks the list;
   - `./gradlew build` is green.
+- [x] 5.3 Fix the important findings of the third review round over 5.2. Verify with tests:
+  - removing a link in conflict aims at the server's version;
+  - a link that another app turned into something else is kept as that, whether it was changed or removed here;
+  - `./gradlew build` is green.
 
 ## Workflow follow-up
 

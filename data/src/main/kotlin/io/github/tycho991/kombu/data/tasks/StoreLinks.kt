@@ -86,14 +86,14 @@ class StoreLinkRepository(
 
     /**
      * Notes that [category] came at [place] in a visit of the store [storeId], on its most recently linked link in
-     * the list [listId], as a pending change. A gone or read-only list is refused, a store not linked to the list
-     * gives [EditResult.NotFound], and a link in conflict is refused like any task.
+     * the list [listId], as a pending change. A gone or read-only list is refused. Links in conflict, unreadable or
+     * without a position are skipped; a store with no other link in the list gives [EditResult.NotFound].
      */
     suspend fun learn(listId: Long, storeId: String, category: String, place: Int): EditResult =
         database.withTransaction {
             val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
             refusal(list)?.let { return@withTransaction it }
-            // Only a link the order is read from, readable and with a position as in storeLinks(), and not in conflict.
+            // Only a readable link with a position, as storeLinks() reads, that is not in conflict and can change.
             val newest = views.storeLinksOf(listId, storeId)
                 .filter { it.readable && it.storeLat != null && it.storeLon != null && it.conflict == null }
                 .maxWithOrNull(compareBy<TaskEntity> { it.completedAt ?: Long.MIN_VALUE }.thenBy { it.localId })
@@ -137,7 +137,11 @@ class StoreLinkRepository(
         refusal(list)?.let { return@withTransaction it }
         val results = views.storeLinksOf(listId, storeId).map { row ->
             if (row.conflict == null) return@map tasks.delete(row.localId)
-            val deleted = row.toModel().copy(
+            // The deletion is aimed at the server's version, as keeping one's own side of a conflict does.
+            val model = row.toModel()
+            val deleted = model.copy(
+                base = model.server ?: model.base,
+                baseEtag = model.serverEtag ?: model.baseEtag,
                 local = null,
                 state = TaskState.DELETED,
                 conflict = null,
