@@ -26,7 +26,8 @@
 ## 6. Checks
 
 - [x] 6.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors) and verify it is green, and that CI is green on the pushed commit.
-- [ ] 6.2 With the maintainer, check on the phone: the look of a real room against variant K, the feel of the swipe and its threshold, a swipe that starts near the left screen edge with gesture navigation, the hint, "Done" in the sheet, TalkBack's action, and the dark theme. Note the results in this task.
+- [x] 6.2 With the maintainer, check on the phone: the look of a real room against variant K, the feel of the swipe and its threshold, a swipe that starts near the left screen edge with gesture navigation, the hint, "Done" in the sheet, TalkBack's action, and the dark theme. Note the results in this task.
+  Result (2026-12-15): the maintainer checked v0.2.0-dev.25 and accepted the change without findings.
 
 ## Workflow follow-up
 
