@@ -63,6 +63,7 @@
   - removing a link in conflict keeps a server version that is no link, as it is;
   - a link changed here whose server version is no link takes that version without what was learned here;
   - `./gradlew build` is green.
+- [x] 5.5 From the fifth review round over 5.4 (no important finding): a server version counts as the same link only with the same store, the spec names the exception, and a kept row loses `dueFromTick`. Verify with a sync test for a link pointed at another store, and `./gradlew build` is green.
 
 ## Workflow follow-up
 

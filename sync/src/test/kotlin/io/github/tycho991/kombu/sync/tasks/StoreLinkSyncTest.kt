@@ -7,6 +7,7 @@ import io.github.tycho991.kombu.caldavclient.addToAisle
 import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.recordStore
 import io.github.tycho991.kombu.caldavclient.storeAisles
+import io.github.tycho991.kombu.caldavclient.storeId
 import io.github.tycho991.kombu.caldavclient.storeRadius
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.TaskState
@@ -169,5 +170,17 @@ class StoreLinkSyncTest : TaskSyncTestBase() {
 
         assertEquals(TaskState.SYNCED, store.byHref(link.href)?.state)
         assertTrue(onServer(path, "link") != null)
+    }
+
+    @Test
+    fun removedHereAndPointedAtAnotherStoreElsewhereIsKept() = runTest {
+        val (path, link) = linked()
+        store.edit(link, link.copy(state = TaskState.DELETED, localChangeAt = 3))
+        elsewhere(path) { storeId = "way/789" }
+
+        sync()
+
+        assertEquals(TaskState.SYNCED, store.byHref(link.href)?.state)
+        assertEquals("way/789", onServer(path, "link")?.storeId)
     }
 }

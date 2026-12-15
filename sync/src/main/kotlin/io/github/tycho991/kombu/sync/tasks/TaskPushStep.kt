@@ -99,9 +99,9 @@ internal class TaskPushStep(private val session: TaskSession) {
 
             same(server.ics, sent) -> outcomes.adopt(task, server)
 
-            // A link another app made something else is kept as that, without what was learned here (design D2 of
-            // store-order).
-            isStoreLink(sent) && !isStoreLink(server.ics) -> outcomes.adopt(task, server)
+            // A link another app made something else, such as a link of another store, is kept as that, without
+            // what was learned here (design D2 of store-order).
+            isStoreLink(sent) && linkedStore(server.ics) != linkedStore(sent) -> outcomes.adopt(task, server)
 
             // No screen shows store links: a link that does not merge keeps the server's version, whatever another
             // app made of it (design D2 of store-order).
@@ -145,9 +145,13 @@ internal class TaskPushStep(private val session: TaskSession) {
             isCompletionEntry(server.ics) -> outcomes.adopt(task, server).let { false }
 
             // Removing a store link wins over what another device learned on it; a link another app turned into
-            // something else is kept as that (design D2 of store-order).
+            // something else, such as a link of another store, is kept as that (design D2 of store-order).
             isStoreLink(task.base) ->
-                if (isStoreLink(server.ics)) deleteVersion(task, server) else outcomes.adopt(task, server).let { false }
+                if (linkedStore(server.ics) == linkedStore(task.base)) {
+                    deleteVersion(task, server)
+                } else {
+                    outcomes.adopt(task, server).let { false }
+                }
 
             else -> outcomes.changedOnServer(task, server).let { false }
         }

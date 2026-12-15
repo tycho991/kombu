@@ -7,6 +7,7 @@ import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.recordStore
 import io.github.tycho991.kombu.caldavclient.storeAisles
+import io.github.tycho991.kombu.caldavclient.storeId
 import io.github.tycho991.kombu.caldavclient.storeRadius
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.tasks.db.TaskEntity
@@ -129,25 +130,27 @@ class StoreLinkRepository(
 
     /**
      * Removes every link of the store [storeId] from the list [listId]. A list that is gone or read-only is refused.
-     * A link in conflict is removed as well, since no screen shows it and removing a link wins (design D2 of
+     * A link in conflict is removed as well, since no screen shows it and removing a link wins, unless another app
+     * made its server version something other than a link of this store: that version is kept (design D2 of
      * store-order). Returns the first refusal, else [EditResult.Done] with the list's id.
      */
     suspend fun unlink(listId: Long, storeId: String): EditResult = database.withTransaction {
         val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
         refusal(list)?.let { return@withTransaction it }
         val results = views.storeLinksOf(listId, storeId).map { row ->
-            if (row.conflict == null) tasks.delete(row.localId) else settle(row.toModel())
+            if (row.conflict == null) tasks.delete(row.localId) else settle(row.toModel(), storeId)
         }
         results.firstOrNull { it !is EditResult.Done } ?: EditResult.Done(listId)
     }
 
     /**
-     * Removes a link in conflict, aimed at the server's version as keeping one's own side of a conflict does. A server
-     * version that another app made something other than a link is kept as that instead (design D2 of store-order).
+     * Removes a link of the store [storeId] in conflict, aimed at the server's version as keeping one's own side of a
+     * conflict does. A server version that another app made something other than a link of that store is kept as
+     * that instead (design D2 of store-order).
      */
-    private suspend fun settle(link: LocalTask): EditResult {
+    private suspend fun settle(link: LocalTask, storeId: String): EditResult {
         val server = link.server
-        val keep = server != null && VTodo.parse(server)?.isStoreLink != true
+        val keep = server != null && VTodo.parse(server)?.takeIf { it.isStoreLink }?.storeId != storeId
         val settled = link.copy(
             base = server ?: link.base,
             baseEtag = link.serverEtag ?: link.baseEtag,
@@ -157,6 +160,7 @@ class StoreLinkRepository(
             server = null,
             serverEtag = null,
             uploadError = null,
+            dueFromTick = false,
             localChangeAt = if (keep) null else clock.millis(),
         )
         rows.update(settled.toEntity())
