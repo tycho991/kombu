@@ -2,13 +2,13 @@
 
 ## 1. CalDAV
 
-- [ ] 1.1 In `caldav-client`, add `StoreAisle`, `VTodo.storeAisles` and `VTodo.addToAisle(category, place)` for `X-KOMBU-STORE-AISLE` (design D1), with KDoc. Verify with JVM tests:
+- [x] 1.1 In `caldav-client`, add `StoreAisle`, `VTodo.storeAisles` and `VTodo.addToAisle(category, place)` for `X-KOMBU-STORE-AISLE` (design D1), with KDoc. Verify with JVM tests:
   - the scenarios of caldav-tasks "Learned order on a store link";
   - a category with spaces, a comma and a semicolon round-trips through `toIcs()` and `parse()`;
   - adding to a category that differs only in case changes its line and adds none;
   - unreadable lines stay unchanged;
   - `./gradlew :caldav-client:check` is green.
-- [ ] 1.2 In `TaskMerge.merge`, merge the unit `X-KOMBU-STORE-AISLE` additively when both sides changed it (design D2). Verify with JVM tests:
+- [x] 1.2 In `TaskMerge.merge`, merge the unit `X-KOMBU-STORE-AISLE` additively when both sides changed it (design D2). Verify with JVM tests:
   - the three scenarios of task-sync "Learned store orders merge by adding";
   - a local count below the base is clamped and takes nothing away;
   - an unreadable line only on the device is dropped and one on the server is kept;
