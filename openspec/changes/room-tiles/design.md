@@ -6,7 +6,7 @@ A room is drawn by `RoomChores` in `ui/household/HouseholdRooms.kt`: a `LazyColu
 
 The household UI tests tick off through one helper, `HouseholdTestBase.tick()`, which clicks the node with that content description. Many of them assert the texts of the row.
 
-The look was chosen on the canvas "Kombu – Raum-Screen mit Wischen zum Abhaken", variant K; see proposal.md for the why.
+The look was chosen on the mockup canvas of the room screen, variant K; see proposal.md for the why.
 
 ## Goals / Non-Goals
 
@@ -40,7 +40,7 @@ Alternative: grouping inside the composable. Rejected because the edge cases (em
 
 ### D3 The swipe is Material 3's `SwipeToDismissBox`
 
-Each tile that can be ticked off sits in a `SwipeToDismissBox` with only start-to-end enabled and `gesturesEnabled` false for a read-only list or a chore in conflict. The positional threshold is 40 % of the tile's width. The background content is a green area (`Color` from the theme's tertiary family is not green enough; a fixed pair of greens in `ui/theme`, light and dark, that pass 4.5:1 against white text) with the check icon and "Done", which turns into "Release: done" and a darker green while the state's target value is start-to-end. Crossing the threshold gives `HapticFeedbackType.GestureThresholdActivate`.
+Each tile that can be ticked off sits in a `SwipeToDismissBox` with only start-to-end enabled and `gesturesEnabled` false for a read-only list or a chore in conflict. The positional threshold is 40 % of the tile's width. The background content is a green area (`Color` from the theme's tertiary family is not green enough; a fixed pair of greens in `ui/theme`, light and dark, that pass 4.5:1 against white text) with the check icon and "Done", which turns into "Release: done" and a darker green while the state's target value is start-to-end. Crossing the threshold gives `HapticFeedbackType.GestureThresholdActivate`. The box also settles at the end after a fast flick that never reached the threshold, so the tile measures how far its face stands and ticks off only when the finger was lifted past 40 %; otherwise the box goes back. The label "Release: done" uses the same measure. In a right-to-left layout the swipe goes to the left, and the hint says so.
 
 When the box settles at start-to-end, the tile calls `onTick` and resets its state, because the chore does not leave the room (except a one-off task): it moves to its new place with a fresh tile. The state is remembered per `localId`, so a tile that moved does not keep an old offset.
 
@@ -60,7 +60,7 @@ Alternative: a key in `ShoppingPreferences`, which already exists. Rejected beca
 
 ### D6 The relative due date
 
-`relativeDueText(due, today)` in `ChoreTexts.kt` returns "today", "tomorrow", "in %d days" or "%d days ago" (German "heute", "morgen", "in %d Tagen", "seit %d Tagen"), the counted ones as plurals. `choreDetails()` uses it in place of `dueText()` for the tile; `dueText()` stays for its other callers. The tile's line is an `AnnotatedString` whose first segment, the level word, has the level's color and medium weight; the segments are joined with the existing separator, so the line reads "Overdue · 347 days ago · every 14 days".
+`relativeDueText(due, today)` in `ChoreTexts.kt` returns "today", "tomorrow", "in %d days" or "%d days ago" (German "heute", "morgen", "in %d Tagen", "seit %d Tagen"), the counted ones as plurals. `choreDetails()` uses it in place of `dueText()` for the tile; `dueText()` stays for its other callers. The tile's line is an `AnnotatedString` whose first segment, the level word, has the level's color and medium weight; the segments are joined with the existing separator, so the line reads "Overdue · 347 days ago · every 14 days". The question after a tag scan shows the same parts through `choreDetails()`, so it gives the relative due date too; the chore sheet keeps the absolute date from `dueText()`.
 
 ### Offline and failure modes
 

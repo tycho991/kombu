@@ -2,7 +2,7 @@
 
 ## Why
 
-A room's chores are list rows with a check button on the left, a line such as "Overdue · due Jan 1, 2026 · every 14 days" and a thin bar under it. On a phone the check button takes width, the bar is easy to miss, and an absolute date makes the reader work out how late a chore is. The maintainer compared eight mockups (canvas "Kombu – Raum-Screen mit Wischen zum Abhaken", variant K) and chose rounded tiles that fill with their urgency, grouped into due and upcoming chores, ticked off by a swipe to the right.
+A room's chores are list rows with a check button on the left, a line such as "Overdue · due Jan 1, 2026 · every 14 days" and a thin bar under it. On a phone the check button takes width, the bar is easy to miss, and an absolute date makes the reader work out how late a chore is. The maintainer compared eight mockups (the mockup canvas of the room screen with swipe to tick off, variant K) and chose rounded tiles that fill with their urgency, grouped into due and upcoming chores, ticked off by a swipe to the right.
 
 ## What Changes
 
@@ -35,7 +35,7 @@ None.
 
 ## Impact
 
-- `ui/household/HouseholdRooms.kt`: `RoomChores` and `ChoreRow` become grouped tiles with a swipe; `choreDetails` gets the relative due date.
+- `ui/household/HouseholdRooms.kt`: `RoomChores` and `ChoreRow` become grouped tiles with a swipe; `choreDetails` gets the relative due date, which the question after a tag scan shares.
 - `ui/household/ChoreTexts.kt`: a text for the due date relative to today.
 - `ui/household/ChoreSheet.kt`: a "Done" button for an existing chore in a list that can be changed.
 - `ui/household/HouseholdScreen.kt`: the hint and the done action wired to `HouseholdViewModel.tick`.

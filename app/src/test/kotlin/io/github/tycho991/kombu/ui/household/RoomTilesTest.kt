@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.ui.household
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,12 +12,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.dueDate
 import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.chores.ChoreInterval
+import io.github.tycho991.kombu.chores.ChoreSchedule
+import io.github.tycho991.kombu.chores.Effort
 import io.github.tycho991.kombu.chores.IntervalUnit
+import io.github.tycho991.kombu.chores.Urgency
 import io.github.tycho991.kombu.data.tasks.Area
+import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskState
@@ -228,6 +235,26 @@ class RoomTilesTest : HouseholdTestBase() {
         assertEquals(1, tasks().size)
     }
 
+    /** Review finding: a fast flick that ends before the threshold must not tick off by its speed alone. */
+    @Test
+    fun aFastShortFlickTicksNothing() {
+        lateinit var ids: List<Long>
+        start(Area.HOUSEHOLD) {
+            val list = choreList()
+            ids = listOf(syncedChore(list, "sink", "Clean the sink", "Kitchen", today))
+        }
+        click("Kitchen")
+
+        tile("Clean the sink").performTouchInput {
+            swipeRight(startX = left + 20f, endX = left + 20f + width * 0.2f, durationMillis = FAST)
+        }
+
+        composeRule.waitForIdle()
+        assertFalse(shown("“Clean the sink” done"))
+        assertTrue(shown("Due · due today · every week"))
+        assertEquals(today, todo(ids.single())?.dueDate(berlin))
+    }
+
     @Test
     fun aChoreInConflictCannotBeSwipedNorTickedOff() {
         start(Area.HOUSEHOLD) {
@@ -287,6 +314,37 @@ class RoomTilesTest : HouseholdTestBase() {
         assertFalse(shown(hint))
     }
 
+    /** Review finding: in a right-to-left layout the swipe goes to the left, and the hint says so. */
+    @Test
+    fun inARightToLeftLayoutTheHintSaysLeft() {
+        val chore = Chore(
+            localId = 1,
+            listId = 1,
+            name = "Clean the sink",
+            room = "Kitchen",
+            schedule = ChoreSchedule.Every(weekly),
+            effort = Effort.MEDIUM,
+            due = today,
+            urgency = Urgency(1.0),
+            completed = false,
+            state = TaskState.SYNCED,
+        )
+        val state = HouseholdUiState(
+            loading = false,
+            list = LocalTaskList(href = "/haushalt/", name = "Haushalt", color = null, writable = true),
+            today = today,
+            swipeHint = true,
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                RoomChores(state, listOf(chore), onTick = {}, onOpen = {})
+            }
+        }
+
+        waitFor("Swipe left to tick off a chore")
+        assertFalse(shown(hint))
+    }
+
     @Test
     fun aHintDismissedBeforeAStartIsNotShown() {
         start(Area.HOUSEHOLD) {
@@ -303,5 +361,6 @@ class RoomTilesTest : HouseholdTestBase() {
     private companion object {
         const val STEPS = 10
         const val SLOW = 2_000L
+        const val FAST = 50L
     }
 }

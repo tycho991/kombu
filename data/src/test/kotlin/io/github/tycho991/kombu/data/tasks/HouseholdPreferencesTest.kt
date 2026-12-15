@@ -1,13 +1,18 @@
 package io.github.tycho991.kombu.data.tasks
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import io.github.tycho991.kombu.data.account.TestDataStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 /** Task 5.1 of room-tiles: the swipe hint is not seen at first, and its dismissal survives a restart. */
 class HouseholdPreferencesTest {
@@ -33,5 +38,21 @@ class HouseholdPreferencesTest {
         val second = TestDataStore(file)
         assertTrue(HouseholdPreferences(second.dataStore).swipeHintSeen.first())
         second.close()
+    }
+
+    /** Review finding: a failed write keeps the hint for the next start instead of throwing. */
+    @Test
+    fun aFailedWriteIsDropped() = runTest {
+        val broken = object : DataStore<Preferences> {
+            override val data = flowOf(emptyPreferences())
+
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                throw IOException("disk full")
+        }
+        val preferences = HouseholdPreferences(broken)
+
+        preferences.dismissSwipeHint()
+
+        assertFalse(preferences.swipeHintSeen.first())
     }
 }

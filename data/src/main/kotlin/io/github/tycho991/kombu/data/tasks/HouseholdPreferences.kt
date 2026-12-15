@@ -25,9 +25,16 @@ class HouseholdPreferences(private val dataStore: DataStore<Preferences>) {
             .map { it[SWIPE_HINT_SEEN] ?: false }
             .distinctUntilChanged()
 
-    /** Remembers that the hint about swiping was dismissed. */
+    /**
+     * Remembers that the hint about swiping was dismissed. A write that fails is dropped: the hint then comes back on
+     * the next start, which is harmless (design D5 of room-tiles).
+     */
     suspend fun dismissSwipeHint() {
-        dataStore.edit { it[SWIPE_HINT_SEEN] = true }
+        try {
+            dataStore.edit { it[SWIPE_HINT_SEEN] = true }
+        } catch (_: IOException) {
+            // Nothing is lost but the dismissal; see above.
+        }
     }
 
     private companion object {

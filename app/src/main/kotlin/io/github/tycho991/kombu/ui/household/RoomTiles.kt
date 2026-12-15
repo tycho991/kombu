@@ -2,6 +2,8 @@ package io.github.tycho991.kombu.ui.household
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,7 +28,10 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -55,6 +65,7 @@ import io.github.tycho991.kombu.chores.UrgencyLevel
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.ui.theme.swipeColors
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * The chores of a room as tiles under their group headings, the most urgent first, then its anytime chores, then its
@@ -94,8 +105,10 @@ private fun SwipeHint(onDismiss: () -> Unit) {
             Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The swipe goes towards the end edge, which is the left in a right-to-left layout.
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             Text(
-                stringResource(R.string.room_swipe_hint),
+                stringResource(if (rtl) R.string.room_swipe_hint_rtl else R.string.room_swipe_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -155,16 +168,22 @@ private fun ChoreTile(chore: Chore, state: HouseholdUiState, onTick: () -> Unit,
         return
     }
     val swipe = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * SWIPE_THRESHOLD })
+    val track = remember { SwipeTrack() }
     val tick by rememberUpdatedState(onTick)
-    // Only a released swipe that settled past the threshold ticks off; the current value changes already while the
-    // finger is down. The chore stays in the room, so its tile goes back for its new place (design D3 of room-tiles).
+    // Only a swipe let go past the threshold ticks off: a fast flick settles at the end by its speed alone, so the
+    // box goes back without a tick. The chore stays in the room, so its tile goes back for its new place too (design
+    // D3 of room-tiles).
     LaunchedEffect(swipe.settledValue) {
         if (swipe.settledValue == SwipeToDismissBoxValue.StartToEnd) {
-            tick()
-            swipe.snapTo(SwipeToDismissBoxValue.Settled)
+            if (track.releasedPast) {
+                tick()
+                swipe.snapTo(SwipeToDismissBoxValue.Settled)
+            } else {
+                swipe.reset()
+            }
         }
     }
-    val past = swipe.targetValue == SwipeToDismissBoxValue.StartToEnd
+    val past = track.past
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(past) {
         if (past) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -174,10 +193,44 @@ private fun ChoreTile(chore: Chore, state: HouseholdUiState, onTick: () -> Unit,
         backgroundContent = {
             if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) SwipeReveal(past)
         },
-        modifier = outer,
+        modifier = outer
+            .onPlaced { track.box = it }
+            .pointerInput(track) { awaitEachGesture { with(track) { follow() } } },
         enableDismissFromEndToStart = false,
     ) {
-        TileFace(chore, state.today, onTick = onTick, onOpen = onOpen)
+        TileFace(chore, state.today, onTick = onTick, onOpen = onOpen, modifier = Modifier.onPlaced(track::place))
+    }
+}
+
+/**
+ * How far a tile's face is swiped, as a share of the tile's width, and whether the finger was let go past the
+ * threshold (design D3 of room-tiles). Both the "Release: done" label and the tick go by this one measure.
+ */
+private class SwipeTrack {
+    var box: LayoutCoordinates? = null
+    private var share by mutableFloatStateOf(0f)
+
+    /** Whether the face stands past the threshold now. */
+    val past: Boolean get() = share >= SWIPE_THRESHOLD
+
+    /** Whether the latest gesture ended with the face past the threshold. */
+    var releasedPast = false
+        private set
+
+    /** Measures the face placed at [face] against the tile. */
+    fun place(face: LayoutCoordinates) {
+        val tile = box?.takeIf { it.isAttached && it.size.width > 0 } ?: return
+        share = abs(tile.localPositionOf(face, Offset.Zero).x) / tile.size.width
+    }
+
+    /** Follows one gesture before the swipe handles it, to see where the face stands when the finger is lifted. */
+    suspend fun AwaitPointerEventScope.follow() {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        releasedPast = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+        } while (event.changes.any { it.pressed })
+        releasedPast = past
     }
 }
 
@@ -221,7 +274,8 @@ private fun TileFace(
     Column(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, TileShape)
+            .clip(TileShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .drawBehind {
                 if (urgency != null) {
                     val width = size.width * urgency.fill.toFloat()

@@ -780,6 +780,7 @@
     <string name="room_swipe_done">Done</string>
     <string name="room_swipe_release">Release: done</string>
     <string name="room_swipe_hint">Swipe right to tick off a chore</string>
+    <string name="room_swipe_hint_rtl">Swipe left to tick off a chore</string>
     <string name="chore_done">Done</string>
     <string name="chore_no_due">No due date</string>
     <string name="chore_plan_every">Interval</string>
