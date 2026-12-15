@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.SyncedPeriod
+import io.github.tycho991.kombu.ui.BusyWhile
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -48,6 +49,7 @@ internal fun ShoppingDaysDialog(
     )
     val start = range.selectedStartDateMillis?.let(::utcDate)
     val end = range.selectedEndDateMillis?.let(::utcDate) ?: start
+    BusyWhile()
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {

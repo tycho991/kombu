@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.sharing.ShareButton
@@ -161,6 +162,7 @@ private fun ManageListsDialogs(
         )
     }
     state.confirmStop?.let { (list, count) ->
+        BusyWhile()
         AlertDialog(
             onDismissRequest = actions.onCancelStop,
             title = { Text(stringResource(R.string.lists_stop_title, list.name.orEmpty())) },
@@ -183,6 +185,7 @@ private fun ManageListsDialogs(
         )
     }
     if (state.createFailed) {
+        BusyWhile()
         AlertDialog(
             onDismissRequest = actions.onDismissCreateFailed,
             text = { Text(stringResource(R.string.lists_create_failed)) },
@@ -226,6 +229,7 @@ private fun ListRow(row: ManagedList, onToggle: () -> Unit, onShare: () -> Unit)
 @Composable
 private fun NewListDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lists_new)) },

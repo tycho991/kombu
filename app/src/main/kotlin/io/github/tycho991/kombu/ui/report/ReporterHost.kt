@@ -32,6 +32,7 @@ import io.github.tycho991.kombu.report.ReportPhase
 import io.github.tycho991.kombu.report.ReporterViewModel
 import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.report.ScreenTracker
+import io.github.tycho991.kombu.ui.BusyWhile
 
 /** The size of the report button (design D8 of in-app-bug-reporter). */
 private val ButtonSize = 40.dp
@@ -75,19 +76,22 @@ private fun Reporter(reporting: Reporting, tracker: ScreenTracker) {
     when (state.phase) {
         ReportPhase.Closed -> Unit
 
-        ReportPhase.CrashPrompt -> AlertDialog(
-            onDismissRequest = model::close,
-            title = { Text(stringResource(R.string.report_crash_title)) },
-            text = { Text(stringResource(R.string.report_crash_text)) },
-            confirmButton = {
-                TextButton(onClick = { model.reportCrash(tracker.current) }) {
-                    Text(stringResource(R.string.report_crash_report))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = model::close) { Text(stringResource(R.string.report_crash_dismiss)) }
-            },
-        )
+        ReportPhase.CrashPrompt -> {
+            BusyWhile()
+            AlertDialog(
+                onDismissRequest = model::close,
+                title = { Text(stringResource(R.string.report_crash_title)) },
+                text = { Text(stringResource(R.string.report_crash_text)) },
+                confirmButton = {
+                    TextButton(onClick = { model.reportCrash(tracker.current) }) {
+                        Text(stringResource(R.string.report_crash_report))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = model::close) { Text(stringResource(R.string.report_crash_dismiss)) }
+                },
+            )
+        }
 
         else -> ReportSheet(state, model)
     }

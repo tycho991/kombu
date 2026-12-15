@@ -39,6 +39,7 @@ import io.github.tycho991.kombu.report.ReportDraft
 import io.github.tycho991.kombu.report.ReportPhase
 import io.github.tycho991.kombu.report.ReporterUiState
 import io.github.tycho991.kombu.report.ReporterViewModel
+import io.github.tycho991.kombu.ui.BusyWhile
 
 private val SheetPadding = 16.dp
 private val Spacing = 12.dp
@@ -46,6 +47,7 @@ private val Spacing = 12.dp
 /** The report UI as a full-screen dialog (design D8): the draft, the preview, and the way to GitHub. */
 @Composable
 internal fun ReportSheet(state: ReporterUiState, model: ReporterViewModel) {
+    BusyWhile()
     Dialog(
         onDismissRequest = model::close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),

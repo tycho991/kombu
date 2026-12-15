@@ -39,6 +39,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.caldavclient.Share
 import io.github.tycho991.kombu.caldavclient.Sharee
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.Notice
 
@@ -207,6 +208,7 @@ private fun FailureSnackbar(failed: Sharee?, name: String, snackbars: SnackbarHo
  */
 @Composable
 fun ShareNowDialog(name: String, onShare: () -> Unit, onDismiss: () -> Unit) {
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.share_now_title, name)) },

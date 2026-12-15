@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
+import io.github.tycho991.kombu.ui.BusyWhile
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -146,6 +147,7 @@ private fun TimeDialog(initial: LocalTime, onDone: (LocalTime) -> Unit, onDismis
         initialMinute = initial.minute,
         is24Hour = DateFormat.is24HourFormat(LocalContext.current),
     )
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { TimeInput(state = picker) },

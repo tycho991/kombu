@@ -44,6 +44,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
 import io.github.tycho991.kombu.data.meals.PlannedMeal
 import io.github.tycho991.kombu.data.meals.SyncedPeriod
+import io.github.tycho991.kombu.ui.BusyWhile
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -78,8 +79,8 @@ internal fun MealSheet(
     var slot by rememberSaveable { mutableStateOf(meal?.slot ?: (target as? SheetTarget.Add)?.slot) }
     val picked = recipes.firstOrNull { it.localId == recipeId }
     // Fully expanded: half expanded, the buttons at the end would sit below the screen edge.
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    BusyWhile()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
                 .navigationBarsPadding(),

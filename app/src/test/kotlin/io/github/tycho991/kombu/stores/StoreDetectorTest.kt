@@ -1,0 +1,310 @@
+package io.github.tycho991.kombu.stores
+
+import io.github.tycho991.kombu.data.tasks.LinkedStore
+import io.github.tycho991.kombu.data.tasks.StoreSettings
+import io.github.tycho991.kombu.osmclient.Bounds
+import io.github.tycho991.kombu.osmclient.ElementType
+import io.github.tycho991.kombu.osmclient.GeoPoint
+import io.github.tycho991.kombu.osmclient.OverpassFailure
+import io.github.tycho991.kombu.osmclient.OverpassResult
+import io.github.tycho991.kombu.osmclient.ShopCandidate
+import io.github.tycho991.kombu.osmclient.StoreId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Task 4.1 of store-detection: the specs "Position only while Kombu is open", "Finding the store", "Limits of the
+ * lookup" and "The store of a visit", on fake positions and a fake shop source.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class StoreDetectorTest {
+    private val settings = MutableStateFlow(
+        StoreSettings(enabled = true, agreedHost = "overpass-api.de"),
+    )
+    private val links = MutableStateFlow<List<LinkedStore>>(emptyList())
+    private val location = FakeLocation()
+    private val shops = FakeShops()
+    private var clock = 0L
+    private val detector = StoreDetector(settings, links, location, shops) { clock }
+
+    // Two invented places about 300 m apart; the bakery is 40 m east of the market.
+    private val markt = GeoPoint(52.5200, 13.4050)
+    private val baeckerei = GeoPoint(52.5200, 13.40559)
+    private val elsewhere = GeoPoint(52.5227, 13.4050)
+
+    private fun link(listId: Long, at: Long, point: GeoPoint = markt) = LinkedStore(
+        listId = listId,
+        id = "way/456",
+        name = "Markt am Platz",
+        address = "Hauptstraße 1",
+        latitude = point.latitude,
+        longitude = point.longitude,
+        radiusMeters = 60,
+        linkedAt = at,
+    )
+
+    private fun shop(number: Long, name: String, point: GeoPoint, radius: Int = 40) =
+        ShopCandidate(StoreId(ElementType.NODE, number), name, null, point, radius)
+
+    // Position only while Kombu is open
+
+    @Test
+    fun nothingIsReadWhenOffWithoutAgreementOrWithoutPermission() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+
+        settings.value = StoreSettings(enabled = false, agreedHost = "overpass-api.de")
+        detector.detect(arrival = true)
+        settings.value = StoreSettings(enabled = true, agreedHost = null)
+        detector.detect(arrival = true)
+        settings.value = StoreSettings(enabled = true, agreedHost = "overpass.example.org")
+        detector.detect(arrival = true)
+        settings.value = StoreSettings(enabled = true, agreedHost = "overpass-api.de")
+        location.precise = false
+        detector.detect(arrival = true)
+
+        assertEquals(0, location.reads)
+        assertEquals(0, shops.asked.size)
+        assertEquals(Visit(), detector.visit.value)
+    }
+
+    @Test
+    fun turningOffForgetsTheVisit() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = false)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+
+        settings.value = settings.value.copy(enabled = false)
+        detector.detect(arrival = false)
+
+        assertEquals(Visit(), detector.visit.value)
+        assertEquals(1, location.reads)
+    }
+
+    // Finding the store
+
+    @Test
+    fun aLinkedStoreIsFoundWithoutNetwork() = runTest {
+        links.value = listOf(link(1, 10))
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        // 30 m north of the center, with an accuracy of 20 m.
+        location.fix = Fix(52.52027, 13.4050, 20.0)
+
+        detector.detect(arrival = false)
+
+        val visit = detector.visit.value
+        assertEquals("way/456", visit.store?.id.toString())
+        assertEquals(VisitSource.DETECTED, visit.source)
+        assertTrue(visit.lookupFailed)
+        assertEquals(30.0, checkNotNull(visit.store?.distanceMeters), 1.0)
+    }
+
+    @Test
+    fun anOsmShopIsFoundAndTheNearestWins() = runTest {
+        shops.result = OverpassResult.Shops(
+            listOf(shop(1, "Bäckerei Korn", baeckerei), shop(2, "Getränke Eck", markt)),
+        )
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+
+        detector.detect(arrival = false)
+
+        val visit = detector.visit.value
+        assertEquals("Bäckerei Korn", visit.store?.name)
+        assertEquals(
+            listOf("Bäckerei Korn", "Getränke Eck"),
+            visit.nearby.sortedBy { it.distanceMeters }.map { it.name },
+        )
+        assertFalse(visit.lookupFailed)
+        assertEquals(1, shops.asked.size)
+    }
+
+    @Test
+    fun aLinkedStoreHidesTheSameShopFromOpenStreetMap() = runTest {
+        links.value = listOf(link(1, 10), link(2, 20))
+        shops.result = OverpassResult.Shops(
+            listOf(ShopCandidate(StoreId(ElementType.WAY, 456), "Markt", null, markt, 80)),
+        )
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+
+        detector.detect(arrival = false)
+
+        val store = checkNotNull(detector.visit.value.store)
+        assertEquals("Markt am Platz", store.name)
+        assertEquals(listOf(1L, 2L), store.links.map { it.listId })
+        assertEquals(1, detector.visit.value.nearby.size)
+    }
+
+    @Test
+    fun anInaccuratePositionFindsNothing() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 150.0)
+
+        detector.detect(arrival = true)
+
+        assertNull(detector.visit.value.store)
+    }
+
+    @Test
+    fun noPositionKeepsTheVisit() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = false)
+
+        location.fix = null
+        detector.detect(arrival = false)
+
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+    }
+
+    // Limits of the lookup
+
+    @Test
+    fun oneLookupPerBlockWhileKombuRuns() = runTest {
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei)))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+
+        repeat(10) {
+            clock += 60_000
+            detector.detect(arrival = false)
+        }
+
+        assertEquals(1, shops.asked.size)
+        assertEquals(10, location.reads)
+        assertEquals("https://overpass-api.de/api/interpreter", shops.asked.single().first)
+    }
+
+    @Test
+    fun noLookupWithinFiveMinutesOfAFailure() = runTest {
+        shops.result = OverpassResult.Failure(OverpassFailure.LIMITED)
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+
+        detector.detect(arrival = false)
+        clock += LOOKUP_BACKOFF_MILLIS - 1
+        detector.detect(arrival = false)
+        assertEquals(1, shops.asked.size)
+        assertTrue(detector.visit.value.lookupFailed)
+
+        shops.result = OverpassResult.Shops(emptyList())
+        clock += 1
+        detector.detect(arrival = false)
+
+        assertEquals(2, shops.asked.size)
+        assertFalse(detector.visit.value.lookupFailed)
+    }
+
+    // The store of a visit
+
+    @Test
+    fun aChoiceHoldsUntilAnotherStoreIsMatched() = runTest {
+        links.value = listOf(link(1, 10))
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei, radius = 10)))
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
+        detector.detect(arrival = false)
+        assertEquals("Bäckerei Korn", detector.visit.value.store?.name)
+
+        val markt = detector.visit.value.nearby.first { it.name == "Markt am Platz" }
+        detector.choose(markt)
+        detector.detect(arrival = false)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+
+        location.fix = Fix(this@StoreDetectorTest.markt.latitude, this@StoreDetectorTest.markt.longitude, 5.0)
+        detector.detect(arrival = false)
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+    }
+
+    @Test
+    fun notInAStoreHoldsUntilNoStoreIsMatchedThenTheNextStoreShows() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = false)
+
+        detector.notInStore()
+        detector.detect(arrival = false)
+        assertNull(detector.visit.value.store)
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 10.0)
+        detector.detect(arrival = false)
+        assertNull(detector.visit.value.source)
+
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = false)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+    }
+
+    // Arrivals
+
+    @Test
+    fun anArrivalOnlyForALinkedStoreOncePerVisitAndOnlyOnStart() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei, radius = 10)))
+        links.value = listOf(link(1, 10), link(2, 20))
+
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
+        detector.detect(arrival = true)
+        assertTrue(arrivals.isEmpty())
+
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        detector.detect(arrival = false)
+        assertTrue(arrivals.isEmpty())
+
+        detector.detect(arrival = true)
+        detector.detect(arrival = true)
+        assertEquals(1, arrivals.size)
+        assertEquals("Markt am Platz", arrivals.single().store.name)
+        assertEquals(listOf(1L, 2L), arrivals.single().lists)
+
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 5.0)
+        detector.detect(arrival = false)
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        detector.detect(arrival = true)
+        assertEquals(2, arrivals.size)
+    }
+
+    @Test
+    fun notInAStoreOpensNoList() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        detector.detect(arrival = false)
+        detector.notInStore()
+
+        detector.detect(arrival = true)
+
+        assertNull(detector.visit.value.store)
+        assertTrue(arrivals.isEmpty())
+    }
+
+    private class FakeLocation : LocationSource {
+        override var precise = true
+        var fix: Fix? = null
+        var reads = 0
+
+        override suspend fun current(): Fix? {
+            reads++
+            return fix
+        }
+    }
+
+    private class FakeShops : ShopSource {
+        var result: OverpassResult = OverpassResult.Shops(emptyList())
+        val asked = mutableListOf<Pair<String, Bounds>>()
+
+        override suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult {
+            asked += endpoint to bounds
+            return result
+        }
+    }
+}

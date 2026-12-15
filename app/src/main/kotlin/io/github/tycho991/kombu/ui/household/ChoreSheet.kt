@@ -48,6 +48,7 @@ import io.github.tycho991.kombu.chores.IntervalUnit
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreValues
 import io.github.tycho991.kombu.data.tasks.defaultDue
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.plan.utcDate
 import io.github.tycho991.kombu.ui.plan.utcMillis
 import java.time.LocalDate
@@ -86,6 +87,7 @@ internal fun ChoreSheet(
     val schedule = choice.schedule
     val due = dueDay?.let(LocalDate::ofEpochDay)?.takeIf { plan != PlanKind.ANYTIME }
     val shownDue = due ?: schedule?.let { defaultDue(chore?.schedule, chore?.due, it, today) }
+    BusyWhile()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -299,6 +301,7 @@ private fun MonthChips(months: Set<Month>, onChange: (Set<Month>) -> Unit) {
 @Composable
 private fun DuePicker(initial: LocalDate, onChoose: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val picker = rememberDatePickerState(initialSelectedDateMillis = initial.utcMillis())
+    BusyWhile()
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {

@@ -49,6 +49,7 @@ import io.github.tycho991.kombu.ui.AreaMenu
 import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.BottomInputBar
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.ComingFunction
 import io.github.tycho991.kombu.ui.InputField
 import io.github.tycho991.kombu.ui.InputSuggestions
@@ -579,6 +580,7 @@ private fun RefusalSnackbar(state: HouseholdUiState, actions: HouseholdActions, 
 @Composable
 private fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable(current) { mutableStateOf(current) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.household_rename_room)) },

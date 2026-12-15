@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeHost
 import io.github.tycho991.kombu.ui.recipes.plan.PlanRecipeViewModel
 import io.github.tycho991.kombu.ui.recipes.plan.RecipeToPlan
@@ -188,6 +189,7 @@ private fun TopBarActions(shown: RecipeDetailUiState.Shown, actions: RecipeDetai
 
 @Composable
 private fun DeleteDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.delete_confirm_title)) },

@@ -41,6 +41,7 @@ import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.ui.AreaMenu
 import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
@@ -193,6 +194,7 @@ private fun Details(open: ShoppingItem, state: ShoppingUiState, actions: Shoppin
 @Composable
 private fun StopDialog(state: ShoppingUiState, actions: ShoppingActions) {
     state.confirmStop?.let { count ->
+        BusyWhile()
         AlertDialog(
             onDismissRequest = { actions.onAnswerStop(false) },
             title = { Text(stringResource(R.string.lists_stop_title, state.list?.name.orEmpty())) },

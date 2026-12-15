@@ -46,6 +46,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.AvailableCalendar
 import io.github.tycho991.kombu.data.meals.PlanCalendar
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.sharing.ShareButton
 import io.github.tycho991.kombu.ui.sharing.ShareNowDialog
@@ -151,6 +152,7 @@ fun PlanCalendarsScreen(
         )
     }
     if (state.createFailed) {
+        BusyWhile()
         AlertDialog(
             onDismissRequest = onDismissCreateFailed,
             text = { Text(stringResource(R.string.plan_calendars_create_failed)) },
@@ -256,6 +258,7 @@ private fun StopItem(onStop: () -> Unit) {
 private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     val default = stringResource(R.string.plan_calendars_default_name)
     var name by rememberSaveable { mutableStateOf(default) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.plan_calendars_create_title)) },
@@ -280,6 +283,7 @@ private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun ConfirmDialog(pending: PendingChoice, onAnswer: (Boolean) -> Unit) {
     val stop = pending is PendingChoice.Stop
+    BusyWhile()
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
         title = {

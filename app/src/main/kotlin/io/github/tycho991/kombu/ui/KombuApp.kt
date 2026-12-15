@@ -92,28 +92,31 @@ fun KombuApp(dependencies: KombuDependencies, link: AppLink? = null, onLinkHandl
         }
     val main: MainViewModel = viewModel(factory = factory)
     val state by main.state.collectAsStateWithLifecycle()
-    // The reporter wraps the login and the signed-in screens alike (design D8 of in-app-bug-reporter).
-    ReporterHost(dependencies.reporting) {
-        when (val current = state) {
-            MainUiState.Loading -> {
-                TrackScreen(ReportScreen.STARTING)
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    // The reporter wraps the login and the signed-in screens alike (design D8 of in-app-bug-reporter). Its dialogs
+    // count as open screens too (design D6 of store-detection).
+    CompositionLocalProvider(LocalBusyScreens provides dependencies.busy) {
+        ReporterHost(dependencies.reporting) {
+            when (val current = state) {
+                MainUiState.Loading -> {
+                    TrackScreen(ReportScreen.STARTING)
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    }
                 }
-            }
 
-            is MainUiState.SignedOut -> {
-                val login = viewModel<LoginViewModel>(factory = factory)
-                val loginState by login.state.collectAsStateWithLifecycle()
-                TrackScreen(loginState.step.screen())
-                LoginRoute(
-                    viewModel = login,
-                    offlineLogoutNotice = current.offlineLogoutNotice,
-                    onDismissNotice = main::dismissOfflineLogoutNotice,
-                )
-            }
+                is MainUiState.SignedOut -> {
+                    val login = viewModel<LoginViewModel>(factory = factory)
+                    val loginState by login.state.collectAsStateWithLifecycle()
+                    TrackScreen(loginState.step.screen())
+                    LoginRoute(
+                        viewModel = login,
+                        offlineLogoutNotice = current.offlineLogoutNotice,
+                        onDismissNotice = main::dismissOfflineLogoutNotice,
+                    )
+                }
 
-            is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
+                is MainUiState.SignedIn -> SignedIn(current, main, dependencies, link, onLinkHandled)
+            }
         }
     }
 }
@@ -149,6 +152,7 @@ private fun SignedIn(
     }
     val snackbars = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    StoreArrivals(dependencies, backStack, snackbars)
     // Says once which version runs after an update (spec app-updates, "After an update").
     LaunchedEffect(Unit) {
         dependencies.updates?.takeUpdatedVersion()?.let {

@@ -2,6 +2,7 @@ package io.github.tycho991.kombu
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
@@ -56,6 +57,10 @@ import io.github.tycho991.kombu.report.ReportDraftStore
 import io.github.tycho991.kombu.report.ReportPreferences
 import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.report.SystemFacts
+import io.github.tycho991.kombu.stores.AndroidLocationSource
+import io.github.tycho991.kombu.stores.OverpassShopSource
+import io.github.tycho991.kombu.stores.StoreDetection
+import io.github.tycho991.kombu.stores.StoreDetector
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.sync.SyncEngine
 import io.github.tycho991.kombu.sync.SyncRunner
@@ -137,6 +142,23 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
 
     /** The links of stores to shopping lists (design D2 of store-detection). */
     val storeLinks: StoreLinkRepository by lazy { StoreLinkRepository(database, tasks) }
+
+    /** Store detection while Kombu is in the foreground (design D5 of store-detection). */
+    val stores: StoreDetection by lazy {
+        val location = AndroidLocationSource(context)
+        StoreDetection(
+            detector = StoreDetector(
+                settings = storePreferences.settings,
+                linked = storeLinks.linkedStores(),
+                location = location,
+                shops = OverpassShopSource(httpClient),
+                now = SystemClock::elapsedRealtime,
+            ),
+            preferences = storePreferences,
+            links = storeLinks,
+            location = location,
+        )
+    }
 
     /** The recipe list's sort order (design D7 of recipe-browse-edit). */
     val browse: BrowsePreferences =

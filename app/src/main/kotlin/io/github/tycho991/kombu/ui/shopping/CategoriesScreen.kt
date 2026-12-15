@@ -39,6 +39,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.CategoryEditResult
 import io.github.tycho991.kombu.data.tasks.sameCategory
 import io.github.tycho991.kombu.shoppingcatalog.CatalogGroup
+import io.github.tycho991.kombu.ui.BusyWhile
 
 /** The test tag of the field in the rename dialog. */
 internal const val RENAME_FIELD_TAG = "rename_category"
@@ -168,6 +169,7 @@ private fun CategoriesList(
 @Composable
 private fun RemoveDialog(name: String, state: CategoriesUiState, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val count = state.own.firstOrNull { it.name == name }?.items ?: 0
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(pluralStringResource(R.plurals.categories_remove_question, count, count, name)) },
@@ -206,6 +208,7 @@ private fun RenameDialog(name: String, state: CategoriesUiState, onDismiss: () -
     var to by rememberSaveable(name) { mutableStateOf(name) }
     val existing = (state.own.map { it.name } + state.groups.map { it.name })
         .firstOrNull { !sameCategory(it, name) && sameCategory(it, to.trim()) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.categories_rename_title, name)) },

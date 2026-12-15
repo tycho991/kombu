@@ -52,6 +52,7 @@ import io.github.tycho991.kombu.tags.TagWriter
 import io.github.tycho991.kombu.tags.qrImage
 import io.github.tycho991.kombu.tags.shareImage
 import io.github.tycho991.kombu.tags.storeForSharing
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.joined
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -81,6 +82,7 @@ private const val NFC_CHECK_MILLIS = 1_000L
 internal fun TagSheet(target: TagTarget, writer: TagWriter, onDismiss: () -> Unit) {
     var mode by rememberSaveable(target) { mutableStateOf(TagMode.CHOOSE) }
     val nfc = remember(writer) { writer.availability() != NfcAvailability.NONE }
+    BusyWhile()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -246,6 +248,7 @@ private suspend fun share(context: Context, target: TagTarget): Boolean = try {
  */
 @Composable
 internal fun ScanQuestion(chore: Chore, today: LocalDate, onDone: () -> Unit, onCancel: () -> Unit) {
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.tag_question, chore.name)) },

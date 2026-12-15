@@ -887,4 +887,6 @@
     <string name="report_crash_text">Möchtest du das melden? Du siehst die Meldung, bevor etwas gesendet wird.</string>
     <string name="report_crash_report">Melden</string>
     <string name="report_crash_dismiss">Nicht jetzt</string>
+    <!-- Ladenerkennung (Spec store-detection). -->
+    <string name="store_arrival">%1$s für %2$s geöffnet</string>
 </resources>

@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.chores.CatalogRoom
+import io.github.tycho991.kombu.ui.BusyWhile
 
 /**
  * The rooms of the starter catalog to choose from, each with its number of chores; [onStart] gets the chosen ones
@@ -30,6 +31,7 @@ import io.github.tycho991.kombu.chores.CatalogRoom
 @Composable
 internal fun CatalogPicker(rooms: List<CatalogRoom>, onStart: (List<CatalogRoom>) -> Unit, onDismiss: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.catalog_title)) },

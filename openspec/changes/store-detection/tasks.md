@@ -34,14 +34,14 @@
 
 ## 4. Detection
 
-- [ ] 4.1 Add `LocationSource` with the `LocationManager` implementation (providers `fused`, `network`, `gps`; 15 s timeout; `null` without precise permission). Declare `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` and no background location. Add the app-scoped `StoreDetector` with the visit, the in-memory block cache and the five-minute back-off after a failed lookup (design D4, D5). Verify with JVM or Robolectric tests on fake locations and a fake shop source, covering "Position only while Kombu is open", "Finding the store" and "Limits of the lookup":
+- [x] 4.1 Add `LocationSource` with the `LocationManager` implementation (providers `fused`, `network`, `gps`; 15 s timeout; `null` without precise permission). Declare `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` and no background location. Add the app-scoped `StoreDetector` with the visit, the in-memory block cache and the five-minute back-off after a failed lookup (design D4, D5). Verify with JVM or Robolectric tests on fake locations and a fake shop source, covering "Position only while Kombu is open", "Finding the store" and "Limits of the lookup":
   - nothing is read when detection is off, without agreement or without permission;
   - a linked store is detected without network;
   - an OSM shop is detected;
   - one lookup per block per run, and none within five minutes of a failure;
   - "Not in a store" and a choice hold until another store or no store is matched;
   - an arrival only for a linked store, once per visit.
-- [ ] 4.2 Add `BusyScreens` and `BusyWhile`. Call `BusyWhile` in every `ModalBottomSheet` and dialog shown on an area root; list them from a search for `ModalBottomSheet` and `AlertDialog` in `app/src/main`. In `KombuApp`, call `detect(arrival = true)` from a `LifecycleStartEffect`, and open the arrival's list on a quiet area root with the message, choosing among several linked lists as the spec says (design D6). Verify with Robolectric tests for the specs "Opening the list of a linked store", "Opening only on a quiet screen" and "Which list opens":
+- [x] 4.2 Add `BusyScreens` and `BusyWhile`. Call `BusyWhile` in every `ModalBottomSheet` and dialog shown on an area root; list them from a search for `ModalBottomSheet` and `AlertDialog` in `app/src/main`. In `KombuApp`, call `detect(arrival = true)` from a `LifecycleStartEffect`, and open the arrival's list on a quiet area root with the message, choosing among several linked lists as the spec says (design D6). Verify with Robolectric tests for the specs "Opening the list of a linked store", "Opening only on a quiet screen" and "Which list opens":
   - arriving on the recipe list;
   - once per visit;
   - the recipe editor open;

@@ -34,6 +34,7 @@ import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
 import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
+import io.github.tycho991.kombu.ui.BusyWhile
 
 /** The test tag of the content of the item details. */
 internal const val DETAILS_TAG = "item_details"
@@ -75,6 +76,7 @@ internal fun ItemDetailsSheet(
     }
     val choices = choicesFor(editor.category)
     // Fully open, so that the grid never starts below the screen.
+    BusyWhile()
     ModalBottomSheet(
         onDismissRequest = close,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

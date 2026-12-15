@@ -1,0 +1,232 @@
+package io.github.tycho991.kombu.stores
+
+import io.github.tycho991.kombu.data.tasks.LinkedStore
+import io.github.tycho991.kombu.data.tasks.StoreMark
+import io.github.tycho991.kombu.data.tasks.StoreSettings
+import io.github.tycho991.kombu.nextcloudauth.KOMBU_USER_AGENT
+import io.github.tycho991.kombu.osmclient.Bounds
+import io.github.tycho991.kombu.osmclient.GeoPoint
+import io.github.tycho991.kombu.osmclient.GridCell
+import io.github.tycho991.kombu.osmclient.OverpassClient
+import io.github.tycho991.kombu.osmclient.OverpassFailure
+import io.github.tycho991.kombu.osmclient.OverpassResult
+import io.github.tycho991.kombu.osmclient.ShopCandidate
+import io.github.tycho991.kombu.osmclient.StoreId
+import io.github.tycho991.kombu.osmclient.StorePlace
+import io.github.tycho991.kombu.osmclient.matchStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+
+/** Where shops near a position come from: the Overpass server at an address (design D5 of store-detection). */
+fun interface ShopSource {
+    /** The named shops in [bounds], asked of the server at [endpoint]. */
+    suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult
+}
+
+/** [ShopSource] over [OverpassClient]; an address that is no URL gives a failure. */
+class OverpassShopSource(private val http: OkHttpClient) : ShopSource {
+    override suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult =
+        endpoint.toHttpUrlOrNull()?.let { OverpassClient(http, it, KOMBU_USER_AGENT).shops(bounds) }
+            ?: OverpassResult.Failure(OverpassFailure.SERVER)
+}
+
+/**
+ * A store Kombu knows near the device: linked to lists ([links], newest first) or found in OpenStreetMap, with its
+ * distance from the last position when there was one.
+ */
+data class KnownStore(
+    override val id: StoreId,
+    val name: String,
+    val address: String?,
+    override val center: GeoPoint,
+    override val radiusMeters: Int,
+    val links: List<LinkedStore> = emptyList(),
+    val distanceMeters: Double? = null,
+) : StorePlace {
+    /** Whether the store is linked to the list [listId]. */
+    fun isLinkedTo(listId: Long?): Boolean = links.any { it.listId == listId }
+
+    /** The store as items record it. */
+    val mark: StoreMark get() = StoreMark(id.toString(), name, address, center.latitude, center.longitude)
+}
+
+/** How the store of a visit came about (spec "The store of a visit"). */
+enum class VisitSource {
+    /** Matched by a position. */
+    DETECTED,
+
+    /** Chosen by the user in the store sheet. */
+    CHOSEN,
+
+    /** The user said "Not in a store". */
+    NOT_IN_STORE,
+}
+
+/**
+ * The current visit (design D5 of store-detection): its [store], how it came about, the stores [nearby] the last
+ * position, and whether the last lookup of shops failed. [matched] is the store the last position matched; a
+ * position that matches another store or none ends the visit.
+ */
+data class Visit(
+    val store: KnownStore? = null,
+    val source: VisitSource? = null,
+    val nearby: List<KnownStore> = emptyList(),
+    val lookupFailed: Boolean = false,
+    val matched: StoreId? = null,
+    val positioned: Boolean = false,
+    val arrived: Boolean = false,
+)
+
+/** Kombu came to the foreground in [store], which is linked to [lists], newest link first (spec "Which list opens"). */
+data class Arrival(val store: KnownStore, val lists: List<Long>)
+
+/** How long no lookup of a block follows a failed one, in milliseconds (spec "Limits of the lookup"). */
+internal const val LOOKUP_BACKOFF_MILLIS = 5 * 60_000L
+
+/** How many blocks of shops stay in memory. */
+private const val CACHED_BLOCKS = 9
+
+/**
+ * Finds the store the device is in, only when asked while Kombu is in the foreground (design D5 of
+ * store-detection). It keeps the visit and the shops of a few blocks in memory and nothing on the device.
+ */
+class StoreDetector(
+    private val settings: Flow<StoreSettings>,
+    private val linked: Flow<List<LinkedStore>>,
+    private val location: LocationSource,
+    private val shops: ShopSource,
+    private val now: () -> Long,
+) {
+    private val mutex = Mutex()
+    private val visitState = MutableStateFlow(Visit())
+    private val arrivalEvents = MutableSharedFlow<Arrival>(extraBufferCapacity = 1)
+    private val blocks = object : LinkedHashMap<GridCell, List<ShopCandidate>>(CACHED_BLOCKS, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<GridCell, List<ShopCandidate>>) =
+            size > CACHED_BLOCKS
+    }
+    private val failedAt = mutableMapOf<GridCell, Long>()
+
+    /** The current visit. */
+    val visit: StateFlow<Visit> = visitState.asStateFlow()
+
+    /** Arrivals in a linked store, at most one per visit. */
+    val arrivals: SharedFlow<Arrival> = arrivalEvents.asSharedFlow()
+
+    /**
+     * Reads the position once and updates the visit, when detection is on, agreed for the current server and the
+     * precise location is granted; otherwise reads nothing. With [arrival], Kombu has just come to the foreground,
+     * and a linked store that has not opened a list in this visit gives an [Arrival].
+     */
+    suspend fun detect(arrival: Boolean) = mutex.withLock {
+        val current = settings.first()
+        if (!current.enabled) {
+            visitState.value = Visit()
+        } else if (current.agreed && location.precise) {
+            location.current()?.let { fix -> update(fix, current.endpoint, arrival) }
+        }
+    }
+
+    /** Makes [store] the store of the visit (spec "The store of a visit"). */
+    fun choose(store: KnownStore) = visitState.update { it.copy(store = store, source = VisitSource.CHOSEN) }
+
+    /** Clears the store of the visit until a position matches another store or none. */
+    fun notInStore() = visitState.update { it.copy(store = null, source = VisitSource.NOT_IN_STORE) }
+
+    private suspend fun update(fix: Fix, endpoint: String, arrival: Boolean) {
+        val position = GeoPoint(fix.latitude, fix.longitude)
+        val links = linked.first()
+        val cell = GridCell.of(position)
+        val failed = lookUp(cell, endpoint)
+        val known = known(links, blocks[cell].orEmpty(), position)
+        val match = matchStore(position, fix.accuracyMeters, known)
+        var event: Arrival? = null
+        visitState.update { old ->
+            val next = if (old.positioned && old.matched == match?.id) {
+                val store = when (old.source) {
+                    VisitSource.DETECTED -> match
+                    VisitSource.CHOSEN -> known.firstOrNull { it.id == old.store?.id } ?: old.store
+                    else -> old.store
+                }
+                old.copy(store = store)
+            } else {
+                Visit(store = match, source = match?.let { VisitSource.DETECTED })
+            }
+            event = next.store
+                ?.takeIf { arrival && !next.arrived && it.links.isNotEmpty() }
+                ?.let { Arrival(it, it.links.map(LinkedStore::listId)) }
+            next.copy(
+                nearby = known,
+                lookupFailed = failed,
+                matched = match?.id,
+                positioned = true,
+                arrived = next.arrived || event != null,
+            )
+        }
+        event?.let(arrivalEvents::tryEmit)
+    }
+
+    /**
+     * Asks for the shops of [cell]'s block unless they are known or a lookup failed in the last five minutes; returns
+     * whether the shops of the block are missing because of a failure.
+     */
+    private suspend fun lookUp(cell: GridCell, endpoint: String): Boolean {
+        val failure = failedAt[cell]
+        return when {
+            cell in blocks -> false
+
+            failure != null && now() - failure < LOOKUP_BACKOFF_MILLIS -> true
+
+            else -> when (val result = shops.shops(endpoint, cell.block)) {
+                is OverpassResult.Shops -> {
+                    blocks[cell] = result.shops
+                    failedAt.remove(cell)
+                    false
+                }
+
+                is OverpassResult.Failure -> {
+                    failedAt[cell] = now()
+                    true
+                }
+            }
+        }
+    }
+}
+
+/** The linked stores, one per store with all its links, and the shops not linked, each with its distance. */
+internal fun known(links: List<LinkedStore>, shops: List<ShopCandidate>, position: GeoPoint?): List<KnownStore> {
+    val linked = links.groupBy { it.id }.mapNotNull { (id, group) ->
+        val newest = group.first()
+        StoreId.parse(id)?.let {
+            KnownStore(
+                id = it,
+                name = newest.name,
+                address = newest.address,
+                center = GeoPoint(newest.latitude, newest.longitude),
+                radiusMeters = newest.radiusMeters,
+                links = group,
+            )
+        }
+    }
+    val ids = linked.map { it.id }.toSet()
+    val found = shops.filter { it.id !in ids }.map {
+        KnownStore(
+            it.id,
+            it.name,
+            it.address,
+            it.center,
+            it.radiusMeters,
+        )
+    }
+    return (linked + found).map { store -> store.copy(distanceMeters = position?.distanceTo(store.center)) }
+}

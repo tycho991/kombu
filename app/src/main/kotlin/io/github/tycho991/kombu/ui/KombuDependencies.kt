@@ -17,6 +17,7 @@ import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.stores.StoreDetection
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.tags.NoTagWriter
 import io.github.tycho991.kombu.tags.TagWriter
@@ -91,4 +92,8 @@ class KombuDependencies(
     val tagWriter: TagWriter = NoTagWriter,
     /** What the household area remembers (design D5 of room-tiles); `null` in tests that do not need it. */
     val household: HouseholdPreferences? = null,
+    /** Store detection (spec store-detection); `null` in tests that do not need it. */
+    val stores: StoreDetection? = null,
+    /** The open sheets and dialogs, which keep an arrival from switching screens (design D6 of store-detection). */
+    val busy: BusyScreens = BusyScreens(),
 )

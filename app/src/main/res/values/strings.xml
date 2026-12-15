@@ -891,4 +891,6 @@
     <string name="report_crash_text">Do you want to report it? You see the report before anything is sent.</string>
     <string name="report_crash_report">Report</string>
     <string name="report_crash_dismiss">Not now</string>
+    <!-- Store detection (spec store-detection). -->
+    <string name="store_arrival">%1$s opened for %2$s</string>
 </resources>

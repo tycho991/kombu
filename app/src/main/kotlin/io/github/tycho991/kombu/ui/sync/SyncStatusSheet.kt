@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SyncProblem
+import io.github.tycho991.kombu.ui.BusyWhile
 
 /**
  * The full sync status that the status light opens (design D8 of shopping-list-layout, spec sync-indicator, "Full
@@ -44,6 +45,7 @@ fun SyncStatusSheet(
 ) {
     // The status is short: it opens fully, so that its last lines and the action are never below the screen's edge,
     // and scrolls in landscape.
+    BusyWhile()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

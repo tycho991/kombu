@@ -47,6 +47,7 @@ import io.github.tycho991.kombu.data.tasks.AvailableList
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.sharing.ShareButton
 import io.github.tycho991.kombu.ui.sharing.ShareNowDialog
@@ -160,6 +161,7 @@ fun ChoreListsScreen(
         else -> null
     }
     if (notice != null) {
+        BusyWhile()
         AlertDialog(
             onDismissRequest = onDismissNotice,
             text = { Text(stringResource(notice)) },
@@ -263,6 +265,7 @@ private fun StopItem(onStop: () -> Unit) {
 private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     val default = stringResource(R.string.chore_lists_default_name)
     var name by rememberSaveable { mutableStateOf(default) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.chore_lists_create_title)) },
@@ -287,6 +290,7 @@ private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun ConfirmDialog(pending: PendingChoreList, onAnswer: (Boolean) -> Unit) {
     val stop = pending is PendingChoreList.Stop
+    BusyWhile()
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
         title = {
