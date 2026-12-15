@@ -238,8 +238,9 @@ private fun AnchoredDraggableState<SwipeAnchor>.threshold(): Float =
 
 /**
  * Settles a swipe by its position alone, so that a fast flick short of the threshold goes back (design D3). The box
- * goes to its anchor with a targeted animation, started in [scope] right after the release, so that a touch catches it
- * at once, as Material's own swipe does.
+ * goes to its anchor with a targeted animation, launched in [scope] on the release and running from the next dispatch,
+ * so that a touch catches it at once, as Material's own swipe does. It starts from rest: the release's speed would
+ * end in a hard stop at the end edge.
  */
 private class PositionalFling(
     private val swipe: AnchoredDraggableState<SwipeAnchor>,
