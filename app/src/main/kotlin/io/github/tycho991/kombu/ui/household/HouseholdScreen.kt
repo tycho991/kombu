@@ -93,6 +93,7 @@ fun HouseholdRoute(
         actions = HouseholdActions(
             onInput = viewModel::input,
             onTick = viewModel::tick,
+            onDismissSwipeHint = viewModel::dismissSwipeHint,
             onEndTick = viewModel::endTick,
             onAdd = viewModel::add,
             onChange = viewModel::change,
@@ -119,6 +120,8 @@ fun HouseholdRoute(
 data class HouseholdActions(
     val onInput: (String, Boolean) -> Unit = { _, _ -> },
     val onTick: (Chore) -> Unit = {},
+    /** Dismisses the hint about swiping a chore for good (design D5 of room-tiles). */
+    val onDismissSwipeHint: () -> Unit = {},
     /** Ends the undo offer of a tick: `true` takes it back. */
     val onEndTick: (TickNotice, Boolean) -> Unit = { _, _ -> },
     val onAdd: (ChoreValues) -> Unit = {},
@@ -277,7 +280,7 @@ private fun HouseholdBody(
                 }
             }
             if (panels.openRoom != null) {
-                RoomChores(state, room?.chores.orEmpty(), actions.onTick, onOpen)
+                RoomChores(state, room?.chores.orEmpty(), actions.onTick, onOpen, actions.onDismissSwipeHint)
             } else {
                 Rooms(state, onOpenRoom = { panels.openRoom = it ?: NO_ROOM }, onStart = { panels.picking = true })
             }
@@ -375,6 +378,11 @@ private fun ChoreSheetFor(
                             onTag(TagTarget(chore.name, ChoreTagLink.Chore(chore.uid)))
                         }
                     },
+                    // A chore in conflict opens the conflict view, not this sheet (design D4 of room-tiles).
+                    onDone = {
+                        onDismiss()
+                        actions.onTick(shown)
+                    }.takeIf { state.editable },
                 )
             }
         }

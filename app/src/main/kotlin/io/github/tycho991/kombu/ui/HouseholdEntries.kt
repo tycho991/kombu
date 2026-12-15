@@ -39,6 +39,7 @@ internal fun HouseholdEntry(key: Route.Household, dependencies: KombuDependencie
                     zone = dependencies.zone,
                     withoutSync = dependencies.withoutSync,
                     requests = dependencies.householdRequests,
+                    preferences = dependencies.household,
                 )
             }
         },

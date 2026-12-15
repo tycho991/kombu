@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -15,7 +16,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -34,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -55,7 +59,8 @@ import java.time.format.TextStyle
  * fixed-month-and-anytime-chores): name, room with the rooms in use offered, how the chore is planned (an interval as
  * number and unit, chosen months, or anytime), effort, and when it is next due. Without a date set here, the chore
  * gets the one of [defaultDue]; an anytime chore has none. [onDelete] is `null` for a new chore; [onTag], which makes a
- * tag for the chore (spec chore-tags, "Making a tag"), is `null` for a new chore and a one-off task.
+ * tag for the chore (spec chore-tags, "Making a tag"), is `null` for a new chore and a one-off task. [onDone], which
+ * ticks the chore off (spec "Ticking off without a swipe"), is `null` for a new chore and in a read-only list.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -69,6 +74,7 @@ internal fun ChoreSheet(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
     onTag: (() -> Unit)? = null,
+    onDone: (() -> Unit)? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var room by rememberSaveable { mutableStateOf(initial.room) }
@@ -89,6 +95,8 @@ internal fun ChoreSheet(
                 stringResource(if (chore == null) R.string.chore_new else R.string.chore_edit),
                 style = MaterialTheme.typography.titleLarge,
             )
+            // Ticking off closes the sheet, so it waits until changes are saved or undone (R2).
+            DoneButton(onDone, enabled = initial.isShownBy(name, room, choice, effort, dueDay))
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -156,6 +164,17 @@ internal fun ChoreSheet(
             },
             onDismiss = { picking = false },
         )
+    }
+}
+
+/** "Done", which ticks an existing chore off (design D4 of room-tiles); nothing without [onDone]. */
+@Composable
+private fun DoneButton(onDone: (() -> Unit)?, enabled: Boolean) {
+    if (onDone == null) return
+    FilledTonalButton(onClick = onDone, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.chore_done))
     }
 }
 

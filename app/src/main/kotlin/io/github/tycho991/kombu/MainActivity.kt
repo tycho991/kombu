@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
             reporting = container.reporting,
             householdRequests = container.householdRequests,
             tagWriter = NfcTagWriter(this),
+            household = container.household,
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

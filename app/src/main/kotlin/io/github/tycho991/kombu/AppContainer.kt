@@ -32,6 +32,8 @@ import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.CalDavTaskListsApi
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
+import io.github.tycho991.kombu.data.tasks.HOUSEHOLD_DATASTORE_NAME
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
@@ -113,6 +115,14 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
 
     /** The starter catalogs of the shopping list, loaded once (design D8 of shopping-suggestions). */
     val catalogs: ShoppingCatalogs = ShoppingCatalogs()
+
+    /** What the household area remembers, such as the dismissed swipe hint (design D5 of room-tiles). */
+    val household: HouseholdPreferences =
+        HouseholdPreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(HOUSEHOLD_DATASTORE_NAME) },
+            ),
+        )
 
     /** The recipe list's sort order (design D7 of recipe-browse-edit). */
     val browse: BrowsePreferences =

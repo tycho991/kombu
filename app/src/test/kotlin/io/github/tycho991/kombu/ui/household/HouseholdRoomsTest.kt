@@ -227,7 +227,8 @@ class HouseholdRoomsTest : HouseholdTestBase() {
         assertEquals(0, count(hasSetTextAction()))
         click("Kitchen")
         waitFor("Due · ", substring = true)
-        assertEquals(0, count(hasContentDescription("Mark “", substring = true)))
+        // Task 2.2 of room-tiles: no tile offers the action to tick off.
+        assertEquals(0, count(hasAction("Mark “Clean the sink” as done")))
         assertEquals(0, count(hasContentDescription("Rename room")))
         composeRule.onNodeWithText("Clean the sink").performClick()
         assertFalse(shown("Edit chore"))

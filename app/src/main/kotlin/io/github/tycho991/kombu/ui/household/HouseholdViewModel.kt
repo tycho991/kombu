@@ -15,6 +15,7 @@ import io.github.tycho991.kombu.data.tasks.ChoreRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.ChoreValues
 import io.github.tycho991.kombu.data.tasks.EditResult
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.ListStatus
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ScanResult
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -97,6 +99,8 @@ data class HouseholdUiState(
     val roomToOpen: String? = null,
     /** The chore of a scanned tag, about which the area asks whether to tick it off (spec chore-tags). */
     val scanQuestion: Chore? = null,
+    /** Whether a room shows the hint about swiping a chore; `false` until the stored choice is known (design D5). */
+    val swipeHint: Boolean = false,
 ) {
     /** Whether the user may add, tick off and edit chores (spec "Read-only and gone chore lists"). */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -131,6 +135,8 @@ class HouseholdViewModel(
     private val withoutSync: suspend (suspend () -> Unit) -> Unit = { it() },
     /** Scanned tags for the area, each taken once (design D3 of chores-by-tag). */
     private val requests: HouseholdRequests = HouseholdRequests(),
+    /** What the area remembers on this device, such as the dismissed swipe hint (design D5 of room-tiles). */
+    private val preferences: HouseholdPreferences? = null,
 ) : ViewModel() {
     private val language = ChoreLanguage.of(locale)
     private val catalog = MutableStateFlow<ChoreCatalog?>(null)
@@ -163,14 +169,18 @@ class HouseholdViewModel(
         chosen?.let { chores.rooms(it.localId, today).map { rooms -> today to rooms } } ?: flowOf(today to emptyList())
     }
 
+    /** Whether to show the swipe hint: not until the stored choice is known (design D5 of room-tiles). */
+    private val hint: Flow<Boolean> =
+        preferences?.swipeHintSeen?.map { !it }?.onStart { emit(false) } ?: flowOf(false)
+
     /** The state of the screen. */
     val state: StateFlow<HouseholdUiState> =
-        combine(list, rooms, status, sync.running, combine(screen, catalog, ::Pair)) {
+        combine(list, rooms, status, sync.running, combine(screen, catalog, hint, ::Triple)) {
                 chosen,
                 (today, rooms),
                 synced,
                 running,
-                (current, catalog),
+                (current, catalog, swipeHint),
             ->
             val counts = synced.lists.firstOrNull { it.list.localId == chosen?.localId }
             val shown = HouseholdUiState(
@@ -194,6 +204,7 @@ class HouseholdViewModel(
                 tagMessage = current.tagMessage,
                 roomToOpen = current.roomToOpen,
                 scanQuestion = current.scanQuestion,
+                swipeHint = swipeHint,
             )
             val typed = current.input.trim()
             val offered = current.focused && shown.editable
@@ -224,6 +235,12 @@ class HouseholdViewModel(
                 is TickResult.Refused -> refuse(chore.name, result.reason)
             }
         }
+    }
+
+    /** Dismisses the hint about swiping a chore on this device for good (spec "Swipe hint"). */
+    fun dismissSwipeHint() {
+        val preferences = preferences ?: return
+        viewModelScope.launch { preferences.dismissSwipeHint() }
     }
 
     /**

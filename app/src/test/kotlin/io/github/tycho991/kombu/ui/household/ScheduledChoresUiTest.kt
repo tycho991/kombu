@@ -242,7 +242,7 @@ class ScheduledChoresUiTest : HouseholdTestBase() {
         val tops = order.map { composeRule.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(tops.sorted(), tops)
         // 62 days since 1 October of 182 until 1 April: fine.
-        assertTrue(shown("Fine · due Apr 1, 2027 · in April and October"))
+        assertTrue(shown("Fine · in 120 days · in April and October"))
         assertTrue(shown("Anytime · last done Nov 20, 2026"))
         assertTrue(shown("Anytime · never done"))
     }

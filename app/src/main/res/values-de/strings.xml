@@ -757,6 +757,26 @@
     <string name="chore_due_today">heute fällig</string>
     <string name="chore_due_tomorrow">morgen fällig</string>
     <string name="chore_due_on">fällig am %1$s</string>
+    <plurals name="chore_due_in_days">
+        <item quantity="one">in %d Tag</item>
+        <item quantity="other">in %d Tagen</item>
+    </plurals>
+    <plurals name="chore_due_days_ago">
+        <item quantity="one">seit %d Tag</item>
+        <item quantity="other">seit %d Tagen</item>
+    </plurals>
+    <plurals name="room_group_due">
+        <item quantity="one">Fällig, %d Aufgabe</item>
+        <item quantity="other">Fällig, %d Aufgaben</item>
+    </plurals>
+    <string name="room_group_due_title">Fällig</string>
+    <string name="room_group_upcoming">Demnächst</string>
+    <string name="room_group_anytime">Jederzeit</string>
+    <string name="room_group_one_off">Einmalig</string>
+    <string name="room_swipe_done">Erledigt</string>
+    <string name="room_swipe_release">Loslassen: erledigt</string>
+    <string name="room_swipe_hint">Nach rechts wischen, um eine Aufgabe abzuhaken</string>
+    <string name="chore_done">Erledigt</string>
     <string name="chore_no_due">Kein Fälligkeitsdatum</string>
     <string name="chore_plan_every">Intervall</string>
     <string name="chore_plan_months">In Monaten</string>

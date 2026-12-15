@@ -11,6 +11,7 @@ import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
@@ -88,4 +89,6 @@ class KombuDependencies(
     val householdRequests: HouseholdRequests = HouseholdRequests(),
     /** Writes chore tags over NFC (design D4 of chores-by-tag); tests pass a fake. */
     val tagWriter: TagWriter = NoTagWriter,
+    /** What the household area remembers (design D5 of room-tiles); `null` in tests that do not need it. */
+    val household: HouseholdPreferences? = null,
 )

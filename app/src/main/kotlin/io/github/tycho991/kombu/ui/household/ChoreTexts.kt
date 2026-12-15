@@ -97,7 +97,7 @@ internal fun effortText(effort: Effort): String = stringResource(
     },
 )
 
-/** The name of the urgency level, shown next to the bar (spec household-chores, "Urgency of a chore"). */
+/** The name of the urgency level, shown first in a tile's line (spec household-chores, "Urgency of a chore"). */
 @Composable
 internal fun levelText(level: UrgencyLevel): String = stringResource(
     when (level) {

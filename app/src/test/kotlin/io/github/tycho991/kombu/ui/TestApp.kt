@@ -17,6 +17,7 @@ import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
@@ -111,6 +112,11 @@ class TestApp(
         calendars.remote.replaceAll { if (it.href.toString() == href) it.copy(sharedByMe = true) else it }
     }
     val sharing = SharingRepository(database, sharingApi, recipes)
+
+    /** What the household area remembers, such as the dismissed swipe hint. */
+    val household = HouseholdPreferences(
+        PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "household.preferences_pb") }),
+    )
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,
@@ -131,6 +137,7 @@ class TestApp(
         links = links,
         reporting = reporting,
         tagWriter = tagWriter,
+        household = household,
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */
