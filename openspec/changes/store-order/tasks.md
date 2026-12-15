@@ -50,6 +50,11 @@
   - learning writes only to a link the order is read from;
   - a tick in a store keeps another app's location, and an unreadable store stays on reopening (store-detection design D3);
   - `./gradlew build` is green.
+- [x] 5.2 Fix the important findings of the second review round over 5.1. Verify with tests:
+  - unlinking removes a link in conflict too, and learning skips it;
+  - a new link meeting another version at its address takes the server's version;
+  - a read-only answer to the second delete keeps the removal pending and marks the list;
+  - `./gradlew build` is green.
 
 ## Workflow follow-up
 

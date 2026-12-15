@@ -185,16 +185,24 @@ class StoreLinksTest {
     }
 
     @Test
-    fun unlinkingReportsALinkInConflict() = runTest {
+    fun unlinkingRemovesALinkInConflictToo() = runTest {
         val listId = list()
         val first = syncedLink(listId, "a")
         val second = syncedLink(listId, "b")
-        store.replace(second, second.copy(state = TaskState.CONFLICT, conflict = TaskConflict.BOTH_CHANGED))
+        val server = checkNotNull(second.base)
+        store.replace(
+            second,
+            second.copy(state = TaskState.CONFLICT, conflict = TaskConflict.BOTH_CHANGED, server = server),
+        )
 
-        assertEquals(EditResult.InConflict, links.unlink(listId, "way/456"))
+        assertEquals(EditResult.Done(listId), links.unlink(listId, "way/456"))
 
         assertEquals(TaskState.DELETED, tasks.task(first.localId)?.state)
-        assertEquals(TaskState.CONFLICT, tasks.task(second.localId)?.state)
+        val removed = checkNotNull(tasks.task(second.localId))
+        assertEquals(TaskState.DELETED to null, removed.state to removed.conflict)
+        assertNull(removed.server)
+        assertEquals(second.baseEtag, removed.baseEtag)
+        assertTrue(links.linkedStores().first().isEmpty())
     }
 
     @Test

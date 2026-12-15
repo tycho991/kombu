@@ -93,9 +93,9 @@ class StoreLinkRepository(
         database.withTransaction {
             val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
             refusal(list)?.let { return@withTransaction it }
-            // Only a link the order is read from: readable and with a position, as in storeLinks().
+            // Only a link the order is read from, readable and with a position as in storeLinks(), and not in conflict.
             val newest = views.storeLinksOf(listId, storeId)
-                .filter { it.readable && it.storeLat != null && it.storeLon != null }
+                .filter { it.readable && it.storeLat != null && it.storeLon != null && it.conflict == null }
                 .maxWithOrNull(compareBy<TaskEntity> { it.completedAt ?: Long.MIN_VALUE }.thenBy { it.localId })
                 ?: return@withTransaction EditResult.NotFound
             tasks.change(newest.localId, TaskEdit.AddToAisle(category, place))
@@ -128,14 +128,28 @@ class StoreLinkRepository(
     }
 
     /**
-     * Removes every link of the store [storeId] from the list [listId]. A list that is gone or read-only is refused;
-     * a link in conflict stays and comes up as a conflict. Returns the first refusal, else [EditResult.Done] with
-     * the list's id.
+     * Removes every link of the store [storeId] from the list [listId]. A list that is gone or read-only is refused.
+     * A link in conflict is removed as well, since no screen shows it and removing a link wins (design D2 of
+     * store-order). Returns the first refusal, else [EditResult.Done] with the list's id.
      */
     suspend fun unlink(listId: Long, storeId: String): EditResult = database.withTransaction {
         val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
         refusal(list)?.let { return@withTransaction it }
-        val results = views.storeLinksOf(listId, storeId).map { tasks.delete(it.localId) }
+        val results = views.storeLinksOf(listId, storeId).map { row ->
+            if (row.conflict == null) return@map tasks.delete(row.localId)
+            val deleted = row.toModel().copy(
+                local = null,
+                state = TaskState.DELETED,
+                conflict = null,
+                server = null,
+                serverEtag = null,
+                uploadError = null,
+                localChangeAt = clock.millis(),
+            )
+            rows.update(deleted.toEntity())
+            status.bumpLocalChangeSeq()
+            EditResult.Done(row.localId)
+        }
         results.firstOrNull { it !is EditResult.Done } ?: EditResult.Done(listId)
     }
 }

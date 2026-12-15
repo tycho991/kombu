@@ -21,16 +21,17 @@ import org.junit.Test
  * link stays removed against what was learned on it, and a link that does not merge keeps the server's version.
  */
 class StoreLinkSyncTest : TaskSyncTestBase() {
+    private fun linkIcs(): VTodo = VTodo.new("link", "Markt am Platz", clock).apply {
+        recordStore("way/456", "Markt am Platz, Hauptstraße 1", GeoPosition(52.52, 13.405))
+        isStoreLink = true
+        storeRadius = 60
+        complete()
+    }
+
     /** A list with a link of the store `way/456`, synced once. */
     private suspend fun linked(): Pair<String, LocalTask> {
         val (path, _) = shared()
-        val link = VTodo.new("link", "Markt am Platz", clock).apply {
-            recordStore("way/456", "Markt am Platz, Hauptstraße 1", GeoPosition(52.52, 13.405))
-            isStoreLink = true
-            storeRadius = 60
-            complete()
-        }
-        server.putObject(path, "link.ics", link.toIcs())
+        server.putObject(path, "link.ics", linkIcs().toIcs())
         sync()
         return path to checkNotNull(store.task("Markt am Platz"))
     }
@@ -96,5 +97,47 @@ class StoreLinkSyncTest : TaskSyncTestBase() {
         assertEquals("Markt am Platz, Hauptstraße 1a", shown.location)
         assertEquals(emptyList<StoreAisle>(), shown.storeAisles)
         assertEquals("Markt am Platz, Hauptstraße 1a", onServer(path, "link")?.location)
+    }
+
+    @Test
+    fun aNewLinkMeetingAnotherVersionTakesTheServersVersion() = runTest {
+        val (path, list) = shared()
+        val sent = store.add(
+            LocalTask(
+                listId = list.localId,
+                href = href(path, "link"),
+                local = linkIcs().apply { addToAisle("Kühlregal", 0) }.toIcs(),
+                state = TaskState.CREATED,
+                localChangeAt = 2,
+            ),
+        )
+        var etag = ""
+        store.duringPush = {
+            etag = server.putObject(path, "link.ics", linkIcs().apply { addToAisle("Tiefkühl", 1) }.toIcs())
+        }
+
+        sync()
+
+        val stored = checkNotNull(store.byHref(sent.href))
+        assertEquals(TaskState.SYNCED to etag, stored.state to stored.baseEtag)
+        assertEquals(
+            listOf(StoreAisle("Tiefkühl", 1, 1)),
+            stored.shown?.let { VTodo.parse(it) }?.storeAisles,
+        )
+    }
+
+    @Test
+    fun aReadOnlyAnswerToTheSecondDeleteKeepsTheRemovalPending() = runTest {
+        val (path, link) = linked()
+        store.edit(link, link.copy(state = TaskState.DELETED, localChangeAt = 3))
+        elsewhere(path) { addToAisle("Tiefkühl", 1) }
+        var deletes = 0
+        server.fail(403) { it.method == "DELETE" && ++deletes == 2 }
+
+        sync()
+
+        assertEquals(TaskState.DELETED, store.byHref(link.href)?.state)
+        assertEquals(false, store.lists().single().writable)
+        assertTrue(onServer(path, "link") != null)
     }
 }

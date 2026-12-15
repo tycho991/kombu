@@ -137,6 +137,18 @@ class StoreOrderTest {
     }
 
     @Test
+    fun learningSkipsALinkInConflict() = runTest {
+        val listId = list()
+        val older = syncedLink(listId, "a", "2026-11-01T10:00:00Z")
+        val newest = syncedLink(listId, "b", "2026-11-02T10:00:00Z")
+        store.replace(newest, newest.copy(state = TaskState.CONFLICT, conflict = TaskConflict.BOTH_CHANGED))
+
+        assertEquals(EditResult.Done(older.localId), links.learn(listId, "way/456", "Tiefkühl", 2))
+
+        assertEquals(listOf(StoreAisle("Tiefkühl", 1, 2)), aisles(older.localId))
+    }
+
+    @Test
     fun aReadOnlyGoneOrUnlinkedListIsRefused() = runTest {
         val shared = list("geteilt", writable = false)
         val link = syncedLink(shared, "a")

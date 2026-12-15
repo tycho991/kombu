@@ -53,7 +53,8 @@ No screen shows store links, so a link can never be a conflict the user has to d
 
 - a link changed here and deleted on the server is removed here, on the pull and on the push;
 - a link deleted here and changed on the server is deleted on the server in its new version;
-- a link whose changes collide in other units keeps the server's version, and what this device learned since the last sync is dropped.
+- a link whose changes collide in other units keeps the server's version, and what this device learned since the last sync is dropped; so does a new link that meets another version at its address;
+- removing a store from a list removes its links in conflict too, and learning skips them.
 
 Removing a link is a person's decision, while learned counts are derived from ticks, so the removal wins. A collision needs another app to edit the link, which is rare, and losing one device's few visits there is cheap.
 
