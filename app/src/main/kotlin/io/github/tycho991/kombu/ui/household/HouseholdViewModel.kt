@@ -204,7 +204,7 @@ class HouseholdViewModel(
                 tagMessage = current.tagMessage,
                 roomToOpen = current.roomToOpen,
                 scanQuestion = current.scanQuestion,
-                swipeHint = swipeHint && !current.hintDismissed,
+                swipeHint = swipeHint,
             )
             val typed = current.input.trim()
             val offered = current.focused && shown.editable
@@ -239,7 +239,6 @@ class HouseholdViewModel(
 
     /** Dismisses the hint about swiping a chore on this device for good (spec "Swipe hint"). */
     fun dismissSwipeHint() {
-        screen.update { it.copy(hintDismissed = true) }
         val preferences = preferences ?: return
         viewModelScope.launch { preferences.dismissSwipeHint() }
     }
@@ -357,8 +356,6 @@ class HouseholdViewModel(
         val tagMessage: TagMessage? = null,
         val roomToOpen: String? = null,
         val scanQuestion: Chore? = null,
-        /** Whether the swipe hint was dismissed in this session, also when storing that failed. */
-        val hintDismissed: Boolean = false,
     )
 
     /**

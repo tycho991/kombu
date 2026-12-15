@@ -238,9 +238,10 @@ class RoomTilesTest : HouseholdTestBase() {
     /** Review finding: a slow swipe let go just past the threshold ticks off; the tick and the settle agree. */
     @Test
     fun aSlowSwipeLetGoPastTheThresholdTicksOff() {
+        var sink = 0L
         start(Area.HOUSEHOLD) {
             val list = choreList()
-            chore(list, "Clean the sink", "Kitchen", today)
+            sink = chore(list, "Clean the sink", "Kitchen", today)
         }
         click("Kitchen")
 
@@ -250,6 +251,7 @@ class RoomTilesTest : HouseholdTestBase() {
 
         waitFor("“Clean the sink” done")
         waitFor("Fine · in 7 days · every week")
+        assertEquals(today.plusWeeks(1), todo(sink)?.dueDate(berlin))
     }
 
     /** Review finding: a fast flick that ends before the threshold must not tick off by its speed alone. */

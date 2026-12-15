@@ -40,9 +40,9 @@ class HouseholdPreferencesTest {
         second.close()
     }
 
-    /** Review finding: a failed write keeps the hint for the next start instead of throwing. */
+    /** Review findings: a failed write does not throw; the hint stays hidden until the next start. */
     @Test
-    fun aFailedWriteIsDropped() = runTest {
+    fun aFailedWriteHidesTheHintUntilTheNextStart() = runTest {
         val broken = object : DataStore<Preferences> {
             override val data = flowOf(emptyPreferences())
 
@@ -51,8 +51,11 @@ class HouseholdPreferencesTest {
         }
         val preferences = HouseholdPreferences(broken)
 
+        assertFalse(preferences.swipeHintSeen.first())
+
         preferences.dismissSwipeHint()
 
-        assertFalse(preferences.swipeHintSeen.first())
+        assertTrue(preferences.swipeHintSeen.first())
+        assertFalse(HouseholdPreferences(broken).swipeHintSeen.first())
     }
 }
