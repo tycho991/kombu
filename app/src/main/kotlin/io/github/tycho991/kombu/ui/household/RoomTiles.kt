@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -43,8 +45,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -168,7 +170,7 @@ private fun ChoreTile(chore: Chore, state: HouseholdUiState, onTick: () -> Unit,
         return
     }
     val swipe = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * SWIPE_THRESHOLD })
-    val track = remember { SwipeTrack() }
+    val track = remember(swipe) { SwipeTrack(swipe) }
     val tick by rememberUpdatedState(onTick)
     // Only a swipe let go past the threshold ticks off: a fast flick settles at the end by its speed alone, so the
     // box goes back without a tick. The chore stays in the room, so its tile goes back for its new place too (design
@@ -194,43 +196,49 @@ private fun ChoreTile(chore: Chore, state: HouseholdUiState, onTick: () -> Unit,
             if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) SwipeReveal(past)
         },
         modifier = outer
-            .onPlaced { track.box = it }
+            .onSizeChanged { track.width = it.width }
             .pointerInput(track) { awaitEachGesture { with(track) { follow() } } },
         enableDismissFromEndToStart = false,
     ) {
-        TileFace(chore, state.today, onTick = onTick, onOpen = onOpen, modifier = Modifier.onPlaced(track::place))
+        TileFace(chore, state.today, onTick = onTick, onOpen = onOpen, modifier = Modifier.onPlaced { track.measure() })
     }
 }
 
 /**
- * How far a tile's face is swiped, as a share of the tile's width, and whether the finger was let go past the
- * threshold (design D3 of room-tiles). Both the "Release: done" label and the tick go by this one measure.
+ * How far a tile is swiped, as a share of its width, read from the swipe's own offset, and whether the finger was let
+ * go past the threshold (design D3 of room-tiles). The label "Release: done", its haptic and the tick all go by this
+ * one measure, and the label only while a finger is down, so a flick that runs on after the finger is up shows none.
  */
-private class SwipeTrack {
-    var box: LayoutCoordinates? = null
+private class SwipeTrack(private val swipe: SwipeToDismissBoxState) {
+    /** The tile's width in pixels. */
+    var width = 0
     private var share by mutableFloatStateOf(0f)
+    private var pressed by mutableStateOf(false)
 
-    /** Whether the face stands past the threshold now. */
-    val past: Boolean get() = share >= SWIPE_THRESHOLD
+    /** Whether a finger holds the tile past the threshold now. */
+    val past: Boolean get() = pressed && share >= SWIPE_THRESHOLD
 
-    /** Whether the latest gesture ended with the face past the threshold. */
+    /** Whether the latest gesture ended with the tile past the threshold. */
     var releasedPast = false
         private set
 
-    /** Measures the face placed at [face] against the tile. */
-    fun place(face: LayoutCoordinates) {
-        val tile = box?.takeIf { it.isAttached && it.size.width > 0 } ?: return
-        share = abs(tile.localPositionOf(face, Offset.Zero).x) / tile.size.width
+    /** Measures the swipe again; the face calls it on each placement, as the swipe moves it. */
+    fun measure() {
+        share = current()
     }
 
-    /** Follows one gesture before the swipe handles it, to see where the face stands when the finger is lifted. */
+    private fun current(): Float = if (width > 0) abs(swipe.requireOffset()) / width else 0f
+
+    /** Follows one gesture before the swipe handles it, to see where the tile stands when the finger is lifted. */
     suspend fun AwaitPointerEventScope.follow() {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         releasedPast = false
+        pressed = true
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
         } while (event.changes.any { it.pressed })
-        releasedPast = past
+        releasedPast = current() >= SWIPE_THRESHOLD
+        pressed = false
     }
 }
 

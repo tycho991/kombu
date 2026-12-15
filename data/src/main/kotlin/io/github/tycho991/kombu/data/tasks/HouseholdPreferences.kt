@@ -27,7 +27,7 @@ class HouseholdPreferences(private val dataStore: DataStore<Preferences>) {
 
     /**
      * Remembers that the hint about swiping was dismissed. A write that fails is dropped: the hint then comes back on
-     * the next start, which is harmless (design D5 of room-tiles).
+     * the next start, which is harmless (design D5 of room-tiles); the area hides it for the session itself.
      */
     suspend fun dismissSwipeHint() {
         try {
