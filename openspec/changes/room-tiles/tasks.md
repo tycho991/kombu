@@ -25,7 +25,7 @@
 
 ## 6. Checks
 
-- [ ] 6.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors) and verify it is green, and that CI is green on the pushed commit.
+- [x] 6.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors) and verify it is green, and that CI is green on the pushed commit.
 - [ ] 6.2 With the maintainer, check on the phone: the look of a real room against variant K, the feel of the swipe and its threshold, a swipe that starts near the left screen edge with gesture navigation, the hint, "Done" in the sheet, TalkBack's action, and the dark theme. Note the results in this task.
 
 ## Workflow follow-up
