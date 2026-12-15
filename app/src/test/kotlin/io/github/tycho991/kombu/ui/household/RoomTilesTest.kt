@@ -296,6 +296,8 @@ class RoomTilesTest : HouseholdTestBase() {
         composeRule.waitForIdle()
         assertFalse(shown("Edit chore"))
         assertFalse(shown("“Clean the sink” done"))
+        // The tile is back at rest: no green area shows.
+        assertFalse(shown("Done"))
     }
 
     @Test
@@ -425,6 +427,6 @@ class RoomTilesTest : HouseholdTestBase() {
         const val STEPS = 10
         const val SLOW = 2_000L
         const val FAST = 50L
-        const val FRAME = 32L
+        const val FRAME = 16L
     }
 }
