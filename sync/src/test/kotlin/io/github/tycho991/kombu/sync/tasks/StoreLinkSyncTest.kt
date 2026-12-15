@@ -183,4 +183,19 @@ class StoreLinkSyncTest : TaskSyncTestBase() {
         assertEquals(TaskState.SYNCED, store.byHref(link.href)?.state)
         assertEquals("way/789", onServer(path, "link")?.storeId)
     }
+
+    @Test
+    fun learnedHereAndPointedAtAnotherStoreElsewhereTakesTheServersVersion() = runTest {
+        val (path, link) = linked()
+        edit(link) { addToAisle("Kühlregal", 0) }
+        elsewhere(path) { storeId = "way/789" }
+
+        sync()
+
+        val stored = checkNotNull(store.byHref(link.href))
+        assertEquals(TaskState.SYNCED to null, stored.state to stored.conflict)
+        val shown = checkNotNull(stored.shown?.let { VTodo.parse(it) })
+        assertEquals("way/789" to emptyList<StoreAisle>(), shown.storeId to shown.storeAisles)
+        assertEquals(emptyList<StoreAisle>(), onServer(path, "link")?.storeAisles)
+    }
 }
