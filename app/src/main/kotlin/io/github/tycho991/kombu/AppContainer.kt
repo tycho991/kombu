@@ -36,7 +36,10 @@ import io.github.tycho991.kombu.data.tasks.HOUSEHOLD_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
+import io.github.tycho991.kombu.data.tasks.STORES_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
+import io.github.tycho991.kombu.data.tasks.StoreLinkRepository
+import io.github.tycho991.kombu.data.tasks.StorePreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.githubclient.GitHubClient
@@ -123,6 +126,17 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
                 produceFile = { context.preferencesDataStoreFile(HOUSEHOLD_DATASTORE_NAME) },
             ),
         )
+
+    /** The settings of store detection: switch, server, agreement and hint (design D7 of store-detection). */
+    val storePreferences: StorePreferences =
+        StorePreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(STORES_DATASTORE_NAME) },
+            ),
+        )
+
+    /** The links of stores to shopping lists (design D2 of store-detection). */
+    val storeLinks: StoreLinkRepository by lazy { StoreLinkRepository(database, tasks) }
 
     /** The recipe list's sort order (design D7 of recipe-browse-edit). */
     val browse: BrowsePreferences =

@@ -93,6 +93,17 @@ internal data class TaskEntity(
     val doneBy: String? = null,
     /** The display name of a completion entry's person. */
     val doneByName: String? = null,
+    // The store columns of design D2 of store-detection, extracted from the shown version like the ones above.
+    /** The shown store identity, the text of a readable `X-KOMBU-STORE`, such as `way/456`. */
+    val storeId: String? = null,
+    /** The shown radius of a store link in meters, `X-KOMBU-STORE-RADIUS`. */
+    val storeRadius: Int? = null,
+    /** The shown `LOCATION` of a task with a store: the store's name and address. */
+    val storeName: String? = null,
+    /** The shown latitude of `GEO` of a task with a store. */
+    val storeLat: Double? = null,
+    /** The shown longitude of `GEO` of a task with a store. */
+    val storeLon: Double? = null,
     /** See [io.github.tycho991.kombu.data.tasks.LocalTask.dueFromTick]. */
     @ColumnInfo(defaultValue = "0") val dueFromTick: Boolean = false,
 )

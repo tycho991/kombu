@@ -1,8 +1,12 @@
 package io.github.tycho991.kombu.data.tasks
 
 import androidx.room.withTransaction
+import io.github.tycho991.kombu.caldavclient.GeoPosition
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.clearStore
+import io.github.tycho991.kombu.caldavclient.isStoreLink
+import io.github.tycho991.kombu.caldavclient.recordStore
 import io.github.tycho991.kombu.caldavclient.taskHref
 import io.github.tycho991.kombu.data.recipes.Resolution
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
@@ -31,7 +35,10 @@ sealed interface TaskEdit {
     /** Ticks the task off now. */
     data object Complete : TaskEdit
 
-    /** Opens a completed task again. */
+    /** Ticks the task off now in [store], which it records (design D3 of store-detection). */
+    data class CompleteIn(val store: StoreMark) : TaskEdit
+
+    /** Opens a completed task again, without the store it was bought in. */
     data object Reopen : TaskEdit
 
     /**
@@ -188,7 +195,7 @@ class TaskRepository(
         val matching = tasks.forList(listId).map { it.toModel() }
             .filter { it.state != TaskState.DELETED }
             .mapNotNull { task -> task.shown?.let { VTodo.parse(it, clock) }?.let { task to it } }
-            .filter { (_, todo) -> todo.categories.any { sameCategory(it, from) } }
+            .filter { (_, todo) -> !todo.isStoreLink && todo.categories.any { sameCategory(it, from) } }
         val (leftOut, changed) = matching.partition { (task, _) -> task.state == TaskState.CONFLICT }
         changed.forEach { (task, todo) ->
             todo.categories = replacedCategory(todo.categories, from, to)
@@ -309,17 +316,34 @@ class TaskRepository(
 private fun VTodo.applyEdit(edit: TaskEdit) {
     when (edit) {
         is TaskEdit.Rename -> summary = edit.summary
+
         is TaskEdit.SetCategories -> categories = edit.categories
+
         is TaskEdit.SetQuantity -> quantity = edit.quantity
+
         TaskEdit.Complete -> complete()
-        TaskEdit.Reopen -> reopen()
+
+        is TaskEdit.CompleteIn -> {
+            complete()
+            recordStore(edit.store.id, edit.store.location, GeoPosition(edit.store.latitude, edit.store.longitude))
+        }
+
+        TaskEdit.Reopen -> {
+            reopen()
+            clearStore()
+        }
+
         is TaskEdit.Reuse -> reuse(edit)
     }
 }
 
-/** Applies [edit] to this task: open again, the new quantity, and the category where there is none. */
+/**
+ * Applies [edit] to this task: open again without the store it was bought in, the new quantity, and the category
+ * where there is none.
+ */
 private fun VTodo.reuse(edit: TaskEdit.Reuse) {
     reopen()
+    clearStore()
     quantity = edit.quantity
     if (categories.isEmpty() && edit.category != null) categories = listOf(edit.category)
 }

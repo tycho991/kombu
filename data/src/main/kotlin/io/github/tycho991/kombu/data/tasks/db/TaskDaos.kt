@@ -78,19 +78,44 @@ internal interface TaskDao {
     suspend fun pending(): List<TaskEntity>
 }
 
+/** Read-only queries on the store links in the `tasks` table (design D2 of store-detection). */
+@Dao
+internal interface StoreLinkDao {
+    /**
+     * The store links of every shopping list that are not deleted here and have a position (design D2 of
+     * store-detection), newest link first.
+     */
+    @Query(
+        "SELECT * FROM tasks WHERE state != 'DELETED' AND readable = 1 AND kind = 'STORE' AND storeId IS NOT NULL " +
+            "AND storeLat IS NOT NULL AND storeLon IS NOT NULL " +
+            "AND listId IN (SELECT localId FROM task_lists WHERE purpose = 'SHOPPING') " +
+            "ORDER BY completedAt DESC, localId DESC",
+    )
+    fun storeLinks(): Flow<List<TaskEntity>>
+
+    /** The store links of the store [storeId] in the list [listId] that are not deleted here. */
+    @Query(
+        "SELECT * FROM tasks WHERE listId = :listId AND storeId = :storeId AND kind = 'STORE' AND state != 'DELETED'",
+    )
+    suspend fun storeLinksOf(listId: Long, storeId: String): List<TaskEntity>
+}
+
 /** Read-only queries on the `tasks` table for the app's screens and counts. */
 @Dao
 internal interface TaskViewDao {
-    /** The tasks the app shows for a list: readable ones that are not deleted here, open ones first. */
+    /**
+     * The tasks the app shows for a list: readable ones that are not deleted here, open ones first; store links are
+     * no tasks to show (design D2 of store-detection).
+     */
     @Query(
         "SELECT * FROM tasks WHERE listId = :listId AND state != 'DELETED' AND readable = 1 " +
-            "ORDER BY completed, summary COLLATE NOCASE, localId",
+            "AND (kind IS NULL OR kind != 'STORE') ORDER BY completed, summary COLLATE NOCASE, localId",
     )
     fun visible(listId: Long): Flow<List<TaskEntity>>
 
     /** The tasks the app shows, as [visible] gives them, for every shopping list (design D1 of household-chores). */
     @Query(
-        "SELECT * FROM tasks WHERE state != 'DELETED' AND readable = 1 " +
+        "SELECT * FROM tasks WHERE state != 'DELETED' AND readable = 1 AND (kind IS NULL OR kind != 'STORE') " +
             "AND listId IN (SELECT localId FROM task_lists WHERE purpose = 'SHOPPING') " +
             "ORDER BY listId, completed, summary COLLATE NOCASE, localId",
     )

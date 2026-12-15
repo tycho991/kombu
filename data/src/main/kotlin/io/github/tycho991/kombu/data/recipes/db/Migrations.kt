@@ -5,6 +5,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.caldavclient.months
+import io.github.tycho991.kombu.caldavclient.storeId
+import io.github.tycho991.kombu.caldavclient.storeRadius
 import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
 import io.github.tycho991.kombu.data.tasks.db.kind
 
@@ -173,6 +175,54 @@ internal val MIGRATION_8_9: Migration =
             db.execSQL("ALTER TABLE `plan_calendar` ADD COLUMN `sharedByMe` INTEGER NOT NULL DEFAULT 0")
         }
     }
+
+/**
+ * Adds the store columns of tasks (design D2 of store-detection), extracts them and the kind again from tasks that
+ * name a store, forgets purchases that store links made before Kombu knew them, and re-creates the purchase triggers
+ * so that store links make none.
+ */
+internal val MIGRATION_9_10: Migration =
+    object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeId` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeRadius` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeName` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeLat` REAL")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeLon` REAL")
+            extractStoresAgain(db)
+            db.execSQL(
+                "DELETE FROM purchase WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.kind = 'STORE' " +
+                    "AND t.listId = purchase.listId AND t.summary = purchase.name " +
+                    "AND t.completedAt = purchase.boughtAt)",
+            )
+            PurchaseTriggers.drop(db)
+            PurchaseTriggers.create(db)
+        }
+    }
+
+private fun extractStoresAgain(db: SupportSQLiteDatabase) {
+    val shown = "COALESCE(localIcs, baseIcs)"
+    val rows = db.query("SELECT localId, $shown FROM tasks WHERE $shown LIKE '%X-KOMBU-STORE%'").use { cursor ->
+        buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1)) }
+    }
+    rows.forEach { (localId, ics) ->
+        val todo = VTodo.parse(ics) ?: return@forEach
+        val storeId = todo.storeId
+        db.execSQL(
+            "UPDATE tasks SET kind = ?, storeId = ?, storeRadius = ?, storeName = ?, storeLat = ?, storeLon = ? " +
+                "WHERE localId = ?",
+            arrayOf<Any?>(
+                todo.kind().name,
+                storeId,
+                storeId?.let { todo.storeRadius },
+                storeId?.let { todo.location },
+                storeId?.let { todo.geo?.latitude },
+                storeId?.let { todo.geo?.longitude },
+                localId,
+            ),
+        )
+    }
+}
 
 private fun extractScheduleAgain(db: SupportSQLiteDatabase) {
     val shown = "COALESCE(localIcs, baseIcs)"

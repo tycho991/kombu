@@ -64,6 +64,9 @@ enum class TaskKind {
 
     /** Any other task, such as a shopping item or a one-off task. */
     ONE_OFF,
+
+    /** The link of a store to a shopping list: a task with `X-KOMBU-STORE-LINK` (design D2 of store-detection). */
+    STORE,
 }
 
 /** A task list the user chose, as stored on the device. */

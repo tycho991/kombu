@@ -9,8 +9,11 @@ import io.github.tycho991.kombu.caldavclient.effort
 import io.github.tycho991.kombu.caldavclient.interval
 import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.caldavclient.isCompletionEntry
+import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.months
 import io.github.tycho991.kombu.caldavclient.relations
+import io.github.tycho991.kombu.caldavclient.storeId
+import io.github.tycho991.kombu.caldavclient.storeRadius
 import io.github.tycho991.kombu.data.recipes.SyncProblem
 import io.github.tycho991.kombu.data.recipes.db.storedProblem
 import io.github.tycho991.kombu.data.recipes.db.toStored
@@ -78,14 +81,27 @@ internal fun LocalTask.toEntity(): TaskEntity {
         doneBy = shown?.donePerson?.login,
         doneByName = shown?.donePerson?.displayName,
         dueFromTick = dueFromTick,
+    ).withStore(shown)
+}
+
+/** [this] row with the store columns of [shown] (design D2 of store-detection); none without a store. */
+private fun TaskEntity.withStore(shown: VTodo?): TaskEntity {
+    val storeId = shown?.storeId ?: return this
+    return copy(
+        storeId = storeId,
+        storeRadius = shown.storeRadius,
+        storeName = shown.location,
+        storeLat = shown.geo?.latitude,
+        storeLon = shown.geo?.longitude,
     )
 }
 
 /**
- * What [this] task is (design D4 of household-chores): a chore whenever it has a schedule (design D5 of
- * fixed-month-and-anytime-chores).
+ * What [this] task is (design D4 of household-chores): a store link first (design D2 of store-detection), and a chore
+ * whenever it has a schedule (design D5 of fixed-month-and-anytime-chores).
  */
 internal fun VTodo.kind(): TaskKind = when {
+    isStoreLink && storeId != null -> TaskKind.STORE
     isCompletionEntry -> TaskKind.DONE
     choreSchedule() != null -> TaskKind.CHORE
     else -> TaskKind.ONE_OFF

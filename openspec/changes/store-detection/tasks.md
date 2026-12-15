@@ -2,30 +2,30 @@
 
 ## 1. Module osm-client
 
-- [ ] 1.1 Create the pure Kotlin module `osm-client` (plugin `kombu.jvm.library`, in `settings.gradle.kts`, README and CONTRIBUTING.md module lists) with `GridCell`, the 3 × 3 block bounds, `StoreId` (`node/…`, `way/…`, `relation/…`, parsed and printed) and `matchStore()` with the radius and accuracy rules of design D1, all with KDoc. Verify with JVM tests: cells at negative coordinates and near the antimeridian, ids round-trip and reject `somewhere`, matching at accuracy 50 m and 100 m, ties won by the nearest center, nothing for an empty list; `./gradlew :osm-client:test :osm-client:check` green including its coverage threshold.
-- [ ] 1.2 Add `OverpassQuery.shops()` and `OverpassClient` (OkHttp POST, user agent, kotlinx.serialization parsing into `ShopCandidate` with name or brand, address, center and radius; `OverpassResult.Shops`/`Failure`, never throwing). Verify with fixtures and MockWebServer: node, way with `center` and `bounds`, brand without name, element without both dropped, 200, 429, 504, timeout, unreadable JSON, and a request body that holds the block's bounds and no finer coordinate; `./gradlew :osm-client:check` green.
+- [x] 1.1 Create the pure Kotlin module `osm-client` (plugin `kombu.jvm.library`, in `settings.gradle.kts` and the pure layer of `ModuleLayer.kt`; README and CONTRIBUTING.md keep no module list) with `GridCell`, the 3 × 3 block bounds, `StoreId` (`node/…`, `way/…`, `relation/…`, parsed and printed) and `matchStore()` with the radius and accuracy rules of design D1, all with KDoc. Verify with JVM tests: cells at negative coordinates and near the antimeridian, ids round-trip and reject `somewhere`, matching at accuracy 50 m and 100 m, ties won by the nearest center, nothing for an empty list; `./gradlew :osm-client:test :osm-client:check` green including its coverage threshold.
+- [x] 1.2 Add `OverpassQuery.shops()` and `OverpassClient` (OkHttp POST, user agent, kotlinx.serialization parsing into `ShopCandidate` with name or brand, address, center and radius; `OverpassResult.Shops`/`Failure`, never throwing). Verify with fixtures and MockWebServer: node, way with `center` and `bounds`, brand without name, element without both dropped, 200, 429, 504, timeout, unreadable JSON, and a request body that holds the block's bounds and no finer coordinate; `./gradlew :osm-client:check` green.
 
 ## 2. CalDAV properties
 
-- [ ] 2.1 Add to `VTodo` the store of a task (`X-KOMBU-STORE`), the link marker (`X-KOMBU-STORE-LINK`), the radius (`X-KOMBU-STORE-RADIUS`) and a function that clears the store together with `LOCATION` and `GEO` (spec `caldav-tasks` "Store of a task" and "Store link entries"), with KDoc. Verify with the scenarios of both requirements as JVM tests in `caldav-client`, plus that other properties stay unchanged; `./gradlew :caldav-client:check` green.
+- [x] 2.1 Add to `VTodo` the store of a task (`X-KOMBU-STORE`), the link marker (`X-KOMBU-STORE-LINK`), the radius (`X-KOMBU-STORE-RADIUS`) and a function that clears the store together with `LOCATION` and `GEO` (spec `caldav-tasks` "Store of a task" and "Store link entries"), with KDoc. Verify with the scenarios of both requirements as JVM tests in `caldav-client`, plus that other properties stay unchanged; `./gradlew :caldav-client:check` green.
 
 ## 3. Data
 
-- [ ] 3.1 Add `TaskKind.STORE` and the columns `storeId`, `storeRadius`, `storeName`, `storeLat`, `storeLon`, extracted from the shown version. Migrate `KombuDatabase` 9 → 10, which adds the columns and re-creates the purchase triggers so they skip `STORE` rows (design D2). Leave store links out of `items()`, the category counts, category renames and removals, and `Reuse` lookups. Verify with Robolectric tests:
+- [x] 3.1 Add `TaskKind.STORE` and the columns `storeId`, `storeRadius`, `storeName`, `storeLat`, `storeLon`, extracted from the shown version. Migrate `KombuDatabase` 9 → 10, which adds the columns and re-creates the purchase triggers so they skip `STORE` rows (design D2). Leave store links out of `items()`, the category counts, category renames and removals, and `Reuse` lookups. Verify with Robolectric tests:
   - the migration test from 9 to 10;
   - a downloaded store link appears in none of the items, categories, purchase history or suggestions (spec "Store links are not items").
-- [ ] 3.2 Add linking and unlinking to the task repository, and a flow of the linked stores of all shopping lists (design D2). Verify with Robolectric tests:
+- [x] 3.2 Add linking and unlinking to the task repository, and a flow of the linked stores of all shopping lists (design D2). Verify with Robolectric tests:
   - linking offline creates a pending completed task with the spec's properties;
   - unlinking deletes every duplicate of the store in the list;
   - a read-only list refuses both;
   - a synced link of another member appears in the flow.
-- [ ] 3.3 Let `TaskEdit.Complete` carry an optional store and record it; let `Reopen` and `Reuse` clear a store that Kombu recorded (design D3). Verify with Robolectric tests for the spec "The store on ticked items":
+- [x] 3.3 Let `TaskEdit.Complete` carry an optional store and record it; let `Reopen` and `Reuse` clear a store that Kombu recorded (design D3). Verify with Robolectric tests for the spec "The store on ticked items":
   - ticked in a store;
   - ticked without a store;
   - ticked again;
   - bought again by name;
   - a `LOCATION` from another app without `X-KOMBU-STORE` is kept.
-- [ ] 3.4 Add `StorePreferences` on a DataStore `stores` with `enabled`, `endpoint` (public default), `agreedHost` and `hintAnswered`, catching write failures like `HouseholdPreferences` (design D7). Wire it in `AppContainer`. Verify with Robolectric tests:
+- [x] 3.4 Add `StorePreferences` on a DataStore `stores` with `enabled`, `endpoint` (public default), `agreedHost` and `hintAnswered`, catching write failures like `HouseholdPreferences` (design D7). Wire it in `AppContainer`. Verify with Robolectric tests:
   - defaults;
   - persistence;
   - consent valid only for the agreed host;

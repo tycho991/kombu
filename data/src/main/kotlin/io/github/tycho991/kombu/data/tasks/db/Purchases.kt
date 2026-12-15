@@ -71,8 +71,9 @@ internal object PurchaseTriggers {
             "END"
 
     // Only shopping lists keep a purchase history; ticks in the chore list are no purchases (design D2 of
-    // household-chores).
+    // household-chores), and neither are store links (design D2 of store-detection).
     private const val DONE = "NEW.completed = 1 AND NEW.completedAt IS NOT NULL AND NEW.summary != '' " +
+        "AND (NEW.kind IS NULL OR NEW.kind != 'STORE') " +
         "AND (SELECT purpose FROM task_lists WHERE localId = NEW.listId) = 'SHOPPING'"
 
     private val STATEMENTS = listOf(
