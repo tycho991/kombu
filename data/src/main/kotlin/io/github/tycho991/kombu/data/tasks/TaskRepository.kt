@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import io.github.tycho991.kombu.caldavclient.GeoPosition
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.addToAisle
 import io.github.tycho991.kombu.caldavclient.clearStore
 import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.recordStore
@@ -46,6 +47,9 @@ sealed interface TaskEdit {
      * typed [quantity], or none, and with [category] where the task has no category yet.
      */
     data class Reuse(val quantity: String?, val category: String?) : TaskEdit
+
+    /** One more visit in which [category] came at [place], on a store link (design D3 of store-order). */
+    data class AddToAisle(val category: String, val place: Int) : TaskEdit
 }
 
 /** The outcome of an edit. */
@@ -334,6 +338,8 @@ private fun VTodo.applyEdit(edit: TaskEdit) {
         }
 
         is TaskEdit.Reuse -> reuse(edit)
+
+        is TaskEdit.AddToAisle -> addToAisle(edit.category, edit.place)
     }
 }
 

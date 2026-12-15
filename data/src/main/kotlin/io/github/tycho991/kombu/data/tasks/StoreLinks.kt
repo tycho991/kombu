@@ -2,9 +2,11 @@ package io.github.tycho991.kombu.data.tasks
 
 import androidx.room.withTransaction
 import io.github.tycho991.kombu.caldavclient.GeoPosition
+import io.github.tycho991.kombu.caldavclient.StoreAisle
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.recordStore
+import io.github.tycho991.kombu.caldavclient.storeAisles
 import io.github.tycho991.kombu.caldavclient.storeRadius
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.tasks.db.TaskEntity
@@ -12,6 +14,7 @@ import io.github.tycho991.kombu.data.tasks.db.bumpLocalChangeSeq
 import io.github.tycho991.kombu.data.tasks.db.toEntity
 import io.github.tycho991.kombu.data.tasks.db.toModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.util.UUID
@@ -44,6 +47,12 @@ data class LinkedStore(
     val linkedAt: Long?,
 )
 
+/**
+ * The learned order of a store in a list (design D3 of store-order): the average place of each category, with the
+ * spelling of the newest link that has it.
+ */
+data class StoreOrder(val places: Map<String, Double>)
+
 /** The radius of a link that names none, in meters, the radius of a single point (design D1 of store-detection). */
 const val DEFAULT_STORE_RADIUS_METERS = 40
 
@@ -66,6 +75,29 @@ class StoreLinkRepository(
     fun linkedStores(): Flow<List<LinkedStore>> = views.storeLinks().map { links ->
         links.mapNotNull { it.toLinkedStore() }.distinctBy { it.listId to it.id }
     }
+
+    /**
+     * The learned order of the store [storeId] in the list [listId], from all its links there, categories compared
+     * ignoring case; `null` when the store is not linked to the list or nothing is learned yet.
+     */
+    fun order(listId: Long, storeId: String): Flow<StoreOrder?> = views.storeLinks()
+        .map { rows -> orderOf(rows.filter { it.listId == listId && it.storeId == storeId }) }
+        .distinctUntilChanged()
+
+    /**
+     * Notes that [category] came at [place] in a visit of the store [storeId], on its most recently linked link in
+     * the list [listId], as a pending change. A gone or read-only list is refused, a store not linked to the list
+     * gives [EditResult.NotFound], and a link in conflict is refused like any task.
+     */
+    suspend fun learn(listId: Long, storeId: String, category: String, place: Int): EditResult =
+        database.withTransaction {
+            val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
+            refusal(list)?.let { return@withTransaction it }
+            val newest = views.storeLinksOf(listId, storeId)
+                .maxWithOrNull(compareBy<TaskEntity> { it.completedAt ?: Long.MIN_VALUE }.thenBy { it.localId })
+                ?: return@withTransaction EditResult.NotFound
+            tasks.change(newest.localId, TaskEdit.AddToAisle(category, place))
+        }
 
     /**
      * Links [store] with [radiusMeters] to the list [listId]: a completed task named like the store, to be uploaded
@@ -104,6 +136,19 @@ class StoreLinkRepository(
         views.storeLinksOf(listId, storeId).forEach { tasks.delete(it.localId) }
         EditResult.Done(listId)
     }
+}
+
+/** The order learned on [links], newest first: visits and sums added per category key. */
+private fun orderOf(links: List<TaskEntity>): StoreOrder? {
+    val totals = LinkedHashMap<String, StoreAisle>()
+    links.mapNotNull { row -> row.toModel().shown?.let { VTodo.parse(it) } }
+        .flatMap { it.storeAisles }
+        .forEach { aisle ->
+            val total = totals[aisle.key]
+            totals[aisle.key] = total?.copy(visits = total.visits + aisle.visits, sum = total.sum + aisle.sum) ?: aisle
+        }
+    val places = totals.values.associate { aisle -> aisle.category to checkNotNull(aisle.averagePlace) }
+    return places.takeIf { it.isNotEmpty() }?.let(::StoreOrder)
 }
 
 private fun TaskEntity.toLinkedStore(): LinkedStore? {

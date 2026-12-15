@@ -17,7 +17,7 @@
 
 ## 2. Data
 
-- [ ] 2.1 Add `TaskEdit.AddToAisle`, `StoreOrder`, and `StoreLinkRepository.learn` and `order` (design D3). Verify with Robolectric tests:
+- [x] 2.1 Add `TaskEdit.AddToAisle`, `StoreOrder`, and `StoreLinkRepository.learn` and `order` (design D3). Verify with Robolectric tests:
   - learning offline makes the link a pending change with the new line;
   - learning with two links changes only the newest;
   - a read-only list and a gone list are refused and change nothing;
