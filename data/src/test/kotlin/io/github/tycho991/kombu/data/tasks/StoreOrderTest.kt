@@ -122,6 +122,21 @@ class StoreOrderTest {
     }
 
     @Test
+    fun learningSkipsALinkTheOrderIsNotReadFrom() = runTest {
+        val listId = list()
+        val older = syncedLink(listId, "a", "2026-11-01T10:00:00Z")
+        val newest = syncedLink(listId, "b", "2026-11-02T10:00:00Z")
+        val noPosition = checkNotNull(VTodo.parse(checkNotNull(newest.base), taskClock)).apply { geo = null }.toIcs()
+        store.replace(newest, newest.copy(base = noPosition))
+
+        links.learn(listId, "way/456", "Tiefkühl", 2)
+
+        assertEquals(TaskState.SYNCED, tasks.task(newest.localId)?.state)
+        assertEquals(listOf(StoreAisle("Tiefkühl", 1, 2)), aisles(older.localId))
+        assertEquals(StoreOrder(mapOf("Tiefkühl" to 2.0)), links.order(listId, "way/456").first())
+    }
+
+    @Test
     fun aReadOnlyGoneOrUnlinkedListIsRefused() = runTest {
         val shared = list("geteilt", writable = false)
         val link = syncedLink(shared, "a")

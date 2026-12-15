@@ -185,6 +185,19 @@ class StoreLinksTest {
     }
 
     @Test
+    fun unlinkingReportsALinkInConflict() = runTest {
+        val listId = list()
+        val first = syncedLink(listId, "a")
+        val second = syncedLink(listId, "b")
+        store.replace(second, second.copy(state = TaskState.CONFLICT, conflict = TaskConflict.BOTH_CHANGED))
+
+        assertEquals(EditResult.InConflict, links.unlink(listId, "way/456"))
+
+        assertEquals(TaskState.DELETED, tasks.task(first.localId)?.state)
+        assertEquals(TaskState.CONFLICT, tasks.task(second.localId)?.state)
+    }
+
+    @Test
     fun theSameStoreLinkedToTwoListsShowsOncePerList() = runTest {
         val einkauf = list()
         val markt2 = list("markt")
@@ -294,6 +307,22 @@ class StoreLinksTest {
         val todo = shown(brot.localId)
         assertEquals("Bäckerei", todo.location)
         assertEquals(GeoPosition(52.5, 13.4), todo.geo)
+    }
+
+    @Test
+    fun tickedInAStoreKeepsALocationOfAnotherApp() = runTest {
+        val listId = list()
+        val ics = VTodo.new("b", "Brötchen", taskClock).apply { location = "Bäckerei" }.toIcs()
+        val brot = checkNotNull(store.insert(synced(listId, "b", "Brötchen").copy(base = ics)))
+
+        tasks.change(brot.localId, TaskEdit.CompleteIn(markt))
+
+        val ticked = shown(brot.localId)
+        assertEquals(TaskStatus.COMPLETED, ticked.status)
+        assertNull(ticked.storeId)
+        assertEquals("Bäckerei", ticked.location)
+        tasks.change(brot.localId, TaskEdit.Reopen)
+        assertEquals("Bäckerei", shown(brot.localId).location)
     }
 
     // Migration

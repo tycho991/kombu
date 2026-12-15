@@ -34,11 +34,19 @@ public fun VTodo.recordStore(id: String, location: String, position: GeoPosition
 }
 
 /**
- * Removes the store from a task that has `X-KOMBU-STORE`, together with its `LOCATION` and `GEO`. A task without
- * that property keeps its location and position, which another app may have written.
+ * Whether Kombu may record a store on the task: it has a readable `X-KOMBU-STORE`, or no `X-KOMBU-STORE`, `LOCATION`
+ * and `GEO` at all. A location or position that another app wrote, or an unreadable store, is never overwritten.
+ */
+public val VTodo.storeRecordable: Boolean
+    get() = if (text(STORE) != null) storeId != null else location == null && geo == null
+
+/**
+ * Removes the store from a task that has a readable `X-KOMBU-STORE`, together with its `LOCATION` and `GEO`. A task
+ * without that property keeps its location and position, which another app may have written, and an unreadable
+ * value stays with them.
  */
 public fun VTodo.clearStore() {
-    if (text(STORE) == null) return
+    if (storeId == null) return
     change {
         set(STORE, null)
         set(Property.LOCATION, null)

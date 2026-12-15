@@ -208,11 +208,15 @@ When a store is linked to several lists, Kombu SHALL open the open list if it is
 - **THEN** Kombu opens `Wocheneinkauf`
 
 ### Requirement: The store on ticked items
-Ticking off an item of the shopping list while the visit has a store SHALL record the store on the item: its name and address as location, its center as position, and its identity. Ticking off without a store SHALL record none. Opening an item again, by ticking it again or by adding its name again, SHALL remove the store from it.
+Ticking off an item of the shopping list while the visit has a store SHALL record the store on the item: its name and address as location, its center as position, and its identity. Ticking off without a store SHALL record none. An item with a location or position that another app wrote SHALL keep them and record no store. Opening an item again, by ticking it again or by adding its name again, SHALL remove the store from it.
 
 #### Scenario: Ticked in a store
 - **WHEN** `Markt am Platz` is the store of the visit and the user ticks off `Milch`
 - **THEN** `Milch` has the location `Markt am Platz, Hauptstraße 1`, the store's center as position and the store's identity
+
+#### Scenario: Location of another app
+- **WHEN** `Brötchen` has the location `Bäckerei` from another app and the user ticks it off in `Markt am Platz`, then taps it again
+- **THEN** `Brötchen` still has the location `Bäckerei` and no store
 
 #### Scenario: Bought again
 - **WHEN** the user adds `Milch` again after it was ticked off in `Markt am Platz`

@@ -103,7 +103,7 @@ Alternatives:
 - `LOCATION`;
 - `GEO`.
 
-`TaskEdit.Reopen` and `TaskEdit.Reuse` clear all three, but only when the task has `X-KOMBU-STORE`. A `LOCATION` that another app wrote without our store property stays. The view model passes the visit's store from the detector when it ticks an item off.
+`TaskEdit.Reopen` and `TaskEdit.Reuse` clear all three, but only when the task has a readable `X-KOMBU-STORE`. A `LOCATION` or `GEO` that another app wrote without our store property stays: a tick in a store records nothing on such a task, since reopening it would otherwise remove the other app's location (found in the review before the dev tag). The view model passes the visit's store from the detector when it ticks an item off.
 
 The three-way merge treats the three properties like any other. If two members tick the same item in different stores before syncing, a conflict follows; R2 prefers asking over guessing.
 

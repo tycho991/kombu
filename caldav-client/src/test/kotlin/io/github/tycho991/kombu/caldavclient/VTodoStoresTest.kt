@@ -83,6 +83,26 @@ class VTodoStoresTest {
         todo.quantity = "2"
         assertTrue("X-KOMBU-STORE:somewhere" in lines(again(todo)))
         assertThrows<IllegalArgumentException> { todo.storeId = "somewhere" }
+        assertFalse(todo.storeRecordable)
+    }
+
+    @Test
+    fun clearingKeepsAnUnreadableStore() {
+        val todo = task("SUMMARY:Milch", "X-KOMBU-STORE:somewhere", "LOCATION:Wochenmarkt")
+
+        todo.clearStore()
+
+        val lines = lines(again(todo))
+        assertTrue("X-KOMBU-STORE:somewhere" in lines, lines.toString())
+        assertTrue("LOCATION:Wochenmarkt" in lines, lines.toString())
+    }
+
+    @Test
+    fun aStoreIsRecordedOnlyWhereNoOtherLocationIs() {
+        assertTrue(task("SUMMARY:Milch").storeRecordable)
+        assertTrue(task("SUMMARY:Milch", "X-KOMBU-STORE:way/456", "LOCATION:Markt am Platz").storeRecordable)
+        assertFalse(task("SUMMARY:Milch", "LOCATION:Wochenmarkt").storeRecordable)
+        assertFalse(task("SUMMARY:Milch", "GEO:52.5;13.4").storeRecordable)
     }
 
     @Test

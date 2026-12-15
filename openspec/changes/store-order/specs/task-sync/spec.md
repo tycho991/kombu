@@ -15,4 +15,19 @@ When the learned order of a store link (`X-KOMBU-STORE-AISLE`) was changed diffe
 
 #### Scenario: Name changed on both sides
 - **WHEN** the order of a link changed on both sides and its `LOCATION` was changed differently on both sides
-- **THEN** the next sync marks a conflict for the link, as for any task
+- **THEN** the merge reports a collision, and the link is decided as in "Store link conflicts are decided without asking"
+
+### Requirement: Store link conflicts are decided without asking
+Because no screen shows store links, the sync SHALL NOT keep a store link as a conflict. A link changed on the device and deleted on the server SHALL be removed on the device. A link deleted on the device and changed on the server SHALL be deleted on the server. A link whose changes collide SHALL keep the server's version.
+
+#### Scenario: Learned here, removed elsewhere
+- **WHEN** the user's phone learned on a link offline while another member removed the store from the list
+- **THEN** after the next sync the link is gone on both and no conflict is reported
+
+#### Scenario: Removed here, learned elsewhere
+- **WHEN** the user removed the store from the list offline while another member's phone learned on its link
+- **THEN** the next sync deletes the link on the server and reports no conflict
+
+#### Scenario: Changed differently on both sides
+- **WHEN** another app changed the `LOCATION` of a link on the server while the user's phone changed it differently and learned on it
+- **THEN** after the next sync the phone has the server's version and no conflict is reported

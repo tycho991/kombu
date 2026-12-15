@@ -95,8 +95,15 @@ internal class TaskPushStep(private val session: TaskSession) {
         val ics = server?.let { merged(task.base, sent, it.ics, laterDueWins = task.dueFromTick) }
         when {
             server == null -> outcomes.deletedOnServer(task)
+
             same(server.ics, sent) -> outcomes.adopt(task, server)
+
+            // No screen shows store links: a link that does not merge keeps the server's version (design D2 of
+            // store-order).
+            ics == null && isStoreLink(sent) -> outcomes.adopt(task, server)
+
             ics == null -> outcomes.bothChanged(task, server)
+
             else -> return putMerged(list, task, server, ics)
         }
         return false
@@ -114,27 +121,34 @@ internal class TaskPushStep(private val session: TaskSession) {
         val etag = task.baseEtag ?: return store.remove(task).let { false }
         return when (deleteOnServer(task, etag)) {
             is WriteResult.Written, WriteResult.Gone -> store.remove(task).let { false }
-
-            WriteResult.Conflict -> {
-                val server = session.fetchOne(list, task.href)
-                when {
-                    server == null -> store.remove(task)
-
-                    // Only the ETag moved, for example because the server rewrote the text: delete that version.
-                    task.base?.let { same(server.ics, it) } == true ->
-                        if (deleteOnServer(task, server.etag) !is WriteResult.Conflict) store.remove(task)
-
-                    // No screen shows completion entries, so their conflicts could not be decided: removing one, by an
-                    // undo or by pruning, gives way to a change on the server, which keeps both people's data.
-                    isCompletionEntry(server.ics) -> outcomes.adopt(task, server)
-
-                    else -> outcomes.changedOnServer(task, server)
-                }
-                false
-            }
-
+            WriteResult.Conflict -> deleteMoved(list, task).let { false }
             WriteResult.ReadOnly -> true
         }
+    }
+
+    /** The server moved since the last sync of a task deleted here: delete its version, adopt it, or ask. */
+    private suspend fun deleteMoved(list: LocalTaskList, task: LocalTask) {
+        val server = session.fetchOne(list, task.href)
+        when {
+            server == null -> store.remove(task)
+
+            // Only the ETag moved, for example because the server rewrote the text: delete that version.
+            task.base?.let { same(server.ics, it) } == true -> deleteVersion(task, server)
+
+            // No screen shows completion entries, so their conflicts could not be decided: removing one, by an
+            // undo or by pruning, gives way to a change on the server, which keeps both people's data.
+            isCompletionEntry(server.ics) -> outcomes.adopt(task, server)
+
+            // Removing a store link wins over what another device learned on it (design D2 of store-order).
+            isStoreLink(server.ics) -> deleteVersion(task, server)
+
+            else -> outcomes.changedOnServer(task, server)
+        }
+    }
+
+    /** Deletes the server's current version of a task deleted here; if it moved again, the next run tries. */
+    private suspend fun deleteVersion(task: LocalTask, server: TaskResource) {
+        if (deleteOnServer(task, server.etag) !is WriteResult.Conflict) store.remove(task)
     }
 
     private suspend fun put(task: LocalTask, ics: String, expected: Expected): WriteResult =

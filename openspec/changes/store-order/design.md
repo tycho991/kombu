@@ -49,6 +49,14 @@ This is unconditional, unlike `laterDueWins`: only store links carry the propert
 
 Alternative: let the last writer win. One phone's whole visit would be lost on every concurrent upload.
 
+No screen shows store links, so a link can never be a conflict the user has to decide (found in the review before the dev tag). The sync decides it instead:
+
+- a link changed here and deleted on the server is removed here, on the pull and on the push;
+- a link deleted here and changed on the server is deleted on the server in its new version;
+- a link whose changes collide in other units keeps the server's version, and what this device learned since the last sync is dropped.
+
+Removing a link is a person's decision, while learned counts are derived from ticks, so the removal wins. A collision needs another app to edit the link, which is rare, and losing one device's few visits there is cheap.
+
 ### D3 Data: learning on the newest link, reading from all
 
 `TaskEdit.AddToAisle(category, place)` applies `addToAisle` like the other edits, so a tick in a store becomes a pending change of the link and works offline (R2).

@@ -93,7 +93,9 @@ class StoreLinkRepository(
         database.withTransaction {
             val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
             refusal(list)?.let { return@withTransaction it }
+            // Only a link the order is read from: readable and with a position, as in storeLinks().
             val newest = views.storeLinksOf(listId, storeId)
+                .filter { it.readable && it.storeLat != null && it.storeLon != null }
                 .maxWithOrNull(compareBy<TaskEntity> { it.completedAt ?: Long.MIN_VALUE }.thenBy { it.localId })
                 ?: return@withTransaction EditResult.NotFound
             tasks.change(newest.localId, TaskEdit.AddToAisle(category, place))
@@ -133,8 +135,8 @@ class StoreLinkRepository(
     suspend fun unlink(listId: Long, storeId: String): EditResult = database.withTransaction {
         val list = lists.byLocalId(listId)?.toModel() ?: return@withTransaction EditResult.NotFound
         refusal(list)?.let { return@withTransaction it }
-        views.storeLinksOf(listId, storeId).forEach { tasks.delete(it.localId) }
-        EditResult.Done(listId)
+        val results = views.storeLinksOf(listId, storeId).map { tasks.delete(it.localId) }
+        results.firstOrNull { it !is EditResult.Done } ?: EditResult.Done(listId)
     }
 }
 

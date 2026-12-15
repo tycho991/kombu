@@ -42,6 +42,15 @@
   - the link in Nextcloud Tasks with its `X-KOMBU-STORE-AISLE` lines;
   - TalkBack on the store line.
 
+## 5. Review fixes
+
+- [x] 5.1 Fix the important findings of the review at level high before the dev tag. Verify with tests:
+  - store link conflicts are decided without asking (design D2; task-sync "Store link conflicts are decided without asking");
+  - `unlink` reports a link in conflict;
+  - learning writes only to a link the order is read from;
+  - a tick in a store keeps another app's location, and an unreadable store stays on reopening (store-detection design D3);
+  - `./gradlew build` is green.
+
 ## Workflow follow-up
 
 - Review the change at level high before the next dev tag, as AGENTS.md requires.

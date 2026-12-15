@@ -8,6 +8,7 @@ import io.github.tycho991.kombu.caldavclient.addToAisle
 import io.github.tycho991.kombu.caldavclient.clearStore
 import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.recordStore
+import io.github.tycho991.kombu.caldavclient.storeRecordable
 import io.github.tycho991.kombu.caldavclient.taskHref
 import io.github.tycho991.kombu.data.recipes.Resolution
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
@@ -329,7 +330,10 @@ private fun VTodo.applyEdit(edit: TaskEdit) {
 
         is TaskEdit.CompleteIn -> {
             complete()
-            recordStore(edit.store.id, edit.store.location, GeoPosition(edit.store.latitude, edit.store.longitude))
+            // A location another app wrote stays (design D3 of store-detection).
+            if (storeRecordable) {
+                recordStore(edit.store.id, edit.store.location, GeoPosition(edit.store.latitude, edit.store.longitude))
+            }
         }
 
         TaskEdit.Reopen -> {
