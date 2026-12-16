@@ -450,6 +450,27 @@ class StoreDetectorTest {
     }
 
     @Test
+    fun choosingTheMatchedStoreAfterACancelledLookupKeepsTheVisit() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        val detection = launch { slow.detect(arrival = false) }
+        runCurrent()
+        val market = checkNotNull(slow.visit.value.store)
+        val visit = slow.visit.value.number
+        detection.cancel()
+        detection.join()
+        assertNull(slow.visit.value.store)
+
+        slow.choose(market)
+
+        assertEquals(visit, slow.visit.value.number)
+        assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
+        answer.complete(OverpassResult.Shops(emptyList()))
+    }
+
+    @Test
     fun notInAStoreHoldsAfterACancelledLookup() = runTest {
         val answer = CompletableDeferred<OverpassResult>()
         val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
