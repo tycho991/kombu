@@ -11,6 +11,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.theme.KombuTheme
+import io.github.tycho991.kombu.ui.waitUntilIdle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -54,8 +55,7 @@ class CookingTimerTest {
      * screen can show a timer before its alarm is there.
      */
     private fun awaitScheduled(id: String, at: Long) {
-        composeRule.waitUntil(TIMEOUT) { app.timerSystem.scheduled[id] == at }
-        assertEquals(at, app.timerSystem.scheduled[id])
+        composeRule.waitUntilIdle("alarm of $id at $at") { app.timerSystem.scheduled[id] == at }
     }
 
     private fun shows(vararg texts: String) = texts.forEach {
@@ -137,8 +137,7 @@ class CookingTimerTest {
         composeRule.onNodeWithText("Cancel").performClick()
 
         composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodesWithText("05:00").fetchSemanticsNodes().isEmpty() }
-        composeRule.waitUntil(TIMEOUT) { app.timerSystem.scheduled.isEmpty() }
-        assertEquals(emptyMap<String, Long>(), app.timerSystem.scheduled)
+        composeRule.waitUntilIdle("no alarm") { app.timerSystem.scheduled.isEmpty() }
     }
 
     @Test
