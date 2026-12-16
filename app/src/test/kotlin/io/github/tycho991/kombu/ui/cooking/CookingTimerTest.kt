@@ -49,6 +49,15 @@ class CookingTimerTest {
         composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /**
+     * Waits until the alarm of the timer [id] is set for [at]: the timers are stored before the alarm is set, so the
+     * screen can show a timer before its alarm is there.
+     */
+    private fun awaitScheduled(id: String, at: Long) {
+        composeRule.waitUntil(TIMEOUT) { app.timerSystem.scheduled[id] == at }
+        assertEquals(at, app.timerSystem.scheduled[id])
+    }
+
     private fun shows(vararg texts: String) = texts.forEach {
         waitFor(it)
         composeRule.onNodeWithText(it).assertIsDisplayed()
@@ -88,7 +97,7 @@ class CookingTimerTest {
         timerButton("Start timer: 10–15 Min.").performClick()
         shows("10:00", "Step 2 · 10–15 Min.")
         val first = runBlocking { app.timers.timers.first { it.isNotEmpty() } }.single()
-        assertEquals(app.now + 10.minutes.inWholeMilliseconds, app.timerSystem.scheduled[first.id])
+        awaitScheduled(first.id, app.now + 10.minutes.inWholeMilliseconds)
         assertEquals(5.minutes.inWholeMilliseconds, first.extensionMillis)
 
         goTo(1)
@@ -110,7 +119,7 @@ class CookingTimerTest {
         shows("Time's up", "Dismiss", "+1 min", "+5 min")
         composeRule.onNodeWithText("+5 min").performClick()
         shows("05:00")
-        assertEquals(app.now + 5.minutes.inWholeMilliseconds, app.timerSystem.scheduled[timer.id])
+        awaitScheduled(timer.id, app.now + 5.minutes.inWholeMilliseconds)
     }
 
     @Test
@@ -128,6 +137,7 @@ class CookingTimerTest {
         composeRule.onNodeWithText("Cancel").performClick()
 
         composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodesWithText("05:00").fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntil(TIMEOUT) { app.timerSystem.scheduled.isEmpty() }
         assertEquals(emptyMap<String, Long>(), app.timerSystem.scheduled)
     }
 
