@@ -174,7 +174,7 @@ class StoreDetector(
             forgetAll()
         } else if (due && current.agreed && location.precise) {
             lastRead = now()
-            location.current()?.let { fix -> update(fix, current.endpoint, arrival) }
+            location.current()?.let { fix -> update(fix, current.endpoint, arrival, since = latest) }
         }
     }
 
@@ -208,9 +208,11 @@ class StoreDetector(
      * Updates the visit for [fix] with what is known at once, from memory or the blocks kept on the device, so a
      * linked store never waits for the server, and once more after the lookup when the shops of the block were
      * missing (design D5 step 3 and 4, D11). An arrival waits for the shops of the block or the failure to load
-     * them, since a shop nearer than the linked store may still come.
+     * them, since a shop nearer than the linked store may still come. Nothing is shown once [forget] raised the
+     * generation above [since]. A lookup that does not end, as when the screen that asked goes away, counts as failed,
+     * and the next detection reads a position again.
      */
-    private suspend fun update(fix: Fix, endpoint: String, arrival: Boolean) {
+    private suspend fun update(fix: Fix, endpoint: String, arrival: Boolean, since: Long) {
         val position = GeoPoint(fix.latitude, fix.longitude)
         val cell = GridCell.of(position)
         useServer(endpoint)
@@ -218,28 +220,37 @@ class StoreDetector(
         val known = cell in blocks
         val failed = !known && recentlyFailed(cell)
         val asking = !known && !failed
-        val since = seenGeneration
-        publish(fix, position, cell, failed = failed, arrival = arrival && !asking, pending = asking)
+        val step = Step(fix, position, cell, since)
+        publish(step, failed = failed, arrival = arrival && !asking, pending = asking)
         if (asking) {
-            val missing = lookUp(cell, endpoint, since)
-            if (generation.get() == since) {
-                publish(fix, position, cell, failed = missing, arrival = arrival, pending = false)
+            var ended = false
+            try {
+                val missing = lookUp(cell, endpoint, since)
+                publish(step, failed = missing, arrival = arrival, pending = false)
+                ended = true
+            } finally {
+                if (!ended) {
+                    lastRead = null
+                    visitState.update { visit ->
+                        val current = generation.get() == since && visit.pending
+                        if (current) visit.copy(pending = false, lookupFailed = true) else visit
+                    }
+                }
             }
         }
     }
 
-    private suspend fun publish(
-        fix: Fix,
-        position: GeoPoint,
-        cell: GridCell,
-        failed: Boolean,
-        arrival: Boolean,
-        pending: Boolean,
-    ) {
-        val known = known(linked.first(), shopsAround(cell), position)
-        val match = matchStore(position, fix.accuracyMeters, known)
+    /** What one detection updates the visit for: the [fix], its [position] and [cell], and the generation [since]. */
+    private class Step(val fix: Fix, val position: GeoPoint, val cell: GridCell, val since: Long)
+
+    private suspend fun publish(step: Step, failed: Boolean, arrival: Boolean, pending: Boolean) {
+        val known = known(linked.first(), shopsAround(step.cell), step.position)
+        val match = matchStore(step.position, step.fix.accuracyMeters, known)
         var event: Arrival? = null
         visitState.update { old ->
+            event = null
+            // Checked in the update, so that a forget between the check and the write cannot be overwritten.
+            if (generation.get() != step.since) return@update old
             val next = if (old.positioned && old.matched == match?.id) {
                 val store = when (old.source) {
                     VisitSource.DETECTED -> match
@@ -266,7 +277,7 @@ class StoreDetector(
                 arrived = next.arrived || event != null,
             )
         }
-        event?.let(arrivalEvents::tryEmit)
+        event?.takeIf { generation.get() == step.since }?.let(arrivalEvents::tryEmit)
     }
 
     /**
