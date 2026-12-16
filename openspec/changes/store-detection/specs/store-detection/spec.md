@@ -64,11 +64,16 @@ Kombu SHALL read the device position only while store detection is on, the preci
 - **THEN** Kombu reads the position at most five times
 
 ### Requirement: No positions are kept
-Kombu SHALL NOT keep the device's positions: not on the device, not in a list, and not in a report. The only positions it writes SHALL be the centers of stores.
+Kombu SHALL NOT keep the device's positions: not on the device, not in a list, and not in a report. The only positions it writes SHALL be the centers of stores. Kombu MAY keep on the device the shops it loaded for the cells around a position, each cell for at most 30 days and outside any backup; it SHALL delete them when store detection is turned off.
 
 #### Scenario: Nothing kept
 - **WHEN** Kombu has detected a store and the user ticks off an item there
 - **THEN** the item carries the store's position and name, and no device position is stored anywhere
+
+#### Scenario: Shops deleted on turning off
+- **GIVEN** Kombu keeps the shops it loaded around places the user has been
+- **WHEN** the user turns store detection off
+- **THEN** Kombu deletes those shops from the device
 
 ### Requirement: Finding the store
 Kombu SHALL compare the position with the stores it knows: the stores linked to any shopping list of the device and the shops found in OpenStreetMap near the position. Stores linked to a list SHALL be found without network.
@@ -96,11 +101,16 @@ To find shops, Kombu SHALL ask the OpenStreetMap server for shops in the grid ce
 - **THEN** the request names the bounds of grid cells and not the position
 
 ### Requirement: Limits of the lookup
-Kombu SHALL ask about a cell at most once while it runs, and after a failed request at most once every five minutes, and SHALL keep the answer only in memory. When the server cannot be reached or refuses, Kombu SHALL go on with the linked stores and the shops it already loaded for the cells around the position, and SHALL say in the store sheet that nearby shops could not be loaded.
+Kombu SHALL ask about a cell at most once in 30 days, keeping the answer on the device as "No positions are kept" allows. After a failed lookup it SHALL ask about that cell at most once every five minutes. When the server cannot be reached or refuses, Kombu SHALL go on with the linked stores and the shops it already loaded for the cells around the position, and SHALL say in the store sheet that nearby shops could not be loaded.
 
 #### Scenario: Once per cell
 - **WHEN** the shopping list stays open for ten minutes in the same place
 - **THEN** Kombu has asked the server about that place once
+
+#### Scenario: Known place after a restart
+- **GIVEN** Kombu loaded the shops around a supermarket last week
+- **WHEN** the user opens Kombu there again after the phone restarted, and the server is down
+- **THEN** Kombu detects the supermarket without asking the server
 
 #### Scenario: Walking into a cell that cannot be loaded
 - **GIVEN** Kombu loaded the shops around a position, and the user walks into the next cell
@@ -110,6 +120,30 @@ Kombu SHALL ask about a cell at most once while it runs, and after a failed requ
 #### Scenario: Server down
 - **WHEN** the server does not answer and the position is in a linked store
 - **THEN** the linked store is detected, and the store sheet says that nearby shops could not be loaded
+
+### Requirement: A linked store before the lookup
+The store line SHALL show a linked store without waiting for a lookup of shops. Its list SHALL open on arrival only once the shops around the position are known or could not be loaded.
+
+#### Scenario: Slow server
+- **GIVEN** the shops around a linked store were never loaded
+- **WHEN** the user opens Kombu in that store and the server takes a minute to answer
+- **THEN** the store line shows the store at once, and its list opens when the answer arrives
+
+#### Scenario: Shop next door
+- **GIVEN** a bakery 40 m from a linked market, and the shops around them were never loaded
+- **WHEN** the user opens Kombu in the bakery
+- **THEN** the market's list does not open, and the store line shows the bakery once the shops are loaded
+
+### Requirement: Trying a busy server again
+When the server is busy, because it asks to wait or answers `502`, `503` or `504`, or does not answer in time, Kombu SHALL try the lookup again at most twice, after a growing pause, or after the wait the server asks for when that is at most 30 seconds. Other errors SHALL NOT be tried again.
+
+#### Scenario: Busy server
+- **WHEN** the server answers the first lookup with `502` and the next with the shops
+- **THEN** Kombu shows the nearby shops and does not say that they could not be loaded
+
+#### Scenario: Long wait asked
+- **WHEN** the server answers `429` and asks to wait ten minutes
+- **THEN** Kombu does not try again and says that nearby shops could not be loaded
 
 ### Requirement: Names of shops
 A shop's name SHALL be its OpenStreetMap name, else its brand, and its address SHALL be its street and house number when known. Shops without a name and without a brand SHALL be left out.

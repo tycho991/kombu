@@ -13,7 +13,7 @@ This first change detects the store and uses it for the list and the items. `sto
 
 ## What Changes
 
-- **Store detection.** While Kombu is in the foreground and store detection is on, Kombu reads the device's position with Android's own location service. It finds the store the user is in from two sources: the stores linked to the household's lists, and shops near the position in OpenStreetMap. Kombu uses no background location, keeps no record of positions and stores no position on the device.
+- **Store detection.** While Kombu is in the foreground and store detection is on, Kombu reads the device's position with Android's own location service. It finds the store the user is in from two sources: the stores linked to the household's lists, and shops near the position in OpenStreetMap. Kombu uses no background location, keeps no record of positions and stores no position on the device. Since 2026-12-16 it keeps the shops it loaded for 30 days on the device, until detection is turned off (design D11).
 - **OpenStreetMap lookup.** Kombu asks an Overpass server for shops near a rounded position (a grid cell of about 1 km), never the exact one. Before the first lookup, Kombu names the server and asks the user to agree. The server address can be changed in the settings; the default is the public Overpass instance of the OpenStreetMap community. Shops found this way are shown with "© OpenStreetMap contributors".
 - **The store in the shopping list.** The shopping list shows the detected store at its top. A tap opens a sheet where the user can:
   - choose another store nearby;

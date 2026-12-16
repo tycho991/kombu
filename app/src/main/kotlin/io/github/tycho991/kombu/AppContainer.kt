@@ -58,6 +58,7 @@ import io.github.tycho991.kombu.report.ReportPreferences
 import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.report.SystemFacts
 import io.github.tycho991.kombu.stores.AndroidLocationSource
+import io.github.tycho991.kombu.stores.FileShopBlockStore
 import io.github.tycho991.kombu.stores.OverpassShopSource
 import io.github.tycho991.kombu.stores.StoreDetection
 import io.github.tycho991.kombu.stores.StoreDetector
@@ -152,6 +153,7 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
                 linked = storeLinks.linkedStores(),
                 location = location,
                 shops = OverpassShopSource(httpClient),
+                stored = FileShopBlockStore(File(context.noBackupFilesDir, SHOP_BLOCKS_FILE)),
                 now = SystemClock::elapsedRealtime,
             ),
             preferences = storePreferences,
@@ -339,6 +341,9 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     private companion object {
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
+
+        /** The shops of blocks loaded before, in the no-backup directory (design D11 of store-detection). */
+        const val SHOP_BLOCKS_FILE = "stores/shop-blocks.json"
         const val RECIPE_IMAGE_DIRECTORY = "recipe-images"
     }
 }

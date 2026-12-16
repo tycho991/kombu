@@ -5,15 +5,18 @@ import io.github.tycho991.kombu.data.tasks.StoreSettings
 import io.github.tycho991.kombu.osmclient.Bounds
 import io.github.tycho991.kombu.osmclient.ElementType
 import io.github.tycho991.kombu.osmclient.GeoPoint
+import io.github.tycho991.kombu.osmclient.GridCell
 import io.github.tycho991.kombu.osmclient.OverpassFailure
 import io.github.tycho991.kombu.osmclient.OverpassResult
 import io.github.tycho991.kombu.osmclient.ShopCandidate
 import io.github.tycho991.kombu.osmclient.StoreId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,8 +25,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Task 4.1 of store-detection: the specs "Position only while Kombu is open", "Finding the store", "Limits of the
- * lookup" and "The store of a visit", on fake positions and a fake shop source.
+ * Tasks 4.1, 7.1, 7.2 and 7.3 of store-detection: the specs "Position only while Kombu is open", "Finding the store",
+ * "Limits of the lookup", "No positions are kept" and "The store of a visit", on fake positions, a fake shop source
+ * and fake kept blocks.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoreDetectorTest {
@@ -34,7 +38,8 @@ class StoreDetectorTest {
     private val location = FakeLocation()
     private val shops = FakeShops()
     private var clock = 0L
-    private val detector = StoreDetector(settings, links, location, shops) { clock }
+    private val stored = FakeShopBlockStore()
+    private val detector = StoreDetector(settings, links, location, shops, stored) { clock }
 
     // Two invented places about 300 m apart; the bakery is 40 m east of the market.
     private val markt = GeoPoint(52.5200, 13.4050)
@@ -265,6 +270,77 @@ class StoreDetectorTest {
         assertEquals(listOf("https://overpass-api.de/api/interpreter", own), shops.asked.map { it.first })
         assertNull(detector.visit.value.store)
         assertTrue(detector.visit.value.nearby.isEmpty())
+    }
+
+    @Test
+    fun aKnownPlaceAfterARestartNeedsNoServer() = runTest {
+        stored.blocks["https://overpass-api.de/api/interpreter" to GridCell.of(markt)] =
+            listOf(shop(1, "Bäckerei Korn", markt))
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+
+        detector.detect(arrival = true)
+
+        assertEquals("Bäckerei Korn", detector.visit.value.store?.name)
+        assertFalse(detector.visit.value.lookupFailed)
+        assertTrue(shops.asked.isEmpty())
+    }
+
+    @Test
+    fun everyAnswerIsKeptAndAFailureIsNot() = runTest {
+        val far = GeoPoint(52.6000, 13.4050)
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", markt)))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        shops.result = OverpassResult.Failure(OverpassFailure.SERVER)
+        location.fix = Fix(far.latitude, far.longitude, 10.0)
+        later()
+
+        val kept = "https://overpass-api.de/api/interpreter" to GridCell.of(markt)
+        assertEquals(mapOf(kept to listOf(shop(1, "Bäckerei Korn", markt))), stored.blocks.toMap())
+    }
+
+    @Test
+    fun turningOffDeletesTheKeptShops() = runTest {
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", markt)))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        assertEquals(1, stored.blocks.size)
+
+        detector.forget()
+        assertTrue(stored.blocks.isEmpty())
+        assertEquals(Visit(), detector.visit.value)
+
+        // A detection while the switch is off deletes them too, in case the process ended before.
+        stored.blocks["https://overpass-api.de/api/interpreter" to GridCell.of(markt)] = emptyList()
+        settings.value = settings.value.copy(enabled = false)
+        later()
+        assertTrue(stored.blocks.isEmpty())
+    }
+
+    @Test
+    fun aLinkedStoreIsDetectedWhileTheLookupStillRuns() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { slow.arrivals.toList(arrivals) }
+
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+
+        assertTrue(detection.isActive)
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        // The list opens only once the shops are known: a nearer shop may still come.
+        assertTrue(arrivals.isEmpty())
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertEquals(listOf("Markt am Platz", "Bäckerei Korn"), slow.visit.value.nearby.map { it.name })
+        assertEquals(1, arrivals.size)
     }
 
     // The store of a visit

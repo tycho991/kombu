@@ -892,7 +892,7 @@
     <string name="store_detection">Ladenerkennung</string>
     <string name="store_detection_hint">Solange Kombu offen ist, erkennt es den Laden, in dem du bist, öffnet die damit verknüpfte Liste und merkt sich bei abgehakten Einträgen, wo sie gekauft wurden.</string>
     <string name="store_agree_title">Läden in der Nähe nachschlagen?</string>
-    <string name="store_agree_text">Um Läden zu finden, sendet Kombu eine gerundete Position, ein Gebiet von etwa 1 km, an den OpenStreetMap-Server %1$s. Deine genaue Position sendet es nie, und es speichert keine Positionen.</string>
+    <string name="store_agree_text">Um Läden zu finden, sendet Kombu eine gerundete Position, ein Gebiet von etwa 1 km, an den OpenStreetMap-Server %1$s. Deine genaue Position sendet es nie, und es speichert keine Positionen. Gefundene Läden bleiben 30 Tage auf diesem Gerät, bis du die Ladenerkennung ausschaltest.</string>
     <string name="store_agree">Zustimmen</string>
     <string name="store_agree_cancel">Abbrechen</string>
     <string name="store_location_approximate">Kombu erkennt einen Laden nur mit genauem Standort. In der Einkaufsliste kannst du trotzdem einen Laden wählen.</string>

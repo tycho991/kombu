@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import io.github.tycho991.kombu.data.tasks.StoreMark
+import io.github.tycho991.kombu.osmclient.GeoPoint
+import io.github.tycho991.kombu.osmclient.GridCell
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.theme.KombuTheme
@@ -152,7 +154,8 @@ class StoreSettingsTest {
     // Turning store detection off
 
     @Test
-    fun turningItOffKeepsTheLinks() {
+    fun turningItOffKeepsTheLinksAndDeletesTheKeptShops() {
+        val kept = "https://overpass-api.de/api/interpreter" to GridCell.of(GeoPoint(52.52, 13.405))
         show {
             runBlocking {
                 storePreferences.agree("overpass-api.de")
@@ -161,12 +164,14 @@ class StoreSettingsTest {
                 storeLinks.link(list.localId, StoreMark("way/456", "Markt am Platz", null, 52.52, 13.405), 60)
             }
         }
+        app.shopBlocks.blocks[kept] = emptyList()
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         waitUntil { shown("Store detection") }
 
         composeRule.onNodeWithText("Store detection").performClick()
 
         waitUntil { !settings().enabled }
+        waitUntil { app.shopBlocks.blocks.isEmpty() }
         assertEquals(1, runBlocking { app.storeLinks.linkedStores().first() }.size)
         app.location.fix = io.github.tycho991.kombu.stores.Fix(52.52, 13.405, 10.0)
         runBlocking { app.stores.detector.detect(arrival = true) }

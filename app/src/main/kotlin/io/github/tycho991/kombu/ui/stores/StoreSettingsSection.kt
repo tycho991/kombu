@@ -61,7 +61,7 @@ private fun StoreSettingsContent(stores: StoreDetection, settings: StoreSettings
             Modifier.fillMaxWidth().toggleable(
                 value = settings.enabled,
                 role = Role.Switch,
-                onValueChange = { on -> if (on) turnOn() else scope.launch { stores.preferences.setEnabled(false) } },
+                onValueChange = { on -> if (on) turnOn() else scope.launch { stores.turnOff() } },
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -126,7 +126,7 @@ private fun ServerField(stores: StoreDetection, settings: StoreSettings) {
             },
             onCancel = {
                 askAgain = false
-                scope.launch { stores.preferences.setEnabled(false) }
+                scope.launch { stores.turnOff() }
             },
         )
     }

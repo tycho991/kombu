@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.osmclient
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -13,6 +14,8 @@ import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 import java.io.IOException
 import kotlin.math.roundToInt
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A shop found in OpenStreetMap, with the [name] and [address] Kombu shows (spec "Names of shops").
@@ -77,16 +80,22 @@ public object OverpassQuery {
 }
 
 /**
- * Asks an Overpass server for shops (design D1 of store-detection). Requests carry only the query and a
- * `User-Agent`; the client never throws for network or server trouble.
+ * Asks an Overpass server for shops (design D1 and D11 of store-detection). Requests carry only the query and a
+ * `User-Agent`; the client never throws for network or server trouble. A busy server (`429`, `502`, `503`, `504`)
+ * or no answer in time is tried again once per pause in [retryPauses]; a `Retry-After` in seconds replaces the
+ * pause when it is at most [MAX_RETRY_AFTER], and a longer one ends the tries.
  *
  * @param endpoint the server's interpreter address, such as `https://overpass-api.de/api/interpreter`.
  * @param userAgent names the app to the server, as Overpass asks, such as `Kombu/0.2.0`.
+ * @param retryPauses the pauses before the tries after the first, growing.
+ * @param pause waits for a pause; tests pass one that only records it.
  */
 public class OverpassClient(
     private val http: OkHttpClient,
     private val endpoint: HttpUrl,
     private val userAgent: String,
+    private val retryPauses: List<Duration> = DEFAULT_RETRY_PAUSES,
+    private val pause: suspend (Duration) -> Unit = { delay(it) },
 ) {
     /** The named shops in [bounds]. */
     public suspend fun shops(bounds: Bounds): OverpassResult {
@@ -95,29 +104,66 @@ public class OverpassClient(
             .header("User-Agent", userAgent)
             .post(FormBody.Builder().add("data", OverpassQuery.shops(bounds)).build())
             .build()
-        return try {
-            withContext(Dispatchers.IO) { http.newCall(request).executeAsync().use(::read) }
-        } catch (_: IOException) {
-            OverpassResult.Failure(OverpassFailure.NETWORK)
+        var attempt = once(request)
+        for (planned in retryPauses) {
+            val wait = attempt.retryAfter(planned) ?: break
+            pause(wait)
+            attempt = once(request)
         }
+        return attempt.result
     }
 
-    private fun read(response: Response): OverpassResult = when {
-        response.code == HTTP_TOO_MANY_REQUESTS -> OverpassResult.Failure(OverpassFailure.LIMITED)
+    private suspend fun once(request: Request): Attempt = try {
+        withContext(Dispatchers.IO) { http.newCall(request).executeAsync().use(::read) }
+    } catch (_: IOException) {
+        Attempt(OverpassResult.Failure(OverpassFailure.NETWORK), busy = true)
+    }
 
-        !response.isSuccessful -> OverpassResult.Failure(OverpassFailure.SERVER)
+    private fun read(response: Response): Attempt = when {
+        response.code == HTTP_TOO_MANY_REQUESTS -> Attempt(
+            OverpassResult.Failure(OverpassFailure.LIMITED),
+            busy = true,
+            retryAfter = response.header("Retry-After"),
+        )
+
+        !response.isSuccessful -> Attempt(
+            OverpassResult.Failure(OverpassFailure.SERVER),
+            busy = response.code in BUSY_CODES,
+            retryAfter = response.header("Retry-After"),
+        )
 
         else -> try {
-            OverpassResult.Shops(parseShops(response.body.string()))
+            Attempt(OverpassResult.Shops(parseShops(response.body.string())))
         } catch (_: SerializationException) {
-            OverpassResult.Failure(OverpassFailure.UNREADABLE)
+            Attempt(OverpassResult.Failure(OverpassFailure.UNREADABLE))
         } catch (_: IllegalArgumentException) {
-            OverpassResult.Failure(OverpassFailure.UNREADABLE)
+            Attempt(OverpassResult.Failure(OverpassFailure.UNREADABLE))
         }
     }
 
-    private companion object {
-        const val HTTP_TOO_MANY_REQUESTS = 429
+    /** One request's [result]; [busy] when another try may help, with the server's `Retry-After` header. */
+    private class Attempt(val result: OverpassResult, val busy: Boolean = false, val retryAfter: String? = null) {
+        /** The pause before another try instead of [planned], or `null` when no other try follows. */
+        fun retryAfter(planned: Duration): Duration? {
+            val asked = retryAfter?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.seconds
+            return when {
+                !busy -> null
+                asked == null -> planned
+                else -> asked.takeIf { it <= MAX_RETRY_AFTER }
+            }
+        }
+    }
+
+    /** The defaults of the tries. */
+    public companion object {
+        /** The pauses before the second and the third try. */
+        public val DEFAULT_RETRY_PAUSES: List<Duration> = listOf(2.seconds, 6.seconds)
+
+        /** The longest wait a server may ask for before Kombu gives up on the lookup. */
+        public val MAX_RETRY_AFTER: Duration = 30.seconds
+
+        private const val HTTP_TOO_MANY_REQUESTS = 429
+        private val BUSY_CODES = setOf(502, 503, 504)
     }
 }
 

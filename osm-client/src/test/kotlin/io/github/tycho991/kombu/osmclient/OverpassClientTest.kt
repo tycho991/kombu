@@ -13,11 +13,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.URLDecoder
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-/** Task 1.2 of store-detection: the lookup against a local stand-in for an Overpass server. */
+/** Tasks 1.2 and 7.2 of store-detection: the lookup against a local stand-in for an Overpass server. */
 class OverpassClientTest {
     private val server = MockWebServer()
     private lateinit var client: OverpassClient
+    private val pauses = mutableListOf<Duration>()
     private val bounds = GridCell.of(GeoPoint(52.5163, 13.3777)).block
 
     @BeforeEach
@@ -27,8 +30,15 @@ class OverpassClientTest {
             OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build(),
             server.url("/api/interpreter"),
             "Kombu/1.2.3",
+            pause = { pauses += it },
         )
     }
+
+    private fun busy(code: Int, retryAfter: String? = null) = MockResponse.Builder().code(code).apply {
+        retryAfter?.let { addHeader("Retry-After", it) }
+    }.build()
+
+    private fun shops() = MockResponse.Builder().body(fixture("shops.json")).build()
 
     @AfterEach
     fun stop() {
@@ -86,38 +96,82 @@ class OverpassClientTest {
     }
 
     @Test
-    fun `too many requests`() = runTest {
-        server.enqueue(MockResponse.Builder().code(429).build())
+    fun `too many requests, three times`() = runTest {
+        repeat(3) { server.enqueue(busy(429)) }
 
         assertEquals(OverpassResult.Failure(OverpassFailure.LIMITED), client.shops(bounds))
+        assertEquals(3, server.requestCount)
+        assertEquals(listOf(2.seconds, 6.seconds), pauses)
     }
 
     @Test
-    fun `a gateway timeout`() = runTest {
-        server.enqueue(MockResponse.Builder().code(504).build())
+    fun `a busy server answers on the next try`() = runTest {
+        server.enqueue(busy(502))
+        server.enqueue(shops())
+
+        assertTrue(client.shops(bounds) is OverpassResult.Shops)
+        assertEquals(2, server.requestCount)
+        assertEquals(listOf(2.seconds), pauses)
+    }
+
+    @Test
+    fun `the wait the server asks for replaces the pause`() = runTest {
+        server.enqueue(busy(429, retryAfter = "10"))
+        server.enqueue(busy(503))
+        server.enqueue(shops())
+
+        assertTrue(client.shops(bounds) is OverpassResult.Shops)
+        assertEquals(listOf(10.seconds, 6.seconds), pauses)
+    }
+
+    @Test
+    fun `a wait longer than half a minute ends the tries`() = runTest {
+        server.enqueue(busy(429, retryAfter = "600"))
+
+        assertEquals(OverpassResult.Failure(OverpassFailure.LIMITED), client.shops(bounds))
+        assertEquals(1, server.requestCount)
+        assertEquals(emptyList<Duration>(), pauses)
+    }
+
+    @Test
+    fun `a gateway timeout, three times`() = runTest {
+        repeat(3) { server.enqueue(busy(504)) }
 
         assertEquals(OverpassResult.Failure(OverpassFailure.SERVER), client.shops(bounds))
+        assertEquals(3, server.requestCount)
     }
 
     @Test
-    fun `no answer in time`() = runTest {
+    fun `another server error is not tried again`() = runTest {
+        server.enqueue(busy(500))
+
+        assertEquals(OverpassResult.Failure(OverpassFailure.SERVER), client.shops(bounds))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `no answer in time is tried again`() = runTest {
         server.enqueue(MockResponse.Builder().bodyDelay(3, TimeUnit.SECONDS).body("{}").build())
+        server.enqueue(shops())
 
-        assertEquals(OverpassResult.Failure(OverpassFailure.NETWORK), client.shops(bounds))
+        assertTrue(client.shops(bounds) is OverpassResult.Shops)
+        assertEquals(2, server.requestCount)
     }
 
     @Test
-    fun `a broken connection`() = runTest {
-        server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
+    fun `a broken connection, three times`() = runTest {
+        repeat(3) { server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build()) }
 
         assertEquals(OverpassResult.Failure(OverpassFailure.NETWORK), client.shops(bounds))
+        assertEquals(3, server.requestCount)
     }
 
     @Test
-    fun `an unreadable answer`() = runTest {
+    fun `an unreadable answer is not tried again`() = runTest {
         server.enqueue(MockResponse.Builder().body("<html>busy</html>").build())
 
         assertEquals(OverpassResult.Failure(OverpassFailure.UNREADABLE), client.shops(bounds))
+        assertEquals(1, server.requestCount)
     }
 
     @Test

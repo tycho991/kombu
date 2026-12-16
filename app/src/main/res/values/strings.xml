@@ -896,7 +896,7 @@
     <string name="store_detection">Store detection</string>
     <string name="store_detection_hint">While Kombu is open, it finds the store you are in, opens the list linked to it and notes on ticked items where they were bought.</string>
     <string name="store_agree_title">Look up shops nearby?</string>
-    <string name="store_agree_text">To find shops, Kombu sends a rounded position, an area of about 1 km, to the OpenStreetMap server %1$s. It never sends your exact position and keeps no positions.</string>
+    <string name="store_agree_text">To find shops, Kombu sends a rounded position, an area of about 1 km, to the OpenStreetMap server %1$s. It never sends your exact position and keeps no positions. The shops it finds stay on this device for 30 days, until you turn store detection off.</string>
     <string name="store_agree">Agree</string>
     <string name="store_agree_cancel">Cancel</string>
     <string name="store_location_approximate">Kombu detects a store only with precise location. You can still choose a store in the shopping list.</string>

@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /** Where shops near a position come from: the Overpass server at an address (design D5 of store-detection). */
@@ -35,10 +36,18 @@ fun interface ShopSource {
     suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult
 }
 
-/** [ShopSource] over [OverpassClient]; an address that is no URL gives a failure. */
-class OverpassShopSource(private val http: OkHttpClient) : ShopSource {
+/** How long a busy Overpass server may take for one answer, in seconds (design D11 of store-detection). */
+private const val OVERPASS_READ_TIMEOUT_SECONDS = 60L
+
+/**
+ * [ShopSource] over [OverpassClient], on a client derived from [http] that waits longer for a busy server; an
+ * address that is no URL gives a failure.
+ */
+class OverpassShopSource(http: OkHttpClient) : ShopSource {
+    private val overpass = http.newBuilder().readTimeout(OVERPASS_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
+
     override suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult =
-        endpoint.toHttpUrlOrNull()?.let { OverpassClient(http, it, KOMBU_USER_AGENT).shops(bounds) }
+        endpoint.toHttpUrlOrNull()?.let { OverpassClient(overpass, it, KOMBU_USER_AGENT).shops(bounds) }
             ?: OverpassResult.Failure(OverpassFailure.SERVER)
 }
 
@@ -108,13 +117,15 @@ private const val CACHED_BLOCKS = 9
 
 /**
  * Finds the store the device is in, only when asked while Kombu is in the foreground (design D5 of
- * store-detection). It keeps the visit and the shops of a few blocks in memory and nothing on the device.
+ * store-detection). It keeps the visit and the shops of a few blocks in memory, and the shops of the blocks it
+ * loaded in [stored] (design D11); no position.
  */
 class StoreDetector(
     private val settings: Flow<StoreSettings>,
     private val linked: Flow<List<LinkedStore>>,
     private val location: LocationSource,
     private val shops: ShopSource,
+    private val stored: ShopBlockStore,
     private val now: () -> Long,
 ) {
     private val mutex = Mutex()
@@ -139,17 +150,28 @@ class StoreDetector(
      * Reads the position once and updates the visit, when detection is on, agreed for the current server and the
      * precise location is granted; otherwise reads nothing. With [arrival], Kombu has just come to the foreground,
      * and a linked store that has not opened a list in this visit gives an [Arrival]; without it, nothing is read
-     * within [MIN_READ_INTERVAL_MILLIS] of the last position.
+     * within [MIN_READ_INTERVAL_MILLIS] of the last position. While detection is off, it forgets the visit and the
+     * shops, also those kept on the device, in case the process ended before [forget] was done.
      */
     suspend fun detect(arrival: Boolean) = mutex.withLock {
         val current = settings.first()
         val due = arrival || lastRead?.let { now() - it >= MIN_READ_INTERVAL_MILLIS } ?: true
         if (!current.enabled) {
-            visitState.value = Visit()
+            forgetAll()
         } else if (due && current.agreed && location.precise) {
             lastRead = now()
             location.current()?.let { fix -> update(fix, current.endpoint, arrival) }
         }
+    }
+
+    /** Forgets the visit and every shop, also those kept on the device (spec "No positions are kept"). */
+    suspend fun forget() = mutex.withLock { forgetAll() }
+
+    private suspend fun forgetAll() {
+        visitState.value = Visit()
+        blocks.clear()
+        failedAt.clear()
+        stored.delete()
     }
 
     /** Makes [store] the store of the visit (spec "The store of a visit"). */
@@ -161,12 +183,25 @@ class StoreDetector(
     /** Clears the store of the visit until a position matches another store or none. */
     fun notInStore() = visitState.update { it.copy(store = null, source = VisitSource.NOT_IN_STORE) }
 
+    /**
+     * Updates the visit for [fix] with what is known at once, from memory or the blocks kept on the device, so a
+     * linked store never waits for the server, and once more after the lookup when the shops of the block were
+     * missing (design D5 step 3 and 4, D11). An arrival waits for the shops of the block or the failure to load
+     * them, since a shop nearer than the linked store may still come.
+     */
     private suspend fun update(fix: Fix, endpoint: String, arrival: Boolean) {
         val position = GeoPoint(fix.latitude, fix.longitude)
-        val links = linked.first()
         val cell = GridCell.of(position)
-        val failed = lookUp(cell, endpoint)
-        val known = known(links, shopsAround(cell), position)
+        useServer(endpoint)
+        if (cell !in blocks) stored.read(endpoint, cell)?.let { blocks[cell] = it }
+        val known = cell in blocks
+        val failed = !known && recentlyFailed(cell)
+        publish(fix, position, cell, failed = failed, arrival = arrival && (known || failed))
+        if (!known) publish(fix, position, cell, failed = lookUp(cell, endpoint), arrival = arrival)
+    }
+
+    private suspend fun publish(fix: Fix, position: GeoPoint, cell: GridCell, failed: Boolean, arrival: Boolean) {
+        val known = known(linked.first(), shopsAround(cell), position)
         val match = matchStore(position, fix.accuracyMeters, known)
         var event: Arrival? = null
         visitState.update { old ->
@@ -195,36 +230,38 @@ class StoreDetector(
     }
 
     /**
-     * Asks for the shops of [cell]'s block unless they are known or a lookup failed in the last five minutes; returns
-     * whether the shops of the block are missing because of a failure. Another [endpoint] than before forgets the
-     * shops and failures of the old server, so the next lookup asks the new one (spec "OpenStreetMap server").
+     * Forgets the shops and failures in memory when [endpoint] is another server than before, so the next lookup
+     * asks the new one (spec "OpenStreetMap server"); the kept blocks belong to their server already.
      */
-    private suspend fun lookUp(cell: GridCell, endpoint: String): Boolean {
+    private fun useServer(endpoint: String) {
         if (endpoint != cachedFrom) {
             blocks.clear()
             failedAt.clear()
             cachedFrom = endpoint
         }
-        val failure = failedAt[cell]
-        return when {
-            cell in blocks -> false
+    }
 
-            failure != null && now() - failure < LOOKUP_BACKOFF_MILLIS -> true
+    private fun recentlyFailed(cell: GridCell): Boolean =
+        failedAt[cell]?.let { now() - it < LOOKUP_BACKOFF_MILLIS } ?: false
 
-            else -> when (val result = shops.shops(endpoint, cell.block)) {
-                is OverpassResult.Shops -> {
-                    blocks[cell] = result.shops
-                    failedAt.remove(cell)
-                    false
-                }
+    /**
+     * Asks for the shops of [cell]'s block unless a lookup failed in the last five minutes; returns whether the shops
+     * of the block are missing because of a failure. Every answer is kept on the device.
+     */
+    private suspend fun lookUp(cell: GridCell, endpoint: String): Boolean = recentlyFailed(cell) ||
+        when (val result = shops.shops(endpoint, cell.block)) {
+            is OverpassResult.Shops -> {
+                blocks[cell] = result.shops
+                failedAt.remove(cell)
+                stored.write(endpoint, cell, result.shops)
+                false
+            }
 
-                is OverpassResult.Failure -> {
-                    failedAt[cell] = now()
-                    true
-                }
+            is OverpassResult.Failure -> {
+                failedAt[cell] = now()
+                true
             }
         }
-    }
 
     /**
      * The shops of [cell]'s block when they are cached; otherwise those of the cached blocks around it that lie in its

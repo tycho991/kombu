@@ -30,7 +30,7 @@ See proposal.md for why, and specs `store-detection` and `caldav-tasks` for the 
 **Non-Goals:**
 
 - No location provider of our own, no Kalman filtering, no indoor positioning. Kombu takes what `LocationManager` gives.
-- No disk cache of OpenStreetMap answers. A cache would be a coarse record of the places the user has been (privacy limit in spec "No positions are kept").
+- ~~No disk cache of OpenStreetMap answers.~~ Revised on 2026-12-16 after a test on the phone, see D9: the user chose to keep loaded shops on the device for 30 days.
 - No editing of store links beyond linking and unlinking, and no store order in the link yet.
 
 ## Decisions
@@ -144,12 +144,12 @@ It also has a `SharedFlow<Arrival>`.
 
 1. If detection is off, nobody agreed for the current host, or there is no precise permission: stop.
 2. Get a fix.
-3. Match it against the linked stores and the cached OSM shops of its 3×3 block.
-4. If the block is not in the cache and no request for it failed less than five minutes ago, ask Overpass. Then match again.
+3. Match it against the linked stores and the cached OSM shops of its 3×3 block, and update the visit, so that a linked store never waits for Overpass.
+4. If the block is not in the cache, take it from the stored blocks (D9); otherwise, if no request for it failed less than five minutes ago, ask Overpass. Then match again.
 5. Update the visit. A new store, or "no store" after a store, ends the old visit; a choice or "Not in a store" holds until then.
 6. When `arrival` is true and the matched store is linked and has not yet opened a list in this visit, emit `Arrival(store, listId)`.
 
-The cache is an in-memory map of block → shops, limited to 9 blocks and dropped with the process. It belongs to one server: another address clears it and the five-minute back-offs, so the next lookup asks the new server. When the position's block is missing, because its lookup failed, step 3 uses the shops of the cached neighbouring blocks that lie in the position's block; those blocks overlap it (both found in the review before the dev tag).
+The cache is an in-memory map of block → shops, limited to 9 blocks and dropped with the process, in front of the stored blocks of D9. It belongs to one server: another address clears it and the five-minute back-offs, so the next lookup asks the new server. When the position's block is missing, because its lookup failed, step 3 uses the shops of the cached neighbouring blocks that lie in the position's block; those blocks overlap it (both found in the review before the dev tag).
 
 ### D6 Opening the list on arrival, only on a quiet screen
 
@@ -205,12 +205,37 @@ All texts are in `values/` and `values-de/` (R5). Distances are formatted throug
 | Situation | Behaviour |
 |---|---|
 | No network | Linked stores are still detected from their stored `GEO`; OSM shops are missing; linking and ticking work and sync later. |
-| Overpass error, timeout or rate limit (429) | `Failure`; no cache entry; no new request for that block for 5 minutes; the sheet says shops could not be loaded. |
+| Overpass busy (429, 502, 503, 504) or timeout | Up to two more tries within the lookup (D11); then as an error. |
+| Overpass error, or still busy after the tries | `Failure`; no cache entry; no new request for that block for 5 minutes; the sheet says shops could not be loaded. Blocks stored earlier still work (D11). |
 | No fix within 15 s, provider off | The visit keeps its store until the next fix; no error shown. |
 | Approximate permission only | No detection; "Choose store" works with linked stores. |
 | Permission revoked in system settings | `current()` returns `null`; the switch shows the "denied" hint on the next visit to the settings. |
 | Store link conflict | The existing conflict screen of the shopping list. |
 | Older Kombu on another phone | It shows store links as done items (see Risks). |
+
+### D11 Busy servers and stored shops
+
+Found on the phone on 2026-12-16: the store sheet said that nearby shops could not be loaded. The public server answered `502` ("at capacity, retry with exponential backoff") and, when it answered, took 44 s, longer than the 30 s read timeout of the shared client. The user chose two measures.
+
+**Tries.** `OverpassClient` takes the pauses between tries, by default 2 s and 6 s, and a suspending `pause` for tests. It tries again on `429`, `502`, `503`, `504` and on an `IOException` (timeouts included), at most twice. A `Retry-After` in seconds replaces the pause when it is at most 30 s; a longer one ends the tries. Other errors and unreadable answers are not tried again. `OverpassShopSource` derives its own client from the shared one, with a read timeout of 60 s.
+
+**No waiting for a linked store.** `detect` matches and updates the visit before the lookup, then once more after it (D5 steps 3 and 4). A linked store shows in the store line at once, also while the server is slow. The arrival waits for the second update, unless the block was known already: in a bakery 40 m from a linked market, the market matches first and the bakery only once its block is loaded, and opening the market's list would be wrong. With stored blocks, the usual stores open their list at once.
+
+**Stored blocks.** `ShopBlockStore` keeps the shops of a block on the device, keyed by the server and the block:
+
+- `FileShopBlockStore` writes one JSON file in `noBackupFilesDir`, so no backup carries it. It holds the server's address and, per block, the time it was loaded and its shops; it is read once and written whole through a temporary file.
+- A block older than 30 days counts as missing and is dropped on the next write. At most 200 blocks are kept, the oldest go first.
+- Another server's address in the file counts as an empty store; the next write starts afresh for the new server.
+- `StoreDetection.turnOff()` sets the switch off and deletes the file; both places in the settings that turn detection off call it. A detection while the switch is off deletes it too, in case the process ended between the two.
+
+The detector looks into its memory first, then into the stored blocks, then asks Overpass, and stores every answer.
+
+Alternatives:
+
+- Falling back to another public server: the agreement names one host, and the other public servers failed that day too.
+- Keeping blocks only in memory, as before: every restart and every new day at the same supermarket would depend on the public server again.
+
+The privacy limit of spec "No positions are kept" changes knowingly: the stored blocks are a coarse record (about 3 × 3 km) of places the user has been in the last 30 days. They stay on the device, outside backups, and go when detection is turned off.
 
 ### D10 Test strategy
 
@@ -253,7 +278,7 @@ These must meet the module's coverage threshold like the other pure modules.
 ## Risks / Trade-offs
 
 - **[Indoor GPS is often worse than 50 m, so detection may come late or not at all]** → The `fused`/`network` providers use Wi-Fi where the system offers them. The 100 m cutoff and the radius come from the bounds of the building. The device check measures it, and the numbers are constants in one place to tune.
-- **[The public Overpass server is rate limited or down]** → At most one request per block of 3 × 3 cells per run, none for 5 minutes after a failure. Linked stores need no network, and the server is configurable.
+- **[The public Overpass server is rate limited or down]** → At most one request per block of 3 × 3 cells in 30 days, two more tries when it is busy, none for 5 minutes after a failure. Stored blocks and linked stores need no network, and the server is configurable. On 2026-12-16 the public server answered `502 at capacity` for minutes and took 44 s for one answer; two other public servers failed too (D11).
 - **[OSM data gaps: a store without a name or with the wrong position]** → The user can choose another store. Fixing the map is out of scope; the attribution invites it.
 - **[Older Kombu versions show store links as done items, in suggestions and history]** → All household phones follow the dev channel and update together. The tag message and the status doc say so. A link is a harmless completed task elsewhere (R1).
 - **[A conflict when two members tick the same item in different stores]** → Rare. It goes to the existing conflict screen rather than one store silently winning.

@@ -25,6 +25,12 @@ class StoreDetection(
 ) : StoreOrderSource {
     private val learner = StoreOrderLearner()
 
+    /** Turns store detection off and deletes the shops kept on the device (spec "No positions are kept"). */
+    suspend fun turnOff() {
+        preferences.setEnabled(false)
+        detector.forget()
+    }
+
     /** The store of the visit while store detection is on, as a tick records it; otherwise `null`. */
     override suspend fun currentStore(): StoreMark? =
         detector.visit.value.store?.takeIf { preferences.settings.first().enabled }?.mark

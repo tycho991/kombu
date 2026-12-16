@@ -25,6 +25,7 @@ import io.github.tycho991.kombu.data.tasks.StorePreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.stores.FakeShopBlockStore
 import io.github.tycho991.kombu.stores.StoreDetection
 import io.github.tycho991.kombu.stores.StoreDetector
 import io.github.tycho991.kombu.timers.Boot
@@ -130,12 +131,17 @@ class TestApp(
 
     /** The pretend Overpass server. */
     val shops = FakeShopSource()
+
+    /** The shops kept on the pretend phone. */
+    val shopBlocks = FakeShopBlockStore()
     val storePreferences = StorePreferences(
         PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "stores.preferences_pb") }),
     )
     val storeLinks = StoreLinkRepository(database, tasks, taskClock)
     val stores = StoreDetection(
-        detector = StoreDetector(storePreferences.settings, storeLinks.linkedStores(), location, shops) { now },
+        detector = StoreDetector(storePreferences.settings, storeLinks.linkedStores(), location, shops, shopBlocks) {
+            now
+        },
         preferences = storePreferences,
         links = storeLinks,
         location = location,
