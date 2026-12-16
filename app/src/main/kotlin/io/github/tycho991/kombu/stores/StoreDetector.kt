@@ -208,11 +208,12 @@ class StoreDetector(
      * Updates the visit for [fix] with what is known at once, from memory or the blocks kept on the device, so a
      * linked store never waits for the server, and once more after the lookup when the shops of the block were
      * missing (design D5 step 3 and 4, D11). An arrival waits for the shops of the block or the failure to load
-     * them, since a shop nearer than the linked store may still come. Nothing is shown once [forget] raised the
-     * generation above [since]. A lookup that does not end, as when the screen that asked goes away, counts as failed,
-     * and the next detection reads a position again.
+     * them, since a shop nearer than the linked store may still come. Once [forget] raised the generation above
+     * [since], nothing is asked, kept or shown. A lookup that does not end, as when the screen that asked goes away,
+     * leaves the visit without a store, and the next detection reads a position again.
      */
     private suspend fun update(fix: Fix, endpoint: String, arrival: Boolean, since: Long) {
+        if (generation.get() != since) return
         val position = GeoPoint(fix.latitude, fix.longitude)
         val cell = GridCell.of(position)
         useServer(endpoint)
@@ -222,7 +223,7 @@ class StoreDetector(
         val asking = !known && !failed
         val step = Step(fix, position, cell, since)
         publish(step, failed = failed, arrival = arrival && !asking, pending = asking)
-        if (asking) {
+        if (asking && generation.get() == since) {
             var ended = false
             try {
                 val missing = lookUp(cell, endpoint, since)
@@ -231,9 +232,10 @@ class StoreDetector(
             } finally {
                 if (!ended) {
                     lastRead = null
+                    // A nearer shop may still have come: no store rather than a guess, until the next detection.
                     visitState.update { visit ->
                         val current = generation.get() == since && visit.pending
-                        if (current) visit.copy(pending = false, lookupFailed = true) else visit
+                        if (current) visit.copy(store = null, matched = null, pending = false) else visit
                     }
                 }
             }

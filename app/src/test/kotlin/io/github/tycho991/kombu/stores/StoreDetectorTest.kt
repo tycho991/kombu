@@ -400,7 +400,31 @@ class StoreDetectorTest {
     }
 
     @Test
-    fun aLookupThatDoesNotEndCountsAsFailedAndTheNextDetectionReadsAgain() = runTest {
+    fun aDetectionWaitingForThePositionAsksNothingAfterTurningOff() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val waiting = object : LocationSource {
+            override val precise = true
+
+            override suspend fun current(): Fix {
+                gate.await()
+                return Fix(markt.latitude, markt.longitude, 10.0)
+            }
+        }
+        val slow = StoreDetector(settings, links, waiting, shops, stored) { clock }
+
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        slow.forget()
+        gate.complete(Unit)
+        detection.join()
+
+        assertTrue(shops.asked.isEmpty())
+        assertTrue(stored.blocks.isEmpty())
+        assertEquals(Visit(), slow.visit.value)
+    }
+
+    @Test
+    fun aLookupThatDoesNotEndLeavesNoStoreAndTheNextDetectionReadsAgain() = runTest {
         val answer = CompletableDeferred<OverpassResult>()
         val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
         links.value = listOf(link(1, 10))
@@ -412,13 +436,15 @@ class StoreDetectorTest {
         detection.cancel()
         detection.join()
 
+        // A nearer shop may still have come, so the market is no longer the store of the visit.
         assertFalse(slow.visit.value.pending)
-        assertTrue(slow.visit.value.lookupFailed)
-        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertNull(slow.visit.value.store)
         val reads = location.reads
         answer.complete(OverpassResult.Shops(emptyList()))
         slow.detect(arrival = false)
         assertEquals(reads + 1, location.reads)
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertFalse(slow.visit.value.pending)
     }
 
     @Test

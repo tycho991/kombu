@@ -73,7 +73,7 @@ Kombu SHALL NOT keep the device's positions: not on the device, not in a list, a
 #### Scenario: Shops deleted on turning off
 - **GIVEN** Kombu keeps the shops it loaded around places the user has been
 - **WHEN** the user turns store detection off, also while a lookup is still running, and leaves the settings at once
-- **THEN** Kombu deletes those shops from the device, and the running lookup keeps nothing
+- **THEN** Kombu deletes those shops from the device, asks the server nothing more, and the running lookup keeps nothing
 
 ### Requirement: Finding the store
 Kombu SHALL compare the position with the stores it knows: the stores linked to any shopping list of the device and the shops found in OpenStreetMap near the position. Stores linked to a list SHALL be found without network.
