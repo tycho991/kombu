@@ -197,9 +197,10 @@ class StoreDetector(
 
     /** Makes [store] the store of the visit (spec "The store of a visit"). */
     fun choose(store: KnownStore) = visitState.update {
-        // The store the last position matched counts as this visit's store when the visit shows none, as after a
-        // cancelled lookup, so choosing it keeps the visit and what it learned.
-        val same = it.store?.id == store.id || (it.store == null && it.matched == store.id)
+        // The store the last position matched counts as this visit's store when a detected visit shows none, as after a
+        // cancelled lookup, so choosing it keeps the visit and what it learned; "Not in a store" ended the visit.
+        val cancelled = it.store == null && it.source == VisitSource.DETECTED && it.matched == store.id
+        val same = it.store?.id == store.id || cancelled
         val number = if (same) it.number else visits.incrementAndGet()
         it.copy(number = number, store = store, source = VisitSource.CHOSEN, pending = false)
     }

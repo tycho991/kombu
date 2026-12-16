@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -468,6 +469,20 @@ class StoreDetectorTest {
         assertEquals(visit, slow.visit.value.number)
         assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
         answer.complete(OverpassResult.Shops(emptyList()))
+    }
+
+    @Test
+    fun choosingTheMatchedStoreAfterNotInAStoreStartsANewVisit() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        val market = checkNotNull(detector.visit.value.store)
+        val visit = detector.visit.value.number
+
+        detector.notInStore()
+        detector.choose(market)
+
+        assertNotEquals(visit, detector.visit.value.number)
     }
 
     @Test
