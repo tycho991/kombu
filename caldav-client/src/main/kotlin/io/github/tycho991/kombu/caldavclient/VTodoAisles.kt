@@ -67,6 +67,31 @@ public fun VTodo.addToAisle(category: String, place: Int) {
     }
 }
 
+/**
+ * Moves what was learned about [from], compared ignoring case, to [to], adding it to a line [to] already has, or drops
+ * it when [to] is `null` (spec store-order "Renaming a category keeps its learned place"). Returns whether the task
+ * had a line for [from]; without one nothing changes. Lines Kombu cannot read stay unchanged.
+ */
+public fun VTodo.renameAisle(from: String, to: String?): Boolean {
+    val key = StoreAisle.keyOf(from)
+    val moved = task.aisleLines().filter { StoreAisle.parse(it.value)?.key == key }
+    if (moved.isEmpty()) return false
+    val name = to?.trim()?.takeIf { it.isNotEmpty() }
+    change {
+        moved.forEach { task.remove<VToDo>(it) }
+        if (name != null) {
+            val target = StoreAisle.keyOf(name)
+            val existing = task.aisleLines().firstOrNull { StoreAisle.parse(it.value)?.key == target }
+            val aisle = (listOfNotNull(existing) + moved)
+                .mapNotNull { StoreAisle.parse(it.value) }
+                .fold(StoreAisle(name, 0, 0)) { total, line -> total.plus(line.visits, line.sum) }
+            existing?.let { task.remove<VToDo>(it) }
+            task.add<VToDo>(aisle.toProperty())
+        }
+    }
+    return true
+}
+
 private fun VToDo.aisleLines(): List<Property> = getProperties<Property>(STORE_AISLE)
 
 /** The visits and sums per category key of [aisles], with the spelling of the first line of each. */
@@ -76,18 +101,21 @@ private fun totals(aisles: List<StoreAisle>): Map<String, StoreAisle> = aisles
 
 /**
  * Gives [target] the server's learned order plus what [local] added since [base] (design D2 of store-order): per
- * category, the device's visits and sum minus the base's, never below zero, added to the server's. Lines Kombu cannot
+ * category, the device's visits and sum minus the base's, never below zero, added to the server's. A category the
+ * base has and [local] no longer has, as after a rename, is dropped from the server's lines too. Lines Kombu cannot
  * read come from [server] only.
  */
 internal fun mergeAisles(target: VToDo, base: VTodo?, local: VTodo, server: VTodo) {
     val before = totals(base?.storeAisles.orEmpty())
-    val added = totals(local.storeAisles).mapNotNull { (key, now) ->
+    val current = totals(local.storeAisles)
+    val removed = before.keys - current.keys
+    val added = current.mapNotNull { (key, now) ->
         val then = before[key]
         val visits = (now.visits - (then?.visits ?: 0)).coerceAtLeast(0)
         val sum = (now.sum - (then?.sum ?: 0)).coerceAtLeast(0)
         if (visits == 0 && sum == 0L) null else key to StoreAisle(now.category, visits, sum)
     }.toMap(LinkedHashMap())
-    val lines = server.task.aisleLines().map { line ->
+    val lines = server.task.aisleLines().filterNot { StoreAisle.parse(it.value)?.key in removed }.map { line ->
         val aisle = StoreAisle.parse(line.value)
         val extra = aisle?.let { added.remove(it.key) }
         if (aisle != null && extra != null) aisle.plus(extra.visits, extra.sum).toProperty() else line.copy()

@@ -87,3 +87,15 @@ While the shopping list is sorted by a learned order, the store line SHALL say s
 #### Scenario: Usual order
 - **WHEN** the list is not sorted by a learned order
 - **THEN** the store line does not say that it is sorted
+
+### Requirement: Renaming a category keeps its learned place
+When the user renames an own category of a list, Kombu SHALL move what the store links of that list learned about it to the new name, adding it to what they learned about the new name when the list already has that category. When the user removes an own category, Kombu SHALL drop what the store links of the list learned about it. The store links SHALL be uploaded with the next sync. Store links of other lists and links in conflict SHALL keep their learned order.
+
+#### Scenario: Renamed category
+- **GIVEN** the list learned `Kühlregal` at place 2 in `Markt am Platz`
+- **WHEN** the user renames the category `Kühlregal` to `Molkerei`
+- **THEN** the store link holds `Molkerei` at place 2 and no longer `Kühlregal`, and the list in that store sorts `Molkerei` there
+
+#### Scenario: Removed category
+- **WHEN** the user removes the category `Bäcker` from the list
+- **THEN** the store links of the list no longer hold a learned place for `Bäcker`

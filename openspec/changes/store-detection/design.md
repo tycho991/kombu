@@ -149,7 +149,7 @@ It also has a `SharedFlow<Arrival>`.
 5. Update the visit. A new store, or "no store" after a store, ends the old visit; a choice or "Not in a store" holds until then.
 6. When `arrival` is true and the matched store is linked and has not yet opened a list in this visit, emit `Arrival(store, listId)`.
 
-The cache is an in-memory map of block → shops, limited to 9 blocks and dropped with the process.
+The cache is an in-memory map of block → shops, limited to 9 blocks and dropped with the process. It belongs to one server: another address clears it and the five-minute back-offs, so the next lookup asks the new server. When the position's block is missing, because its lookup failed, step 3 uses the shops of the cached neighbouring blocks that lie in the position's block; those blocks overlap it (both found in the review before the dev tag).
 
 ### D6 Opening the list on arrival, only on a quiet screen
 

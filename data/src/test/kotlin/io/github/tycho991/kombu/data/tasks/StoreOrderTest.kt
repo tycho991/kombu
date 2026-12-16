@@ -25,7 +25,10 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** Task 2.1 of store-order: learning on the newest link of a store and reading the order from all its links. */
+/**
+ * Tasks 2.1 and 5.6 of store-order: learning on the newest link of a store, reading the order from all its links, and
+ * renaming a category with its learned place.
+ */
 @RunWith(RobolectricTestRunner::class)
 class StoreOrderTest {
     private val database = inMemoryDatabase()
@@ -199,5 +202,31 @@ class StoreOrderTest {
             StoreOrder(mapOf("Obst & Gemüse" to 0.0, "Tiefkühl" to 1.0)),
             links.order(listId, "way/456").first(),
         )
+    }
+
+    @Test
+    fun renamingACategoryMovesItsLearnedPlaceOnTheLinksOfTheList() = runTest {
+        val listId = list()
+        val older = syncedLink(listId, "a", "2026-11-01T10:00:00Z", "Kühlregal" to 2, "Bäcker" to 0)
+        val newer = syncedLink(listId, "b", "2026-11-02T10:00:00Z", "Bäcker" to 1)
+        val conflicted = syncedLink(listId, "c", "2026-11-03T10:00:00Z", "kühlregal" to 4)
+        store.replace(conflicted, conflicted.copy(state = TaskState.CONFLICT, conflict = TaskConflict.BOTH_CHANGED))
+        val elsewhere = syncedLink(list("anders"), "d", "2026-11-01T10:00:00Z", "Kühlregal" to 1)
+
+        val result = tasks.renameCategory(listId, "kühlregal", "Molkerei")
+
+        assertEquals(CategoryEditResult.Done(changed = 0, leftOut = 0), result)
+        assertEquals(TaskState.CHANGED, tasks.task(older.localId)?.state)
+        assertEquals(setOf(StoreAisle("Bäcker", 1, 0), StoreAisle("Molkerei", 1, 2)), aisles(older.localId).toSet())
+        assertEquals(TaskState.SYNCED, tasks.task(newer.localId)?.state)
+        assertEquals(TaskState.CONFLICT, tasks.task(conflicted.localId)?.state)
+        assertEquals(listOf(StoreAisle("Kühlregal", 1, 1)), aisles(elsewhere.localId))
+        assertEquals(1L, store.localChangeSeq())
+
+        tasks.renameCategory(listId, "Bäcker", null)
+
+        assertEquals(listOf(StoreAisle("Molkerei", 1, 2)), aisles(older.localId))
+        assertEquals(emptyList<StoreAisle>(), aisles(newer.localId))
+        assertEquals(TaskState.CHANGED, tasks.task(newer.localId)?.state)
     }
 }

@@ -8,6 +8,7 @@ import io.github.tycho991.kombu.caldavclient.addToAisle
 import io.github.tycho991.kombu.caldavclient.clearStore
 import io.github.tycho991.kombu.caldavclient.isStoreLink
 import io.github.tycho991.kombu.caldavclient.recordStore
+import io.github.tycho991.kombu.caldavclient.renameAisle
 import io.github.tycho991.kombu.caldavclient.storeRecordable
 import io.github.tycho991.kombu.caldavclient.taskHref
 import io.github.tycho991.kombu.data.recipes.Resolution
@@ -190,27 +191,31 @@ class TaskRepository(
      * Renames the category [from] to [to] on every task of the list [listId] that has it, or removes it when [to] is
      * `null` (design D6 of item-details-redesign, spec "Renaming an own category", "Removing an own category"). Open
      * and done tasks change, each as its own pending change, all in one transaction with one rise of the change
-     * counter; tasks in conflict keep the category and are counted as left out. A read-only or gone list is refused
-     * and nothing changes.
+     * counter; tasks in conflict keep the category and are counted as left out. The learned place of the category on
+     * the list's store links moves along, or is dropped with it, and is not counted (spec store-order "Renaming a
+     * category keeps its learned place"); links in conflict are skipped, as learning skips them. A read-only or gone
+     * list is refused and nothing changes.
      */
     suspend fun renameCategory(listId: Long, from: String, to: String?): CategoryEditResult = database.withTransaction {
         val list = lists.byLocalId(listId)?.toModel()
             ?: return@withTransaction CategoryEditResult.Refused(EditResult.ListGone)
         refusal(list)?.let { return@withTransaction CategoryEditResult.Refused(it) }
-        val matching = tasks.forList(listId).map { it.toModel() }
+        val (links, items) = tasks.forList(listId).map { it.toModel() }
             .filter { it.state != TaskState.DELETED }
             .mapNotNull { task -> task.shown?.let { VTodo.parse(it, clock) }?.let { task to it } }
-            .filter { (_, todo) -> !todo.isStoreLink && todo.categories.any { sameCategory(it, from) } }
+            .partition { (_, todo) -> todo.isStoreLink }
+        val matching = items.filter { (_, todo) -> todo.categories.any { sameCategory(it, from) } }
         val (leftOut, changed) = matching.partition { (task, _) -> task.state == TaskState.CONFLICT }
-        changed.forEach { (task, todo) ->
-            todo.categories = replacedCategory(todo.categories, from, to)
+        changed.forEach { (task, todo) -> todo.categories = replacedCategory(todo.categories, from, to) }
+        val moved = links.filter { (task, todo) -> task.state != TaskState.CONFLICT && todo.renameAisle(from, to) }
+        (changed + moved).forEach { (task, todo) ->
             val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
             tasks.update(
                 task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis())
                     .toEntity(),
             )
         }
-        if (changed.isNotEmpty()) status.bumpLocalChangeSeq()
+        if (changed.isNotEmpty() || moved.isNotEmpty()) status.bumpLocalChangeSeq()
         CategoryEditResult.Done(changed = changed.size, leftOut = leftOut.size)
     }
 

@@ -125,6 +125,7 @@ class StoreDetector(
             size > CACHED_BLOCKS
     }
     private val failedAt = mutableMapOf<GridCell, Long>()
+    private var cachedFrom: String? = null
     private var lastRead: Long? = null
     private val visits = AtomicLong()
 
@@ -165,7 +166,7 @@ class StoreDetector(
         val links = linked.first()
         val cell = GridCell.of(position)
         val failed = lookUp(cell, endpoint)
-        val known = known(links, blocks[cell].orEmpty(), position)
+        val known = known(links, shopsAround(cell), position)
         val match = matchStore(position, fix.accuracyMeters, known)
         var event: Arrival? = null
         visitState.update { old ->
@@ -195,9 +196,15 @@ class StoreDetector(
 
     /**
      * Asks for the shops of [cell]'s block unless they are known or a lookup failed in the last five minutes; returns
-     * whether the shops of the block are missing because of a failure.
+     * whether the shops of the block are missing because of a failure. Another [endpoint] than before forgets the
+     * shops and failures of the old server, so the next lookup asks the new one (spec "OpenStreetMap server").
      */
     private suspend fun lookUp(cell: GridCell, endpoint: String): Boolean {
+        if (endpoint != cachedFrom) {
+            blocks.clear()
+            failedAt.clear()
+            cachedFrom = endpoint
+        }
         val failure = failedAt[cell]
         return when {
             cell in blocks -> false
@@ -218,7 +225,20 @@ class StoreDetector(
             }
         }
     }
+
+    /**
+     * The shops of [cell]'s block when they are cached; otherwise those of the cached blocks around it that lie in its
+     * block, which those blocks overlap (spec "Limits of the lookup").
+     */
+    private fun shopsAround(cell: GridCell): List<ShopCandidate> = blocks[cell] ?: NEIGHBOURS
+        .flatMap { (rows, columns) -> blocks[GridCell(cell.row + rows, cell.column + columns)].orEmpty() }
+        .filter { cell.block.holds(it.center) }
+        .distinctBy { it.id }
 }
+
+private val NEIGHBOURS = (-1..1).flatMap { rows -> (-1..1).map { columns -> rows to columns } } - (0 to 0)
+
+private fun Bounds.holds(point: GeoPoint): Boolean = point.latitude in south..north && point.longitude in west..east
 
 /** The linked stores, one per store with all its links, and the shops not linked, each with its distance. */
 internal fun known(links: List<LinkedStore>, shops: List<ShopCandidate>, position: GeoPoint?): List<KnownStore> {

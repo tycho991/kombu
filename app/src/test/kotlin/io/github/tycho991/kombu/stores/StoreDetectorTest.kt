@@ -228,6 +228,45 @@ class StoreDetectorTest {
         assertFalse(detector.visit.value.lookupFailed)
     }
 
+    @Test
+    fun cachedBlocksAroundServeACellWhoseLookupFailed() = runTest {
+        // The cells hold 0.01° of latitude: the first position is one cell south of the second, where the shop is.
+        val south = GeoPoint(52.5150, 13.4050)
+        val north = GeoPoint(52.5255, 13.4050)
+        // The second shop lies in the block of the first cell only.
+        val far = shop(2, "Fern", GeoPoint(52.5050, 13.4050))
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Getränke Eck", north), far))
+        location.fix = Fix(south.latitude, south.longitude, 10.0)
+        later()
+
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        location.fix = Fix(north.latitude, north.longitude, 10.0)
+        later()
+
+        val visit = detector.visit.value
+        assertEquals(2, shops.asked.size)
+        assertTrue(visit.lookupFailed)
+        assertEquals("Getränke Eck", visit.store?.name)
+        assertEquals(listOf("Getränke Eck"), visit.nearby.map { it.name })
+    }
+
+    @Test
+    fun anotherServerIsAskedAgainAndTheOldShopsAreForgotten() = runTest {
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", markt)))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        assertEquals("Bäckerei Korn", detector.visit.value.store?.name)
+
+        val own = "https://overpass.example.org/api/interpreter"
+        settings.value = StoreSettings(enabled = true, endpoint = own, agreedHost = "overpass.example.org")
+        shops.result = OverpassResult.Failure(OverpassFailure.SERVER)
+        later()
+
+        assertEquals(listOf("https://overpass-api.de/api/interpreter", own), shops.asked.map { it.first })
+        assertNull(detector.visit.value.store)
+        assertTrue(detector.visit.value.nearby.isEmpty())
+    }
+
     // The store of a visit
 
     @Test

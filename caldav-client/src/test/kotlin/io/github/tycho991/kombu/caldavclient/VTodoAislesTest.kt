@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.caldavclient
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -10,8 +11,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * Tasks 1.1 and 1.2 of store-order: spec caldav-tasks "Learned order on a store link" and task-sync "Learned store
- * orders merge by adding".
+ * Tasks 1.1, 1.2 and 5.6 of store-order: spec caldav-tasks "Learned order on a store link", task-sync "Learned store
+ * orders merge by adding" and store-order "Renaming a category keeps its learned place".
  */
 class VTodoAislesTest {
     private val clock = Clock.fixed(Instant.parse("2027-03-01T10:00:00Z"), ZoneOffset.UTC)
@@ -201,5 +202,61 @@ class VTodoAislesTest {
 
         assertEquals(listOf("X-KOMBU-STORE-AISLE:3 6 Kühlregal"), aisleLines(result))
         assertEquals("Markt am Platz, Hauptstraße 1", result.location)
+    }
+
+    @Test
+    fun renamingMovesTheLineAndAddsToAnExistingOne() {
+        val todo = link(
+            "X-KOMBU-STORE-AISLE:2 5 Kühlregal",
+            "X-KOMBU-STORE-AISLE:1 1 kühlregal",
+            "X-KOMBU-STORE-AISLE:1 0 Molkerei",
+            "X-KOMBU-STORE-AISLE:oops",
+        )
+
+        assertTrue(todo.renameAisle("KÜHLREGAL", " Molkerei "))
+
+        assertEquals(
+            setOf("X-KOMBU-STORE-AISLE:oops", "X-KOMBU-STORE-AISLE:4 6 Molkerei"),
+            aisleLines(todo).toSet(),
+        )
+        assertTrue("SEQUENCE:2" in lines(todo), lines(todo).toString())
+    }
+
+    @Test
+    fun renamingToAnotherSpellingAndRemoving() {
+        val todo = link("X-KOMBU-STORE-AISLE:2 5 kasse", "X-KOMBU-STORE-AISLE:1 1 Bäcker")
+
+        assertTrue(todo.renameAisle("Kasse", "Kasse"))
+        assertEquals(setOf("X-KOMBU-STORE-AISLE:1 1 Bäcker", "X-KOMBU-STORE-AISLE:2 5 Kasse"), aisleLines(todo).toSet())
+
+        assertTrue(todo.renameAisle("bäcker", null))
+        assertEquals(listOf("X-KOMBU-STORE-AISLE:2 5 Kasse"), aisleLines(todo))
+    }
+
+    @Test
+    fun renamingACategoryWithoutLineChangesNothing() {
+        val todo = copy(link("X-KOMBU-STORE-AISLE:2 5 Kühlregal"))
+
+        assertFalse(todo.renameAisle("Tiefkühl", "Kühlregal"))
+
+        assertEquals(listOf("X-KOMBU-STORE-AISLE:2 5 Kühlregal"), aisleLines(todo))
+        assertTrue("SEQUENCE:1" in lines(todo), lines(todo).toString())
+    }
+
+    @Test
+    fun aRenameHereDropsTheOldLineLearnedElsewhere() {
+        val base = link("X-KOMBU-STORE-AISLE:2 5 Kühlregal", "X-KOMBU-STORE-AISLE:1 1 Bäcker")
+        val local = copy(base).apply { renameAisle("Kühlregal", "Molkerei") }
+        val server = copy(base, later).apply {
+            addToAisle("Kühlregal", 3)
+            addToAisle("Bäcker", 0)
+        }
+
+        val result = merged(base, local, server)
+
+        assertEquals(
+            setOf(StoreAisle("Bäcker", 2, 1), StoreAisle("Molkerei", 2, 5)),
+            result.storeAisles.toSet(),
+        )
     }
 }

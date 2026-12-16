@@ -37,11 +37,16 @@ While store detection is off and the user has not answered the hint, the shoppin
 - **THEN** the hint is gone and does not come back after a restart, and the switch in the settings stays off
 
 ### Requirement: OpenStreetMap server
-The settings SHALL show, under the switch, the address of the server Kombu asks for shops, and SHALL let the user change it. The default SHALL be the public Overpass server of the OpenStreetMap community. Kombu SHALL accept only an `https` address. Changing the address SHALL ask for the agreement again before the next lookup.
+The settings SHALL show, under the switch, the address of the server Kombu asks for shops, and SHALL let the user change it. The default SHALL be the public Overpass server of the OpenStreetMap community. Kombu SHALL accept only an `https` address. Changing the address SHALL ask for the agreement again before the next lookup. Shops loaded from the previous server SHALL no longer be used.
 
 #### Scenario: Own server
 - **WHEN** the user sets the address `https://overpass.example.org/api/interpreter` and agrees
 - **THEN** the next lookup goes to that server and to no other
+
+#### Scenario: Shops of the previous server
+- **GIVEN** Kombu loaded the shops around the position from the public server
+- **WHEN** the user sets another address, agrees, and stays at the same place
+- **THEN** Kombu asks the new server about that place and shows only shops it knows from there or linked stores
 
 #### Scenario: Not https
 - **WHEN** the user enters an address that starts with `http://`
@@ -91,11 +96,16 @@ To find shops, Kombu SHALL ask the OpenStreetMap server for shops in the grid ce
 - **THEN** the request names the bounds of grid cells and not the position
 
 ### Requirement: Limits of the lookup
-Kombu SHALL ask about a cell at most once while it runs, and after a failed request at most once every five minutes, and SHALL keep the answer only in memory. When the server cannot be reached or refuses, Kombu SHALL go on with the linked stores and SHALL say in the store sheet that nearby shops could not be loaded.
+Kombu SHALL ask about a cell at most once while it runs, and after a failed request at most once every five minutes, and SHALL keep the answer only in memory. When the server cannot be reached or refuses, Kombu SHALL go on with the linked stores and the shops it already loaded for the cells around the position, and SHALL say in the store sheet that nearby shops could not be loaded.
 
 #### Scenario: Once per cell
 - **WHEN** the shopping list stays open for ten minutes in the same place
 - **THEN** Kombu has asked the server about that place once
+
+#### Scenario: Walking into a cell that cannot be loaded
+- **GIVEN** Kombu loaded the shops around a position, and the user walks into the next cell
+- **WHEN** the server does not answer about the new cell and the user is in a shop loaded before
+- **THEN** the shop is detected, and the store sheet says that nearby shops could not be loaded
 
 #### Scenario: Server down
 - **WHEN** the server does not answer and the position is in a linked store

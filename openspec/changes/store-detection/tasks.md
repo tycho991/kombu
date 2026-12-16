@@ -74,6 +74,10 @@
   - TalkBack on the line and the sheet;
   - the dark theme.
 
+## 7. Review fixes
+
+- [x] 7.1 From the review findings left open at `v0.2.0-dev.26`: the block cache belongs to one server and is cleared with its back-offs when the address changes, and a cell whose lookup failed is matched against the shops of the cached neighbouring blocks that lie in its block (spec "OpenStreetMap server", "Limits of the lookup"). Verify with `StoreDetectorTest` for a changed server and for walking into a cell that cannot be loaded, and `./gradlew build` is green.
+
 ## Workflow follow-up
 
 - Review the change at level high before the next dev tag, as AGENTS.md requires.

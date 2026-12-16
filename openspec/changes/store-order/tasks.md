@@ -65,6 +65,8 @@
   - `./gradlew build` is green.
 - [x] 5.5 From the fifth review round over 5.4 (no important finding): a server version counts as the same link only with the same store, the spec names the exception, and a kept row loses `dueFromTick`. Verify with a sync test for a link pointed at another store, and `./gradlew build` is green.
 
+- [x] 5.6 From the review findings left open at `v0.2.0-dev.26`: renaming or removing a category moves or drops its learned place on the store links of the list, and the merge drops a line the device removed (spec store-order "Renaming a category keeps its learned place", task-sync "Learned store orders merge by adding"). Verify with tests of `renameAisle`, the merge after a rename, and `renameCategory` on links of the list, of another list and in conflict, and `./gradlew build` is green.
+
 ## Workflow follow-up
 
 - Review the change at level high before the next dev tag, as AGENTS.md requires.

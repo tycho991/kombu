@@ -32,7 +32,8 @@ See proposal.md for the motivation and specs for the behavior. What exists on `d
 `caldav-client` gets:
 
 - `VTodo.storeAisles: List<StoreAisle>`, which reads the lines that fit and skips the others;
-- `VTodo.addToAisle(category, place)`, which raises visits by one and the sum by `place` on the line whose category is equal ignoring case, or adds a new line. Lines Kombu cannot read stay untouched.
+- `VTodo.addToAisle(category, place)`, which raises visits by one and the sum by `place` on the line whose category is equal ignoring case, or adds a new line. Lines Kombu cannot read stay untouched;
+- `VTodo.renameAisle(from, to)`, which moves the counts of `from` to `to`, adding them to a line `to` already has, or drops them when `to` is null. `TaskRepository.renameCategory` calls it on every store link of the list that is not in conflict, so renaming or removing a category keeps the order learned for it (found in the review before the dev tag).
 
 Alternatives:
 
@@ -43,7 +44,7 @@ Visits and a sum instead of the average keep every observation countable, which 
 
 ### D2 Additive merge of `X-KOMBU-STORE-AISLE`
 
-In `TaskMerge.merge`, when the unit `X-KOMBU-STORE-AISLE` changed on both sides and differs, it is removed from the collisions. The merged task takes the server's lines, and adds per category, ignoring case, what the device added since the base: local minus base, clamped at zero for visits and sum each. A category only the device has is added with the device's spelling. Lines Kombu cannot read come from the server only.
+In `TaskMerge.merge`, when the unit `X-KOMBU-STORE-AISLE` changed on both sides and differs, it is removed from the collisions. The merged task takes the server's lines, and adds per category, ignoring case, what the device added since the base: local minus base, clamped at zero for visits and sum each. A category only the device has is added with the device's spelling. A category the base has and the device no longer has was renamed or removed here; it is dropped from the server's lines too, so the old name does not return with the counts another phone added to it meanwhile. Lines Kombu cannot read come from the server only.
 
 This is unconditional, unlike `laterDueWins`: only store links carry the property, and adding is always right for counts. Every other unit, including `LOCATION`, `GEO` and the completion of the link, still collides as before (spec task-sync "Learned store orders merge by adding").
 

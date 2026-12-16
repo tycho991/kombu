@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Learned store orders merge by adding
-When the learned order of a store link (`X-KOMBU-STORE-AISLE`) was changed differently on the device and on the server, the merge SHALL take for each category the server's visits and sum plus what the device added since the last sync, instead of marking a conflict. Values that Kombu cannot read SHALL be kept from the server. Other properties SHALL merge as before.
+When the learned order of a store link (`X-KOMBU-STORE-AISLE`) was changed differently on the device and on the server, the merge SHALL take for each category the server's visits and sum plus what the device added since the last sync, instead of marking a conflict. A category the device dropped since the last sync, as after renaming or removing it, SHALL be dropped from the server's lines too. Values that Kombu cannot read SHALL be kept from the server. Other properties SHALL merge as before.
 
 #### Scenario: Two phones in the same store
 - **GIVEN** the last synced link has `X-KOMBU-STORE-AISLE:2 5 Kühlregal`
@@ -12,6 +12,11 @@ When the learned order of a store link (`X-KOMBU-STORE-AISLE`) was changed diffe
 - **GIVEN** the last synced link has no learned order
 - **WHEN** the user's phone adds `Kühlregal` at place 0 while another member's phone uploaded `Tiefkühl` at place 0
 - **THEN** after the next sync the link holds both categories, each with one visit, and no conflict is reported
+
+#### Scenario: Renamed here, learned elsewhere
+- **GIVEN** the last synced link has `X-KOMBU-STORE-AISLE:2 5 Kühlregal`
+- **WHEN** the user renames `Kühlregal` to `Molkerei` offline, while another member's phone uploaded `3 8 Kühlregal`
+- **THEN** the next sync uploads `X-KOMBU-STORE-AISLE:2 5 Molkerei` without a line for `Kühlregal`, and reports no conflict
 
 #### Scenario: Name changed on both sides
 - **WHEN** the order of a link changed on both sides and its `LOCATION` was changed differently on both sides
