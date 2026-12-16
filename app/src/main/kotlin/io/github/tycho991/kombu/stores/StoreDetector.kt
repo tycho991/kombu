@@ -202,7 +202,7 @@ class StoreDetector(
     }
 
     /** Clears the store of the visit until a position matches another store or none. */
-    fun notInStore() = visitState.update { it.copy(store = null, source = VisitSource.NOT_IN_STORE) }
+    fun notInStore() = visitState.update { it.copy(store = null, source = VisitSource.NOT_IN_STORE, pending = false) }
 
     /**
      * Updates the visit for [fix] with what is known at once, from memory or the blocks kept on the device, so a
@@ -210,7 +210,8 @@ class StoreDetector(
      * missing (design D5 step 3 and 4, D11). An arrival waits for the shops of the block or the failure to load
      * them, since a shop nearer than the linked store may still come. Once [forget] raised the generation above
      * [since], nothing is asked, kept or shown. A lookup that does not end, as when the screen that asked goes away,
-     * leaves the visit without a store, and the next detection reads a position again.
+     * leaves a detected visit without a store, and the next detection reads a position again and continues the visit
+     * when it matches the same store.
      */
     private suspend fun update(fix: Fix, endpoint: String, arrival: Boolean, since: Long) {
         if (generation.get() != since) return
@@ -232,10 +233,12 @@ class StoreDetector(
             } finally {
                 if (!ended) {
                     lastRead = null
-                    // A nearer shop may still have come: no store rather than a guess, until the next detection.
+                    // A nearer shop may still have come: no store rather than a guess, until the next detection,
+                    // which continues the same visit when it matches the same store.
                     visitState.update { visit ->
-                        val current = generation.get() == since && visit.pending
-                        if (current) visit.copy(store = null, matched = null, pending = false) else visit
+                        val current = generation.get() == since && visit.pending &&
+                            visit.source == VisitSource.DETECTED
+                        if (current) visit.copy(store = null, pending = false) else visit
                     }
                 }
             }

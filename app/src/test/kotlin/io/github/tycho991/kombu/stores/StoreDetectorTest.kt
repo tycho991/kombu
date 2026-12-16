@@ -432,6 +432,7 @@ class StoreDetectorTest {
         val detection = launch { slow.detect(arrival = false) }
         runCurrent()
         assertTrue(slow.visit.value.pending)
+        val visit = slow.visit.value.number
 
         detection.cancel()
         detection.join()
@@ -445,6 +446,31 @@ class StoreDetectorTest {
         assertEquals(reads + 1, location.reads)
         assertEquals("Markt am Platz", slow.visit.value.store?.name)
         assertFalse(slow.visit.value.pending)
+        assertEquals(visit, slow.visit.value.number)
+    }
+
+    @Test
+    fun notInAStoreHoldsAfterACancelledLookup() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { slow.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        slow.notInStore()
+        val visit = slow.visit.value.number
+
+        detection.cancel()
+        detection.join()
+        answer.complete(OverpassResult.Shops(emptyList()))
+        slow.detect(arrival = true)
+
+        assertEquals(VisitSource.NOT_IN_STORE, slow.visit.value.source)
+        assertNull(slow.visit.value.store)
+        assertEquals(visit, slow.visit.value.number)
+        assertTrue(arrivals.isEmpty())
     }
 
     @Test
