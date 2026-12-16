@@ -19,6 +19,7 @@ import io.github.tycho991.kombu.osmclient.ShopCandidate
 import io.github.tycho991.kombu.osmclient.StoreId
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -113,6 +114,39 @@ class StoreOrderLearningTest {
             aisles(),
         )
         assertEquals(TaskState.CHANGED, state())
+    }
+
+    @Test
+    fun aTickWhileTheShopsAroundStillLoadRecordsNothing() {
+        app = apps.create(withStores = true)
+        runBlocking {
+            app.storePreferences.agree("overpass-api.de")
+            app.storePreferences.setEnabled(true)
+            wochen = app.taskLists.choose(app.lists.add("wochen", "Wocheneinkauf"))
+        }
+        link = insertLink(wochen)
+        val gate = CompletableDeferred<Unit>()
+        app.shops.gate = gate
+        app.shops.result = OverpassResult.Shops(listOf(marktShop, korn))
+        app.location.fix = atMarkt
+        val detection = Thread { runBlocking { app.stores.detector.detect(arrival = true) } }.apply { start() }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!app.stores.detector.visit.value.pending) {
+            check(System.currentTimeMillis() < deadline) { "The lookup did not start" }
+            Thread.sleep(10)
+        }
+
+        // The market shows, but a nearer shop may still come: a tick records no store and teaches nothing.
+        assertEquals("Markt am Platz", app.stores.detector.visit.value.store?.name)
+        assertNull(runBlocking { app.stores.currentStore() })
+        tick("Kühlregal")
+        assertEquals(emptySet<StoreAisle>(), aisles())
+
+        gate.complete(Unit)
+        detection.join()
+        assertEquals(markt.id, runBlocking { app.stores.currentStore() }?.id)
+        tick("Tiefkühl")
+        assertEquals(setOf(StoreAisle("Tiefkühl", 1, 0)), aisles())
     }
 
     @Test

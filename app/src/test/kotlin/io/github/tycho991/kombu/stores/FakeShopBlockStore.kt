@@ -13,7 +13,8 @@ class FakeShopBlockStore : ShopBlockStore {
 
     override suspend fun read(endpoint: String, cell: GridCell): List<ShopCandidate>? = blocks[endpoint to cell]
 
-    override suspend fun write(endpoint: String, cell: GridCell, shops: List<ShopCandidate>) {
+    override suspend fun write(endpoint: String, cell: GridCell, shops: List<ShopCandidate>, still: () -> Boolean) {
+        if (!still()) return
         blocks.keys.removeAll { it.first != endpoint }
         blocks[endpoint to cell] = shops
     }

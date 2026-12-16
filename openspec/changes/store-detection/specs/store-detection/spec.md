@@ -72,8 +72,8 @@ Kombu SHALL NOT keep the device's positions: not on the device, not in a list, a
 
 #### Scenario: Shops deleted on turning off
 - **GIVEN** Kombu keeps the shops it loaded around places the user has been
-- **WHEN** the user turns store detection off
-- **THEN** Kombu deletes those shops from the device
+- **WHEN** the user turns store detection off, also while a lookup is still running, and leaves the settings at once
+- **THEN** Kombu deletes those shops from the device, and the running lookup keeps nothing
 
 ### Requirement: Finding the store
 Kombu SHALL compare the position with the stores it knows: the stores linked to any shopping list of the device and the shops found in OpenStreetMap near the position. Stores linked to a list SHALL be found without network.
@@ -122,7 +122,7 @@ Kombu SHALL ask about a cell at most once in 30 days, keeping the answer on the 
 - **THEN** the linked store is detected, and the store sheet says that nearby shops could not be loaded
 
 ### Requirement: A linked store before the lookup
-The store line SHALL show a linked store without waiting for a lookup of shops. Its list SHALL open on arrival only once the shops around the position are known or could not be loaded.
+The store line SHALL show a linked store without waiting for a lookup of shops. Its list SHALL open on arrival only once the shops around the position are known or could not be loaded. Until then, ticking an item off SHALL record no store and teach no order, unless the user chose the store.
 
 #### Scenario: Slow server
 - **GIVEN** the shops around a linked store were never loaded
@@ -133,6 +133,11 @@ The store line SHALL show a linked store without waiting for a lookup of shops. 
 - **GIVEN** a bakery 40 m from a linked market, and the shops around them were never loaded
 - **WHEN** the user opens Kombu in the bakery
 - **THEN** the market's list does not open, and the store line shows the bakery once the shops are loaded
+
+#### Scenario: Tick while loading
+- **GIVEN** the store line shows a linked store while the shops around are still loading
+- **WHEN** the user ticks off an item
+- **THEN** the item records no store, and the store learns no place
 
 ### Requirement: Trying a busy server again
 When the server is busy, because it asks to wait or answers `502`, `503` or `504`, or does not answer in time, Kombu SHALL try the lookup again at most twice, after a growing pause, or after the wait the server asks for when that is at most 30 seconds. Other errors SHALL NOT be tried again.

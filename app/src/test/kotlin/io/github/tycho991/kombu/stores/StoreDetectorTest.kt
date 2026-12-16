@@ -332,6 +332,7 @@ class StoreDetectorTest {
 
         assertTrue(detection.isActive)
         assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertTrue(slow.visit.value.pending)
         // The list opens only once the shops are known: a nearer shop may still come.
         assertTrue(arrivals.isEmpty())
 
@@ -339,8 +340,50 @@ class StoreDetectorTest {
         detection.join()
 
         assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertFalse(slow.visit.value.pending)
         assertEquals(listOf("Markt am Platz", "Bäckerei Korn"), slow.visit.value.nearby.map { it.name })
         assertEquals(1, arrivals.size)
+    }
+
+    @Test
+    fun turningOffDuringALookupWaitsForNothingAndKeepsNothing() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        assertTrue(slow.visit.value.pending)
+
+        slow.forget()
+
+        assertTrue(detection.isActive)
+        assertEquals(Visit(), slow.visit.value)
+        assertEquals(1, stored.deletions)
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+        assertEquals(Visit(), slow.visit.value)
+        assertTrue(stored.blocks.isEmpty())
+    }
+
+    @Test
+    fun aChoiceDuringALookupIsNotPending() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        val market = checkNotNull(slow.visit.value.store)
+        assertTrue(slow.visit.value.pending)
+
+        slow.choose(market)
+        assertFalse(slow.visit.value.pending)
+
+        answer.complete(OverpassResult.Shops(emptyList()))
+        detection.join()
+        assertFalse(slow.visit.value.pending)
+        assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
     }
 
     // The store of a visit

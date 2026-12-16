@@ -87,7 +87,9 @@ enum class VisitSource {
  * The current visit (design D5 of store-detection): its [store], how it came about, the stores [nearby] the last
  * position, and whether the last lookup of shops failed. [matched] is the store the last position matched; a
  * position that matches another store or none ends the visit. [number] changes with every new visit and with every
- * other store chosen, so that what was ticked off can be told apart per visit (design D4 of store-order).
+ * other store chosen, so that what was ticked off can be told apart per visit (design D4 of store-order). While
+ * [pending], a lookup of the shops around still runs and a nearer shop may come, so a detected [store] is shown but
+ * not recorded (design D11).
  */
 data class Visit(
     val number: Long = 0,
@@ -98,6 +100,7 @@ data class Visit(
     val matched: StoreId? = null,
     val positioned: Boolean = false,
     val arrived: Boolean = false,
+    val pending: Boolean = false,
 )
 
 /** Kombu came to the foreground in [store], which is linked to [lists], newest link first (spec "Which list opens"). */
@@ -129,6 +132,11 @@ class StoreDetector(
     private val now: () -> Long,
 ) {
     private val mutex = Mutex()
+
+    // Raised by forget without the mutex, so turning off never waits for a lookup; a detection that sees it raised
+    // clears what is in memory and neither keeps nor shows what its lookup brings.
+    private val generation = AtomicLong()
+    private var seenGeneration = 0L
     private val visitState = MutableStateFlow(Visit())
     private val arrivalEvents = MutableSharedFlow<Arrival>(extraBufferCapacity = 1)
     private val blocks = object : LinkedHashMap<GridCell, List<ShopCandidate>>(CACHED_BLOCKS, 0.75f, true) {
@@ -154,6 +162,12 @@ class StoreDetector(
      * shops, also those kept on the device, in case the process ended before [forget] was done.
      */
     suspend fun detect(arrival: Boolean) = mutex.withLock {
+        val latest = generation.get()
+        if (latest != seenGeneration) {
+            blocks.clear()
+            failedAt.clear()
+            seenGeneration = latest
+        }
         val current = settings.first()
         val due = arrival || lastRead?.let { now() - it >= MIN_READ_INTERVAL_MILLIS } ?: true
         if (!current.enabled) {
@@ -164,20 +178,27 @@ class StoreDetector(
         }
     }
 
-    /** Forgets the visit and every shop, also those kept on the device (spec "No positions are kept"). */
-    suspend fun forget() = mutex.withLock { forgetAll() }
+    /**
+     * Forgets the visit and every shop, also those kept on the device (spec "No positions are kept"), without waiting
+     * for a running detection: that one keeps and shows nothing more.
+     */
+    suspend fun forget() {
+        generation.incrementAndGet()
+        visitState.value = Visit()
+        stored.delete()
+    }
 
     private suspend fun forgetAll() {
-        visitState.value = Visit()
         blocks.clear()
         failedAt.clear()
+        if (visitState.value != Visit()) visitState.value = Visit()
         stored.delete()
     }
 
     /** Makes [store] the store of the visit (spec "The store of a visit"). */
     fun choose(store: KnownStore) = visitState.update {
         val number = if (it.store?.id == store.id) it.number else visits.incrementAndGet()
-        it.copy(number = number, store = store, source = VisitSource.CHOSEN)
+        it.copy(number = number, store = store, source = VisitSource.CHOSEN, pending = false)
     }
 
     /** Clears the store of the visit until a position matches another store or none. */
@@ -196,11 +217,25 @@ class StoreDetector(
         if (cell !in blocks) stored.read(endpoint, cell)?.let { blocks[cell] = it }
         val known = cell in blocks
         val failed = !known && recentlyFailed(cell)
-        publish(fix, position, cell, failed = failed, arrival = arrival && (known || failed))
-        if (!known) publish(fix, position, cell, failed = lookUp(cell, endpoint), arrival = arrival)
+        val asking = !known && !failed
+        val since = seenGeneration
+        publish(fix, position, cell, failed = failed, arrival = arrival && !asking, pending = asking)
+        if (asking) {
+            val missing = lookUp(cell, endpoint, since)
+            if (generation.get() == since) {
+                publish(fix, position, cell, failed = missing, arrival = arrival, pending = false)
+            }
+        }
     }
 
-    private suspend fun publish(fix: Fix, position: GeoPoint, cell: GridCell, failed: Boolean, arrival: Boolean) {
+    private suspend fun publish(
+        fix: Fix,
+        position: GeoPoint,
+        cell: GridCell,
+        failed: Boolean,
+        arrival: Boolean,
+        pending: Boolean,
+    ) {
         val known = known(linked.first(), shopsAround(cell), position)
         val match = matchStore(position, fix.accuracyMeters, known)
         var event: Arrival? = null
@@ -211,9 +246,14 @@ class StoreDetector(
                     VisitSource.CHOSEN -> known.firstOrNull { it.id == old.store?.id } ?: old.store
                     else -> old.store
                 }
-                old.copy(store = store)
+                old.copy(store = store, pending = pending && old.source == VisitSource.DETECTED)
             } else {
-                Visit(visits.incrementAndGet(), store = match, source = match?.let { VisitSource.DETECTED })
+                Visit(
+                    visits.incrementAndGet(),
+                    store = match,
+                    source = match?.let { VisitSource.DETECTED },
+                    pending = pending,
+                )
             }
             event = next.store
                 ?.takeIf { arrival && !next.arrived && it.links.isNotEmpty() }
@@ -245,15 +285,15 @@ class StoreDetector(
         failedAt[cell]?.let { now() - it < LOOKUP_BACKOFF_MILLIS } ?: false
 
     /**
-     * Asks for the shops of [cell]'s block unless a lookup failed in the last five minutes; returns whether the shops
-     * of the block are missing because of a failure. Every answer is kept on the device.
+     * Asks for the shops of [cell]'s block; returns whether they are missing because of a failure. Every answer is
+     * kept on the device, unless detection was forgotten since [generation][since] in the meantime.
      */
-    private suspend fun lookUp(cell: GridCell, endpoint: String): Boolean = recentlyFailed(cell) ||
+    private suspend fun lookUp(cell: GridCell, endpoint: String, since: Long): Boolean =
         when (val result = shops.shops(endpoint, cell.block)) {
             is OverpassResult.Shops -> {
                 blocks[cell] = result.shops
                 failedAt.remove(cell)
-                stored.write(endpoint, cell, result.shops)
+                stored.write(endpoint, cell, result.shops) { generation.get() == since }
                 false
             }
 

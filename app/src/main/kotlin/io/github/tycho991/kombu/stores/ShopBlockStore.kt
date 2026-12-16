@@ -28,8 +28,11 @@ interface ShopBlockStore {
     /** The shops of [cell]'s block as [endpoint] gave them in the last 30 days, or `null`. */
     suspend fun read(endpoint: String, cell: GridCell): List<ShopCandidate>?
 
-    /** Keeps [shops] as the block of [cell] from [endpoint]; blocks of another server are dropped. */
-    suspend fun write(endpoint: String, cell: GridCell, shops: List<ShopCandidate>)
+    /**
+     * Keeps [shops] as the block of [cell] from [endpoint] when [still] holds at the time of writing, checked in turn
+     * with [delete]; blocks of another server are dropped.
+     */
+    suspend fun write(endpoint: String, cell: GridCell, shops: List<ShopCandidate>, still: () -> Boolean = { true })
 
     /** Deletes every kept block. */
     suspend fun delete()
@@ -52,7 +55,13 @@ class FileShopBlockStore(private val file: File, private val now: () -> Long = S
             ?.mapNotNull(StoredShop::toShop)
     }
 
-    override suspend fun write(endpoint: String, cell: GridCell, shops: List<ShopCandidate>) = mutex.withLock {
+    override suspend fun write(
+        endpoint: String,
+        cell: GridCell,
+        shops: List<ShopCandidate>,
+        still: () -> Boolean,
+    ): Unit = mutex.withLock {
+        if (!still()) return@withLock
         val kept = load().takeIf { it.endpoint == endpoint }?.blocks.orEmpty()
             .filter { fresh(it) && !(it.row == cell.row && it.column == cell.column) }
         val block = StoredBlock(cell.row, cell.column, now(), shops.map(StoredShop::of))

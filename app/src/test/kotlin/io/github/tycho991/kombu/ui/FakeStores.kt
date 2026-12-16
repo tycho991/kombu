@@ -20,13 +20,16 @@ class FakeLocationSource : LocationSource {
     }
 }
 
-/** A pretend Overpass server that answers [result] and records what it was asked. */
+/** A pretend Overpass server that answers [result], after [gate] when one is set, and records what it was asked. */
 class FakeShopSource : ShopSource {
     @Volatile var result: OverpassResult = OverpassResult.Shops(emptyList())
+
+    @Volatile var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val asked: MutableList<Bounds> = java.util.Collections.synchronizedList(mutableListOf())
 
     override suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult {
         asked += bounds
+        gate?.await()
         return result
     }
 }

@@ -4,6 +4,7 @@ import io.github.tycho991.kombu.data.tasks.StoreLinkRepository
 import io.github.tycho991.kombu.data.tasks.StoreMark
 import io.github.tycho991.kombu.data.tasks.StorePreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** What the screens need for store detection (spec store-detection) and the store's order (spec store-order). */
 class StoreDetection(
@@ -25,15 +27,24 @@ class StoreDetection(
 ) : StoreOrderSource {
     private val learner = StoreOrderLearner()
 
-    /** Turns store detection off and deletes the shops kept on the device (spec "No positions are kept"). */
-    suspend fun turnOff() {
+    /**
+     * Turns store detection off and deletes the shops kept on the device (spec "No positions are kept"), to the end
+     * even when the screen that asked goes away.
+     */
+    suspend fun turnOff() = withContext(NonCancellable) {
         preferences.setEnabled(false)
         detector.forget()
     }
 
-    /** The store of the visit while store detection is on, as a tick records it; otherwise `null`. */
-    override suspend fun currentStore(): StoreMark? =
-        detector.visit.value.store?.takeIf { preferences.settings.first().enabled }?.mark
+    /**
+     * The store of the visit while store detection is on, as a tick records it; otherwise `null`, also while a lookup
+     * may still bring a nearer shop (design D11).
+     */
+    override suspend fun currentStore(): StoreMark? = detector.visit.value
+        .takeUnless { it.pending }
+        ?.store
+        ?.takeIf { preferences.settings.first().enabled }
+        ?.mark
 
     /**
      * Learns the place of [category] when the store of the visit is linked to the list [listId] and the category is
@@ -42,7 +53,7 @@ class StoreDetection(
      */
     override suspend fun ticked(listId: Long, category: String) {
         val visit = detector.visit.value
-        val id = visit.store?.id?.toString() ?: return
+        val id = visit.store?.takeUnless { visit.pending }?.id?.toString() ?: return
         val linked = preferences.settings.first().enabled &&
             links.linkedStores().first().any { it.listId == listId && it.id == id }
         if (!linked) return
