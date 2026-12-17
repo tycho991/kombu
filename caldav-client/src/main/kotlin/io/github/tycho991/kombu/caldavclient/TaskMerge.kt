@@ -69,7 +69,9 @@ internal object TaskMerge {
         val allCollisions = (localChanged intersect serverChanged).filter { localUnits[it] != serverUnits[it] }.toSet()
         // A due date moved by a tick here gives way to the later one (design D7 of household-chores).
         val laterDue = laterDueWins && Property.DUE in allCollisions
-        val collisions = if (laterDue) allCollisions - Property.DUE else allCollisions
+        // Learned store orders add up instead of colliding (design D2 of store-order).
+        val aisles = STORE_AISLE in allCollisions
+        val collisions = allCollisions - setOfNotNull(Property.DUE.takeIf { laterDue }, STORE_AISLE.takeIf { aisles })
         if (collisions.isNotEmpty()) return MergeResult.Collision(collisions)
 
         // Start from the side whose rest of the object wins, and apply the other side's changed property units.
@@ -81,6 +83,7 @@ internal object TaskMerge {
         // Units both sides changed alike keep the start's value, such as the server's completion time.
         (otherChanged - MergeResult.REST).forEach { unit -> take(merged.task, other.task, unit) }
         if (laterDue) take(merged.task, laterDueOf(local, server).task, Property.DUE)
+        if (aisles) mergeAisles(merged.task, base, local, server)
         merged.touch(listOfNotNull(local.sequence, server.sequence).maxOrNull())
         return MergeResult.Merged(merged)
     }

@@ -17,11 +17,13 @@ class FakePlanCalendarsApi : PlanCalendarsApi {
     /** A calendar at `calendars/alex/<path>/`, as Nextcloud names own and shared calendars. */
     fun add(
         path: String,
-        name: String,
+        name: String?,
         owned: Boolean = true,
         writable: Boolean = true,
         description: String? = null,
         color: Int? = null,
+        ownerName: String? = null,
+        sharedByMe: Boolean = false,
     ): EventCalendar = EventCalendar(
         "https://cloud.example.org/remote.php/dav/calendars/alex/$path/".toHttpUrl(),
         name,
@@ -30,6 +32,8 @@ class FakePlanCalendarsApi : PlanCalendarsApi {
         "ctag",
         writable,
         owned,
+        ownerName,
+        sharedByMe,
     ).also { remote += it }
 
     override suspend fun calendars(): NextcloudResult<List<EventCalendar>> =

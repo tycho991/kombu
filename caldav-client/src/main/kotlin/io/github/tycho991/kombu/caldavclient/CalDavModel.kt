@@ -6,7 +6,10 @@ import okhttp3.HttpUrl
 public data class TaskList(
     /** The address of the collection, ending with a slash. */
     val href: HttpUrl,
-    /** The name shown to users, or `null` when the server has none. */
+    /**
+     * The name shown to users, or `null` when the server has none. For a list another account owns, the owner's name
+     * that Nextcloud appends in parentheses is removed (design D2 of shared-list-names).
+     */
     val name: String?,
     /** The color as ARGB, or `null` when the server has none. */
     val color: Int?,
@@ -16,6 +19,12 @@ public data class TaskList(
     val syncToken: String?,
     /** Whether the account may create, change and delete tasks in the list. */
     val writable: Boolean,
+    /** Whether the account owns the list; a list without an owner on the server counts as owned (design D3). */
+    val owned: Boolean = true,
+    /** The display name of the owner when another account owns the list and the server reports it, else `null`. */
+    val ownerName: String? = null,
+    /** Whether the account owns the list and has shared it with at least one other account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /** The address and version of one task, as listed without its content. */
@@ -70,7 +79,10 @@ public sealed interface WriteResult {
 public data class EventCalendar(
     /** The address of the collection, ending with a slash. */
     val href: HttpUrl,
-    /** The name shown to users, or `null` when the server has none. */
+    /**
+     * The name shown to users, or `null` when the server has none. For a calendar another account owns, the owner's
+     * name that Nextcloud appends in parentheses is removed (design D2 of shared-list-names).
+     */
     val name: String?,
     /** The color as ARGB, or `null` when the server has none. */
     val color: Int?,
@@ -82,6 +94,10 @@ public data class EventCalendar(
     val writable: Boolean,
     /** Whether the account owns the calendar; `false` for a calendar shared by another account or of unknown owner. */
     val owned: Boolean,
+    /** The display name of the owner when another account owns the calendar and the server reports it, else `null`. */
+    val ownerName: String? = null,
+    /** Whether the account owns the calendar and has shared it with at least one other account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /** The address and version of one event, as listed without its content. */
@@ -109,4 +125,34 @@ public sealed interface DescriptionResult {
 
     /** The account does not own the calendar, so nothing was sent: only the owner may change it for everyone. */
     public data object NotOwner : DescriptionResult
+}
+
+/** A user or group of the server that a task list or calendar can be shared with (spec caldav-sharing). */
+public data class Sharee(
+    /**
+     * The principal relative to the DAV root, as Nextcloud names it in shares, such as `principals/users/kim` or
+     * `principals/groups/familie`; it is the address needed to share with them.
+     */
+    val principal: String,
+    /** The display name, or `null` when the server reports none. */
+    val name: String?,
+    /** Whether it is a group rather than a single user. */
+    val group: Boolean,
+)
+
+/** One share of a task list or calendar the account owns. */
+public data class Share(
+    /** The user or group it is shared with. */
+    val sharee: Sharee,
+    /** Whether they may write; `false` for a read-only share. */
+    val writable: Boolean,
+)
+
+/** The outcome of sharing a task list or calendar when the server answered or nothing was sent. */
+public sealed interface ShareResult {
+    /** The server took the share. */
+    public data object Shared : ShareResult
+
+    /** The account does not own the collection, so nothing was sent: only the owner may share it. */
+    public data object NotOwner : ShareResult
 }

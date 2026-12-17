@@ -1,9 +1,9 @@
 package io.github.tycho991.kombu.ui.household
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performClick
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.effort
 import io.github.tycho991.kombu.caldavclient.interval
@@ -115,13 +115,19 @@ abstract class HouseholdTestBase : PlanTestBase() {
         return composeRule.onAllNodes(matcher).fetchSemanticsNodes().size
     }
 
-    /** Taps the tick of the chore [name] in the open room. */
+    /** A tile that offers the accessibility action [label] (design D4 of room-tiles). */
+    protected fun hasAction(label: String): SemanticsMatcher = SemanticsMatcher("has the action $label") { node ->
+        node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == label }
+    }
+
+    /** Ticks off the chore [name] in the open room through its accessibility action, as a screen reader does. */
     protected fun tick(name: String) {
         val label = "Mark “$name” as done"
-        composeRule.waitUntil(WAIT) {
-            composeRule.onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
+        waitUntil("the action $label") { count(hasAction(label)) > 0 }
+        composeRule.runOnIdle {
+            val node = composeRule.onNode(hasAction(label)).fetchSemanticsNode()
+            node.config[SemanticsActions.CustomActions].single { it.label == label }.action()
         }
-        composeRule.onNode(hasContentDescription(label)).performClick()
     }
 
     protected fun waitUntil(what: String, millis: Long = WAIT, condition: () -> Boolean) {

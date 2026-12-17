@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tycho991.kombu.tags.NfcTagWriter
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.KombuDependencies
 import io.github.tycho991.kombu.ui.navigation.AppLink
@@ -46,12 +47,17 @@ class MainActivity : ComponentActivity() {
             container.planCalendars,
             chores = container.chores,
             choreLists = container.choreLists,
+            sharing = container.sharing,
             catalogs = container.catalogs,
             links = container.links,
             updates = container.updates,
             withoutSync = { block -> container.syncRunner.withoutSync(block) },
             errorLog = container.errorLog,
             reporting = container.reporting,
+            householdRequests = container.householdRequests,
+            tagWriter = NfcTagWriter(this),
+            household = container.household,
+            stores = container.stores,
         )
         setContent {
             val current by link.collectAsStateWithLifecycle()

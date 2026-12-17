@@ -1,6 +1,7 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.tycho991.kombu.data.tasks.LocalTask
@@ -64,13 +65,14 @@ class ShoppingGermanTest : ShoppingTestBase() {
     @Test
     fun manageListsIsInGerman() {
         start {
-            lists.add("einkauf_shared_by_bob", "Einkauf (bob)", writable = false)
+            lists.add("einkauf_shared_by_bob", "Einkauf", writable = false, owned = false, ownerName = "Bob")
         }
 
         waitFor("Noch keine Liste gewählt", substring = true)
         composeRule.onNodeWithText("Listen verwalten").performClick()
 
-        waitFor("Von einem anderen Konto geteilt · Nur lesen")
+        waitFor("Nur lesen")
+        composeRule.onNodeWithContentDescription("Geteilt von Bob", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Neue Liste", useUnmergedTree = true).assertExists()
         composeRule.onNode(hasContentDescription("Zurück")).performClick()
         waitFor("Noch keine Liste gewählt", substring = true)

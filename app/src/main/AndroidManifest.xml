@@ -3,6 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Writing chore tags and receiving scanned ones (spec chore-tags, design D5 of chores-by-tag). NFC is
+         optional, so that phones without it can still install Kombu and use QR codes. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
     <!-- The link import checks whether the device is online before it loads a page (design D4 of recipe-from-link). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Cooking timers ring outside the app (spec cooking-mode, design D5); asked when the first timer starts. -->
@@ -12,6 +18,19 @@
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
+    <!-- Store detection reads the position only while Kombu is open (spec store-detection, design D4); there is no
+         background location. Android asks for both and lets the user grant only the approximate one. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.network"
+        android:required="false" />
 
     <application
         android:name=".KombuApplication"
@@ -45,6 +64,28 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- A link of a chore or room tag opened from a QR code by the camera or another app (spec chore-tags,
+                 design D2 of chores-by-tag); scanned NFC tags come through NfcTagActivity. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kombu" />
+            </intent-filter>
+        </activity>
+        <!-- Scanned NFC tags of chores and rooms (design D2 of chores-by-tag). From Android 17 the NFC service
+             dispatches tags only to activities protected by DISPATCH_NFC_MESSAGE, which only it holds, so this
+             invisible activity takes them and hands the link on to MainActivity. -->
+        <activity
+            android:name=".tags.NfcTagActivity"
+            android:exported="true"
+            android:permission="android.permission.DISPATCH_NFC_MESSAGE"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="kombu" />
+            </intent-filter>
         </activity>
 
         <!-- Ends cooking timers and handles the actions of their notifications. -->
@@ -67,6 +108,16 @@
         </receiver>
 
         <!-- WorkManager initialises on demand through KombuApplication (Configuration.Provider). -->
+        <!-- Shares the QR images of chore tags from the cache (design D4 of chores-by-tag). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.tags"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/tag_paths" />
+        </provider>
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

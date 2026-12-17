@@ -13,13 +13,24 @@ class FakeTaskListsApi : TaskListsApi {
     val created = mutableListOf<String>()
 
     /** A task list at `calendars/alex/<path>/`, as Nextcloud names own and shared lists. */
-    fun add(path: String, name: String, writable: Boolean = true, color: Int? = null): TaskList = TaskList(
+    fun add(
+        path: String,
+        name: String,
+        writable: Boolean = true,
+        color: Int? = null,
+        owned: Boolean = true,
+        ownerName: String? = null,
+        sharedByMe: Boolean = false,
+    ): TaskList = TaskList(
         "https://cloud.example.org/remote.php/dav/calendars/alex/$path/".toHttpUrl(),
         name,
         color,
         "ctag",
         null,
         writable,
+        owned,
+        ownerName,
+        sharedByMe,
     ).also { remote += it }
 
     override suspend fun taskLists(): NextcloudResult<List<TaskList>> =

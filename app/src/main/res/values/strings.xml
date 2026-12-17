@@ -2,7 +2,6 @@
 <resources>
     <!-- The product name is not translated. -->
     <string name="app_name" translatable="false">Kombu</string>
-    <string name="start_account">Account</string>
 
     <!-- Login screen -->
     <string name="login_title">Sign in</string>
@@ -35,8 +34,13 @@
     <string name="error_name_missing">The recipe needs a name.</string>
     <string name="error_server">The server reported an error (HTTP %1$d).</string>
 
-    <!-- Account screen -->
-    <string name="account_title">Account</string>
+    <!-- Settings screen -->
+    <!-- The overflow menu at the right of every area's top bar (spec app-settings). -->
+    <string name="area_menu">More options</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_account">Account</string>
+
+    <!-- Account section of the settings screen -->
     <string name="account_back">Back</string>
     <string name="account_server">Server</string>
     <string name="account_login_name">User</string>
@@ -76,9 +80,8 @@
     <string name="recipes_title">Recipes</string>
     <string name="recipes_search">Search recipes</string>
     <string name="recipes_search_clear">Clear search</string>
-    <string name="recipes_sort">Sort</string>
-    <string name="recipes_sort_name">By name</string>
-    <string name="recipes_sort_last_change">By last change</string>
+    <string name="recipes_sort_name">Sort by name</string>
+    <string name="recipes_sort_last_change">Sort by last change</string>
     <string name="recipes_new">New recipe</string>
     <string name="recipes_filter_category">Category</string>
     <string name="recipes_filter_category_all">All categories</string>
@@ -115,6 +118,7 @@
     <string name="sync_light_synced">All synced</string>
     <string name="list_separator">" · "</string>
     <string name="list_separator_comma">", "</string>
+    <string name="list_last">%1$s and %2$s</string>
     <string name="sync_light_offline_waiting">%1$s · %2$s</string>
     <string name="sync_light_running_with">%1$s, syncing</string>
     <plurals name="sync_show_attention">
@@ -305,7 +309,32 @@
     <string name="lists_offline">Your Nextcloud\'s lists cannot be loaded right now. Your chosen lists stay on this device.</string>
     <string name="lists_retry">Try again</string>
     <string name="lists_none">Your Nextcloud has no task lists yet. Create one to start a shopping list.</string>
-    <string name="lists_shared">Shared by another account</string>
+    <!-- Share symbol of shared lists and calendars (spec sharing). -->
+    <string name="share_by_owner">Shared by %1$s</string>
+    <string name="share_by_you">Shared by you</string>
+    <string name="share_by_other">Shared by another account</string>
+    <!-- Sharing a list or calendar from Kombu (spec sharing, design D3 to D5 of list-sharing). -->
+    <string name="share_title">Share “%1$s”</string>
+    <string name="share_button">Share %1$s</string>
+    <string name="share_back">Back</string>
+    <string name="share_search">Search users and groups</string>
+    <string name="share_group">Group</string>
+    <string name="share_with">Share with %1$s</string>
+    <string name="share_in_progress">Sharing with %1$s</string>
+    <string name="share_shared_with">Shared with</string>
+    <string name="share_nobody">Not shared with anyone yet.</string>
+    <string name="share_read_only">Read only</string>
+    <string name="share_nextcloud_hint">Shares are changed or removed in Nextcloud.</string>
+    <string name="share_offline">Sharing needs a connection to your Nextcloud.</string>
+    <string name="share_load_failed">Your Nextcloud did not tell who “%1$s” is shared with. Try again later.</string>
+    <string name="share_retry">Try again</string>
+    <string name="share_search_failed">The search did not work. Check the connection and try again.</string>
+    <string name="share_no_match">Nobody found.</string>
+    <string name="share_failed">“%1$s” could not be shared with %2$s.</string>
+    <string name="share_now_title">Share “%1$s” now?</string>
+    <string name="share_now_text">Other Nextcloud users or groups can then see and change it.</string>
+    <string name="share_now_share">Share</string>
+    <string name="share_now_later">Not now</string>
     <string name="lists_read_only">Read only</string>
     <string name="lists_gone">No longer in your Nextcloud</string>
     <string name="lists_unnamed">Unnamed list</string>
@@ -393,6 +422,7 @@
     <string name="shopping_quantity_empty">No quantity</string>
     <string name="shopping_quantity_wheel_none">none</string>
     <string name="shopping_quantity_state_with_unit">%1$s, unit %2$s</string>
+    <string name="shopping_quantity_suggested">No quantity, suggested: %1$s</string>
     <string name="shopping_quantity_choose_unit">Choose unit</string>
     <string name="shopping_quantity_entry">Type a quantity</string>
     <string name="shopping_quantity_entry_example">For example 0.7 l or 3 cans</string>
@@ -503,7 +533,6 @@
     <string name="plan_marker_conflict">Conflict</string>
     <string name="plan_marker_pending">Not uploaded yet</string>
     <string name="plan_untitled">Untitled</string>
-    <string name="plan_menu">More options</string>
     <string name="plan_menu_calendar">Choose plan calendar</string>
     <string name="plan_menu_times">Meal times</string>
     <string name="plan_intro_title">Plan your meals together</string>
@@ -555,7 +584,6 @@
     <string name="plan_calendars_title">Plan calendar</string>
     <string name="plan_calendars_back">Back</string>
     <string name="plan_calendars_intro">Choose the calendar your household plans its meals in, or create a new one.</string>
-    <string name="plan_calendars_shared">Shared by another account</string>
     <string name="plan_calendars_read_only">Read only</string>
     <string name="plan_calendars_unnamed">Unnamed calendar</string>
     <string name="plan_calendars_none">Your account has no calendar for events yet. Create one for the plan.</string>
@@ -643,7 +671,6 @@
     <string name="plan_clear">Clear</string>
     <!-- Household area (household-chores) -->
     <string name="area_household">Household</string>
-    <string name="household_menu">More options</string>
     <string name="household_title">Household</string>
     <string name="household_no_room">Without a room</string>
     <string name="household_rooms">Back to the rooms</string>
@@ -657,6 +684,34 @@
     <string name="household_suggestions">Suggested chores</string>
     <string name="household_ticked">“%1$s” done</string>
     <string name="household_undo">Undo</string>
+    <!-- Scanned tags of chores and rooms (spec chore-tags). -->
+    <string name="tag_just_done_by_you">You just did “%1$s” at %2$s, so this scan counts nothing.</string>
+    <string name="tag_just_done_by">%2$s just did “%1$s” at %3$s, so this scan counts nothing.</string>
+    <string name="tag_just_done_elsewhere">“%1$s” was just done in another app at %2$s, so this scan counts nothing.</string>
+    <string name="tag_chore_not_in_list">This tag\'s chore is not in your chore list. Write the tag again if you still need it.</string>
+    <string name="tag_room_not_in_list">The room “%1$s” is not in your chore list. Write the tag again if you still need it.</string>
+    <string name="tag_unknown">Kombu cannot read this tag.</string>
+    <string name="tag_make">Make a tag</string>
+    <string name="tag_title">Tag for “%1$s”</string>
+    <string name="tag_explain_chore">Scanning the tag ticks off this chore.</string>
+    <string name="tag_explain_room">Scanning the tag opens this room.</string>
+    <string name="tag_write_nfc">Write NFC tag</string>
+    <string name="tag_show_qr">Show QR code</string>
+    <string name="tag_hold">Hold an NFC tag to the back of the phone.</string>
+    <string name="tag_written">Tag written. You can hold another tag to the phone to write it too.</string>
+    <string name="tag_read_only">This tag is locked and cannot be written. Hold another tag to the phone.</string>
+    <string name="tag_too_small">The link does not fit on this tag. Hold a larger tag to the phone.</string>
+    <string name="tag_not_ndef">This tag cannot hold a link. Hold another tag to the phone.</string>
+    <string name="tag_lost">The tag was taken away too soon. Hold it to the phone again.</string>
+    <string name="tag_nfc_off">NFC is turned off. Turn it on to write a tag.</string>
+    <string name="tag_nfc_settings">Open NFC settings</string>
+    <string name="tag_qr_description">QR code for “%1$s”</string>
+    <string name="tag_share">Share</string>
+    <string name="tag_qr_too_long">This tag\'s link is too long for a QR code.</string>
+    <string name="tag_share_failed">Kombu could not save the image. Free some storage and try again.</string>
+    <string name="tag_close">Close</string>
+    <string name="tag_question">Mark “%1$s” as done?</string>
+    <string name="tag_question_done">Done</string>
     <string name="household_refused_conflict">“%1$s” was not saved because it is in conflict. Solve the conflict first.</string>
     <string name="household_refused_read_only">“%1$s” was not saved because the chore list can only be read.</string>
     <string name="household_refused_list_gone">“%1$s” was not saved because the chore list is no longer in your account.</string>
@@ -707,7 +762,38 @@
     <string name="chore_due_today">due today</string>
     <string name="chore_due_tomorrow">due tomorrow</string>
     <string name="chore_due_on">due %1$s</string>
+    <plurals name="chore_due_in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <plurals name="chore_due_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="room_group_due">
+        <item quantity="one">Due, %d chore</item>
+        <item quantity="other">Due, %d chores</item>
+    </plurals>
+    <string name="room_group_due_title">Due</string>
+    <string name="room_group_upcoming">Upcoming</string>
+    <string name="room_group_anytime">Anytime</string>
+    <string name="room_group_one_off">One-off</string>
+    <string name="room_swipe_done">Done</string>
+    <string name="room_swipe_release">Release: done</string>
+    <string name="room_swipe_hint">Swipe right to tick off a chore</string>
+    <string name="room_swipe_hint_rtl">Swipe left to tick off a chore</string>
+    <string name="chore_done">Done</string>
     <string name="chore_no_due">No due date</string>
+    <string name="chore_plan_every">Interval</string>
+    <string name="chore_plan_months">In months</string>
+    <string name="chore_plan_anytime">Anytime</string>
+    <string name="chore_anytime_hint">Done whenever it is needed, without a due date.</string>
+    <string name="chore_months_none">Choose at least one month.</string>
+    <string name="chore_in_months">in %1$s</string>
+    <string name="chore_anytime">Anytime</string>
+    <string name="chore_last_done">last done %1$s</string>
+    <string name="chore_last_done_today">last done today</string>
+    <string name="chore_never_done">never done</string>
     <string name="chore_new">New chore</string>
     <string name="chore_edit">Edit chore</string>
     <string name="chore_name">Name</string>
@@ -740,7 +826,6 @@
     <string name="chore_lists_create_failed">The list could not be created. Nothing was changed.</string>
     <string name="chore_lists_used_for_shopping">Used for shopping</string>
     <string name="chore_lists_used_for_shopping_notice">This list is used for shopping and cannot hold the chores.</string>
-    <string name="chore_lists_shared">Shared by another account</string>
     <string name="chore_lists_read_only">Read only</string>
     <string name="chore_lists_stop">Stop using the chore list</string>
     <string name="chore_lists_change_title">Change the chore list?</string>
@@ -807,4 +892,34 @@
     <string name="report_crash_text">Do you want to report it? You see the report before anything is sent.</string>
     <string name="report_crash_report">Report</string>
     <string name="report_crash_dismiss">Not now</string>
+    <!-- Store detection (spec store-detection). -->
+    <string name="store_arrival">%1$s opened for %2$s</string>
+    <string name="store_detection">Store detection</string>
+    <string name="store_detection_hint">While Kombu is open, it finds the store you are in, opens the list linked to it and notes on ticked items where they were bought.</string>
+    <string name="store_agree_title">Look up shops nearby?</string>
+    <string name="store_agree_text">To find shops, Kombu sends a rounded position, an area of about 1 km, to the OpenStreetMap server %1$s. It never sends your exact position and keeps no positions. The shops it finds stay on this device for 30 days, until you turn store detection off.</string>
+    <string name="store_agree">Agree</string>
+    <string name="store_agree_cancel">Cancel</string>
+    <string name="store_location_approximate">Kombu detects a store only with precise location. You can still choose a store in the shopping list.</string>
+    <string name="store_location_denied">Location is not allowed. Kombu detects a store only with precise location; you can still choose a store in the shopping list.</string>
+    <string name="store_server">OpenStreetMap server</string>
+    <string name="store_server_save">Use this server</string>
+    <string name="store_server_https">The address must start with https://</string>
+    <string name="store_hint_text">Kombu can detect the store you are in, open the list linked to it and note where items were bought.</string>
+    <string name="store_hint_turn_on">Turn on</string>
+    <string name="store_hint_no">No thanks</string>
+    <string name="store_choose">Choose store</string>
+    <string name="store_linked_mark">Linked to this list</string>
+    <string name="store_sorted">Sorted for this store</string>
+    <string name="store_sheet_title">Store</string>
+    <string name="store_not_in_store">Not in a store</string>
+    <string name="store_link">Link to %1$s</string>
+    <string name="store_unlink">Remove link to %1$s</string>
+    <string name="store_linked_read_only">Linked to %1$s</string>
+    <string name="store_not_linked_read_only">Not linked to %1$s</string>
+    <string name="store_lookup_failed">Shops nearby could not be loaded.</string>
+    <string name="store_none_nearby">No stores known nearby.</string>
+    <string name="store_attribution">© OpenStreetMap contributors</string>
+    <string name="store_distance_m">%1$d m</string>
+    <string name="store_distance_km">%1$s km</string>
 </resources>

@@ -7,7 +7,7 @@ Lets the household plan which meal is eaten when: a week view with breakfast, lu
 ## Requirements
 
 ### Requirement: Choosing the plan calendar
-Kombu SHALL offer a screen to choose the plan calendar. It SHALL show the account's calendars for events from the server with name and color, whether another account shares them, and whether the account may only read them. The user SHALL be able to choose one of them or create a new one by name, which Kombu then uses. Kombu SHALL use one plan calendar at a time and store the choice on the device.
+Kombu SHALL offer a screen to choose the plan calendar. It SHALL show the account's calendars for events from the server with name and color, the share symbol for shared calendars (spec sharing, "Share symbol"), and whether the account may only read them. The user SHALL be able to choose one of them or create a new one by name, which Kombu then uses. Kombu SHALL use one plan calendar at a time and store the choice on the device.
 
 #### Scenario: First open
 - **WHEN** no plan calendar is chosen and the user opens the area "Plan"
@@ -24,6 +24,10 @@ Kombu SHALL offer a screen to choose the plan calendar. It SHALL show the accoun
 #### Scenario: Choosing offline
 - **WHEN** the user opens the screen without network
 - **THEN** Kombu says that the account's calendars cannot be loaded, offers no new choice, and creates nothing
+
+#### Scenario: Shared calendars are marked
+- **WHEN** the user opens the plan calendar choice with the own calendar `Essensplan` shared with another account
+- **THEN** `Essensplan` shows the share symbol and no text about sharing
 
 ### Requirement: Changing the plan calendar asks first
 When the user chooses another plan calendar or stops using the plan calendar, Kombu SHALL remove the local meals of the old one. If it still has pending changes or conflicts, Kombu SHALL report their number and change the calendar only after the user confirms. The calendar and its events on the server SHALL stay unchanged.

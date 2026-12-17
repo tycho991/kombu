@@ -25,6 +25,8 @@ internal fun PlanCalendarEntity.toModel(): PlanCalendar = PlanCalendar(
     state = state,
     syncedFrom = syncedFrom,
     slots = SlotTimes(minutes(breakfast), minutes(lunch), minutes(dinner)),
+    ownerName = ownerName,
+    sharedByMe = sharedByMe,
 )
 
 internal fun PlanCalendar.toEntity(): PlanCalendarEntity = PlanCalendarEntity(
@@ -41,6 +43,8 @@ internal fun PlanCalendar.toEntity(): PlanCalendarEntity = PlanCalendarEntity(
     breakfast = slots.breakfast.toSecondOfDay() / SECONDS_PER_MINUTE,
     lunch = slots.lunch.toSecondOfDay() / SECONDS_PER_MINUTE,
     dinner = slots.dinner.toSecondOfDay() / SECONDS_PER_MINUTE,
+    ownerName = ownerName,
+    sharedByMe = sharedByMe,
 )
 
 private fun minutes(value: Int): LocalTime = LocalTime.ofSecondOfDay(value.toLong() * SECONDS_PER_MINUTE)

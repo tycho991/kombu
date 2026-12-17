@@ -123,6 +123,20 @@ class FakeCalDavServerTest {
     }
 
     @Test
+    fun `a read-only collection grants write-properties only with the Nextcloud properties`() {
+        val shared = server.addCollection("Geteilt", writable = false)
+        val privileges = {
+            call("PROPFIND", shared, null, "Depth" to "0").body.substringAfter("current-user-privilege-set")
+        }
+
+        assertTrue(privileges().contains("<d:write-properties/>"))
+        assertFalse(privileges().contains("<d:write-content/>"))
+        server.nextcloud = false
+        assertTrue(privileges().contains("<d:read/>"))
+        assertFalse(privileges().contains("<d:write-properties/>"))
+    }
+
+    @Test
     fun `mkcalendar creates a collection with the given name and components`() {
         val path = "${FakeCalDavServer.HOME}neu/"
         val body = """<cal:mkcalendar><d:set><d:prop><d:displayname>Einkauf</d:displayname>""" +
@@ -234,5 +248,127 @@ class FakeCalDavServerTest {
         assertTrue(home.contains("<d:owner><d:href>${FakeCalDavServer.PRINCIPAL}</d:href></d:owner>"))
         assertEquals(404, call("PROPPATCH", "${FakeCalDavServer.HOME}none/", patch("x")).code)
         assertEquals(400, call("PROPPATCH", own, "<d:propertyupdate/>").code)
+    }
+
+    /** Task 2.1 of shared-list-names: owners, owner names, share lists and the owner suffix, as in Nextcloud. */
+    @Test
+    fun `collections report their owner's name, own ones their sharees, shared ones the owner suffix`() {
+        server.addCollection("Drogerie", path = "${FakeCalDavServer.HOME}drogerie/")
+        server.addCollection(
+            "Haushalt",
+            path = "${FakeCalDavServer.HOME}haushalt/",
+            shares = listOf(FakeCalDavServer.Share("principals/groups/family")),
+        )
+        server.addCollection(
+            "Einkauf",
+            path = "${FakeCalDavServer.HOME}einkauf_shared_by_sam/",
+            owner = SAM,
+            ownerName = "Sam",
+        )
+        val home = call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1").body
+        val drogerie = home.answerFor("drogerie/")
+        val haushalt = home.answerFor("haushalt/")
+        val einkauf = home.answerFor("einkauf_shared_by_sam/")
+
+        assertTrue(home.contains("""xmlns:oc="http://owncloud.org/ns""""))
+        assertTrue(home.contains("""xmlns:nc="http://nextcloud.com/ns""""))
+        assertTrue(drogerie.contains("<d:displayname>Drogerie</d:displayname>"))
+        assertTrue(drogerie.contains("<nc:owner-displayname>Alex</nc:owner-displayname>"))
+        assertTrue(drogerie.contains("<oc:invite></oc:invite>"))
+        assertTrue(haushalt.contains("<oc:user><d:href>principal:principals/groups/family</d:href>"))
+        assertTrue(einkauf.contains("<d:displayname>Einkauf (Sam)</d:displayname>"))
+        assertTrue(einkauf.contains("<d:owner><d:href>$SAM</d:href></d:owner>"))
+        assertTrue(einkauf.contains("<nc:owner-displayname>Sam</nc:owner-displayname>"))
+        assertFalse(einkauf.contains("oc:invite"))
+    }
+
+    @Test
+    fun `without the Nextcloud properties a shared collection keeps its name and only reports its owner`() {
+        server.addCollection("Einkauf", path = "${FakeCalDavServer.HOME}einkauf/", owner = SAM, ownerName = "Sam")
+        server.addCollection("Ohne Besitzer", path = "${FakeCalDavServer.HOME}ohne/", owner = null)
+        server.nextcloud = false
+
+        val home = call("PROPFIND", FakeCalDavServer.HOME, null, "Depth" to "1").body
+
+        assertTrue(home.answerFor("einkauf/").contains("<d:displayname>Einkauf</d:displayname>"))
+        assertTrue(home.answerFor("einkauf/").contains("<d:owner><d:href>$SAM</d:href></d:owner>"))
+        assertFalse(home.contains("nc:owner-displayname"))
+        assertFalse(home.contains("oc:invite"))
+        assertFalse(home.answerFor("ohne/").contains("d:owner"))
+    }
+
+    /** Task 2.1 of list-sharing: `oc:share` POSTs and share lists with access levels and names, as in Nextcloud. */
+    @Test
+    fun `the owner adds, changes and removes shares, which the share list reports with their access`() {
+        server.directory += FakeCalDavServer.Principal("principals/users/kim", "Kim")
+        server.directory += FakeCalDavServer.Principal("principals/groups/family", "Family")
+        val own = server.addCollection("Einkauf", path = "${FakeCalDavServer.HOME}einkauf/")
+        val foreign = server.addCollection("Fremd", path = "${FakeCalDavServer.HOME}fremd/", owner = SAM)
+
+        val kim = "<d:href>principal:principals/users/kim</d:href>"
+        val added = call("POST", own, share("<o:set>$kim<o:read-write/></o:set>"))
+        call("POST", own, share("<o:set><d:href>principal:principals/groups/family</d:href></o:set>"))
+        val invite = call("PROPFIND", own, null, "Depth" to "0").body
+
+        assertEquals(200, added.code)
+        assertEquals(
+            listOf(
+                FakeCalDavServer.Share("principals/users/kim", readWrite = true),
+                FakeCalDavServer.Share("principals/groups/family", readWrite = false),
+            ),
+            server.stored.getValue(own).shares,
+        )
+        assertTrue(
+            invite.contains(
+                "<oc:user><d:href>principal:principals/users/kim</d:href><oc:common-name>Kim</oc:common-name>" +
+                    "<oc:invite-accepted/><oc:access><oc:read-write/></oc:access></oc:user>",
+            ),
+        )
+        assertTrue(invite.contains("principals/groups/family</d:href><oc:common-name>Family</oc:common-name>"))
+        assertTrue(invite.contains("Family</oc:common-name><oc:invite-accepted/><oc:access><oc:read/>"))
+
+        call("POST", own, share("<o:remove>$kim</o:remove>"))
+        assertEquals(listOf("principals/groups/family"), server.stored.getValue(own).shares.map { it.principal })
+        val unknown = call("POST", own, share("<o:set><d:href>principal:principals/users/nobody</d:href></o:set>"))
+        assertEquals(200, unknown.code)
+        assertEquals(listOf("principals/groups/family"), server.stored.getValue(own).shares.map { it.principal })
+        assertEquals(403, call("POST", foreign, share("<o:set>$kim</o:set>")).code)
+        assertEquals(5, server.posts.size)
+    }
+
+    @Test
+    fun `the principal search finds users and groups by display or login name, the account included`() {
+        server.directory += FakeCalDavServer.Principal("principals/users/alexandra", "Alexandra")
+        server.directory += FakeCalDavServer.Principal("principals/users/kim", "Kim Alexis")
+        server.directory += FakeCalDavServer.Principal("principals/groups/alex-fans", "Alex fans")
+        server.directory += FakeCalDavServer.Principal("principals/users/sam", "Sam")
+
+        val found = call("REPORT", FakeCalDavServer.PRINCIPALS, search("alex"), "Depth" to "0").body
+        val none = call("REPORT", FakeCalDavServer.PRINCIPALS, search("zzz"), "Depth" to "0").body
+
+        assertEquals(
+            listOf("users/alex/", "users/alexandra/", "users/kim/", "groups/alex-fans/"),
+            PRINCIPAL_HREF.findAll(found).map { it.groupValues[1] }.toList(),
+        )
+        assertTrue(found.contains("<d:displayname>Alex fans</d:displayname><cal:calendar-user-type>GROUP"))
+        assertTrue(found.contains("<d:displayname>Kim Alexis</d:displayname><cal:calendar-user-type>INDIVIDUAL"))
+        assertFalse(none.contains("<d:response>"))
+    }
+
+    private fun share(change: String): String =
+        """<o:share xmlns:d="DAV:" xmlns:o="http://owncloud.org/ns">$change</o:share>"""
+
+    private fun search(text: String): String =
+        """<d:principal-property-search xmlns:d="DAV:" test="anyof"><d:property-search><d:prop><d:displayname/>""" +
+            """</d:prop><d:match>$text</d:match></d:property-search><d:prop><d:displayname/></d:prop>""" +
+            """<d:apply-to-principal-collection-set/></d:principal-property-search>"""
+
+    /** The `d:response` of the collection whose path ends with [path]. */
+    private fun String.answerFor(path: String): String =
+        split("<d:response>").single { it.startsWith("<d:href>${FakeCalDavServer.HOME}$path</d:href>") }
+
+    private companion object {
+        val PRINCIPAL_HREF = Regex("<d:href>/remote.php/dav/principals/([^<]+)</d:href>")
+        const val SAM = "/remote.php/dav/principals/users/sam/"
     }
 }

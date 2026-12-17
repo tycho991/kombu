@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,14 +44,25 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.AvailableCalendar
+import io.github.tycho991.kombu.data.meals.PlanCalendar
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.BusyWhile
+import io.github.tycho991.kombu.ui.SharedName
+import io.github.tycho991.kombu.ui.sharing.ShareButton
+import io.github.tycho991.kombu.ui.sharing.ShareNowDialog
 import io.github.tycho991.kombu.ui.shopping.Notice
 
 /** The plan calendar choice with its view model (spec "Choosing the plan calendar"). */
 @Composable
-fun PlanCalendarsRoute(viewModel: PlanCalendarsViewModel, onBack: () -> Unit) {
+fun PlanCalendarsRoute(
+    viewModel: PlanCalendarsViewModel,
+    onBack: () -> Unit,
+    onShare: (String, String?) -> Unit,
+    onShareNew: (String, String?) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onBack() }
+    LaunchedEffect(viewModel) { viewModel.shown() }
     PlanCalendarsScreen(
         state = state,
         onBack = onBack,
@@ -60,8 +72,26 @@ fun PlanCalendarsRoute(viewModel: PlanCalendarsViewModel, onBack: () -> Unit) {
         onStop = { viewModel.stop() },
         onAnswer = viewModel::answer,
         onDismissCreateFailed = viewModel::dismissCreateFailed,
+        sharing = PlanCalendarSharing(
+            onShare = {
+                viewModel.sharing()
+                onShare(it.calendar.href.toString(), it.calendar.name)
+            },
+            onShareNew = { onShareNew(it.href, it.name) },
+            onDismissShareNow = viewModel::dismissShareNow,
+        ),
     )
 }
+
+/** What the user can do about sharing on the plan calendar choice (design D4 of list-sharing). */
+data class PlanCalendarSharing(
+    /** Opens the share screen of a calendar the account owns. */
+    val onShare: (AvailableCalendar) -> Unit = {},
+    /** Opens the share screen of the calendar just created, in place of this screen. */
+    val onShareNew: (PlanCalendar) -> Unit = {},
+    /** Leaves the calendar just created unshared. */
+    val onDismissShareNow: () -> Unit = {},
+)
 
 /** The account's calendars with the chosen one marked, "Create calendar" and "Stop using" (design D8 of meal-plan). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,6 +106,7 @@ fun PlanCalendarsScreen(
     onStop: () -> Unit,
     onAnswer: (Boolean) -> Unit,
     onDismissCreateFailed: () -> Unit,
+    sharing: PlanCalendarSharing = PlanCalendarSharing(),
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -107,7 +138,7 @@ fun PlanCalendarsScreen(
                     if (state.current != null) StopItem(onStop)
                 }
 
-                else -> Calendars(state, onChoose, onCreate = { creating = true }, onStop)
+                else -> Calendars(state, onChoose, onCreate = { creating = true }, onStop, sharing.onShare)
             }
         }
     }
@@ -121,6 +152,7 @@ fun PlanCalendarsScreen(
         )
     }
     if (state.createFailed) {
+        BusyWhile()
         AlertDialog(
             onDismissRequest = onDismissCreateFailed,
             text = { Text(stringResource(R.string.plan_calendars_create_failed)) },
@@ -132,6 +164,17 @@ fun PlanCalendarsScreen(
         )
     }
     state.pending?.let { pending -> ConfirmDialog(pending, onAnswer) }
+    state.created?.let { ShareNow(it, sharing) }
+}
+
+/** Offers to share the calendar just created (design D4 of list-sharing). */
+@Composable
+private fun ShareNow(calendar: PlanCalendar, sharing: PlanCalendarSharing) {
+    ShareNowDialog(
+        name = calendar.name ?: stringResource(R.string.plan_calendars_unnamed),
+        onShare = { sharing.onShareNew(calendar) },
+        onDismiss = sharing.onDismissShareNow,
+    )
 }
 
 @Composable
@@ -140,6 +183,7 @@ private fun Calendars(
     onChoose: (AvailableCalendar) -> Unit,
     onCreate: () -> Unit,
     onStop: () -> Unit,
+    onShare: (AvailableCalendar) -> Unit,
 ) {
     LazyColumn {
         item {
@@ -152,7 +196,7 @@ private fun Calendars(
             )
         }
         items(state.calendars, key = { it.calendar.href.toString() }) { available ->
-            CalendarItem(available, onChoose)
+            CalendarItem(available, onChoose, onShare = { onShare(available) })
         }
         item {
             HorizontalDivider()
@@ -167,14 +211,16 @@ private fun Calendars(
 }
 
 @Composable
-private fun CalendarItem(available: AvailableCalendar, onChoose: (AvailableCalendar) -> Unit) {
+private fun CalendarItem(available: AvailableCalendar, onChoose: (AvailableCalendar) -> Unit, onShare: () -> Unit) {
     val calendar = available.calendar
+    val name = calendar.name ?: stringResource(R.string.plan_calendars_unnamed)
     val notes = listOfNotNull(
-        stringResource(R.string.plan_calendars_shared).takeIf { !calendar.owned },
         stringResource(R.string.plan_calendars_read_only).takeIf { !calendar.writable },
     )
     ListItem(
-        headlineContent = { Text(calendar.name ?: stringResource(R.string.plan_calendars_unnamed)) },
+        headlineContent = {
+            SharedName(name, calendar.owned, calendar.ownerName, calendar.sharedByMe)
+        },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),
         leadingContent = {
             Box(
@@ -182,7 +228,14 @@ private fun CalendarItem(available: AvailableCalendar, onChoose: (AvailableCalen
                     .background(calendar.color?.let { Color(it) } ?: MaterialTheme.colorScheme.outline),
             )
         },
-        trailingContent = { RadioButton(selected = available.chosen, onClick = null) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Not on read-only calendars such as the contact birthdays (spec sharing, "Sharing a list from
+                // Kombu").
+                if (calendar.owned && calendar.writable) ShareButton(name, onShare)
+                RadioButton(selected = available.chosen, onClick = null)
+            }
+        },
         modifier = Modifier.selectable(
             selected = available.chosen,
             role = Role.RadioButton,
@@ -205,6 +258,7 @@ private fun StopItem(onStop: () -> Unit) {
 private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     val default = stringResource(R.string.plan_calendars_default_name)
     var name by rememberSaveable { mutableStateOf(default) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.plan_calendars_create_title)) },
@@ -229,6 +283,7 @@ private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun ConfirmDialog(pending: PendingChoice, onAnswer: (Boolean) -> Unit) {
     val stop = pending is PendingChoice.Stop
+    BusyWhile()
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
         title = {

@@ -4,6 +4,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
+import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,6 +25,18 @@ import java.util.UUID
  * (design D10 of meal-plan). As in Nextcloud, a description that an account sets on a calendar another account owns
  * is kept for that account only, and every collection reports its owner.
  *
+ * As Nextcloud, every collection also reports its owner's display name (`nc:owner-displayname`), an own collection the
+ * accounts and groups it is shared with (`oc:invite`), and a collection another account owns its name with that
+ * owner's display name appended in parentheses (design D1 and D2 of shared-list-names). A read-only collection, such
+ * as Nextcloud's contact birthdays calendar, grants `write-properties` but not `write-content`. [nextcloud] turns these
+ * Nextcloud properties and that privilege off, for a server that only speaks CalDAV.
+ *
+ * As Nextcloud's CalDAV sharing (design D1 of list-sharing), an own collection takes `oc:share` POSTs that add, change
+ * or remove shares, and the principals collection at [PRINCIPALS] answers a `principal-property-search` with the users
+ * and groups of [directory] whose display name or login name contains the searched text. As in Nextcloud, the search
+ * also finds the account itself and names each principal by its percent-encoded path, and a share with a principal
+ * that is not in [directory] is skipped while the POST still succeeds.
+ *
  * Tests add and change collections and objects directly, as another client would, and inject failures.
  */
 // A fake server answers every method and keeps its own state, so it has more functions than a usual class.
@@ -37,7 +50,9 @@ public class FakeCalDavServer : Dispatcher() {
      * @property color its color as `#RRGGBB`, or `null` when it has none.
      * @property components the component names it accepts, such as [VTODO].
      * @property writable whether the account may write to it; a shared list may be read-only.
-     * @property owner the principal of the account that owns it; [PRINCIPAL] for the account's own collections.
+     * @property owner the principal of the account that owns it; [PRINCIPAL] for the account's own collections, or
+     *   `null` when the server reports no owner.
+     * @property ownerName the display name of the owner, or `null` when the server reports none.
      */
     public class Collection internal constructor(
         public val path: String,
@@ -45,8 +60,12 @@ public class FakeCalDavServer : Dispatcher() {
         public var color: String?,
         public val components: Set<String>,
         public var writable: Boolean,
-        public val owner: String = PRINCIPAL,
+        public val owner: String? = PRINCIPAL,
+        public val ownerName: String? = ACCOUNT_NAME,
     ) {
+        /** The accounts and groups the account shared this collection with; only an own collection reports them. */
+        public val shares: MutableList<Share> = mutableListOf()
+
         /** The description every account sees, or `null` when it has none. */
         public var description: String? = null
 
@@ -66,6 +85,27 @@ public class FakeCalDavServer : Dispatcher() {
      */
     public data class StoredObject(val etag: String, val ics: String)
 
+    /**
+     * A share of a collection.
+     *
+     * @property principal the principal it is shared with, relative to the DAV root, such as `principals/users/sam` or
+     *   `principals/groups/family`.
+     * @property readWrite whether they may write; `false` for a read-only share.
+     */
+    public data class Share(val principal: String, val readWrite: Boolean = true)
+
+    /**
+     * A user or group of the server.
+     *
+     * @property principal its principal relative to the DAV root as Nextcloud stores it, such as `principals/users/sam`
+     *   or `principals/groups/Family+Members`: a group's id is form-encoded, a user's login name is not.
+     * @property displayName its display name.
+     */
+    public data class Principal(val principal: String, val displayName: String) {
+        /** The login name of a user, or the id of a group: the last segment of [principal]. */
+        val login: String get() = principal.substringAfterLast('/')
+    }
+
     private val collections = linkedMapOf<String, Collection>()
     private val failures = mutableListOf<Pair<(RecordedRequest) -> Boolean, MockResponse>>()
     private var etags = 0
@@ -76,8 +116,20 @@ public class FakeCalDavServer : Dispatcher() {
     /** The bodies of every PUT, in order. */
     public val puts: MutableList<String> = mutableListOf()
 
+    /** The bodies of every POST, in order. */
+    public val posts: MutableList<String> = mutableListOf()
+
+    /** The users and groups of the server, the account itself first. */
+    public val directory: MutableList<Principal> = mutableListOf(Principal("principals/users/alex", ACCOUNT_NAME))
+
     /** The collections by path. */
     public val stored: Map<String, Collection> get() = collections
+
+    /**
+     * Whether collections report Nextcloud's properties: owner display names, share lists, the owner suffix and
+     * `write-properties` on read-only collections.
+     */
+    public var nextcloud: Boolean = true
 
     /** Adds a collection named [name] that accepts [components] and returns its path, ending with `/`. */
     public fun addCollection(
@@ -86,11 +138,14 @@ public class FakeCalDavServer : Dispatcher() {
         writable: Boolean = true,
         color: String? = "#0082C9",
         path: String = "$HOME${UUID.randomUUID()}/",
-        owner: String = PRINCIPAL,
+        owner: String? = PRINCIPAL,
         description: String? = null,
+        ownerName: String? = if (owner == PRINCIPAL) ACCOUNT_NAME else null,
+        shares: List<Share> = emptyList(),
     ): String {
-        collections[path] = Collection(path, name, color, components, writable, owner).also {
+        collections[path] = Collection(path, name, color, components, writable, owner, ownerName).also {
             it.description = description
+            it.shares += shares
         }
         return path
     }
@@ -143,11 +198,12 @@ public class FakeCalDavServer : Dispatcher() {
         failures.firstOrNull { it.first(request) }?.let { return it.second }
         return when (request.method) {
             "PROPFIND" -> propfind(request, path)
-            "REPORT" -> report(request, path)
+            "REPORT" -> if (path == PRINCIPALS) principalSearch(request) else report(request, path)
             "PUT" -> put(request, path)
             "DELETE" -> delete(request, path)
             "MKCALENDAR" -> mkcalendar(request, path)
             "PROPPATCH" -> proppatch(request, path)
+            "POST" -> post(request, path)
             else -> status(METHOD_NOT_ALLOWED)
         }
     }
@@ -287,6 +343,61 @@ public class FakeCalDavServer : Dispatcher() {
         }
     }
 
+    /** The users and groups whose display name or login name contains the searched text, as Nextcloud finds them. */
+    private fun principalSearch(request: RecordedRequest): MockResponse {
+        val text = MATCH.find(request.body?.utf8().orEmpty())?.groupValues?.get(1)?.let(::unescape).orEmpty()
+        val found = directory.filter {
+            text.isNotEmpty() && (it.displayName.contains(text, ignoreCase = true) || it.login.contains(text, true))
+        }
+        return multiStatus(
+            found.joinToString("") {
+                val type = if (it.principal.startsWith(USERS)) "INDIVIDUAL" else "GROUP"
+                response(
+                    "$ROOT${it.principal.split('/').joinToString("/", transform = ::encodeSegment)}/",
+                    "<d:displayname>${escape(it.displayName)}</d:displayname>" +
+                        "<cal:calendar-user-type>$type</cal:calendar-user-type>",
+                )
+            },
+        )
+    }
+
+    /**
+     * An `oc:share` POST on a collection: every `oc:set` adds a share or changes its access, read-write with
+     * `oc:read-write`, and every `oc:remove` ends one. As in Nextcloud, only the owner may share; any other POST is
+     * not supported.
+     */
+    private fun post(request: RecordedRequest, path: String): MockResponse {
+        val collection = collections[path.withSlash()] ?: return status(NOT_FOUND)
+        val body = request.body?.utf8().orEmpty()
+        posts += body
+        return when {
+            !body.contains("share") -> status(METHOD_NOT_ALLOWED)
+
+            collection.owner != PRINCIPAL -> status(FORBIDDEN)
+
+            else -> {
+                SET.findAll(body).forEach { set ->
+                    val principal = shareePrincipal(set.groupValues[1])
+                        ?.takeIf { found -> directory.any { it.principal == found } } ?: return@forEach
+                    collection.shares.removeAll { it.principal == principal }
+                    collection.shares += Share(principal, readWrite = set.groupValues[1].contains("read-write"))
+                }
+                REMOVE.findAll(body).mapNotNull { shareePrincipal(it.groupValues[1]) }.forEach { principal ->
+                    collection.shares.removeAll { it.principal == principal }
+                }
+                collection.tag++
+                status(OK)
+            }
+        }
+    }
+
+    /** A path segment percent-encoded as Sabre writes it in an href, with `%20` for a space and `%2B` for a plus. */
+    private fun encodeSegment(segment: String): String = URLEncoder.encode(segment, Charsets.UTF_8).replace("+", "%20")
+
+    /** The principal named by the `principal:` address in [element], relative to the DAV root. */
+    private fun shareePrincipal(element: String): String? =
+        HREF.find(element)?.groupValues?.get(1)?.removePrefix("principal:")?.trim('/')
+
     /** `412` when `If-None-Match: *` meets an object or `If-Match` does not match, also for a missing one. */
     private fun precondition(request: RecordedRequest, existing: StoredObject?): MockResponse? {
         val ifNoneMatch = request.headers["If-None-Match"]
@@ -305,6 +416,9 @@ public class FakeCalDavServer : Dispatcher() {
         val components = collection.components.joinToString("") { """<cal:comp name="$it"/>""" }
         val privileges = buildString {
             append("<d:privilege><d:read/></d:privilege>")
+            // Nextcloud lets the account change its own properties even of a read-only collection: the contact
+            // birthdays calendar and read-only shares report read and write-properties, but not write-content.
+            if (nextcloud || collection.writable) append("<d:privilege><d:write-properties/></d:privilege>")
             if (collection.writable) {
                 append("<d:privilege><d:write/></d:privilege><d:privilege><d:write-content/></d:privilege>")
                 append("<d:privilege><d:bind/></d:privilege><d:privilege><d:unbind/></d:privilege>")
@@ -313,16 +427,42 @@ public class FakeCalDavServer : Dispatcher() {
         val color = collection.color?.let { "<x1:calendar-color>$it</x1:calendar-color>" }.orEmpty()
         val description = (collection.personalDescription ?: collection.description)
             ?.let { "<cal:calendar-description>${escape(it)}</cal:calendar-description>" }.orEmpty()
+        val foreign = collection.owner != null && collection.owner != PRINCIPAL
+        val name = collection.ownerName
+            ?.takeIf { nextcloud && foreign }
+            ?.let { "${collection.name} ($it)" }
+            ?: collection.name
+        val owner = collection.owner?.let { "<d:owner><d:href>$it</d:href></d:owner>" }.orEmpty()
         return response(
             collection.path,
             "<d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>" +
-                "<d:displayname>${escape(collection.name)}</d:displayname>$color$description" +
-                "<d:owner><d:href>${collection.owner}</d:href></d:owner>" +
+                "<d:displayname>${escape(name)}</d:displayname>$color$description$owner" +
+                nextcloudProperties(collection, foreign) +
                 "<cal:supported-calendar-component-set>$components</cal:supported-calendar-component-set>" +
                 "<cs:getctag>ctag-${collection.tag}</cs:getctag>" +
                 "<d:sync-token>${HOME}sync/${collection.tag}</d:sync-token>" +
                 "<d:current-user-privilege-set>$privileges</d:current-user-privilege-set>",
         )
+    }
+
+    /** Nextcloud's owner display name and, for an own collection, its share list; nothing without [nextcloud]. */
+    private fun nextcloudProperties(collection: Collection, foreign: Boolean): String = if (!nextcloud) {
+        ""
+    } else {
+        val ownerName = collection.ownerName
+            ?.let { "<nc:owner-displayname>${escape(it)}</nc:owner-displayname>" }.orEmpty()
+        val invite = if (foreign) {
+            ""
+        } else {
+            "<oc:invite>" + collection.shares.joinToString("") { share ->
+                val commonName = directory.firstOrNull { it.principal == share.principal }
+                    ?.let { "<oc:common-name>${escape(it.displayName)}</oc:common-name>" }.orEmpty()
+                val access = if (share.readWrite) "<oc:read-write/>" else "<oc:read/>"
+                "<oc:user><d:href>principal:${share.principal}</d:href>$commonName<oc:invite-accepted/>" +
+                    "<oc:access>$access</oc:access></oc:user>"
+            } + "</oc:invite>"
+        }
+        ownerName + invite
     }
 
     private fun nextEtag(): String = "\"etag-${++etags}\""
@@ -337,8 +477,16 @@ public class FakeCalDavServer : Dispatcher() {
         /** The account's principal. */
         public const val PRINCIPAL: String = "/remote.php/dav/principals/users/alex/"
 
+        /** The account's display name, which Nextcloud reports as the owner name of its own collections. */
+        public const val ACCOUNT_NAME: String = "Alex"
+
         /** The account's calendar home. */
         public const val HOME: String = "/remote.php/dav/calendars/alex/"
+
+        /** The principals collection, which answers the search of users and groups. */
+        public const val PRINCIPALS: String = "/remote.php/dav/principals/"
+
+        private const val USERS = "principals/users/"
 
         /** The component name of tasks. */
         public const val VTODO: String = "VTODO"
@@ -346,7 +494,9 @@ public class FakeCalDavServer : Dispatcher() {
         /** The component name of events. */
         public const val VEVENT: String = "VEVENT"
 
+        private const val OK = 200
         private const val BAD_REQUEST = 400
+        private const val FORBIDDEN = 403
         private const val CREATED = 201
         private const val NO_CONTENT = 204
         private const val NOT_FOUND = 404
@@ -363,6 +513,10 @@ public class FakeCalDavServer : Dispatcher() {
         private val DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE
         private val COLOR = Regex("""<(?:[a-zA-Z0-9]+:)?calendar-color>([^<]*)</(?:[a-zA-Z0-9]+:)?calendar-color>""")
         private val COMPONENT = Regex("""<(?:[a-zA-Z]+:)?comp\s+name="([A-Z]+)"""")
+        private val MATCH = Regex("""<(?:[a-zA-Z0-9]+:)?match[^>]*>([^<]*)</(?:[a-zA-Z0-9]+:)?match>""")
+        private val SET = Regex("""<(?:[a-zA-Z0-9]+:)?set>(.*?)</(?:[a-zA-Z0-9]+:)?set>""", RegexOption.DOT_MATCHES_ALL)
+        private val REMOVE =
+            Regex("""<(?:[a-zA-Z0-9]+:)?remove>(.*?)</(?:[a-zA-Z0-9]+:)?remove>""", RegexOption.DOT_MATCHES_ALL)
 
         private fun utc(text: String): Instant = LocalDateTime.parse(text, UTC_FORMAT).toInstant(ZoneOffset.UTC)
 
@@ -414,7 +568,8 @@ public class FakeCalDavServer : Dispatcher() {
             .body(
                 """<?xml version="1.0" encoding="utf-8"?>""" +
                     """<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" """ +
-                    """xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/">""" +
+                    """xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/" """ +
+                    """xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.com/ns">""" +
                     responses + "</d:multistatus>",
             ).build()
 

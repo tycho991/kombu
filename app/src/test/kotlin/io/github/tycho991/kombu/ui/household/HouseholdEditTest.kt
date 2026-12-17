@@ -1,5 +1,8 @@
 package io.github.tycho991.kombu.ui.household
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -90,6 +93,47 @@ class HouseholdEditTest : HouseholdTestBase() {
 
         waitFor("every 2 weeks", substring = true)
         assertEquals(today.plusWeeks(2), todo(sink)?.dueDate(berlin))
+    }
+
+    /** Task 4.1 of room-tiles: "Done" in the sheet (spec "Ticking off without a swipe", scenario "From the sheet"). */
+    @Test
+    fun doneInTheSheetTicksTheChoreOffAndClosesTheSheet() {
+        var sink = 0L
+        start(Area.HOUSEHOLD) { sink = chore(choreList(), "Clean the sink", "Kitchen", today) }
+        click("Kitchen")
+        click("Clean the sink")
+        waitFor("Edit chore")
+
+        composeRule.onNode(hasText("Done") and hasClickAction()).assertIsEnabled().performClick()
+
+        waitFor("“Clean the sink” done")
+        assertFalse(shown("Edit chore"))
+        waitFor("Fine · in 7 days · every week")
+        assertEquals(today.plusWeeks(1), todo(sink)?.dueDate(berlin))
+    }
+
+    /** Task 4.1 of room-tiles: "Done" waits until a change is saved, so that it never drops an edit (R2). */
+    @Test
+    fun doneIsDisabledAfterAFieldChanged() {
+        start(Area.HOUSEHOLD) { chore(choreList(), "Clean the sink", "Kitchen", today) }
+        click("Kitchen")
+        click("Clean the sink")
+        waitFor("Edit chore")
+
+        composeRule.onNode(hasSetTextAction() and hasText("Clean the sink")).performTextReplacement("Scrub the sink")
+
+        composeRule.onNode(hasText("Done") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    /** Task 4.1 of room-tiles: a new chore cannot be ticked off before it exists. */
+    @Test
+    fun theSheetOfANewChoreHasNoDone() {
+        start(Area.HOUSEHOLD) { choreList() }
+        waitFor("Choose rooms")
+        composeRule.onNode(hasSetTextAction()).performTextInput("Water the plants")
+        composeRule.onNode(hasContentDescription("Add chore")).performClick()
+        waitFor("New chore")
+        assertEquals(0, count(hasText("Done") and hasClickAction()))
     }
 
     @Test

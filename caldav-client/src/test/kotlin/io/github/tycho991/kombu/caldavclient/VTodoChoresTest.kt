@@ -159,14 +159,51 @@ class VTodoChoresTest {
             "X-KOMBU-EFFORT:3",
             "X-KOMBU-DONE:1",
             "X-KOMBU-DONE-BY;CN=Sam:sam",
+            "X-KOMBU-MONTHS:4,10",
+            "X-KOMBU-ANYTIME:1",
             "X-OTHER-APP:value",
         )
+        todo.months = null
+        todo.isAnytime = false
         todo.interval = null
         todo.effort = null
         todo.isCompletionEntry = false
         todo.donePerson = null
         assertFalse(lines(todo).any { it.startsWith("X-KOMBU") })
         assertTrue("X-OTHER-APP:value" in lines(todo))
+    }
+
+    @Test
+    fun chosenMonths() {
+        val todo = VTodo.new("chore-1", "Swap jackets and shoes", clock)
+        todo.months = "4,10"
+        // A text value escapes its commas (RFC 5545, section 3.3.11); other writers may leave them unescaped.
+        assertTrue("X-KOMBU-MONTHS:4\\,10" in lines(todo), lines(todo).toString())
+        assertEquals("4,10", again(todo).months)
+        assertEquals("10, 4,4", task("X-KOMBU-MONTHS: 10, 4,4").months)
+        assertEquals("10, 4,4", task("X-KOMBU-MONTHS: 10\\, 4\\,4").months)
+        assertNull(task("SUMMARY:Lamp").months)
+    }
+
+    @Test
+    fun anytimeMarker() {
+        val todo = VTodo.new("chore-1", "Clean the bin", clock)
+        assertFalse(todo.isAnytime)
+        todo.isAnytime = true
+        assertTrue("X-KOMBU-ANYTIME:1" in lines(todo), lines(todo).toString())
+        assertTrue(again(todo).isAnytime)
+        todo.isAnytime = false
+        assertFalse(lines(todo).any { it.startsWith("X-KOMBU-ANYTIME") })
+        assertFalse(again(todo).isAnytime)
+    }
+
+    @Test
+    fun otherAppsKeepMonthsAndMarker() {
+        val todo = task("SUMMARY:Bin", "X-KOMBU-MONTHS:4,10", "X-KOMBU-ANYTIME:1")
+        todo.summary = "Clean the bin"
+        val read = again(todo)
+        assertEquals("4,10", read.months)
+        assertTrue(read.isAnytime)
     }
 
     @Test

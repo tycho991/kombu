@@ -24,13 +24,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 
 private val ContentPadding = 24.dp
 private val ItemSpacing = 16.dp
 
 /**
- * Shows the signed-in [server] and [loginName] and offers logout after a confirmation. The confirmation names the
+ * The settings screen (spec app-settings, "Sections of the settings screen"). Its section "Account" shows the
+ * signed-in [server] and [loginName] and offers logout after a confirmation. The confirmation names the
  * [unsyncedChanges] that a logout would lose (spec nextcloud-account, "Logout revokes the app password"). Below it,
  * the section "App" shows the version and the updater.
  */
@@ -48,6 +50,8 @@ fun AccountScreen(
     /** The reporter's part of the section "App" (spec bug-reporting); left out when `null`. */
     reporter: ReporterSettingsState? = null,
     reporterActions: ReporterSettingsActions = ReporterSettingsActions(),
+    /** The store detection part of the section "App" (spec store-detection); left out when `null`. */
+    stores: (@Composable () -> Unit)? = null,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
@@ -56,16 +60,24 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(ItemSpacing),
         ) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.account_back)) }
-            Text(text = stringResource(R.string.account_title), style = MaterialTheme.typography.headlineMedium)
+            Text(text = stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+            Text(text = stringResource(R.string.settings_account), style = MaterialTheme.typography.titleMedium)
             LabeledValue(stringResource(R.string.account_server), server)
             LabeledValue(stringResource(R.string.account_login_name), loginName)
             Button(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.account_sign_out))
             }
             updates?.let { AppSection(it, updateActions, reporter, reporterActions) }
+            stores?.let {
+                if (updates == null) {
+                    Text(stringResource(R.string.account_app_section), style = MaterialTheme.typography.titleMedium)
+                }
+                it()
+            }
         }
     }
     if (confirming) {
+        BusyWhile()
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.logout_confirm_title)) },

@@ -101,7 +101,7 @@ The list SHALL offer a filter that shows only recipes that need the user: confli
 - **THEN** the list shows exactly those two recipes
 
 ### Requirement: Sort order
-The list SHALL be sorted by name in the alphabetical order of the app language by default. The user SHALL be able to sort by last change instead, newest first. Kombu SHALL keep the chosen order when the app is restarted.
+The list SHALL be sorted by name in the alphabetical order of the app language by default. The user SHALL be able to sort by last change instead, newest first, chosen in the overflow menu of the recipe list. Kombu SHALL keep the chosen order when the app is restarted.
 
 #### Scenario: Default order
 - **WHEN** the user opens the list for the first time
@@ -110,6 +110,10 @@ The list SHALL be sorted by name in the alphabetical order of the app language b
 #### Scenario: Last change
 - **WHEN** the user sorts by last change
 - **THEN** the recipe changed most recently, here or on the server, comes first
+
+#### Scenario: Sorting from the menu
+- **WHEN** the user opens the overflow menu of the recipe list
+- **THEN** it offers both orders with the chosen one marked, above "Settings"
 
 ### Requirement: Recipe view
 Tapping a list entry SHALL open the recipe view. It SHALL show the image, name, category, keywords, description, servings, preparation, cooking and total time, the ingredient lines, the numbered steps and the source link. A field the recipe does not have SHALL be left out without a placeholder. The view SHALL offer to start cooking mode for the recipe.
@@ -249,3 +253,18 @@ Each meal and start SHALL count half as much for every 30 days between its date 
 #### Scenario: Opening from a suggestion
 - **WHEN** the user taps the suggestion `Linsensuppe`
 - **THEN** the recipe view of `Linsensuppe` opens
+
+### Requirement: Link in the search field
+When the search field holds a single `http` or `https` link and nothing else, apart from blank space, Kombu SHALL offer to get the recipe from that link, in one row directly above the field and in place of the recipe suggestions. Tapping the offer SHALL empty the search field and start the link import for that link. Screen readers SHALL announce the row as getting a recipe from the link.
+
+#### Scenario: Pasted link
+- **WHEN** the user pastes `https://example.org/rezepte/linsensuppe` into the search field
+- **THEN** a row above the field offers to get the recipe from this link, and no recipe suggestions are shown
+
+#### Scenario: Starting the import
+- **WHEN** the user taps the offer
+- **THEN** the search field is emptied and the link import starts for `https://example.org/rezepte/linsensuppe`
+
+#### Scenario: Link with more text
+- **WHEN** the search field holds `linsen https://example.org/rezepte/linsensuppe`
+- **THEN** no offer is shown, and the field searches as usual

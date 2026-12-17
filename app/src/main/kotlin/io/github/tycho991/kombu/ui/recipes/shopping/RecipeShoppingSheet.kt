@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.shopping.quantityText
 
@@ -39,6 +40,7 @@ import io.github.tycho991.kombu.ui.shopping.quantityText
 @Composable
 fun RecipeShoppingSheet(state: RecipeShoppingUiState, actions: RecipeShoppingActions) {
     // Fully open, so that the add button never starts below the screen.
+    BusyWhile()
     ModalBottomSheet(
         onDismissRequest = actions.onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

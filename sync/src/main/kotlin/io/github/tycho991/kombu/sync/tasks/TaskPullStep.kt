@@ -42,6 +42,9 @@ internal class TaskPullStep(private val session: TaskSession) {
             color = server.color,
             writable = server.writable,
             state = TaskListState.ACTIVE,
+            owned = server.owned,
+            ownerName = server.ownerName,
+            sharedByMe = server.sharedByMe,
         )
         val current = refreshed.takeIf { it == list || store.replaceList(list, it) } ?: return
         if (server.ctag != null && server.ctag == current.ctag) return
@@ -68,10 +71,13 @@ internal class TaskPullStep(private val session: TaskSession) {
         when (row.state) {
             TaskState.SYNCED, TaskState.DELETED -> store.remove(row)
 
-            TaskState.CHANGED -> store.replace(
-                row,
-                row.copy(state = TaskState.CONFLICT, conflict = TaskConflict.DELETED_ON_SERVER),
-            )
+            // A store link removed elsewhere wins over what was learned on it here (design D2 of store-order).
+            TaskState.CHANGED ->
+                if (isStoreLink(row.shown)) {
+                    store.remove(row)
+                } else {
+                    store.replace(row, row.copy(state = TaskState.CONFLICT, conflict = TaskConflict.DELETED_ON_SERVER))
+                }
 
             TaskState.CONFLICT ->
                 if (row.server != null) store.replace(row, row.copy(server = null, serverEtag = null))

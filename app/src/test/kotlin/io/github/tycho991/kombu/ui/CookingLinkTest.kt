@@ -8,10 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.navigation.appLink
@@ -140,6 +144,27 @@ class CookingLinkTest {
         showsRecipeView()
     }
 
+    /** Task 2.1 of outside-link-guards: no second recipe view below cooking mode (spec navigation). */
+    @Test
+    fun aNotificationAboveTheRecipeViewOpensCookingDirectlyAboveIt() {
+        val testApp = show()
+        val localId = testApp.insert(cake).localId
+        link = AppLink.Cooking(localId, 2)
+        shows("Step 2 of 3")
+        waitForHandled(1)
+        pressBack()
+        showsRecipeView()
+
+        link = AppLink.Cooking(localId, 2)
+        waitForHandled(2)
+
+        shows("Step 2 of 3")
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Search recipes")
+    }
+
     @Test
     fun aDeletedRecipeOpensNothing() {
         show()
@@ -162,6 +187,28 @@ class CookingLinkTest {
         shows("Gemüsebrühe")
         shows("1000 g Wasser")
         waitForHandled(1)
+    }
+
+    /** Task 2.2 of outside-link-guards: every shared text opens an editor of its own (spec navigation). */
+    @Test
+    fun theSameTextSharedTwiceOpensASecondEditorAndKeepsTheFirst() {
+        show()
+        shows("Recipes")
+        val card = "Gemüsebrühe\nZUTATEN\n• 1000 g Wasser"
+        link = AppLink.Import(card)
+        waitForHandled(1)
+        composeRule.onNode(hasSetTextAction() and hasText("Gemüsebrühe")).performTextReplacement("Sonntagsbrühe")
+
+        link = AppLink.Import(card)
+        waitForHandled(2)
+
+        composeRule.onNode(hasSetTextAction() and hasText("Gemüsebrühe")).assertIsDisplayed()
+        composeRule.onNodeWithText("Sonntagsbrühe").assertDoesNotExist()
+        pressBack()
+        composeRule.onNodeWithText("Discard").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction() and hasText("Sonntagsbrühe")).assertIsDisplayed()
+        composeRule.onNodeWithText("Gemüsebrühe").assertDoesNotExist()
     }
 
     @Test

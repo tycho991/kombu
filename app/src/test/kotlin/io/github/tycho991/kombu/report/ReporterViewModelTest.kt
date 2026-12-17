@@ -24,7 +24,10 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Tasks 6.3 to 6.7 of in-app-bug-reporter: the report flow behind the sheet (design D2, D4, D8, D9). */
+/**
+ * Tasks 6.3 to 6.7 of in-app-bug-reporter: the report flow behind the sheet (design D2, D4, D8, D9), and task 1 of
+ * crash-prompt-waits: the stored draft and the crash prompt with the sheet open.
+ */
 @RunWith(RobolectricTestRunner::class)
 class ReporterViewModelTest {
     @get:Rule(order = 0)
@@ -84,6 +87,36 @@ class ReporterViewModelTest {
         second.open(Screen.RECIPE_LIST)
 
         eventually { second.phase == ReportPhase.Draft && second.state.value.draft == bug }
+    }
+
+    /** Task 1.1 of crash-prompt-waits: reopening at once must not store the draft read before the last save over it. */
+    @Test
+    fun reopeningAtOnceKeepsTheLastEdit() {
+        val model = model()
+        repeat(REOPENINGS) { round ->
+            model.open(Screen.RECIPE_LIST)
+            eventually { model.phase == ReportPhase.Draft }
+            model.edit { it.copy(title = "Round $round") }
+            model.close()
+            model.open(Screen.RECIPE_LIST)
+
+            eventually { model.phase == ReportPhase.Draft }
+            assertEquals("Round $round", model.state.value.draft.title)
+            model.close()
+        }
+    }
+
+    /** Task 1.1 of crash-prompt-waits: a sheet closed while its draft loads stays closed. */
+    @Test
+    fun aSheetClosedWhileItsDraftLoadsStaysClosed() {
+        val model = model()
+        model.open(Screen.RECIPE_LIST)
+        model.close()
+
+        // Queued behind the load on the store's lock, so it returns only after the load is through.
+        runBlocking { reporting.drafts.load { it } }
+        Thread.sleep(SETTLE_MILLIS)
+        assertEquals(ReportPhase.Closed, model.phase)
     }
 
     @Test
@@ -235,7 +268,8 @@ class ReporterViewModelTest {
         github.waitForSignIn()
         val model = model().previewOf()
         model.confirm()
-        eventually { model.phase is ReportPhase.SigningIn }
+        // The sender shows SigningIn just before it hands GitHub its cancel check; wait for that too.
+        eventually { model.phase is ReportPhase.SigningIn && "await 7" in github.calls }
 
         model.cancelSignIn()
 
@@ -329,6 +363,49 @@ class ReporterViewModelTest {
         assertEquals(github.sent[0], github.sent[1])
     }
 
+    /** Spec bug-reporting, "Crash prompt at the next start", scenario "Sheet open". */
+    @Test
+    fun aCrashFoundWhileTheSheetIsOpenIsPromptedWhenItCloses() {
+        runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
+        val model = model()
+        model.open(Screen.RECIPE_LIST)
+        eventually { model.phase == ReportPhase.Draft }
+        test.errorLog.record(ErrorEntry.of(IllegalStateException("x"), Area.APP, 5_000L, crash = true))
+
+        model.checkCrash()
+        eventually { model.crashPromptWaiting }
+        assertEquals(ReportPhase.Draft, model.phase)
+        assertEquals(1_000L, runBlocking { reporting.preferences.promptedCrashAt.first() })
+        model.close()
+
+        eventually { model.phase == ReportPhase.CrashPrompt }
+        eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
+    }
+
+    /** Spec bug-reporting, "Crash prompt at the next start", scenario "Reported by hand". */
+    @Test
+    fun aHeldBackCrashIsStillAskedAboutAfterAReportSentByHand() {
+        runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
+        signedIn()
+        val model = model()
+        model.open(Screen.RECIPE_LIST)
+        eventually { model.phase == ReportPhase.Draft }
+        test.errorLog.record(ErrorEntry.of(IllegalStateException("x"), Area.APP, 5_000L, crash = true))
+        model.checkCrash()
+        eventually { model.crashPromptWaiting }
+
+        // Set here, not left to the default, since the scenario is about a report with the error log.
+        model.edit { bug.copy(includeLog = true) }
+        model.preview()
+        eventually { model.phase is ReportPhase.Preview }
+        assertTrue(model.sendAndWait() is ReportPhase.Sent)
+        assertTrue(github.sent.single().third.contains("IllegalStateException"))
+        model.close()
+
+        eventually { model.phase == ReportPhase.CrashPrompt }
+        eventually { runBlocking { reporting.preferences.promptedCrashAt.first() } == 5_000L }
+    }
+
     @Test
     fun aCrashIsPromptedOnceWhenTheReporterIsOn() {
         runBlocking { reporting.preferences.setEnabled(true, now = 1_000L) }
@@ -380,5 +457,13 @@ class ReporterViewModelTest {
         on.checkCrash()
         Thread.sleep(200)
         assertEquals(ReportPhase.Closed, on.phase)
+    }
+
+    private companion object {
+        /** Enough rounds that a save still running when the sheet reopens shows. */
+        const val REOPENINGS = 50
+
+        /** Long enough for the view model to act on a finished load. */
+        const val SETTLE_MILLIS = 100L
     }
 }

@@ -9,10 +9,13 @@ import io.github.tycho991.kombu.caldavclient.addRelation
 import io.github.tycho991.kombu.caldavclient.donePerson
 import io.github.tycho991.kombu.caldavclient.effort
 import io.github.tycho991.kombu.caldavclient.interval
+import io.github.tycho991.kombu.caldavclient.isAnytime
 import io.github.tycho991.kombu.caldavclient.isCompletionEntry
+import io.github.tycho991.kombu.caldavclient.months
 import io.github.tycho991.kombu.caldavclient.setDueDate
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
 import io.github.tycho991.kombu.data.recipes.db.MIGRATION_6_7
+import io.github.tycho991.kombu.data.recipes.db.MIGRATION_7_8
 import io.github.tycho991.kombu.data.recipes.inMemoryDatabase
 import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
 import io.github.tycho991.kombu.data.tasks.db.toEntity
@@ -31,7 +34,8 @@ import java.time.ZoneId
 
 /**
  * Task 4.1 of household-chores: the purpose of a list, the chore columns of a task row, the purchase triggers that
- * ignore chore lists, and the migration to version 7 (design D1, D2 and D10).
+ * ignore chore lists, and the migration to version 7 (design D1, D2 and D10). Tasks 3.1 and 3.2 of
+ * fixed-month-and-anytime-chores: the columns of the new chores and the migration to version 8 (design D5).
  */
 @RunWith(RobolectricTestRunner::class)
 class ChoreDatabaseTest {
@@ -87,6 +91,36 @@ class ChoreDatabaseTest {
         assertEquals("P1W", row.choreInterval)
         assertEquals("1", row.effort)
         assertFalse(row.dueFromTick)
+    }
+
+    @Test
+    fun anAnytimeTaskIsAChore() = runTest {
+        val chores = list("haushalt", TaskListPurpose.CHORES)
+        val bin = VTodo.new("bin", "Clean the bin", taskClock).apply { isAnytime = true }
+        val row = row(LocalTask(listId = chores, href = "h/bin.ics", base = bin.toIcs(), state = TaskState.SYNCED))
+
+        assertEquals(TaskKind.CHORE, row.kind)
+        assertEquals(true, row.choreAnytime)
+        assertNull(row.choreInterval)
+        assertNull(row.dueDay)
+    }
+
+    @Test
+    fun aChoreOnFixedMonthsKeepsItsMonths() = runTest {
+        val chores = list("haushalt", TaskListPurpose.CHORES)
+        val swap = VTodo.new("swap", "Swap jackets and shoes", taskClock).apply {
+            months = "4,10"
+            interval = "P6M"
+        }
+        val onlyMonths = VTodo.new("only", "Air the cellar", taskClock).apply { months = "4,10" }
+        val row = row(LocalTask(listId = chores, href = "h/swap.ics", base = swap.toIcs(), state = TaskState.SYNCED))
+        val other =
+            row(LocalTask(listId = chores, href = "h/only.ics", local = onlyMonths.toIcs(), state = TaskState.CREATED))
+
+        assertEquals(TaskKind.CHORE, row.kind)
+        assertEquals("4,10", row.choreMonths)
+        assertEquals(false, row.choreAnytime)
+        assertEquals(TaskKind.CHORE, other.kind)
     }
 
     @Test
@@ -166,5 +200,48 @@ class ChoreDatabaseTest {
         assertEquals(listOf("Brot"), purchases)
         assertEquals(PurchaseTriggers.names.sorted(), triggers)
         assertEquals(listOf("Brot"), afterChore)
+    }
+
+    @Test
+    fun migrationEightReadsTheNewChoresOfAnOlderVersion() {
+        val name = "migration-8-test.db"
+        val bin = VTodo.new("bin", "Clean the bin", taskClock).apply { isAnytime = true }.toIcs()
+        val swap = VTodo.new("swap", "Swap jackets", taskClock).apply { months = "4,10" }.toIcs()
+        val mentioned = VTodo.new("note", "Read about X-KOMBU-MONTHS", taskClock).toIcs()
+        migrations.createDatabase(name, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO task_lists (localId, href, writable, state, purpose) " +
+                    "VALUES (1, 'https://x/h/', 1, 'ACTIVE', 'CHORES')",
+            )
+            fun insert(localId: Int, base: String?, local: String?, state: String) = db.execSQL(
+                "INSERT INTO tasks (localId, listId, href, baseIcs, localIcs, state, summary, categories, " +
+                    "completed, readable, kind, dueFromTick) " +
+                    "VALUES (?, 1, ?, ?, ?, ?, 'x', '', 0, 1, 'ONE_OFF', 0)",
+                arrayOf<Any?>(localId, "https://x/h/$localId.ics", base, local, state),
+            )
+            insert(1, bin, null, "SYNCED")
+            insert(2, "BEGIN:VCALENDAR", swap, "CHANGED")
+            insert(3, mentioned, null, "SYNCED")
+            insert(4, "X-KOMBU-ANYTIME but not a task", null, "SYNCED")
+            db.execSQL("INSERT INTO task_sync_status (id, localChangeSeq) VALUES (0, 5)")
+        }
+
+        val migrated = migrations.runMigrationsAndValidate(name, 8, true, MIGRATION_7_8)
+        fun strings(sql: String): List<String> = migrated.query(sql).use {
+            buildList { while (it.moveToNext()) add(it.getString(0)) }
+        }
+        val rows = strings(
+            "SELECT localId || '|' || kind || '|' || IFNULL(choreMonths, '-') || '|' || choreAnytime || '|' || " +
+                "state FROM tasks ORDER BY localId",
+        )
+        val sequence = strings("SELECT localChangeSeq FROM task_sync_status")
+        migrated.close()
+        RuntimeEnvironment.getApplication().deleteDatabase(name)
+
+        assertEquals(
+            listOf("1|CHORE|-|1|SYNCED", "2|CHORE|4,10|0|CHANGED", "3|ONE_OFF|-|0|SYNCED", "4|ONE_OFF|-|0|SYNCED"),
+            rows,
+        )
+        assertEquals(listOf("5"), sequence)
     }
 }

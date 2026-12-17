@@ -56,7 +56,7 @@ enum class TaskListPurpose {
 
 /** What a task of a list is, read from its shown version (design D4 and D10 of household-chores). */
 enum class TaskKind {
-    /** A chore: a task with a readable `X-KOMBU-INTERVAL`. */
+    /** A chore: a task with a schedule, a readable `X-KOMBU-INTERVAL` or `X-KOMBU-MONTHS`, or `X-KOMBU-ANYTIME`. */
     CHORE,
 
     /** The entry of a completion: a task with `X-KOMBU-DONE`. */
@@ -64,6 +64,9 @@ enum class TaskKind {
 
     /** Any other task, such as a shopping item or a one-off task. */
     ONE_OFF,
+
+    /** The link of a store to a shopping list: a task with `X-KOMBU-STORE-LINK` (design D2 of store-detection). */
+    STORE,
 }
 
 /** A task list the user chose, as stored on the device. */
@@ -80,6 +83,12 @@ data class LocalTaskList(
     val state: TaskListState = TaskListState.ACTIVE,
     /** What the list is used for. */
     val purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
+    /** Whether the account owns the list, as at the last sync or choice (design D4 of shared-list-names). */
+    val owned: Boolean = true,
+    /** The owner's display name for a list another account owns, or `null` when unknown. */
+    val ownerName: String? = null,
+    /** Whether the account owns the list and has shared it with another account or group. */
+    val sharedByMe: Boolean = false,
 )
 
 /**
@@ -142,6 +151,7 @@ data class ShoppingItem(
 
 /**
  * One tick-off of the purchase history (spec "Purchase history" of shopping-list, design D4 of thumb-reach-layout):
- * the item's [name] as stored and the time [boughtAt] in epoch milliseconds.
+ * the item's [name] as stored, the time [boughtAt] in epoch milliseconds and the item's [quantity] as stored at the
+ * tick-off, or `null` without one (design D3 of smarter-quantities).
  */
-data class Purchase(val name: String, val boughtAt: Long)
+data class Purchase(val name: String, val boughtAt: Long, val quantity: String? = null)

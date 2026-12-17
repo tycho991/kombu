@@ -1,8 +1,15 @@
 package io.github.tycho991.kombu.data.tasks
 
 import androidx.room.withTransaction
+import io.github.tycho991.kombu.caldavclient.GeoPosition
 import io.github.tycho991.kombu.caldavclient.TaskList
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.addToAisle
+import io.github.tycho991.kombu.caldavclient.clearStore
+import io.github.tycho991.kombu.caldavclient.isStoreLink
+import io.github.tycho991.kombu.caldavclient.recordStore
+import io.github.tycho991.kombu.caldavclient.renameAisle
+import io.github.tycho991.kombu.caldavclient.storeRecordable
 import io.github.tycho991.kombu.caldavclient.taskHref
 import io.github.tycho991.kombu.data.recipes.Resolution
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
@@ -31,7 +38,10 @@ sealed interface TaskEdit {
     /** Ticks the task off now. */
     data object Complete : TaskEdit
 
-    /** Opens a completed task again. */
+    /** Ticks the task off now in [store], which it records (design D3 of store-detection). */
+    data class CompleteIn(val store: StoreMark) : TaskEdit
+
+    /** Opens a completed task again, without the store it was bought in. */
     data object Reopen : TaskEdit
 
     /**
@@ -39,6 +49,9 @@ sealed interface TaskEdit {
      * typed [quantity], or none, and with [category] where the task has no category yet.
      */
     data class Reuse(val quantity: String?, val category: String?) : TaskEdit
+
+    /** One more visit in which [category] came at [place], on a store link (design D3 of store-order). */
+    data class AddToAisle(val category: String, val place: Int) : TaskEdit
 }
 
 /** The outcome of an edit. */
@@ -116,7 +129,7 @@ class TaskRepository(
      * keep it; stopping to use the list and logout delete it with the list.
      */
     fun purchases(listId: Long): Flow<List<Purchase>> =
-        purchases.observeForList(listId).map { rows -> rows.map { Purchase(it.name, it.boughtAt) } }
+        purchases.observeForList(listId).map { rows -> rows.map { Purchase(it.name, it.boughtAt, it.quantity) } }
 
     /** The task [localId] as stored, for a conflict view; `null` when there is none. */
     suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()
@@ -178,27 +191,31 @@ class TaskRepository(
      * Renames the category [from] to [to] on every task of the list [listId] that has it, or removes it when [to] is
      * `null` (design D6 of item-details-redesign, spec "Renaming an own category", "Removing an own category"). Open
      * and done tasks change, each as its own pending change, all in one transaction with one rise of the change
-     * counter; tasks in conflict keep the category and are counted as left out. A read-only or gone list is refused
-     * and nothing changes.
+     * counter; tasks in conflict keep the category and are counted as left out. The learned place of the category on
+     * the list's store links moves along, or is dropped with it, and is not counted (spec store-order "Renaming a
+     * category keeps its learned place"); links in conflict are skipped, as learning skips them. A read-only or gone
+     * list is refused and nothing changes.
      */
     suspend fun renameCategory(listId: Long, from: String, to: String?): CategoryEditResult = database.withTransaction {
         val list = lists.byLocalId(listId)?.toModel()
             ?: return@withTransaction CategoryEditResult.Refused(EditResult.ListGone)
         refusal(list)?.let { return@withTransaction CategoryEditResult.Refused(it) }
-        val matching = tasks.forList(listId).map { it.toModel() }
+        val (links, items) = tasks.forList(listId).map { it.toModel() }
             .filter { it.state != TaskState.DELETED }
             .mapNotNull { task -> task.shown?.let { VTodo.parse(it, clock) }?.let { task to it } }
-            .filter { (_, todo) -> todo.categories.any { sameCategory(it, from) } }
+            .partition { (_, todo) -> todo.isStoreLink }
+        val matching = items.filter { (_, todo) -> todo.categories.any { sameCategory(it, from) } }
         val (leftOut, changed) = matching.partition { (task, _) -> task.state == TaskState.CONFLICT }
-        changed.forEach { (task, todo) ->
-            todo.categories = replacedCategory(todo.categories, from, to)
+        changed.forEach { (task, todo) -> todo.categories = replacedCategory(todo.categories, from, to) }
+        val moved = links.filter { (task, todo) -> task.state != TaskState.CONFLICT && todo.renameAisle(from, to) }
+        (changed + moved).forEach { (task, todo) ->
             val state = if (task.state == TaskState.CREATED) TaskState.CREATED else TaskState.CHANGED
             tasks.update(
                 task.copy(local = todo.toIcs(), state = state, uploadError = null, localChangeAt = clock.millis())
                     .toEntity(),
             )
         }
-        if (changed.isNotEmpty()) status.bumpLocalChangeSeq()
+        if (changed.isNotEmpty() || moved.isNotEmpty()) status.bumpLocalChangeSeq()
         CategoryEditResult.Done(changed = changed.size, leftOut = leftOut.size)
     }
 
@@ -309,17 +326,39 @@ class TaskRepository(
 private fun VTodo.applyEdit(edit: TaskEdit) {
     when (edit) {
         is TaskEdit.Rename -> summary = edit.summary
+
         is TaskEdit.SetCategories -> categories = edit.categories
+
         is TaskEdit.SetQuantity -> quantity = edit.quantity
+
         TaskEdit.Complete -> complete()
-        TaskEdit.Reopen -> reopen()
+
+        is TaskEdit.CompleteIn -> {
+            complete()
+            // A location another app wrote stays (design D3 of store-detection).
+            if (storeRecordable) {
+                recordStore(edit.store.id, edit.store.location, GeoPosition(edit.store.latitude, edit.store.longitude))
+            }
+        }
+
+        TaskEdit.Reopen -> {
+            reopen()
+            clearStore()
+        }
+
         is TaskEdit.Reuse -> reuse(edit)
+
+        is TaskEdit.AddToAisle -> addToAisle(edit.category, edit.place)
     }
 }
 
-/** Applies [edit] to this task: open again, the new quantity, and the category where there is none. */
+/**
+ * Applies [edit] to this task: open again without the store it was bought in, the new quantity, and the category
+ * where there is none.
+ */
 private fun VTodo.reuse(edit: TaskEdit.Reuse) {
     reopen()
+    clearStore()
     quantity = edit.quantity
     if (categories.isEmpty() && edit.category != null) categories = listOf(edit.category)
 }

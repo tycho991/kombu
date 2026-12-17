@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="start_account">Konto</string>
 
     <!-- Anmeldung -->
     <string name="login_title">Anmelden</string>
@@ -33,8 +32,12 @@
     <string name="error_name_missing">Das Rezept braucht einen Namen.</string>
     <string name="error_server">Der Server hat einen Fehler gemeldet (HTTP %1$d).</string>
 
+    <!-- Einstellungen -->
+    <string name="area_menu">Weitere Optionen</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_account">Konto</string>
+
     <!-- Konto -->
-    <string name="account_title">Konto</string>
     <string name="account_back">Zurück</string>
     <string name="account_server">Server</string>
     <string name="account_login_name">Benutzer</string>
@@ -74,9 +77,8 @@
     <string name="recipes_title">Rezepte</string>
     <string name="recipes_search">Rezepte durchsuchen</string>
     <string name="recipes_search_clear">Suche leeren</string>
-    <string name="recipes_sort">Sortieren</string>
-    <string name="recipes_sort_name">Nach Name</string>
-    <string name="recipes_sort_last_change">Nach letzter Änderung</string>
+    <string name="recipes_sort_name">Nach Name sortieren</string>
+    <string name="recipes_sort_last_change">Nach letzter Änderung sortieren</string>
     <string name="recipes_new">Neues Rezept</string>
     <string name="recipes_filter_category">Kategorie</string>
     <string name="recipes_filter_category_all">Alle Kategorien</string>
@@ -113,6 +115,7 @@
     <string name="sync_light_synced">Alles abgeglichen</string>
     <string name="list_separator">" · "</string>
     <string name="list_separator_comma">", "</string>
+    <string name="list_last">%1$s und %2$s</string>
     <string name="sync_light_offline_waiting">%1$s · %2$s</string>
     <string name="sync_light_running_with">%1$s, wird abgeglichen</string>
     <plurals name="sync_show_attention">
@@ -303,7 +306,32 @@
     <string name="lists_offline">Die Listen deiner Nextcloud können gerade nicht geladen werden. Deine gewählten Listen bleiben auf diesem Gerät.</string>
     <string name="lists_retry">Erneut versuchen</string>
     <string name="lists_none">Deine Nextcloud hat noch keine Aufgabenlisten. Lege eine an, um eine Einkaufsliste zu beginnen.</string>
-    <string name="lists_shared">Von einem anderen Konto geteilt</string>
+    <!-- Teilen-Symbol geteilter Listen und Kalender (Spec sharing). -->
+    <string name="share_by_owner">Geteilt von %1$s</string>
+    <string name="share_by_you">Von dir geteilt</string>
+    <string name="share_by_other">Von einem anderen Konto geteilt</string>
+    <!-- Eine Liste oder einen Kalender aus Kombu teilen (Spec sharing, Design D3 bis D5 von list-sharing). -->
+    <string name="share_title">„%1$s“ teilen</string>
+    <string name="share_button">%1$s teilen</string>
+    <string name="share_back">Zurück</string>
+    <string name="share_search">Personen und Gruppen suchen</string>
+    <string name="share_group">Gruppe</string>
+    <string name="share_with">Mit %1$s teilen</string>
+    <string name="share_in_progress">Wird mit %1$s geteilt</string>
+    <string name="share_shared_with">Geteilt mit</string>
+    <string name="share_nobody">Noch mit niemandem geteilt.</string>
+    <string name="share_read_only">Nur lesen</string>
+    <string name="share_nextcloud_hint">Freigaben änderst oder entfernst du in Nextcloud.</string>
+    <string name="share_offline">Zum Teilen braucht Kombu eine Verbindung zu deiner Nextcloud.</string>
+    <string name="share_load_failed">Deine Nextcloud hat nicht verraten, mit wem „%1$s“ geteilt ist. Versuche es später noch einmal.</string>
+    <string name="share_retry">Erneut versuchen</string>
+    <string name="share_search_failed">Die Suche hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="share_no_match">Niemand gefunden.</string>
+    <string name="share_failed">„%1$s“ konnte nicht mit %2$s geteilt werden.</string>
+    <string name="share_now_title">„%1$s“ jetzt teilen?</string>
+    <string name="share_now_text">Andere Nextcloud-Konten oder Gruppen können dann darauf zugreifen und Einträge ändern.</string>
+    <string name="share_now_share">Teilen</string>
+    <string name="share_now_later">Nicht jetzt</string>
     <string name="lists_read_only">Nur lesen</string>
     <string name="lists_gone">Nicht mehr in deiner Nextcloud</string>
     <string name="lists_unnamed">Liste ohne Namen</string>
@@ -391,6 +419,7 @@
     <string name="shopping_quantity_empty">Keine Menge</string>
     <string name="shopping_quantity_wheel_none">keine</string>
     <string name="shopping_quantity_state_with_unit">%1$s, Einheit %2$s</string>
+    <string name="shopping_quantity_suggested">Keine Menge, Vorschlag: %1$s</string>
     <string name="shopping_quantity_choose_unit">Einheit wählen</string>
     <string name="shopping_quantity_entry">Menge eingeben</string>
     <string name="shopping_quantity_entry_example">Zum Beispiel 0,7 l oder 3 Dosen</string>
@@ -501,7 +530,6 @@
     <string name="plan_marker_conflict">Konflikt</string>
     <string name="plan_marker_pending">Noch nicht hochgeladen</string>
     <string name="plan_untitled">Ohne Titel</string>
-    <string name="plan_menu">Weitere Optionen</string>
     <string name="plan_menu_calendar">Plankalender wählen</string>
     <string name="plan_menu_times">Essenszeiten</string>
     <string name="plan_intro_title">Plant eure Mahlzeiten gemeinsam</string>
@@ -553,7 +581,6 @@
     <string name="plan_calendars_title">Plankalender</string>
     <string name="plan_calendars_back">Zurück</string>
     <string name="plan_calendars_intro">Wähle den Kalender, in dem dein Haushalt seine Mahlzeiten plant, oder lege einen neuen an.</string>
-    <string name="plan_calendars_shared">Von einem anderen Konto geteilt</string>
     <string name="plan_calendars_read_only">Nur lesen</string>
     <string name="plan_calendars_unnamed">Kalender ohne Namen</string>
     <string name="plan_calendars_none">Dein Konto hat noch keinen Kalender für Termine. Lege einen für den Plan an.</string>
@@ -640,7 +667,6 @@
     <string name="plan_clear">Leeren</string>
     <!-- Haushalt (household-chores) -->
     <string name="area_household">Haushalt</string>
-    <string name="household_menu">Weitere Optionen</string>
     <string name="household_title">Haushalt</string>
     <string name="household_no_room">Ohne Raum</string>
     <string name="household_rooms">Zurück zu den Räumen</string>
@@ -654,6 +680,34 @@
     <string name="household_suggestions">Vorgeschlagene Aufgaben</string>
     <string name="household_ticked">„%1$s“ erledigt</string>
     <string name="household_undo">Rückgängig</string>
+    <!-- Gescannte Tags von Aufgaben und Räumen (Spec chore-tags). -->
+    <string name="tag_just_done_by_you">Du hast „%1$s“ gerade erst um %2$s erledigt, dieser Scan zählt nicht.</string>
+    <string name="tag_just_done_by">%2$s hat „%1$s“ gerade erst um %3$s erledigt, dieser Scan zählt nicht.</string>
+    <string name="tag_just_done_elsewhere">„%1$s“ wurde gerade erst um %2$s in einer anderen App erledigt, dieser Scan zählt nicht.</string>
+    <string name="tag_chore_not_in_list">Die Aufgabe dieses Tags ist nicht in deiner Haushaltsliste. Beschreibe den Tag neu, wenn du ihn noch brauchst.</string>
+    <string name="tag_room_not_in_list">Den Raum „%1$s“ gibt es nicht in deiner Haushaltsliste. Beschreibe den Tag neu, wenn du ihn noch brauchst.</string>
+    <string name="tag_unknown">Kombu kann diesen Tag nicht lesen.</string>
+    <string name="tag_make">Tag erstellen</string>
+    <string name="tag_title">Tag für „%1$s“</string>
+    <string name="tag_explain_chore">Wer den Tag scannt, hakt diese Aufgabe ab.</string>
+    <string name="tag_explain_room">Wer den Tag scannt, öffnet diesen Raum.</string>
+    <string name="tag_write_nfc">NFC-Tag schreiben</string>
+    <string name="tag_show_qr">QR-Code zeigen</string>
+    <string name="tag_hold">Halte einen NFC-Tag an die Rückseite des Handys.</string>
+    <string name="tag_written">Tag geschrieben. Du kannst einen weiteren Tag ans Handy halten, um ihn auch zu beschreiben.</string>
+    <string name="tag_read_only">Dieser Tag ist gesperrt und lässt sich nicht beschreiben. Halte einen anderen Tag ans Handy.</string>
+    <string name="tag_too_small">Der Link passt nicht auf diesen Tag. Halte einen größeren Tag ans Handy.</string>
+    <string name="tag_not_ndef">Dieser Tag kann keinen Link speichern. Halte einen anderen Tag ans Handy.</string>
+    <string name="tag_lost">Der Tag wurde zu früh weggenommen. Halte ihn noch einmal ans Handy.</string>
+    <string name="tag_nfc_off">NFC ist ausgeschaltet. Schalte es ein, um einen Tag zu schreiben.</string>
+    <string name="tag_nfc_settings">NFC-Einstellungen öffnen</string>
+    <string name="tag_qr_description">QR-Code für „%1$s“</string>
+    <string name="tag_share">Teilen</string>
+    <string name="tag_qr_too_long">Der Link dieses Tags ist zu lang für einen QR-Code.</string>
+    <string name="tag_share_failed">Kombu konnte das Bild nicht speichern. Gib etwas Speicher frei und versuche es noch einmal.</string>
+    <string name="tag_close">Schließen</string>
+    <string name="tag_question">„%1$s“ erledigen?</string>
+    <string name="tag_question_done">Erledigt</string>
     <string name="household_refused_conflict">„%1$s“ wurde nicht gespeichert, weil es einen Konflikt gibt. Löse zuerst den Konflikt.</string>
     <string name="household_refused_read_only">„%1$s“ wurde nicht gespeichert, weil die Haushaltsliste nur gelesen werden kann.</string>
     <string name="household_refused_list_gone">„%1$s“ wurde nicht gespeichert, weil die Haushaltsliste nicht mehr in deinem Konto ist.</string>
@@ -704,7 +758,38 @@
     <string name="chore_due_today">heute fällig</string>
     <string name="chore_due_tomorrow">morgen fällig</string>
     <string name="chore_due_on">fällig am %1$s</string>
+    <plurals name="chore_due_in_days">
+        <item quantity="one">in %d Tag</item>
+        <item quantity="other">in %d Tagen</item>
+    </plurals>
+    <plurals name="chore_due_days_ago">
+        <item quantity="one">seit %d Tag</item>
+        <item quantity="other">seit %d Tagen</item>
+    </plurals>
+    <plurals name="room_group_due">
+        <item quantity="one">Fällig, %d Aufgabe</item>
+        <item quantity="other">Fällig, %d Aufgaben</item>
+    </plurals>
+    <string name="room_group_due_title">Fällig</string>
+    <string name="room_group_upcoming">Demnächst</string>
+    <string name="room_group_anytime">Jederzeit</string>
+    <string name="room_group_one_off">Einmalig</string>
+    <string name="room_swipe_done">Erledigt</string>
+    <string name="room_swipe_release">Loslassen: erledigt</string>
+    <string name="room_swipe_hint">Nach rechts wischen, um eine Aufgabe abzuhaken</string>
+    <string name="room_swipe_hint_rtl">Nach links wischen, um eine Aufgabe abzuhaken</string>
+    <string name="chore_done">Erledigt</string>
     <string name="chore_no_due">Kein Fälligkeitsdatum</string>
+    <string name="chore_plan_every">Intervall</string>
+    <string name="chore_plan_months">In Monaten</string>
+    <string name="chore_plan_anytime">Jederzeit</string>
+    <string name="chore_anytime_hint">Wird erledigt, wann immer es nötig ist, ohne Fälligkeit.</string>
+    <string name="chore_months_none">Wähle mindestens einen Monat.</string>
+    <string name="chore_in_months">im %1$s</string>
+    <string name="chore_anytime">Jederzeit</string>
+    <string name="chore_last_done">zuletzt am %1$s</string>
+    <string name="chore_last_done_today">zuletzt heute</string>
+    <string name="chore_never_done">noch nie erledigt</string>
     <string name="chore_new">Neue Aufgabe</string>
     <string name="chore_edit">Aufgabe bearbeiten</string>
     <string name="chore_name">Name</string>
@@ -737,7 +822,6 @@
     <string name="chore_lists_create_failed">Die Liste konnte nicht angelegt werden. Es wurde nichts geändert.</string>
     <string name="chore_lists_used_for_shopping">Für den Einkauf genutzt</string>
     <string name="chore_lists_used_for_shopping_notice">Diese Liste wird für den Einkauf genutzt und kann die Haushaltsaufgaben nicht aufnehmen.</string>
-    <string name="chore_lists_shared">Von einem anderen Konto geteilt</string>
     <string name="chore_lists_read_only">Nur lesen</string>
     <string name="chore_lists_stop">Haushaltsliste nicht mehr nutzen</string>
     <string name="chore_lists_change_title">Haushaltsliste wechseln?</string>
@@ -804,4 +888,34 @@
     <string name="report_crash_text">Möchtest du das melden? Du siehst die Meldung, bevor etwas gesendet wird.</string>
     <string name="report_crash_report">Melden</string>
     <string name="report_crash_dismiss">Nicht jetzt</string>
+    <!-- Ladenerkennung (Spec store-detection). -->
+    <string name="store_arrival">%1$s für %2$s geöffnet</string>
+    <string name="store_detection">Ladenerkennung</string>
+    <string name="store_detection_hint">Solange Kombu offen ist, erkennt es den Laden, in dem du bist, öffnet die damit verknüpfte Liste und merkt sich bei abgehakten Einträgen, wo sie gekauft wurden.</string>
+    <string name="store_agree_title">Läden in der Nähe nachschlagen?</string>
+    <string name="store_agree_text">Um Läden zu finden, sendet Kombu eine gerundete Position, ein Gebiet von etwa 1 km, an den OpenStreetMap-Server %1$s. Deine genaue Position sendet es nie, und es speichert keine Positionen. Gefundene Läden bleiben 30 Tage auf diesem Gerät, bis du die Ladenerkennung ausschaltest.</string>
+    <string name="store_agree">Zustimmen</string>
+    <string name="store_agree_cancel">Abbrechen</string>
+    <string name="store_location_approximate">Kombu erkennt einen Laden nur mit genauem Standort. In der Einkaufsliste kannst du trotzdem einen Laden wählen.</string>
+    <string name="store_location_denied">Der Standort ist nicht erlaubt. Kombu erkennt einen Laden nur mit genauem Standort; in der Einkaufsliste kannst du trotzdem einen Laden wählen.</string>
+    <string name="store_server">OpenStreetMap-Server</string>
+    <string name="store_server_save">Diesen Server verwenden</string>
+    <string name="store_server_https">Die Adresse muss mit https:// beginnen</string>
+    <string name="store_hint_text">Kombu kann den Laden erkennen, in dem du bist, die damit verknüpfte Liste öffnen und sich merken, wo Einträge gekauft wurden.</string>
+    <string name="store_hint_turn_on">Einschalten</string>
+    <string name="store_hint_no">Nein danke</string>
+    <string name="store_choose">Laden wählen</string>
+    <string name="store_linked_mark">Mit dieser Liste verknüpft</string>
+    <string name="store_sorted">Nach Ladenreihenfolge sortiert</string>
+    <string name="store_sheet_title">Laden</string>
+    <string name="store_not_in_store">In keinem Laden</string>
+    <string name="store_link">Mit %1$s verknüpfen</string>
+    <string name="store_unlink">Verknüpfung mit %1$s entfernen</string>
+    <string name="store_linked_read_only">Mit %1$s verknüpft</string>
+    <string name="store_not_linked_read_only">Nicht mit %1$s verknüpft</string>
+    <string name="store_lookup_failed">Läden in der Nähe konnten nicht geladen werden.</string>
+    <string name="store_none_nearby">Keine Läden in der Nähe bekannt.</string>
+    <string name="store_attribution">© OpenStreetMap-Mitwirkende</string>
+    <string name="store_distance_m">%1$d m</string>
+    <string name="store_distance_km">%1$s km</string>
 </resources>

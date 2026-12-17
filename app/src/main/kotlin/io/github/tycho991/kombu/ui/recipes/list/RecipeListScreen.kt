@@ -2,7 +2,6 @@ package io.github.tycho991.kombu.ui.recipes.list
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,16 +13,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -50,6 +45,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.SortOrder
 import io.github.tycho991.kombu.recipeimport.SharedLink
+import io.github.tycho991.kombu.ui.AreaMenu
+import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.recipes.RecipeImage
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
@@ -73,7 +70,7 @@ data class RecipeListActions(
     val onShowAttention: () -> Unit = {},
     val onOpenRecipe: (Long) -> Unit = {},
     val onCreate: () -> Unit = {},
-    val onOpenAccount: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onSignInAgain: () -> Unit = {},
     /** Starts the link import of the link in the search field (design D6 of recipe-from-link). */
@@ -86,7 +83,7 @@ fun RecipeListRoute(
     viewModel: RecipeListViewModel,
     onOpenRecipe: (Long) -> Unit = {},
     onCreate: () -> Unit = {},
-    onOpenAccount: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onSyncNow: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onImportLink: (String) -> Unit = {},
@@ -106,7 +103,7 @@ fun RecipeListRoute(
             onShowAttention = viewModel::showAttention,
             onOpenRecipe = onOpenRecipe,
             onCreate = onCreate,
-            onOpenAccount = onOpenAccount,
+            onOpenSettings = onOpenSettings,
             onSyncNow = onSyncNow,
             onSignInAgain = onSignInAgain,
             onImportLink = { url ->
@@ -141,13 +138,7 @@ fun RecipeListScreen(
                 title = { Text(stringResource(R.string.recipes_title)) },
                 actions = {
                     SyncStatusLight(state.sync.light, onClick = { status = true })
-                    SortMenu(state.listState.sort, actions.onSort)
-                    IconButton(onClick = actions.onOpenAccount) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_account_circle),
-                            contentDescription = stringResource(R.string.start_account),
-                        )
-                    }
+                    RecipeMenu(state.listState.sort, actions)
                 },
             )
         },
@@ -217,30 +208,20 @@ private fun RecipeSyncSheet(sync: RecipeSyncState, actions: RecipeListActions, o
     }
 }
 
+/** The area menu with the two sort orders, the chosen one marked (spec recipe-browsing, "Sort order"). */
 @Composable
-private fun SortMenu(current: SortOrder, onSort: (SortOrder) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.recipes_sort))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(
-                SortOrder.NAME to R.string.recipes_sort_name,
-                SortOrder.LAST_CHANGE to R.string.recipes_sort_last_change,
-            )
-                .forEach { (order, label) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
-                        leadingIcon = { RadioButton(selected = order == current, onClick = null) },
-                        onClick = {
-                            open = false
-                            onSort(order)
-                        },
-                    )
-                }
-        }
+private fun RecipeMenu(current: SortOrder, actions: RecipeListActions) {
+    val entries = listOf(
+        SortOrder.NAME to R.string.recipes_sort_name,
+        SortOrder.LAST_CHANGE to R.string.recipes_sort_last_change,
+    ).map { (order, label) ->
+        AreaMenuEntry(
+            label = stringResource(label),
+            onClick = { actions.onSort(order) },
+            selected = order == current,
+        )
     }
+    AreaMenu(entries, actions.onOpenSettings)
 }
 
 @Composable

@@ -25,8 +25,12 @@ data class ManagedList(
     val color: Int?,
     /** Whether Kombu uses the list on this device. */
     val chosen: Boolean,
-    /** Whether another account shares the list with this one. */
-    val shared: Boolean,
+    /** Whether the account owns the list; `false` when another account shares it with this one. */
+    val owned: Boolean,
+    /** The display name of the owner of a list another account shares, when the server reported it. */
+    val ownerName: String?,
+    /** Whether the account shares its own list with other accounts. */
+    val sharedByMe: Boolean,
     /** Whether the account may only read the list. */
     val readOnly: Boolean,
     /** Whether a chosen list is no longer among the account's lists. */
@@ -37,7 +41,16 @@ data class ManagedList(
     val local: LocalTaskList?,
     /** Whether the list is the chore list, which cannot be chosen for shopping (design D1 of household-chores). */
     val usedForChores: Boolean = false,
-)
+) {
+    /** The address of the list on the server. */
+    val href: String? get() = remote?.href?.toString() ?: local?.href
+
+    /**
+     * Whether the user may share the list from Kombu: the account owns it, may change it and the server still has it
+     * (spec sharing, "Sharing a list from Kombu").
+     */
+    val shareable: Boolean get() = owned && !readOnly && !gone && href != null
+}
 
 /** What the "Manage lists" screen shows (design D4 of shopping-list). */
 data class ManageListsUiState(
@@ -49,12 +62,15 @@ data class ManageListsUiState(
     val confirmStop: Pair<LocalTaskList, Int>? = null,
     /** Whether creating a list failed. */
     val createFailed: Boolean = false,
+    /** A list just created, which the user is offered to share now (spec sharing, "Sharing a new list"). */
+    val created: LocalTaskList? = null,
 )
 
 /** Choosing, creating and stopping lists (spec shopping-list, "Managing lists"). */
 class ManageListsViewModel(private val lists: TaskListRepository, private val sync: SyncControl) : ViewModel() {
     private val available = MutableStateFlow<List<AvailableList>?>(null)
     private val screen = MutableStateFlow(ManageListsUiState())
+    private var refreshWhenShown = false
 
     /** The state of the screen. */
     val state: StateFlow<ManageListsUiState> =
@@ -97,7 +113,10 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             val result = lists.createList(trimmed)
-            screen.value = screen.value.copy(createFailed = result is NextcloudResult.Failure)
+            screen.value = screen.value.copy(
+                createFailed = result is NextcloudResult.Failure,
+                created = (result as? NextcloudResult.Success)?.value,
+            )
             if (result is NextcloudResult.Success) {
                 sync.afterLocalChange()
                 refresh()
@@ -115,6 +134,23 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
     /** Keeps the list waiting for confirmation. */
     fun cancelStop() {
         screen.value = screen.value.copy(confirmStop = null)
+    }
+
+    /** Notes that the share screen opens above this one, so that the lists are read again on the way back. */
+    fun sharing() {
+        refreshWhenShown = true
+    }
+
+    /** Reads the lists again when the user comes back from the share screen, so that new shares show their symbol. */
+    fun shown() {
+        if (!refreshWhenShown) return
+        refreshWhenShown = false
+        refresh()
+    }
+
+    /** Hides the offer to share the list just created. */
+    fun dismissShareNow() {
+        screen.value = screen.value.copy(created = null)
     }
 
     /** Hides the notice that creating a list failed. */
@@ -143,7 +179,9 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
                     name = list.name,
                     color = list.color,
                     chosen = available.chosen,
-                    shared = isShared(list.href.toString()),
+                    owned = list.owned,
+                    ownerName = list.ownerName,
+                    sharedByMe = list.sharedByMe,
                     readOnly = !list.writable,
                     gone = false,
                     remote = list,
@@ -157,7 +195,9 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
                     name = local.name,
                     color = local.color,
                     chosen = true,
-                    shared = isShared(local.href),
+                    owned = local.owned,
+                    ownerName = local.ownerName,
+                    sharedByMe = local.sharedByMe,
                     readOnly = !local.writable,
                     gone = remote != null,
                     remote = null,
@@ -166,8 +206,5 @@ class ManageListsViewModel(private val lists: TaskListRepository, private val sy
             }
             return fromServer + onlyHere
         }
-
-        /** Nextcloud puts lists shared with the account into its home with `_shared_by_` in the name (design D4). */
-        fun isShared(href: String): Boolean = href.trimEnd('/').substringAfterLast('/').contains("_shared_by_")
     }
 }

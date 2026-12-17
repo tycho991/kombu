@@ -11,6 +11,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.theme.KombuTheme
+import io.github.tycho991.kombu.ui.waitUntilIdle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -47,6 +48,14 @@ class CookingTimerTest {
 
     private fun waitFor(text: String) = composeRule.waitUntil(TIMEOUT) {
         composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /**
+     * Waits until the alarm of the timer [id] is set for [at]: the timers are stored before the alarm is set, so the
+     * screen can show a timer before its alarm is there.
+     */
+    private fun awaitScheduled(id: String, at: Long) {
+        composeRule.waitUntilIdle("alarm of $id at $at") { app.timerSystem.scheduled[id] == at }
     }
 
     private fun shows(vararg texts: String) = texts.forEach {
@@ -88,7 +97,7 @@ class CookingTimerTest {
         timerButton("Start timer: 10–15 Min.").performClick()
         shows("10:00", "Step 2 · 10–15 Min.")
         val first = runBlocking { app.timers.timers.first { it.isNotEmpty() } }.single()
-        assertEquals(app.now + 10.minutes.inWholeMilliseconds, app.timerSystem.scheduled[first.id])
+        awaitScheduled(first.id, app.now + 10.minutes.inWholeMilliseconds)
         assertEquals(5.minutes.inWholeMilliseconds, first.extensionMillis)
 
         goTo(1)
@@ -110,7 +119,7 @@ class CookingTimerTest {
         shows("Time's up", "Dismiss", "+1 min", "+5 min")
         composeRule.onNodeWithText("+5 min").performClick()
         shows("05:00")
-        assertEquals(app.now + 5.minutes.inWholeMilliseconds, app.timerSystem.scheduled[timer.id])
+        awaitScheduled(timer.id, app.now + 5.minutes.inWholeMilliseconds)
     }
 
     @Test
@@ -128,7 +137,7 @@ class CookingTimerTest {
         composeRule.onNodeWithText("Cancel").performClick()
 
         composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodesWithText("05:00").fetchSemanticsNodes().isEmpty() }
-        assertEquals(emptyMap<String, Long>(), app.timerSystem.scheduled)
+        composeRule.waitUntilIdle("no alarm") { app.timerSystem.scheduled.isEmpty() }
     }
 
     @Test

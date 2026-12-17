@@ -3,6 +3,8 @@ package io.github.tycho991.kombu.sync.tasks
 import io.github.tycho991.kombu.caldavclient.MergeResult
 import io.github.tycho991.kombu.caldavclient.TaskResource
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.isStoreLink
+import io.github.tycho991.kombu.caldavclient.storeId
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskConflict
@@ -34,9 +36,16 @@ internal class TaskOutcomes(private val session: TaskSession) {
         conflict(task, TaskConflict.CHANGED_ON_SERVER_DELETED_HERE, server)
     }
 
-    /** The server deleted a task changed here. */
+    /**
+     * The server deleted a task changed here. A store link was removed by another device: that wins over what was
+     * learned on it here, since no screen shows store links (design D2 of store-order).
+     */
     suspend fun deletedOnServer(task: LocalTask) {
-        store.replace(task, task.copy(state = TaskState.CONFLICT, conflict = TaskConflict.DELETED_ON_SERVER))
+        if (isStoreLink(task.shown)) {
+            store.remove(task)
+        } else {
+            store.replace(task, task.copy(state = TaskState.CONFLICT, conflict = TaskConflict.DELETED_ON_SERVER))
+        }
     }
 
     /** The server moved again during a merge: the merged text stays pending on top of what it merged with. */
@@ -90,3 +99,9 @@ internal class TaskOutcomes(private val session: TaskSession) {
         }
     }
 }
+
+/** The store [ics] links, when it is a store link with a readable store (spec caldav-tasks "Store link entries"). */
+internal fun linkedStore(ics: String?): String? = ics?.let { VTodo.parse(it) }?.takeIf { it.isStoreLink }?.storeId
+
+/** Whether [ics] is a store link with a readable store. */
+internal fun isStoreLink(ics: String?): Boolean = linkedStore(ics) != null

@@ -2,6 +2,11 @@ package io.github.tycho991.kombu.ui.plan
 
 import android.content.Context
 import android.provider.Settings
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -24,6 +29,7 @@ import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.ui.KombuApp
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
+import io.github.tycho991.kombu.ui.navigation.AppLink
 import io.github.tycho991.kombu.ui.theme.KombuTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -48,6 +54,10 @@ abstract class PlanTestBase {
     val composeRule = createComposeRule()
 
     protected lateinit var app: TestApp
+
+    /** A link from outside the app, as the activity hands it on; the app clears it once handled. */
+    protected var outsideLink: AppLink? by mutableStateOf(null)
+    private var back: OnBackPressedDispatcher? = null
     protected val berlin: ZoneId = ZoneId.of("Europe/Berlin")
     protected val wednesday: LocalDate = LocalDate.of(2026, 12, 2)
 
@@ -62,7 +72,10 @@ abstract class PlanTestBase {
         app.now = Instant.parse("2026-12-02T09:00:00Z").toEpochMilli()
         runBlocking { app.shopping.setLastArea(area) }
         app.prepare()
-        composeRule.setContent { KombuTheme { KombuApp(app.dependencies) } }
+        composeRule.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            KombuTheme { KombuApp(app.dependencies, link = outsideLink, onLinkHandled = { outsideLink = null }) }
+        }
         composeRule.waitForIdle()
     }
 
@@ -179,6 +192,12 @@ abstract class PlanTestBase {
         // The view model asks on the main thread once the database write returns; Compose may already be idle then.
         ShadowLooper.idleMainLooper()
         "afterLocalChange" in app.sync.calls.toList()
+    }
+
+    /** The system back gesture. */
+    protected fun pressBack() {
+        composeRule.runOnUiThread { checkNotNull(back).onBackPressed() }
+        composeRule.waitForIdle()
     }
 
     protected fun click(text: String) {

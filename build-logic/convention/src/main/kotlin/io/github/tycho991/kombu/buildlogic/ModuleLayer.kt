@@ -26,6 +26,7 @@ internal val MODULE_LAYERS: Map<String, ModuleLayer> =
         "shopping-catalog" to ModuleLayer.PURE,
         "chores" to ModuleLayer.PURE,
         "release-client" to ModuleLayer.PURE,
+        "osm-client" to ModuleLayer.PURE,
         "bug-report" to ModuleLayer.PURE,
         "github-client" to ModuleLayer.PURE,
         // Test support: pure Kotlin, held to the pure thresholds, used only through test configurations.

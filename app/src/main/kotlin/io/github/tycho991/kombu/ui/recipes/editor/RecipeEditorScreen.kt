@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.recipeimport.ImportNote
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.ScaffoldInsetsWithKeyboard
 import io.github.tycho991.kombu.ui.joined
 import io.github.tycho991.kombu.ui.recipes.label
@@ -165,6 +166,7 @@ private fun Question(
     confirm: Pair<String, () -> Unit>,
     dismiss: Pair<String, () -> Unit>,
 ) {
+    BusyWhile()
     AlertDialog(
         onDismissRequest = {},
         title = { Text(title) },

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,15 +44,26 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.AvailableList
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.TaskListPurpose
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
+import io.github.tycho991.kombu.ui.BusyWhile
+import io.github.tycho991.kombu.ui.SharedName
+import io.github.tycho991.kombu.ui.sharing.ShareButton
+import io.github.tycho991.kombu.ui.sharing.ShareNowDialog
 import io.github.tycho991.kombu.ui.shopping.Notice
 
 /** The chore list choice with its view model (spec "Choosing the chore list"). */
 @Composable
-fun ChoreListsRoute(viewModel: ChoreListsViewModel, onBack: () -> Unit) {
+fun ChoreListsRoute(
+    viewModel: ChoreListsViewModel,
+    onBack: () -> Unit,
+    onShare: (String, String?) -> Unit,
+    onShareNew: (String, String?) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onBack() }
+    LaunchedEffect(viewModel) { viewModel.shown() }
     ChoreListsScreen(
         state = state,
         onBack = onBack,
@@ -61,8 +73,26 @@ fun ChoreListsRoute(viewModel: ChoreListsViewModel, onBack: () -> Unit) {
         onStop = { viewModel.stop() },
         onAnswer = viewModel::answer,
         onDismissNotice = viewModel::dismissNotice,
+        sharing = ChoreListSharing(
+            onShare = {
+                viewModel.sharing()
+                onShare(it.list.href.toString(), it.list.name)
+            },
+            onShareNew = { list -> onShareNew(list.href, list.name) },
+            onDismissShareNow = viewModel::dismissShareNow,
+        ),
     )
 }
+
+/** What the user can do about sharing on the chore list choice (design D4 of list-sharing). */
+data class ChoreListSharing(
+    /** Opens the share screen of a list the account owns. */
+    val onShare: (AvailableList) -> Unit = {},
+    /** Opens the share screen of the list just created, in place of this screen. */
+    val onShareNew: (LocalTaskList) -> Unit = {},
+    /** Leaves the list just created unshared. */
+    val onDismissShareNow: () -> Unit = {},
+)
 
 /**
  * The account's task lists with the chore list marked and the lists used for shopping shown as such, "Create list"
@@ -80,6 +110,7 @@ fun ChoreListsScreen(
     onStop: () -> Unit,
     onAnswer: (Boolean) -> Unit,
     onDismissNotice: () -> Unit,
+    sharing: ChoreListSharing = ChoreListSharing(),
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -111,7 +142,7 @@ fun ChoreListsScreen(
                     if (state.current != null) StopItem(onStop)
                 }
 
-                else -> Lists(state, onChoose, onCreate = { creating = true }, onStop)
+                else -> Lists(state, onChoose, onCreate = { creating = true }, onStop, sharing.onShare)
             }
         }
     }
@@ -130,6 +161,7 @@ fun ChoreListsScreen(
         else -> null
     }
     if (notice != null) {
+        BusyWhile()
         AlertDialog(
             onDismissRequest = onDismissNotice,
             text = { Text(stringResource(notice)) },
@@ -137,6 +169,17 @@ fun ChoreListsScreen(
         )
     }
     state.pending?.let { pending -> ConfirmDialog(pending, onAnswer) }
+    state.created?.let { ShareNow(it, sharing) }
+}
+
+/** Offers to share the list just created (design D4 of list-sharing). */
+@Composable
+private fun ShareNow(list: LocalTaskList, sharing: ChoreListSharing) {
+    ShareNowDialog(
+        name = list.name ?: stringResource(R.string.lists_unnamed),
+        onShare = { sharing.onShareNew(list) },
+        onDismiss = sharing.onDismissShareNow,
+    )
 }
 
 @Composable
@@ -145,6 +188,7 @@ private fun Lists(
     onChoose: (AvailableList) -> Unit,
     onCreate: () -> Unit,
     onStop: () -> Unit,
+    onShare: (AvailableList) -> Unit,
 ) {
     LazyColumn {
         item {
@@ -154,7 +198,9 @@ private fun Lists(
                 modifier = Modifier.padding(16.dp),
             )
         }
-        items(state.lists, key = { it.list.href.toString() }) { available -> ListRow(available, onChoose) }
+        items(state.lists, key = { it.list.href.toString() }) { available ->
+            ListRow(available, onChoose, onShare = { onShare(available) })
+        }
         item {
             HorizontalDivider()
             ListItem(
@@ -168,17 +214,19 @@ private fun Lists(
 }
 
 @Composable
-private fun ListRow(available: AvailableList, onChoose: (AvailableList) -> Unit) {
+private fun ListRow(available: AvailableList, onChoose: (AvailableList) -> Unit, onShare: () -> Unit) {
     val list = available.list
+    val name = list.name ?: stringResource(R.string.lists_unnamed)
     val chosen = available.usedFor == TaskListPurpose.CHORES
     val shopping = available.usedFor == TaskListPurpose.SHOPPING
     val notes = listOfNotNull(
         stringResource(R.string.chore_lists_used_for_shopping).takeIf { shopping },
-        stringResource(R.string.chore_lists_shared).takeIf { isShared(list.href.toString()) },
         stringResource(R.string.chore_lists_read_only).takeIf { !list.writable },
     )
     ListItem(
-        headlineContent = { Text(list.name ?: stringResource(R.string.lists_unnamed)) },
+        headlineContent = {
+            SharedName(name, list.owned, list.ownerName, list.sharedByMe)
+        },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),
         leadingContent = {
             Box(
@@ -186,7 +234,13 @@ private fun ListRow(available: AvailableList, onChoose: (AvailableList) -> Unit)
                     .background(list.color?.let { Color(it) } ?: MaterialTheme.colorScheme.outline),
             )
         },
-        trailingContent = { RadioButton(selected = chosen, onClick = null, enabled = !shopping) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Not on read-only lists (spec sharing, "Sharing a list from Kombu").
+                if (list.owned && list.writable) ShareButton(name, onShare)
+                RadioButton(selected = chosen, onClick = null, enabled = !shopping)
+            }
+        },
         // A list used for shopping is not offered (spec "A shopping list is not offered").
         modifier = Modifier.selectable(
             selected = chosen,
@@ -211,6 +265,7 @@ private fun StopItem(onStop: () -> Unit) {
 private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     val default = stringResource(R.string.chore_lists_default_name)
     var name by rememberSaveable { mutableStateOf(default) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.chore_lists_create_title)) },
@@ -235,6 +290,7 @@ private fun CreateDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun ConfirmDialog(pending: PendingChoreList, onAnswer: (Boolean) -> Unit) {
     val stop = pending is PendingChoreList.Stop
+    BusyWhile()
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
         title = {
@@ -255,8 +311,5 @@ private fun ConfirmDialog(pending: PendingChoreList, onAnswer: (Boolean) -> Unit
         },
     )
 }
-
-/** Nextcloud puts lists shared with the account into its home with `_shared_by_` in the name. */
-private fun isShared(href: String): Boolean = href.trimEnd('/').substringAfterLast('/').contains("_shared_by_")
 
 private const val COLOR_DOT = 16

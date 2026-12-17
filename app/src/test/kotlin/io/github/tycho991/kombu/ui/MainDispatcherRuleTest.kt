@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,5 +52,8 @@ class MainDispatcherRuleTest {
         assertTrue(untracked.viewModelScope.isActive)
         assertFalse(mainRunsAtOnce())
         untracked.viewModelScope.cancel()
+        // The launch on the reset Dispatchers.Main is also reported to the next test scope of this JVM; take that
+        // report here, so that it does not fail whichever test runs next.
+        runCatching { runTest {} }
     }
 }

@@ -19,13 +19,15 @@ import java.time.ZonedDateTime
 import java.time.temporal.Temporal
 
 // The task properties of household chores (spec caldav-tasks "Task due date", "Task relations" and "Chore and
-// completion properties"; design D3 and D4 of household-chores).
+// completion properties"; design D3 and D4 of household-chores, D4 of fixed-month-and-anytime-chores).
 
 private const val INTERVAL = "X-KOMBU-INTERVAL"
+private const val MONTHS = "X-KOMBU-MONTHS"
+private const val ANYTIME = "X-KOMBU-ANYTIME"
 private const val EFFORT = "X-KOMBU-EFFORT"
 private const val DONE = "X-KOMBU-DONE"
 private const val DONE_BY = "X-KOMBU-DONE-BY"
-private const val DONE_VALUE = "1"
+private const val MARKER_VALUE = "1"
 
 /** The type of a `RELATED-TO` relation (RFC 5545, section 3.2.15). */
 public enum class RelationType {
@@ -100,6 +102,19 @@ public var VTodo.interval: String?
     get() = text(INTERVAL)
     set(value) = change { set(INTERVAL, value?.let { XProperty(INTERVAL, it) }) }
 
+/**
+ * The chosen months of a chore on fixed months, the text of `X-KOMBU-MONTHS`, such as `4,10`; `null` removes the
+ * property. Reading the months is left to the module `chores`.
+ */
+public var VTodo.months: String?
+    get() = text(MONTHS)
+    set(value) = change { set(MONTHS, value?.let { XProperty(MONTHS, it) }) }
+
+/** Whether the chore is done anytime, marked by `X-KOMBU-ANYTIME:1`; `false` removes the marker. */
+public var VTodo.isAnytime: Boolean
+    get() = text(ANYTIME) != null
+    set(value) = change { set(ANYTIME, if (value) XProperty(ANYTIME, MARKER_VALUE) else null) }
+
 /** The effort of a chore or completion, the text of `X-KOMBU-EFFORT`, such as `2`; `null` removes the property. */
 public var VTodo.effort: String?
     get() = text(EFFORT)
@@ -108,7 +123,7 @@ public var VTodo.effort: String?
 /** Whether the task is the entry of a completion, marked by `X-KOMBU-DONE`; `false` removes the marker. */
 public var VTodo.isCompletionEntry: Boolean
     get() = text(DONE) != null
-    set(value) = change { set(DONE, if (value) XProperty(DONE, DONE_VALUE) else null) }
+    set(value) = change { set(DONE, if (value) XProperty(DONE, MARKER_VALUE) else null) }
 
 /** The person of a completion, `X-KOMBU-DONE-BY;CN=<display name>:<login name>`; `null` removes the property. */
 public var VTodo.donePerson: DonePerson?

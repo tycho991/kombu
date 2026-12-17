@@ -25,6 +25,12 @@ internal data class TaskListEntity(
     val state: TaskListState,
     /** What the list is used for; lists chosen before version 7 are shopping lists (design D1 of household-chores). */
     @ColumnInfo(defaultValue = "SHOPPING") val purpose: TaskListPurpose = TaskListPurpose.SHOPPING,
+    /** Whether the account owns the list; refreshed on every sync (design D4 of shared-list-names). */
+    @ColumnInfo(defaultValue = "1") val owned: Boolean = true,
+    /** The owner's display name for a list another account owns, or `null`. */
+    val ownerName: String? = null,
+    /** Whether the account owns the list and has shared it with another account or group. */
+    @ColumnInfo(defaultValue = "0") val sharedByMe: Boolean = false,
 )
 
 /**
@@ -75,6 +81,10 @@ internal data class TaskEntity(
     val dueDay: Long? = null,
     /** The shown raw text of `X-KOMBU-INTERVAL`. */
     val choreInterval: String? = null,
+    /** The shown raw text of `X-KOMBU-MONTHS` (design D5 of fixed-month-and-anytime-chores). */
+    val choreMonths: String? = null,
+    /** Whether the shown version has `X-KOMBU-ANYTIME` (design D5 of fixed-month-and-anytime-chores). */
+    @ColumnInfo(defaultValue = "0") val choreAnytime: Boolean = false,
     /** The shown raw text of `X-KOMBU-EFFORT`. */
     val effort: String? = null,
     /** The unique id of the task a completion entry belongs to: its sibling relation, else its first relation. */
@@ -83,6 +93,17 @@ internal data class TaskEntity(
     val doneBy: String? = null,
     /** The display name of a completion entry's person. */
     val doneByName: String? = null,
+    // The store columns of design D2 of store-detection, extracted from the shown version like the ones above.
+    /** The shown store identity, the text of a readable `X-KOMBU-STORE`, such as `way/456`. */
+    val storeId: String? = null,
+    /** The shown radius of a store link in meters, `X-KOMBU-STORE-RADIUS`. */
+    val storeRadius: Int? = null,
+    /** The shown `LOCATION` of a task with a store: the store's name and address. */
+    val storeName: String? = null,
+    /** The shown latitude of `GEO` of a task with a store. */
+    val storeLat: Double? = null,
+    /** The shown longitude of `GEO` of a task with a store. */
+    val storeLon: Double? = null,
     /** See [io.github.tycho991.kombu.data.tasks.LocalTask.dueFromTick]. */
     @ColumnInfo(defaultValue = "0") val dueFromTick: Boolean = false,
 )
@@ -100,6 +121,9 @@ internal data class TaskSyncStatusEntity(
         const val SINGLE_ROW = 0
     }
 }
+
+/** The newest completion time, in epoch milliseconds, of the task with the unique id [uid]. */
+internal data class LastDone(val uid: String, val completedAt: Long)
 
 /** Counts of one list's tasks for the status (design D10). */
 internal data class ListCounts(val listId: Long, val open: Int, val pending: Int, val conflicts: Int, val refused: Int)

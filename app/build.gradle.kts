@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":recipe-import"))
     // Release builds update themselves from the project's GitHub releases (spec app-updates).
     implementation(project(":release-client"))
+    implementation(project(":osm-client"))
     // Bug reports and wishes go to GitHub as issues, with an error log free of personal data (spec bug-reporting).
     implementation(project(":github-client"))
     implementation(project(":bug-report"))
@@ -36,6 +37,7 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.coil.compose)
+    implementation(libs.zxing.core)
     implementation(libs.okhttp)
 
     testImplementation(libs.robolectric)

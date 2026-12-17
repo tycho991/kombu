@@ -106,7 +106,8 @@ private const val FADE = 0.18f
  * that the user's swipe or tap brings to the center goes to [onChoose] with a light haptic tick; a change of
  * [position] from outside, such as another unit, moves the wheel without a tick, after a turn that is still running.
  * For screen readers the wheel is one adjustable control named [label], with [description] as its state and a click
- * action named [unitAction].
+ * action named [unitAction]. While [faded], the number at [position] is only a suggestion and is drawn faded (design
+ * D6 of smarter-quantities).
  */
 @Composable
 internal fun QuantityWheel(
@@ -121,6 +122,7 @@ internal fun QuantityWheel(
     onChoose: (Int) -> Unit,
     onCenterTap: () -> Unit,
     modifier: Modifier = Modifier,
+    faded: Boolean = false,
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = position)
     val scope = rememberCoroutineScope()
@@ -164,6 +166,7 @@ internal fun QuantityWheel(
                     text = text,
                     distance = abs(index - centered),
                     enabled = enabled,
+                    faded = faded && index == position,
                     tag = wheelCellTag(index),
                     onClick = {
                         // Only a number resting at the center opens the units; one a mouse scroll left near the
@@ -398,9 +401,16 @@ private fun Arrow(up: Boolean, color: Color) {
     }
 }
 
-/** One number of the wheel: larger and bold at the center, smaller and dimmer further out. */
+/** One number of the wheel: larger and bold at the center, smaller and dimmer further out, faded as a suggestion. */
 @Composable
-private fun WheelCell(text: String, distance: Int, enabled: Boolean, tag: String, onClick: () -> Unit) {
+private fun WheelCell(
+    text: String,
+    distance: Int,
+    enabled: Boolean,
+    faded: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val centered = distance == 0
@@ -436,7 +446,7 @@ private fun WheelCell(text: String, distance: Int, enabled: Boolean, tag: String
                 textAlign = TextAlign.Center,
                 fontWeight = if (centered) FontWeight.Bold else FontWeight.Normal,
                 color = when {
-                    !enabled -> colors.onSurface.copy(alpha = DISABLED)
+                    !enabled || faded -> colors.onSurface.copy(alpha = DISABLED)
                     centered -> colors.onSurface
                     distance == 1 -> colors.onSurfaceVariant
                     else -> colors.outline

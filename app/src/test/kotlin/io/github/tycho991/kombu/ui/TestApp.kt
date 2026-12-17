@@ -14,13 +14,20 @@ import io.github.tycho991.kombu.data.recipes.RecipeState
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.SyncStatus
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
+import io.github.tycho991.kombu.data.tasks.StoreLinkRepository
+import io.github.tycho991.kombu.data.tasks.StorePreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.stores.FakeShopBlockStore
+import io.github.tycho991.kombu.stores.StoreDetection
+import io.github.tycho991.kombu.stores.StoreDetector
 import io.github.tycho991.kombu.timers.Boot
 import io.github.tycho991.kombu.timers.CookingTimers
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +54,7 @@ class TestApp(
     val accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials),
     status: Flow<SyncStatus>? = null,
     reporting: Reporting? = null,
+    withStores: Boolean = false,
 ) : AutoCloseable {
     private val directory: File = Files.createTempDirectory("kombu-test").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -100,6 +108,44 @@ class TestApp(
     val choreLists = ChoreListRepository(database, lists)
     val mealStore = RoomMealStore(database) { zone }
     val links = FakeLinkImports()
+
+    /** The NFC of the pretend phone: on, with no tag held to it. */
+    val tagWriter = FakeTagWriter()
+
+    /** Sharing on the pretend server; a share marks the list or calendar as shared in the pretend listings. */
+    val sharingApi = FakeSharingApi { href ->
+        lists.remote.replaceAll { if (it.href.toString() == href) it.copy(sharedByMe = true) else it }
+        calendars.remote.replaceAll { if (it.href.toString() == href) it.copy(sharedByMe = true) else it }
+    }
+    val sharing = SharingRepository(database, sharingApi, recipes)
+
+    /** What the household area remembers, such as the dismissed swipe hint. */
+    val householdStore = PreferenceDataStoreFactory.create(
+        scope = scope,
+        produceFile = { File(directory, "household.preferences_pb") },
+    )
+    val household = HouseholdPreferences(householdStore)
+
+    /** The pretend phone's position, for store detection. */
+    val location = FakeLocationSource()
+
+    /** The pretend Overpass server. */
+    val shops = FakeShopSource()
+
+    /** The shops kept on the pretend phone. */
+    val shopBlocks = FakeShopBlockStore()
+    val storePreferences = StorePreferences(
+        PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(directory, "stores.preferences_pb") }),
+    )
+    val storeLinks = StoreLinkRepository(database, tasks, taskClock)
+    val stores = StoreDetection(
+        detector = StoreDetector(storePreferences.settings, storeLinks.linkedStores(), location, shops, shopBlocks) {
+            now
+        },
+        preferences = storePreferences,
+        links = storeLinks,
+        location = location,
+    )
     val dependencies = KombuDependencies(
         accounts = accounts,
         recipes = recipes,
@@ -113,11 +159,15 @@ class TestApp(
         planCalendars = planCalendars,
         chores = chores,
         choreLists = choreLists,
+        sharing = sharing,
         status = status ?: recipes.status(),
         clock = { now },
         zone = { zone },
         links = links,
         reporting = reporting,
+        tagWriter = tagWriter,
+        household = household,
+        stores = stores.takeIf { withStores },
     )
 
     /** Stores a synced recipe from [json] and returns it with its local id. */
@@ -152,7 +202,8 @@ class TestAppRule : org.junit.rules.ExternalResource() {
         accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials),
         status: Flow<SyncStatus>? = null,
         reporting: Reporting? = null,
-    ): TestApp = TestApp(accounts, status, reporting).also { created += it }
+        withStores: Boolean = false,
+    ): TestApp = TestApp(accounts, status, reporting, withStores).also { created += it }
 
     override fun after() {
         created.forEach(TestApp::close)

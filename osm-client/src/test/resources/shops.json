@@ -1,0 +1,22 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API",
+  "elements": [
+    {"type": "node", "id": 101, "lat": 52.5160, "lon": 13.3780,
+      "tags": {"shop": "bakery", "name": "Bäckerei Korn", "addr:street": "Hauptstraße", "addr:housenumber": "3"}},
+    {"type": "way", "id": 202,
+      "bounds": {"minlat": 52.5160, "minlon": 13.3770, "maxlat": 52.5170, "maxlon": 13.3780},
+      "center": {"lat": 52.5165, "lon": 13.3775},
+      "tags": {"shop": "supermarket", "name": "Markt am Platz", "brand": "Kette", "addr:street": "Hauptstraße",
+        "addr:housenumber": "1"}},
+    {"type": "way", "id": 303,
+      "bounds": {"minlat": 52.5100, "minlon": 13.3700, "maxlat": 52.5240, "maxlon": 13.3880},
+      "center": {"lat": 52.517, "lon": 13.379},
+      "tags": {"shop": "supermarket", "brand": "Kette", "addr:street": "Marktweg"}},
+    {"type": "relation", "id": 404,
+      "bounds": {"minlat": 52.51, "minlon": 13.37, "maxlat": 52.5101, "maxlon": 13.3701},
+      "center": {"lat": 52.51, "lon": 13.37},
+      "tags": {"shop": "beverages", "name": "Getränke Eck"}},
+    {"type": "node", "id": 505, "lat": 52.5, "lon": 13.3, "tags": {"shop": "convenience"}}
+  ]
+}

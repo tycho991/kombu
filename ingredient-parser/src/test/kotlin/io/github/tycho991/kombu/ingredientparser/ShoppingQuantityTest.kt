@@ -220,4 +220,85 @@ class ShoppingQuantityTest {
             assertNull(ShoppingQuantity.fromEntry(text))
         }
     }
+
+    /** Task 1.1 of smarter-quantities: a number typed without unit takes the wheel's unit. */
+    @Nested
+    inner class EntryInTheWheelUnit {
+        @ParameterizedTest
+        @CsvSource(
+            delimiter = '|',
+            value = [
+                "750|GRAM|750 g",
+                "1,5|KILOGRAM|1.5 kg",
+                "1.5|KILOGRAM|1.5 kg",
+                "150|MILLILITER|150 ml",
+                "0,33|LITER|0.33 l",
+                "2|PACKAGE|2 package",
+                "1 kg|GRAM|1 kg",
+                "2 Stück|GRAM|2",
+                "3 Dosen|GRAM|3 can",
+                "0,125|KILOGRAM|0.125 kg",
+            ],
+        )
+        fun `a number alone is an amount in the given unit`(text: String, unit: ShoppingUnit, stored: String) {
+            assertEquals(q(stored), ShoppingQuantity.fromEntry(text, unit))
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+            delimiter = '|',
+            value = ["0,0005|KILOGRAM", "0|GRAM", "2-3|GRAM", "etwa zwei|LITER", "ca. 200|GRAM", "750 Mehl|GRAM"],
+        )
+        fun `other text is not read`(text: String, unit: ShoppingUnit) {
+            assertNull(ShoppingQuantity.fromEntry(text, unit))
+        }
+
+        @Test
+        fun `with a count the rules of a count stay`() {
+            assertNull(ShoppingQuantity.fromEntry("1,5", null))
+            assertNull(ShoppingQuantity.fromEntry("150", null))
+            assertEquals(q("2"), ShoppingQuantity.fromEntry("2", null))
+        }
+    }
+
+    /** Task 1.2 of smarter-quantities: converting between the metric units. */
+    @Nested
+    inner class Converting {
+        @ParameterizedTest
+        @CsvSource(
+            delimiter = '|',
+            value = [
+                "500 g|KILOGRAM|0.5 kg",
+                "0.33 l|MILLILITER|330 ml",
+                "7.5 kg|GRAM|7500 g",
+                "125 g|KILOGRAM|0.125 kg",
+                "1500 ml|LITER|1.5 l",
+                "2 l|LITER|2 l",
+            ],
+        )
+        fun `grams and kilograms, millilitres and litres convert`(stored: String, unit: ShoppingUnit, result: String) {
+            assertEquals(q(result), q(stored).convertedTo(unit))
+        }
+
+        @Test
+        fun `a count converts only to a count`() {
+            assertEquals(q("2"), q("2").convertedTo(null))
+            assertNull(q("2").convertedTo(ShoppingUnit.PACKAGE))
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = ["0.1 g|KILOGRAM", "1 l|GRAM", "500 g|MILLILITER", "1 package|GRAM"])
+        fun `other pairs and too many decimals give nothing`(stored: String, unit: ShoppingUnit) {
+            assertNull(q(stored).convertedTo(unit))
+        }
+
+        @Test
+        fun `the kind tells whether a quantity converts`() {
+            assertTrue(q("2.5 g").convertsTo(ShoppingUnit.KILOGRAM))
+            assertTrue(q("1 l").convertsTo(ShoppingUnit.MILLILITER))
+            assertTrue(q("2").convertsTo(null))
+            assertTrue(!q("1 l").convertsTo(ShoppingUnit.GRAM))
+            assertTrue(!q("2").convertsTo(ShoppingUnit.PACKAGE))
+        }
+    }
 }

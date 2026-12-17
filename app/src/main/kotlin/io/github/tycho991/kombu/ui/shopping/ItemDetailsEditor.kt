@@ -11,7 +11,8 @@ import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
  * for a typed quantity, and [unreadable] says that Kombu cannot read it. [untypedQuantity] and [untypedUnit] are the
  * quantity and unit from before the user started typing, which come back while the text cannot be read. [between]
  * is the stored form of a quantity in [unit] that is no step and has its own position in the wheel, and
- * [untypedBetween] the one from before typing.
+ * [untypedBetween] the one from before typing. [suggested] is the stored form of the item's most likely quantity, at
+ * which the wheel rests while the item has none (design D5 of smarter-quantities); it is never stored.
  *
  * The quantity changes only through [slide], [chooseUnit] and [type], so a value that is not a step, or one Kombu
  * cannot read, stays as it is until the user acts (spec "Setting a quantity with a wheel", "Quantities between the
@@ -28,6 +29,7 @@ internal data class ItemDetailsEditor(
     val untypedUnit: ShoppingUnit? = unit,
     val between: String? = betweenSteps(quantity, unit),
     val untypedBetween: String? = between,
+    val suggested: String? = null,
 ) {
     /** The name, category and quantity to store. */
     val values: ItemValues get() = ItemValues(name, category, quantity)
@@ -43,29 +45,55 @@ internal data class ItemDetailsEditor(
             return listOf(null) + values.sortedBy { it.value }
         }
 
-    /** The position of the quantity in [positions]; 0 without a quantity, or for one Kombu cannot read. */
+    /** Whether the wheel rests at the [suggested] quantity: the item has none, and no text is typed. */
+    val suggesting: Boolean get() = quantity == null && typed.isEmpty() && suggested != null
+
+    /**
+     * The position of the quantity in [positions], or of the suggestion while [suggesting]; 0 without either, or for
+     * a quantity Kombu cannot read.
+     */
     val position: Int
         get() {
-            val current = quantity?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit } ?: return 0
+            val shown = if (suggesting) suggested else quantity
+            val current = shown?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit } ?: return 0
             return positions.indexOfFirst { it?.value == current.value }.coerceAtLeast(0)
         }
 
-    /** Sets the quantity of the wheel's [position], or clears it at 0; the position between the steps stays. */
+    /**
+     * Sets the quantity of the wheel's [position], or clears it at 0; the position between the steps stays, and the
+     * suggestion is gone.
+     */
     fun slide(position: Int): ItemDetailsEditor = copy(
         quantity = positions.getOrNull(position)?.toStored(),
         typed = "",
         unreadable = false,
+        suggested = null,
     )
 
     /**
-     * Uses [newUnit] for the wheel (spec "The unit chip and typed quantities"): the number stays when it is a step of
-     * [newUnit], otherwise the quantity is cleared.
+     * Uses [newUnit] for the wheel (spec "Changing the unit"): grams and kilograms, and millilitres and litres,
+     * convert; otherwise the number stays when it is a step of [newUnit], and the quantity is cleared when it is not.
+     * The suggestion is gone, so that it never comes back in a unit the user has left (design D5 of
+     * smarter-quantities).
      */
     fun chooseUnit(newUnit: ShoppingUnit?): ItemDetailsEditor {
         if (newUnit == unit) return this
-        val value = quantity?.let(ShoppingQuantity::parse)?.value
-        val kept = ShoppingQuantity.steps(newUnit).firstOrNull { it.value == value }
-        return copy(unit = newUnit, quantity = kept?.toStored(), typed = "", unreadable = false, between = null)
+        val kept = quantity?.let(ShoppingQuantity::parse)?.let { read ->
+            // A metric amount converts or is cleared; it never keeps its number in the other unit, 2.5 g as 2.5 kg.
+            if (read.convertsTo(newUnit)) {
+                read.convertedTo(newUnit)
+            } else {
+                ShoppingQuantity.steps(newUnit).firstOrNull { it.value == read.value }
+            }
+        }?.toStored()
+        return copy(
+            unit = newUnit,
+            quantity = kept,
+            typed = "",
+            unreadable = false,
+            between = betweenSteps(kept, newUnit),
+            suggested = null,
+        )
     }
 
     /**
@@ -79,7 +107,8 @@ internal data class ItemDetailsEditor(
         } else {
             this
         }
-        val read = ShoppingQuantity.fromEntry(text)
+        // A number without unit is read in the unit from before typing (design D1 of smarter-quantities).
+        val read = ShoppingQuantity.fromEntry(text, start.untypedUnit)
         // Built on the state from before typing, so that the result does not depend on the keys on the way.
         val untyped = start.copy(
             quantity = start.untypedQuantity,
@@ -119,9 +148,23 @@ internal data class ItemDetailsEditor(
     /** Opening and restoring the details. */
     companion object {
 
-        /** The details of [item] when they open, with the wheel in [unit] (design D4 of item-details-redesign). */
-        fun open(item: ShoppingItem, unit: ShoppingUnit?): ItemDetailsEditor =
-            ItemDetailsEditor(name = item.summary, category = item.category, quantity = item.quantity, unit = unit)
+        /**
+         * The details of [item] when they open, with the wheel in [unit] (design D4 of item-details-redesign), and
+         * resting at [suggestion] when the item has no quantity (design D5 of smarter-quantities).
+         */
+        fun open(item: ShoppingItem, unit: ShoppingUnit?, suggestion: ShoppingQuantity? = null): ItemDetailsEditor {
+            val suggested = suggestion?.takeIf { item.quantity == null }?.toStored()
+            val between = betweenSteps(item.quantity ?: suggested, unit)
+            return ItemDetailsEditor(
+                name = item.summary,
+                category = item.category,
+                quantity = item.quantity,
+                unit = unit,
+                between = between,
+                untypedBetween = between,
+                suggested = suggested,
+            )
+        }
 
         /** The fields as a list of saveable values, for `rememberSaveable`. */
         fun save(editor: ItemDetailsEditor): List<Any?> = with(editor) {
@@ -136,11 +179,15 @@ internal data class ItemDetailsEditor(
                 untypedUnit?.name,
                 between,
                 untypedBetween,
+                suggested,
             )
         }
 
         /** The number of entries [save] writes. */
-        private const val SAVED_SIZE = 10
+        private const val SAVED_SIZE = 11
+
+        /** The number of entries saved before the suggestion, by v0.2.0-dev.28 and earlier. */
+        private const val BETWEEN_SIZE = 10
 
         /** The details saved by [save]; a unit Kombu no longer knows is read as none. */
         fun restore(saved: List<Any?>): ItemDetailsEditor {
@@ -157,8 +204,10 @@ internal data class ItemDetailsEditor(
                 untypedUnit = unitNamed(next.next() as String?),
             )
             // Details saved by v0.2.0-dev.13 end here; shorter saves of untagged builds drop their extra entry.
-            if (saved.size < SAVED_SIZE) return typedAgain(restored)
-            return restored.copy(between = next.next() as String?, untypedBetween = next.next() as String?)
+            if (saved.size < BETWEEN_SIZE) return typedAgain(restored)
+            val between = restored.copy(between = next.next() as String?, untypedBetween = next.next() as String?)
+            // Details saved by v0.2.0-dev.28 end here, without a suggestion.
+            return if (saved.size < SAVED_SIZE) between else between.copy(suggested = next.next() as String?)
         }
 
         /**

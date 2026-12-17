@@ -3,7 +3,6 @@ package io.github.tycho991.kombu.ui.household
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,16 +20,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
-import io.github.tycho991.kombu.chores.UrgencyLevel
-import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.TaskListState
 import io.github.tycho991.kombu.ui.shopping.Notice
@@ -115,66 +109,19 @@ private fun RoomRow(room: ChoreRoom, onClick: () -> Unit) {
     )
 }
 
-/** The chores of a room, the most urgent first, then its one-off tasks (spec "Rooms with progress"). */
+private const val PERCENT = 100
+
+/** The actions of an open room: renaming it in a list that can be changed, and making its tag. */
 @Composable
-internal fun RoomChores(
-    state: HouseholdUiState,
-    chores: List<Chore>,
-    onTick: (Chore) -> Unit,
-    onOpen: (Chore) -> Unit,
-) {
-    LazyColumn(Modifier.fillMaxSize()) {
-        items(chores, key = { it.localId }) { chore ->
-            ChoreRow(chore, state, onTick = { onTick(chore) }, onOpen = { onOpen(chore) })
+internal fun RoomActions(onRename: (() -> Unit)?, onTag: (() -> Unit)?) {
+    if (onRename != null) {
+        IconButton(onClick = onRename) {
+            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.household_rename_room))
+        }
+    }
+    if (onTag != null) {
+        IconButton(onClick = onTag) {
+            Icon(painterResource(R.drawable.ic_nfc), stringResource(R.string.tag_make))
         }
     }
 }
-
-@Composable
-private fun ChoreRow(chore: Chore, state: HouseholdUiState, onTick: () -> Unit, onOpen: () -> Unit) {
-    val urgency = chore.urgency
-    val clickable = chore.conflict != null || state.editable
-    val details = listOfNotNull(
-        stringResource(R.string.household_conflict).takeIf { chore.conflict != null },
-        urgency?.let { levelText(it.level) },
-        chore.due?.let { dueText(it, state.today) },
-        chore.interval?.let { intervalText(it) },
-        stringResource(R.string.household_one_off).takeIf { chore.oneOff },
-    )
-    ListItem(
-        headlineContent = { Text(chore.name) },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(details.joinToString(" · "))
-                if (urgency != null) {
-                    LinearProgressIndicator(
-                        progress = { urgency.fill.toFloat() },
-                        color = levelColor(urgency.level),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        },
-        leadingContent = {
-            if (state.editable && chore.conflict == null) {
-                val label = stringResource(R.string.household_tick, chore.name)
-                IconButton(onClick = onTick, modifier = Modifier.semantics { contentDescription = label }) {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                }
-            } else {
-                Row(Modifier.padding(12.dp)) {}
-            }
-        },
-        modifier = if (clickable) Modifier.clickable(onClick = onOpen) else Modifier,
-    )
-}
-
-/** The bar's color for an urgency level: calm until due, then warm. */
-@Composable
-private fun levelColor(level: UrgencyLevel): Color = when (level) {
-    UrgencyLevel.FINE -> MaterialTheme.colorScheme.primary
-    UrgencyLevel.SOON -> MaterialTheme.colorScheme.tertiary
-    UrgencyLevel.DUE, UrgencyLevel.OVERDUE -> MaterialTheme.colorScheme.error
-}
-
-private const val PERCENT = 100

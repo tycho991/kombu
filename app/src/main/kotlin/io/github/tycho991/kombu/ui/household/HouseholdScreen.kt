@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,15 +39,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.chores.CatalogChore
 import io.github.tycho991.kombu.chores.CatalogRoom
+import io.github.tycho991.kombu.chores.ChoreTagLink
 import io.github.tycho991.kombu.data.tasks.Chore
 import io.github.tycho991.kombu.data.tasks.ChoreRoom
 import io.github.tycho991.kombu.data.tasks.ChoreValues
+import io.github.tycho991.kombu.tags.NoTagWriter
+import io.github.tycho991.kombu.tags.TagWriter
+import io.github.tycho991.kombu.ui.AreaMenu
+import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
 import io.github.tycho991.kombu.ui.BottomInputBar
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.ComingFunction
 import io.github.tycho991.kombu.ui.InputField
 import io.github.tycho991.kombu.ui.InputSuggestions
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.TextAction
+import io.github.tycho991.kombu.ui.plan.timeText
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.shopping.RefusalReason
 import io.github.tycho991.kombu.ui.shopping.Refused
@@ -57,16 +63,26 @@ import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
 import io.github.tycho991.kombu.ui.sync.SyncStatusSheet
 
-/** The household area with its view model (spec household-chores). */
+/**
+ * The household area with its view model (spec household-chores); [onTop] says whether it is the screen on top, which
+ * alone takes scanned tags.
+ */
 @Composable
 fun HouseholdRoute(
     viewModel: HouseholdViewModel,
+    onTop: Boolean,
+    tagWriter: TagWriter,
     onChooseList: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenConflict: (Long) -> Unit,
     onFairness: () -> Unit,
     onSignInAgain: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Only the household area on top takes scanned tags, not one that slides out or lies below during a back gesture
+    // (design D2 of tag-scan-keeps-screens).
+    LaunchedEffect(viewModel, onTop) { if (onTop) viewModel.takeRequests() }
     // Urgency counts from the current day, also when the area comes back after midnight.
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshDay()
@@ -74,9 +90,11 @@ fun HouseholdRoute(
     }
     HouseholdScreen(
         state = state,
+        tagWriter = tagWriter,
         actions = HouseholdActions(
             onInput = viewModel::input,
             onTick = viewModel::tick,
+            onDismissSwipeHint = viewModel::dismissSwipeHint,
             onEndTick = viewModel::endTick,
             onAdd = viewModel::add,
             onChange = viewModel::change,
@@ -84,11 +102,17 @@ fun HouseholdRoute(
             onRenameRoom = viewModel::renameRoom,
             onStartFromCatalog = viewModel::startFromCatalog,
             onEndRefusal = viewModel::endRefusal,
+            onEndTagMessage = viewModel::endTagMessage,
+            onRoomOpened = viewModel::roomOpened,
+            onConfirmScan = viewModel::confirmScan,
+            onCancelScan = viewModel::cancelScan,
             onSyncNow = viewModel::syncNow,
             onChooseList = onChooseList,
+            onOpenSettings = onOpenSettings,
             onOpenConflict = onOpenConflict,
             onFairness = onFairness,
             onSignInAgain = onSignInAgain,
+            onBack = onBack,
         ),
     )
 }
@@ -97,6 +121,8 @@ fun HouseholdRoute(
 data class HouseholdActions(
     val onInput: (String, Boolean) -> Unit = { _, _ -> },
     val onTick: (Chore) -> Unit = {},
+    /** Dismisses the hint about swiping a chore for good (design D5 of room-tiles). */
+    val onDismissSwipeHint: () -> Unit = {},
     /** Ends the undo offer of a tick: `true` takes it back. */
     val onEndTick: (TickNotice, Boolean) -> Unit = { _, _ -> },
     val onAdd: (ChoreValues) -> Unit = {},
@@ -105,23 +131,41 @@ data class HouseholdActions(
     val onRenameRoom: (String?, String) -> Unit = { _, _ -> },
     val onStartFromCatalog: (List<CatalogRoom>) -> Unit = {},
     val onEndRefusal: (Refused) -> Unit = {},
+    /** Ends showing what a scanned tag says (spec chore-tags). */
+    val onEndTagMessage: (TagMessage) -> Unit = {},
+    /** Tells that the room a scanned tag asked for is open. */
+    val onRoomOpened: () -> Unit = {},
+    /** Ticks off the chore asked about after a scan. */
+    val onConfirmScan: (Chore) -> Unit = {},
+    /** Drops the question about a scanned chore. */
+    val onCancelScan: (Chore) -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onChooseList: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onOpenConflict: (Long) -> Unit = {},
     val onFairness: () -> Unit = {},
     val onSignInAgain: () -> Unit = {},
+    /**
+     * Leaves a household area opened above other screens; `null` on the area's root (design D5 of
+     * tag-scan-keeps-screens).
+     */
+    val onBack: (() -> Unit)? = null,
 )
 
 /** The test tag value of the room without a name, which the open room is saved as. */
 private const val NO_ROOM = ""
 
-/** What the household screen keeps open: a room, the chore sheet, the room renaming and the catalog picker. */
-private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boolean) {
+/**
+ * What the household screen keeps open: a room, the chore sheet, the room renaming, the catalog picker and the sheet
+ * that makes a tag.
+ */
+private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boolean, tag: TagTarget?) {
     /** The open room: `null` for the room list, [NO_ROOM] for the tasks without a room. */
     var openRoom by mutableStateOf(openRoom)
     var sheet by mutableStateOf<SheetRequest?>(null)
     var renaming by mutableStateOf(renaming)
     var picking by mutableStateOf(picking)
+    var tag by mutableStateOf(tag)
 
     /** The open room among [rooms], or `null`. */
     fun room(rooms: List<ChoreRoom>): ChoreRoom? = openRoom?.let { key ->
@@ -132,10 +176,13 @@ private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boo
     }
 
     companion object {
-        /** Keeps the open room and dialogs across configuration changes; the sheet starts closed again. */
+        /** Keeps the open room and dialogs across configuration changes; the chore sheet starts closed again. */
         val Saver: Saver<HouseholdPanels, Any> = listSaver(
-            save = { listOf(it.openRoom, it.renaming, it.picking) },
-            restore = { HouseholdPanels(it[0] as String?, it[1] as Boolean, it[2] as Boolean) },
+            save = { listOf(it.openRoom, it.renaming, it.picking, it.tag?.name, it.tag?.link?.text) },
+            restore = {
+                val tag = (it[4] as String?)?.let(ChoreTagLink::parse)?.let { link -> TagTarget(it[3] as String, link) }
+                HouseholdPanels(it[0] as String?, it[1] as Boolean, it[2] as Boolean, tag)
+            },
         )
     }
 }
@@ -147,13 +194,27 @@ private class HouseholdPanels(openRoom: String?, renaming: Boolean, picking: Boo
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier: Modifier = Modifier) {
+fun HouseholdScreen(
+    state: HouseholdUiState,
+    actions: HouseholdActions,
+    modifier: Modifier = Modifier,
+    tagWriter: TagWriter = NoTagWriter,
+) {
     val snackbars = remember { SnackbarHostState() }
-    val panels = rememberSaveable(saver = HouseholdPanels.Saver) { HouseholdPanels(null, false, false) }
+    val panels = rememberSaveable(saver = HouseholdPanels.Saver) { HouseholdPanels(null, false, false, null) }
     val room = panels.room(state.rooms)
     BackHandler(enabled = panels.openRoom != null) { panels.openRoom = null }
     TickSnackbar(state, actions, snackbars)
     RefusalSnackbar(state, actions, snackbars)
+    TagSnackbar(state, actions, snackbars)
+    // A scanned room tag opens its room and ends the renaming of another (spec chore-tags, "Scanning a room's tag").
+    LaunchedEffect(state.roomToOpen) {
+        state.roomToOpen?.let { name ->
+            panels.renaming = false
+            panels.openRoom = name
+            actions.onRoomOpened()
+        }
+    }
     val onComing = rememberComingNotice(snackbars)
     Scaffold(
         modifier = modifier,
@@ -167,6 +228,10 @@ fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier
                 actions = actions,
                 onCloseRoom = { panels.openRoom = null },
                 onRename = { panels.renaming = true },
+                // The tasks without a room have no room tag (design D1 of chores-by-tag).
+                onTag = panels.openRoom?.takeIf { it != NO_ROOM }?.let { name ->
+                    { panels.tag = TagTarget(name, ChoreTagLink.Room(name)) }
+                },
             )
         },
         bottomBar = {
@@ -188,6 +253,10 @@ fun HouseholdScreen(state: HouseholdUiState, actions: HouseholdActions, modifier
         }
     }
     HouseholdDialogs(state, actions, panels, room)
+    panels.tag?.let { target -> TagSheet(target, tagWriter, onDismiss = { panels.tag = null }) }
+    state.scanQuestion?.let { chore ->
+        ScanQuestion(chore, state.today, { actions.onConfirmScan(chore) }, { actions.onCancelScan(chore) })
+    }
 }
 
 @Composable
@@ -212,7 +281,7 @@ private fun HouseholdBody(
                 }
             }
             if (panels.openRoom != null) {
-                RoomChores(state, room?.chores.orEmpty(), actions.onTick, onOpen)
+                RoomChores(state, room?.chores.orEmpty(), actions.onTick, onOpen, actions.onDismissSwipeHint)
             } else {
                 Rooms(state, onOpenRoom = { panels.openRoom = it ?: NO_ROOM }, onStart = { panels.picking = true })
             }
@@ -227,7 +296,7 @@ private fun HouseholdDialogs(
     panels: HouseholdPanels,
     room: ChoreRoom?,
 ) {
-    ChoreSheetFor(state, panels.sheet, actions, onDismiss = { panels.sheet = null })
+    ChoreSheetFor(state, panels.sheet, actions, onDismiss = { panels.sheet = null }, onTag = { panels.tag = it })
     if (panels.renaming && room != null) {
         RenameDialog(
             current = room.name.orEmpty(),
@@ -266,6 +335,7 @@ private fun ChoreSheetFor(
     request: SheetRequest?,
     actions: HouseholdActions,
     onDismiss: () -> Unit,
+    onTag: (TagTarget) -> Unit,
 ) {
     when (request) {
         null -> Unit
@@ -302,13 +372,28 @@ private fun ChoreSheetFor(
                         actions.onDelete(shown)
                     },
                     onDismiss = onDismiss,
+                    // Tags are made only for chores, not for one-off tasks (spec chore-tags, "Making a tag").
+                    onTag = shown.takeIf { !it.oneOff && it.uid.isNotEmpty() }?.let { chore ->
+                        {
+                            onDismiss()
+                            onTag(TagTarget(chore.name, ChoreTagLink.Chore(chore.uid)))
+                        }
+                    },
+                    // A chore in conflict opens the conflict view, not this sheet (design D4 of room-tiles).
+                    onDone = {
+                        onDismiss()
+                        actions.onTick(shown)
+                    }.takeIf { state.editable },
                 )
             }
         }
     }
 }
 
-/** The title with the list or room name, the fairness view and the status light (spec "Sync status"). */
+/**
+ * The title with the list or room name, the fairness view, the status light (spec "Sync status") and the area menu
+ * with the chore list choice and the settings (spec app-settings, "Settings from every area").
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HouseholdTopBar(
@@ -317,44 +402,45 @@ private fun HouseholdTopBar(
     actions: HouseholdActions,
     onCloseRoom: () -> Unit,
     onRename: () -> Unit,
+    onTag: (() -> Unit)?,
 ) {
     var status by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     TopAppBar(
-        title = { Text(roomName ?: state.list?.name ?: stringResource(R.string.household_title)) },
+        title = {
+            val list = state.list
+            when {
+                roomName != null -> Text(roomName)
+
+                list != null -> SharedName(
+                    list.name ?: stringResource(R.string.household_title),
+                    list.owned,
+                    list.ownerName,
+                    list.sharedByMe,
+                )
+
+                else -> Text(stringResource(R.string.household_title))
+            }
+        },
         navigationIcon = {
-            if (roomName != null) {
-                IconButton(onClick = onCloseRoom) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.household_rooms))
-                }
+            // An open room closes; otherwise a household area above other screens goes back.
+            val back = if (roomName != null) onCloseRoom else actions.onBack
+            val label = if (roomName != null) R.string.household_rooms else R.string.household_back
+            back?.let {
+                IconButton(onClick = it) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(label)) }
             }
         },
         actions = {
-            if (roomName != null && state.editable) {
-                IconButton(onClick = onRename) {
-                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.household_rename_room))
-                }
-            }
+            if (roomName != null) RoomActions(onRename.takeIf { state.editable }, onTag)
             if (state.list != null) {
                 IconButton(onClick = actions.onFairness) {
-                    Icon(painterResource(R.drawable.ic_account_circle), stringResource(R.string.fairness_title))
+                    Icon(painterResource(R.drawable.ic_group), stringResource(R.string.fairness_title))
                 }
                 SyncStatusLight(state.light, onClick = { status = true })
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.household_menu))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.household_choose_list)) },
-                        onClick = {
-                            menu = false
-                            actions.onChooseList()
-                        },
-                    )
-                }
-            }
+            AreaMenu(
+                listOf(AreaMenuEntry(stringResource(R.string.household_choose_list), actions.onChooseList)),
+                actions.onOpenSettings,
+            )
         },
     )
     if (status && state.list != null) {
@@ -445,6 +531,32 @@ private fun TickSnackbar(state: HouseholdUiState, actions: HouseholdActions, sna
     }
 }
 
+/** Says why a scanned tag ticked nothing off (spec chore-tags). */
+@Composable
+private fun TagSnackbar(state: HouseholdUiState, actions: HouseholdActions, snackbars: SnackbarHostState) {
+    val shown = state.tagMessage ?: return
+    val message = when (shown) {
+        is TagMessage.JustDone -> when {
+            shown.byYou -> stringResource(R.string.tag_just_done_by_you, shown.name, timeText(shown.at))
+            shown.by != null -> stringResource(R.string.tag_just_done_by, shown.name, shown.by, timeText(shown.at))
+            else -> stringResource(R.string.tag_just_done_elsewhere, shown.name, timeText(shown.at))
+        }
+
+        TagMessage.ChoreNotInList -> stringResource(R.string.tag_chore_not_in_list)
+
+        is TagMessage.RoomNotInList -> stringResource(R.string.tag_room_not_in_list, shown.name)
+
+        TagMessage.Unknown -> stringResource(R.string.tag_unknown)
+    }
+    LaunchedEffect(shown) {
+        try {
+            snackbars.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
+        } finally {
+            actions.onEndTagMessage(shown)
+        }
+    }
+}
+
 /** Points out an edit Kombu did not store, naming the chore and the reason (spec "Refused chore edits"). */
 @Composable
 private fun RefusalSnackbar(state: HouseholdUiState, actions: HouseholdActions, snackbars: SnackbarHostState) {
@@ -467,7 +579,8 @@ private fun RefusalSnackbar(state: HouseholdUiState, actions: HouseholdActions, 
 /** Asks for the new name of a room (spec "Renaming a room"). */
 @Composable
 private fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
+    var name by rememberSaveable(current) { mutableStateOf(current) }
+    BusyWhile()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.household_rename_room)) },

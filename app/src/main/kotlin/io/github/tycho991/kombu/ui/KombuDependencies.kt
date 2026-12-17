@@ -8,16 +8,22 @@ import io.github.tycho991.kombu.data.meals.PlanCalendarRepository
 import io.github.tycho991.kombu.data.recipes.BrowsePreferences
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.SyncStatus
+import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskSyncStatus
 import io.github.tycho991.kombu.report.Reporting
+import io.github.tycho991.kombu.stores.StoreDetection
 import io.github.tycho991.kombu.sync.SyncControl
+import io.github.tycho991.kombu.tags.NoTagWriter
+import io.github.tycho991.kombu.tags.TagWriter
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.ui.household.ChoreCatalogs
+import io.github.tycho991.kombu.ui.household.HouseholdRequests
 import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
@@ -49,6 +55,8 @@ class KombuDependencies(
     val chores: ChoreRepository,
     /** Which task list holds the chores (design D1 of household-chores). */
     val choreLists: ChoreListRepository,
+    /** Sharing lists and the plan calendar (design D3 of list-sharing). */
+    val sharing: SharingRepository,
     /** The chore starter catalogs, loaded once (design D11 of household-chores). */
     val choreCatalogs: ChoreCatalogs = ChoreCatalogs(),
     /** The starter catalogs, loaded once (design D8 of shopping-suggestions). */
@@ -75,4 +83,17 @@ class KombuDependencies(
     val errorLog: ErrorLogStore? = null,
     /** The bug reporter; `null` in builds without a report target and in tests that do not need it. */
     val reporting: Reporting? = null,
+    /**
+     * Scanned tags on their way to the household area (design D3 of chores-by-tag); the app passes its one instance,
+     * which outlives a recreated activity as the household view model does.
+     */
+    val householdRequests: HouseholdRequests = HouseholdRequests(),
+    /** Writes chore tags over NFC (design D4 of chores-by-tag); tests pass a fake. */
+    val tagWriter: TagWriter = NoTagWriter,
+    /** What the household area remembers (design D5 of room-tiles); `null` in tests that do not need it. */
+    val household: HouseholdPreferences? = null,
+    /** Store detection (spec store-detection); `null` in tests that do not need it. */
+    val stores: StoreDetection? = null,
+    /** The open sheets and dialogs, which keep an arrival from switching screens (design D6 of store-detection). */
+    val busy: BusyScreens = BusyScreens(),
 )

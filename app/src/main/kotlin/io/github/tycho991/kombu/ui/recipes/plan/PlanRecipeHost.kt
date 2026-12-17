@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.meals.MealSlot
 import io.github.tycho991.kombu.data.meals.SyncedPeriod
+import io.github.tycho991.kombu.ui.BusyWhile
 import io.github.tycho991.kombu.ui.plan.longDate
 import io.github.tycho991.kombu.ui.plan.slotName
 import io.github.tycho991.kombu.ui.plan.utcDate
@@ -118,6 +119,7 @@ private fun PlanRecipeDialog(
     var slot by rememberSaveable { mutableStateOf(MealSlot.DINNER) }
     // Not DatePickerDialog: its fixed height leaves no room for the slots below the calendar. One scrolling column
     // keeps the calendar, the slots and the buttons apart on any screen.
+    BusyWhile()
     BasicAlertDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = DatePickerDefaults.shape,

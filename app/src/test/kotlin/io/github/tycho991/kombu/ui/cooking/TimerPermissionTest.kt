@@ -13,12 +13,12 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.tycho991.kombu.ui.TestApp
 import io.github.tycho991.kombu.ui.TestAppRule
 import io.github.tycho991.kombu.ui.theme.KombuTheme
+import io.github.tycho991.kombu.ui.waitUntilIdle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,16 +67,6 @@ class TimerPermissionTest {
         composeRule.onNode(hasClickAction() and hasContentDescription(label)).performClick()
     }
 
-    /** Waits for [condition] and lets the main looper run in between, which `waitUntil` does not do for it. */
-    private fun waitUntilIdle(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT
-        while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Condition not met within $TIMEOUT ms" }
-            Thread.sleep(POLL_MILLIS)
-            composeRule.waitForIdle()
-        }
-    }
-
     private val requested
         get() = shadowOf(composeRule.activity).lastRequestedPermission?.requestedPermissions?.toList()
 
@@ -119,10 +109,10 @@ class TimerPermissionTest {
 
         runBlocking { app.timers.ring(timer.id) }
         waitFor("Time's up")
-        waitUntilIdle { alarm.ringing }
+        composeRule.waitUntilIdle("the alarm rings") { alarm.ringing }
 
         composeRule.onNodeWithText("Dismiss").performClick()
-        waitUntilIdle { !alarm.ringing }
+        composeRule.waitUntilIdle("the alarm is silent") { !alarm.ringing }
     }
 
     @Test
@@ -149,11 +139,10 @@ class TimerPermissionTest {
         startTimer("Timer starten: 5 Minuten")
 
         waitFor("Exakte Alarme sind aus, darum können Timer verspätet klingeln.")
-        assertTrue(app.timerSystem.scheduled.isNotEmpty())
+        composeRule.waitUntilIdle("an alarm is set") { app.timerSystem.scheduled.isNotEmpty() }
     }
 
     private companion object {
         const val TIMEOUT = 5_000L
-        const val POLL_MILLIS = 50L
     }
 }

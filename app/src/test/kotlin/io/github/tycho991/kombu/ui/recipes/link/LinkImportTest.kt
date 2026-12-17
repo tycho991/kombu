@@ -1,13 +1,19 @@
 package io.github.tycho991.kombu.ui.recipes.link
 
 import android.content.Intent
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import io.github.tycho991.kombu.cookbookclient.ImportOutcome
 import io.github.tycho991.kombu.nextcloudauth.NextcloudError
 import io.github.tycho991.kombu.nextcloudauth.NextcloudResult
@@ -24,6 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,13 +57,18 @@ class LinkImportTest {
     private var handled = 0
     private val pageUrl = "https://example.org/rezepte/linsensuppe"
 
+    private var back: OnBackPressedDispatcher? = null
+
     private fun show(accounts: FakeAccountService = FakeAccountService(signedIn = testCredentials)): TestApp {
         val app = apps.create(accounts)
         composeRule.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             KombuTheme { KombuApp(app.dependencies, link = link, onLinkHandled = { handled++ }) }
         }
         return app
     }
+
+    private fun pressBack() = composeRule.runOnUiThread { checkNotNull(back).onBackPressed() }
 
     private fun shows(text: String) = composeRule.waitUntil(TIMEOUT) {
         composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -326,7 +338,192 @@ class LinkImportTest {
         assertTrue(absent("Kombu found no recipe"))
     }
 
+    // Task 2.3 of outside-link-guards: a link import acts only while it is on the back stack (spec navigation).
+
+    @Test
+    fun backWhileThePageLoadsOpensNoEditor() {
+        val app = show()
+        val page = CompletableDeferred<PageResult>()
+        app.links.pageAnswer = page
+        startImport(app)
+        shows("Loading the recipe from example.org")
+
+        // The recipe is read while the import slides out after back.
+        composeRule.mainClock.autoAdvance = false
+        pressBack()
+        composeRule.mainClock.advanceTimeByFrame()
+        page.complete(PageResult.Page(RECIPE_PAGE, pageUrl))
+        Thread.sleep(READ_MILLIS)
+        composeRule.mainClock.advanceTimeByFrame()
+        repeat(TRANSITION_FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.autoAdvance = true
+
+        shows("Search recipes")
+        assertTrue(absent("Imported from example.org"))
+        assertTrue(absent("Loading the recipe"))
+        assertFalse("a screen is open above the list", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    @Test
+    fun anImportOfTheRecipeOpenBelowShowsItsViewOnce() {
+        val app = show()
+        app.insert("""{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"]}""", remoteId = "77")
+        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("77"))
+        shows("Linsensuppe")
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        shows("200 g rote Linsen")
+
+        link = AppLink.ImportLink(pageUrl)
+        shows("Kombu found no recipe on this page.")
+        composeRule.onNodeWithText("Import with Cookbook").performClick()
+
+        shows("200 g rote Linsen")
+        assertTrue(absent("Kombu found no recipe"))
+        pressBack()
+        shows("Search recipes")
+        assertFalse("a second recipe view is below", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    /** Review of outside-link-guards: the screens below an import stay in place (spec navigation, design D1). */
+    @Test
+    fun anImportOfTheRecipeBeingCookedOpensAViewAboveCookingMode() {
+        val app = show()
+        app.insert(
+            """{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"],"recipeInstructions":["Kochen."]}""",
+            remoteId = "77",
+        )
+        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("77"))
+        shows("Linsensuppe")
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        showsRecipeView()
+        composeRule.onNode(hasContentDescription("Cook")).performClick()
+        shows("Start cooking")
+
+        link = AppLink.ImportLink(pageUrl)
+        shows("Kombu found no recipe on this page.")
+        composeRule.onNodeWithText("Import with Cookbook").performClick()
+
+        showsRecipeView()
+        pressBack()
+        shows("Start cooking")
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Search recipes")
+        assertFalse("a screen is open above the list", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    /**
+     * Task 2.2 of no-equal-keys: cook from a recipe view a link opened above the recipe's view and cooking mode. A
+     * cooking mode of its own opens, and the earlier one keeps its step (spec navigation, "A tap opens a screen of its
+     * own when an equal one is further down").
+     */
+    @Test
+    fun cookFromAViewALinkOpenedOpensACookingModeOfItsOwn() {
+        val app = show()
+        insertSoup(app)
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        showsRecipeView()
+        composeRule.onNode(hasContentDescription("Cook")).performClick()
+        composeRule.onNodeWithText("Start cooking").performClick()
+        shows("Step 1 of 1")
+        importSoupAgain()
+        showsRecipeView()
+
+        composeRule.onNode(hasContentDescription("Cook")).performClick()
+
+        shows("Start cooking")
+        assertTrue(absent("Step 1 of 1"))
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Step 1 of 1")
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Search recipes")
+        assertFalse("a screen is open above the list", checkNotNull(back).hasEnabledCallbacks())
+    }
+
+    /** Task 2.2 of no-equal-keys: a second editor of the recipe leaves the first with its unsaved name. */
+    @Test
+    fun editFromAViewALinkOpenedOpensAnEditorOfItsOwn() {
+        val app = show()
+        insertSoup(app)
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        showsRecipeView()
+        edit()
+        nameField().performTextReplacement("Rote Linsensuppe")
+        importSoupAgain()
+        showsRecipeView()
+
+        edit()
+
+        eventually { composeRule.onAllNodes(nameHolding("Linsensuppe")).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(absent("Rote Linsensuppe"))
+        pressBack()
+        showsRecipeView()
+        pressBack()
+        shows("Rote Linsensuppe")
+    }
+
+    /** Task 2.2 of no-equal-keys: saving the upper of two editors closes only that one. */
+    @Test
+    fun savingTheUpperOfTwoEditorsClosesOnlyThatOne() {
+        val app = show()
+        insertSoup(app)
+        composeRule.onNodeWithText("Linsensuppe").performClick()
+        showsRecipeView()
+        edit()
+        nameField().performTextReplacement("Rote Linsensuppe")
+        importSoupAgain()
+        showsRecipeView()
+        edit()
+        eventually { composeRule.onAllNodes(nameHolding("Linsensuppe")).fetchSemanticsNodes().isNotEmpty() }
+
+        nameField().performTextReplacement("Gelbe Linsensuppe")
+        composeRule.onNodeWithText("Save").performClick()
+
+        showsRecipeView()
+        pressBack()
+        shows("Rote Linsensuppe")
+        assertTrue(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    private fun insertSoup(app: TestApp) {
+        app.insert(
+            """{"name":"Linsensuppe","recipeIngredient":["200 g rote Linsen"],"recipeInstructions":["Kochen."]}""",
+            remoteId = "77",
+        )
+        app.links.cookbook = NextcloudResult.Success(ImportOutcome.Imported("77"))
+        shows("Linsensuppe")
+    }
+
+    /** Shares the page of `Linsensuppe` again; Cookbook's import leads to the recipe stored as 77. */
+    private fun importSoupAgain() {
+        link = AppLink.ImportLink(pageUrl)
+        shows("Kombu found no recipe on this page.")
+        composeRule.onNodeWithText("Import with Cookbook").performClick()
+    }
+
+    private fun edit() = composeRule.onNode(hasContentDescription("Edit") or hasText("Edit")).performClick()
+
+    /** The name field of the editor, holding [value]. */
+    private fun nameHolding(value: String): SemanticsMatcher = hasSetTextAction() and hasText("Name") and hasText(value)
+
+    private fun nameField() = composeRule.onNode(hasSetTextAction() and hasText("Name"))
+
+    /** The recipe view, recognised by its labelled "Cook" button, without cooking mode above it. */
+    private fun showsRecipeView() {
+        eventually {
+            composeRule.onAllNodes(hasContentDescription("Cook")).fetchSemanticsNodes().isNotEmpty() &&
+                absent("Start cooking")
+        }
+    }
+
     private companion object {
+        const val TRANSITION_FRAMES = 5
+        const val READ_MILLIS = 500L
         const val TIMEOUT = 5_000L
         const val POLL_MILLIS = 20L
         const val RECIPE_PAGE = """<html><head><script type="application/ld+json">

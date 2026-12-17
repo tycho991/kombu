@@ -27,6 +27,13 @@ internal interface PlanCalendarDao {
 
     @Query("SELECT * FROM plan_calendar WHERE localId = :localId")
     suspend fun byLocalId(localId: Long): PlanCalendarEntity?
+
+    @Query("SELECT * FROM plan_calendar WHERE href = :href")
+    suspend fun byHref(href: String): PlanCalendarEntity?
+
+    /** Marks the own plan calendar at [href] as shared by the account (design D3 of list-sharing). */
+    @Query("UPDATE plan_calendar SET sharedByMe = 1 WHERE href = :href AND owned = 1")
+    suspend fun markSharedByMe(href: String)
 }
 
 /** Queries on the `meals` table. */

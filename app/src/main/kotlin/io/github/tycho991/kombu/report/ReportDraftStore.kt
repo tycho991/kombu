@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 /** Name of the DataStore file with the unsent report; it holds the user's text and is excluded from backups. */
@@ -77,8 +79,28 @@ class ReportDraftStore(private val dataStore: DataStore<Preferences>) {
     /** The stored draft now, or `null`. */
     suspend fun current(): ReportDraft? = draft.first()
 
+    /**
+     * Orders saving, clearing and loading. A caller often saves in a coroutine after its edit returned; without the
+     * lock, a load right after could read the draft before that save and store the older draft over it, and a clear
+     * for a sent report could run before a save still waiting.
+     */
+    private val lock = Mutex()
+
     /** Stores [draft]. */
-    suspend fun save(draft: ReportDraft) {
+    suspend fun save(draft: ReportDraft): Unit = lock.withLock { write(draft) }
+
+    /** Removes the draft. */
+    suspend fun clear(): Unit = lock.withLock { dataStore.edit { it.clear() } }
+
+    /**
+     * Reads the stored draft, turns it into the draft to go on with by [keep] and stores that, with no save or clear
+     * in between. When [keep] gives `null`, nothing is stored and the result is `null`.
+     */
+    suspend fun load(keep: (ReportDraft?) -> ReportDraft?): ReportDraft? = lock.withLock {
+        keep(current())?.also { write(it) }
+    }
+
+    private suspend fun write(draft: ReportDraft) {
         dataStore.edit { preferences ->
             preferences[KIND] = draft.kind.key
             preferences[TITLE] = draft.title
@@ -86,11 +108,6 @@ class ReportDraftStore(private val dataStore: DataStore<Preferences>) {
             preferences[INCLUDE_STATE] = draft.includeState
             preferences[INCLUDE_LOG] = draft.includeLog
         }
-    }
-
-    /** Removes the draft. */
-    suspend fun clear() {
-        dataStore.edit { it.clear() }
     }
 
     private companion object {

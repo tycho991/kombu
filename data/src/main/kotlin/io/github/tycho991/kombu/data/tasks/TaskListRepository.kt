@@ -98,6 +98,9 @@ class TaskListRepository(private val database: KombuDatabase, private val api: T
             name = list.name,
             color = list.color,
             writable = list.writable,
+            owned = list.owned,
+            ownerName = list.ownerName,
+            sharedByMe = list.sharedByMe,
         ).let { it.copy(localId = lists.insert(it.toEntity())) }
     }
 

@@ -32,6 +32,7 @@ include(":caldav-client")
 include(":shopping-catalog")
 include(":chores")
 include(":release-client")
+include(":osm-client")
 include(":bug-report")
 include(":github-client")
 

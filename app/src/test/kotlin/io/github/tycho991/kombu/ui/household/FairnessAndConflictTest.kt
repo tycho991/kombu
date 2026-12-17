@@ -104,7 +104,7 @@ class FairnessAndConflictTest : HouseholdTestBase() {
         }
         click("Kitchen")
         waitFor("Conflict · ", substring = true)
-        assertEquals(0, count(hasContentDescription("Mark “Scrub the sink” as done")))
+        assertEquals(0, count(hasAction("Mark “Scrub the sink” as done")))
 
         click("Scrub the sink")
 

@@ -2,6 +2,7 @@ package io.github.tycho991.kombu
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
@@ -27,12 +28,19 @@ import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.RoomRecipeStore
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.sharing.CalDavSharingApi
+import io.github.tycho991.kombu.data.sharing.SharingRepository
 import io.github.tycho991.kombu.data.tasks.CalDavTaskListsApi
 import io.github.tycho991.kombu.data.tasks.ChoreListRepository
 import io.github.tycho991.kombu.data.tasks.ChoreRepository
+import io.github.tycho991.kombu.data.tasks.HOUSEHOLD_DATASTORE_NAME
+import io.github.tycho991.kombu.data.tasks.HouseholdPreferences
 import io.github.tycho991.kombu.data.tasks.RoomTaskStore
 import io.github.tycho991.kombu.data.tasks.SHOPPING_DATASTORE_NAME
+import io.github.tycho991.kombu.data.tasks.STORES_DATASTORE_NAME
 import io.github.tycho991.kombu.data.tasks.ShoppingPreferences
+import io.github.tycho991.kombu.data.tasks.StoreLinkRepository
+import io.github.tycho991.kombu.data.tasks.StorePreferences
 import io.github.tycho991.kombu.data.tasks.TaskListRepository
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.githubclient.GitHubClient
@@ -49,6 +57,11 @@ import io.github.tycho991.kombu.report.ReportDraftStore
 import io.github.tycho991.kombu.report.ReportPreferences
 import io.github.tycho991.kombu.report.Reporting
 import io.github.tycho991.kombu.report.SystemFacts
+import io.github.tycho991.kombu.stores.AndroidLocationSource
+import io.github.tycho991.kombu.stores.FileShopBlockStore
+import io.github.tycho991.kombu.stores.OverpassShopSource
+import io.github.tycho991.kombu.stores.StoreDetection
+import io.github.tycho991.kombu.stores.StoreDetector
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.sync.SyncEngine
 import io.github.tycho991.kombu.sync.SyncRunner
@@ -59,6 +72,7 @@ import io.github.tycho991.kombu.timers.AndroidTimerSystem
 import io.github.tycho991.kombu.timers.CookingTimers
 import io.github.tycho991.kombu.timers.TIMERS_DATASTORE_NAME
 import io.github.tycho991.kombu.timers.currentBoot
+import io.github.tycho991.kombu.ui.household.HouseholdRequests
 import io.github.tycho991.kombu.ui.recipes.link.LinkImports
 import io.github.tycho991.kombu.ui.shopping.ShoppingCatalogs
 import io.github.tycho991.kombu.update.AppUpdates
@@ -111,6 +125,43 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** The starter catalogs of the shopping list, loaded once (design D8 of shopping-suggestions). */
     val catalogs: ShoppingCatalogs = ShoppingCatalogs()
 
+    /** What the household area remembers, such as the dismissed swipe hint (design D5 of room-tiles). */
+    val household: HouseholdPreferences =
+        HouseholdPreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(HOUSEHOLD_DATASTORE_NAME) },
+            ),
+        )
+
+    /** The settings of store detection: switch, server, agreement and hint (design D7 of store-detection). */
+    val storePreferences: StorePreferences =
+        StorePreferences(
+            PreferenceDataStoreFactory.create(
+                produceFile = { context.preferencesDataStoreFile(STORES_DATASTORE_NAME) },
+            ),
+        )
+
+    /** The links of stores to shopping lists (design D2 of store-detection). */
+    val storeLinks: StoreLinkRepository by lazy { StoreLinkRepository(database, tasks) }
+
+    /** Store detection while Kombu is in the foreground (design D5 of store-detection). */
+    val stores: StoreDetection by lazy {
+        val location = AndroidLocationSource(context)
+        StoreDetection(
+            detector = StoreDetector(
+                settings = storePreferences.settings,
+                linked = storeLinks.linkedStores(),
+                location = location,
+                shops = OverpassShopSource(httpClient),
+                stored = FileShopBlockStore(File(context.noBackupFilesDir, SHOP_BLOCKS_FILE)),
+                now = SystemClock::elapsedRealtime,
+            ),
+            preferences = storePreferences,
+            links = storeLinks,
+            location = location,
+        )
+    }
+
     /** The recipe list's sort order (design D7 of recipe-browse-edit). */
     val browse: BrowsePreferences =
         BrowsePreferences(
@@ -150,6 +201,10 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** Which task list holds the chores (design D1 of household-chores). */
     val choreLists: ChoreListRepository =
         ChoreListRepository(database, CalDavTaskListsApi(calDav) { accounts.account.first() })
+
+    /** Sharing lists and the plan calendar with other accounts (design D1 and D3 of list-sharing). */
+    val sharing: SharingRepository =
+        SharingRepository(database, CalDavSharingApi(calDav) { accounts.account.first() }, recipes)
 
     /** The meals of the plan (design D5 of meal-plan); servings are written in the app's language. */
     val meals: MealRepository =
@@ -256,6 +311,12 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     /** Loading recipe pages and asking Cookbook to import them (designs D3–D5 of recipe-from-link). */
     val links: LinkImports = AndroidLinkImports(context, httpClient, accounts)
 
+    /**
+     * Scanned tags on their way to the household area (design D3 of chores-by-tag). One for the whole app, because
+     * the household view model outlives a recreated activity and keeps listening to it.
+     */
+    val householdRequests: HouseholdRequests = HouseholdRequests()
+
     /** The updater of release builds (spec app-updates); it follows the switch for automatic updates. */
     val updates: AppUpdates = AppUpdates.create(context, httpClient, timers, use).also { it.start(scope, use) }
 
@@ -280,6 +341,9 @@ class AppContainer(context: Context, use: AppUse = AppUse()) {
     private companion object {
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
+
+        /** The shops of blocks loaded before, in the no-backup directory (design D11 of store-detection). */
+        const val SHOP_BLOCKS_FILE = "stores/shop-blocks.json"
         const val RECIPE_IMAGE_DIRECTORY = "recipe-images"
     }
 }

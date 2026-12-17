@@ -13,7 +13,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,8 +37,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
+import io.github.tycho991.kombu.data.tasks.LocalTaskList
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
+import io.github.tycho991.kombu.ui.AreaMenu
+import io.github.tycho991.kombu.ui.AreaMenuEntry
 import io.github.tycho991.kombu.ui.AreaSnackbarHost
+import io.github.tycho991.kombu.ui.BusyWhile
+import io.github.tycho991.kombu.ui.SharedName
 import io.github.tycho991.kombu.ui.rememberComingNotice
 import io.github.tycho991.kombu.ui.sync.SyncPullBox
 import io.github.tycho991.kombu.ui.sync.SyncStatusLight
@@ -51,12 +55,15 @@ import java.text.Collator
 fun ShoppingListRoute(
     viewModel: ShoppingListViewModel,
     onManageLists: () -> Unit,
+    onOpenSettings: () -> Unit,
     onManageCategories: (Long) -> Unit,
     onOpenConflict: (Long) -> Unit,
     onSignInAgain: () -> Unit,
+    storeTop: @Composable (LocalTaskList, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ShoppingListScreen(
+        storeTop = storeTop,
         state = state,
         actions = ShoppingActions(
             onSelect = viewModel::select,
@@ -72,6 +79,7 @@ fun ShoppingListRoute(
             onStopUsing = viewModel::stopUsing,
             onAnswerStop = viewModel::answerStop,
             onManageLists = onManageLists,
+            onOpenSettings = onOpenSettings,
             onManageCategories = onManageCategories,
             onOpenConflict = onOpenConflict,
             onSignInAgain = onSignInAgain,
@@ -101,6 +109,7 @@ data class ShoppingActions(
     /** Answers the confirmation to stop using a gone list. */
     val onAnswerStop: (Boolean) -> Unit = {},
     val onManageLists: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     /** Opens the categories of the list with this id (design D8 of item-details-redesign). */
     val onManageCategories: (Long) -> Unit = {},
     val onOpenConflict: (Long) -> Unit = {},
@@ -113,7 +122,13 @@ data class ShoppingActions(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifier: Modifier = Modifier) {
+fun ShoppingListScreen(
+    state: ShoppingUiState,
+    actions: ShoppingActions,
+    modifier: Modifier = Modifier,
+    /** The store hint or line above the items of the open list and whether it is editable (spec store-detection). */
+    storeTop: @Composable (LocalTaskList, Boolean, Boolean) -> Unit = { _, _, _ -> },
+) {
     val snackbars = remember { SnackbarHostState() }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
     DeletionSnackbar(state, actions, snackbars)
@@ -134,6 +149,7 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Notices(state, actions)
+            state.list?.takeIf { !state.loading }?.let { storeTop(it, state.editable, state.sortedFor != null) }
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -167,9 +183,12 @@ fun ShoppingListScreen(state: ShoppingUiState, actions: ShoppingActions, modifie
 private fun Details(open: ShoppingItem, state: ShoppingUiState, actions: ShoppingActions, onClose: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val collator = remember(locale) { Collator.getInstance(locale).apply { strength = Collator.PRIMARY } }
+    // Taken once when the details open, like the unit, so that a sync meanwhile does not move the wheel.
+    val suggestion = remember(open.localId) { likelyQuantity(open.summary, state.likelyQuantities, collator) }
     ItemDetailsSheet(
         item = open,
-        unit = remember(open.localId) { presetUnit(open, state.everyList, collator) },
+        unit = remember(open.localId) { presetUnit(open, state.everyList, collator, suggestion) },
+        suggestion = suggestion,
         choicesFor = { current ->
             with(state) { categoryChoices(current, categories, hiddenGroups, catalog, groupOrder, collator) }
         },
@@ -188,6 +207,7 @@ private fun Details(open: ShoppingItem, state: ShoppingUiState, actions: Shoppin
 @Composable
 private fun StopDialog(state: ShoppingUiState, actions: ShoppingActions) {
     state.confirmStop?.let { count ->
+        BusyWhile()
         AlertDialog(
             onDismissRequest = { actions.onAnswerStop(false) },
             title = { Text(stringResource(R.string.lists_stop_title, state.list?.name.orEmpty())) },
@@ -206,45 +226,31 @@ private fun StopDialog(state: ShoppingUiState, actions: ShoppingActions) {
     }
 }
 
-/** The title with the menu of chosen lists and "Manage lists" (spec "Switching lists"). */
+/**
+ * The title with the menu of the chosen lists, and the area menu with "Manage lists" and the settings (spec "Switching
+ * lists"; spec app-settings, "Settings from every area").
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShoppingTopBar(state: ShoppingUiState, actions: ShoppingActions) {
-    var menu by remember { mutableStateOf(false) }
     var status by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
         title = {
-            Box {
-                Row(
-                    Modifier.clickable { menu = true },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(state.list?.name ?: stringResource(R.string.shopping_title))
-                    Icon(painterResource(R.drawable.ic_arrow_drop_down), stringResource(R.string.shopping_switch_list))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    state.lists.forEach { list ->
-                        DropdownMenuItem(
-                            text = { Text(list.name ?: stringResource(R.string.lists_unnamed)) },
-                            onClick = {
-                                menu = false
-                                actions.onSelect(list.localId)
-                            },
-                        )
-                    }
-                    if (state.lists.isNotEmpty()) HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.lists_title)) },
-                        onClick = {
-                            menu = false
-                            actions.onManageLists()
-                        },
-                    )
-                }
+            // Without a chosen list there is nothing to switch to; the empty state offers "Manage lists" instead.
+            if (state.lists.isEmpty()) {
+                Text(stringResource(R.string.shopping_title))
+            } else {
+                ListSwitch(state, actions.onSelect)
             }
         },
-        // The status light instead of a status line (design D7 of shopping-list-layout).
-        actions = { if (state.list != null) SyncStatusLight(state.light, onClick = { status = true }) },
+        // The status light instead of a status line (design D7 of shopping-list-layout), then the area menu.
+        actions = {
+            if (state.list != null) SyncStatusLight(state.light, onClick = { status = true })
+            AreaMenu(
+                listOf(AreaMenuEntry(stringResource(R.string.lists_title), actions.onManageLists)),
+                actions.onOpenSettings,
+            )
+        },
     )
     if (status && state.list != null) {
         SyncStatusSheet(
@@ -259,6 +265,50 @@ private fun ShoppingTopBar(state: ShoppingUiState, actions: ShoppingActions) {
                 Text(
                     pluralStringResource(R.plurals.shopping_conflicts, conflicts, conflicts),
                     style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+/** The name of the open list, which opens the menu of the chosen lists (spec "Switching lists"). */
+@Composable
+private fun ListSwitch(state: ShoppingUiState, onSelect: (Long) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clickable { menu = true },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val list = state.list
+            if (list == null) {
+                Text(stringResource(R.string.shopping_title))
+            } else {
+                SharedName(
+                    list.name ?: stringResource(R.string.shopping_title),
+                    list.owned,
+                    list.ownerName,
+                    list.sharedByMe,
+                    Modifier.weight(1f, fill = false),
+                )
+            }
+            Icon(painterResource(R.drawable.ic_arrow_drop_down), stringResource(R.string.shopping_switch_list))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            state.lists.forEach { list ->
+                DropdownMenuItem(
+                    text = {
+                        SharedName(
+                            list.name ?: stringResource(R.string.lists_unnamed),
+                            list.owned,
+                            list.ownerName,
+                            list.sharedByMe,
+                        )
+                    },
+                    onClick = {
+                        menu = false
+                        onSelect(list.localId)
+                    },
                 )
             }
         }

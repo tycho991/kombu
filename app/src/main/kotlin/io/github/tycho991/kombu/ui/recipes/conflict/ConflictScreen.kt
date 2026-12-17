@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.recipes.ConflictKind
 import io.github.tycho991.kombu.data.recipes.Resolution
+import io.github.tycho991.kombu.ui.BusyWhile
 
 private val ContentPadding = 16.dp
 private val Spacing = 12.dp
@@ -125,6 +126,7 @@ fun ConflictScreen(
     val pending = shown?.pending
     if (pending != null) {
         val choice = choices(shown.kind).first { it.resolution == pending.resolution }
+        BusyWhile()
         AlertDialog(
             onDismissRequest = onCancel,
             title = { Text(stringResource(R.string.conflict_confirm_title)) },

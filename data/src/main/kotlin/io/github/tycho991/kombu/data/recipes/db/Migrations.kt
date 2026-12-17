@@ -3,7 +3,12 @@ package io.github.tycho991.kombu.data.recipes.db
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.tycho991.kombu.caldavclient.VTodo
+import io.github.tycho991.kombu.caldavclient.isAnytime
+import io.github.tycho991.kombu.caldavclient.months
+import io.github.tycho991.kombu.caldavclient.storeId
+import io.github.tycho991.kombu.caldavclient.storeRadius
 import io.github.tycho991.kombu.data.tasks.db.PurchaseTriggers
+import io.github.tycho991.kombu.data.tasks.db.kind
 
 /**
  * Version 1 decided by a recipe's `image` field whether it has an image; Cookbook also serves an image file when
@@ -112,7 +117,7 @@ internal val MIGRATION_5_6: Migration =
     object : Migration(5, 6) {
         override fun migrate(db: SupportSQLiteDatabase) {
             HISTORY_TABLES.forEach(db::execSQL)
-            PurchaseTriggers.create(db)
+            PurchaseTriggers.create(db, withQuantity = false)
             db.execSQL(
                 "INSERT OR IGNORE INTO purchase (listId, name, boughtAt) SELECT listId, summary, completedAt " +
                     "FROM tasks WHERE completed = 1 AND completedAt IS NOT NULL AND summary != ''",
@@ -135,9 +140,125 @@ internal val MIGRATION_6_7: Migration =
             db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueDay` INTEGER")
             db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueFromTick` INTEGER NOT NULL DEFAULT 0")
             PurchaseTriggers.drop(db)
+            PurchaseTriggers.create(db, withQuantity = false)
+        }
+    }
+
+/**
+ * Version 8 (design D5 of fixed-month-and-anytime-chores): the task rows get the extracted columns of the chosen
+ * months and the anytime marker. Rows that an older version already pulled with these properties are found with
+ * `LIKE` and get their kind and the new columns extracted once more from their shown version. Only extracted columns
+ * are written, so no change becomes pending.
+ */
+internal val MIGRATION_7_8: Migration =
+    object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `choreMonths` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `choreAnytime` INTEGER NOT NULL DEFAULT 0")
+            extractScheduleAgain(db)
+        }
+    }
+
+/**
+ * Adds who owns a chosen list or the plan calendar and whether it is shared (design D4 of shared-list-names). Rows
+ * start as owned and not shared, and the next sync fills them; a list whose address Nextcloud gave a sharee
+ * (`_shared_by_`) starts as not owned, so that it keeps its mark until then.
+ */
+internal val MIGRATION_8_9: Migration =
+    object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `owned` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `ownerName` TEXT")
+            db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `sharedByMe` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE `task_lists` SET `owned` = 0 WHERE `href` LIKE '%\\_shared\\_by\\_%' ESCAPE '\\'")
+            db.execSQL("ALTER TABLE `plan_calendar` ADD COLUMN `ownerName` TEXT")
+            db.execSQL("ALTER TABLE `plan_calendar` ADD COLUMN `sharedByMe` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+/**
+ * Adds the store columns of tasks (design D2 of store-detection), extracts them and the kind again from tasks that
+ * name a store, forgets purchases that store links made before Kombu knew them, and re-creates the purchase triggers
+ * so that store links make none.
+ */
+internal val MIGRATION_9_10: Migration =
+    object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeId` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeRadius` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeName` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeLat` REAL")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `storeLon` REAL")
+            extractStoresAgain(db)
+            db.execSQL(
+                "DELETE FROM purchase WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.kind = 'STORE' " +
+                    "AND t.listId = purchase.listId AND t.summary = purchase.name " +
+                    "AND t.completedAt = purchase.boughtAt)",
+            )
+            PurchaseTriggers.drop(db)
+            PurchaseTriggers.create(db, withQuantity = false)
+        }
+    }
+
+/**
+ * Adds the quantity of a purchase (design D3 of smarter-quantities): each tick-off whose done task is still in its
+ * list takes that task's quantity, the others stay without one, and the purchase triggers are re-created so that
+ * they record the quantity from now on.
+ */
+internal val MIGRATION_10_11: Migration =
+    object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `purchase` ADD COLUMN `quantity` TEXT")
+            db.execSQL(
+                "UPDATE purchase SET quantity = (SELECT t.quantity FROM tasks t WHERE t.listId = purchase.listId " +
+                    "AND t.summary = purchase.name AND t.completed = 1 AND t.completedAt = purchase.boughtAt " +
+                    "AND t.quantity IS NOT NULL LIMIT 1)",
+            )
+            PurchaseTriggers.drop(db)
             PurchaseTriggers.create(db)
         }
     }
+
+private fun extractStoresAgain(db: SupportSQLiteDatabase) {
+    val shown = "COALESCE(localIcs, baseIcs)"
+    val rows = db.query("SELECT localId, $shown FROM tasks WHERE $shown LIKE '%X-KOMBU-STORE%'").use { cursor ->
+        buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1)) }
+    }
+    rows.forEach { (localId, ics) ->
+        val todo = VTodo.parse(ics) ?: return@forEach
+        val storeId = todo.storeId
+        db.execSQL(
+            "UPDATE tasks SET kind = ?, storeId = ?, storeRadius = ?, storeName = ?, storeLat = ?, storeLon = ? " +
+                "WHERE localId = ?",
+            arrayOf<Any?>(
+                todo.kind().name,
+                storeId,
+                storeId?.let { todo.storeRadius },
+                storeId?.let { todo.location },
+                storeId?.let { todo.geo?.latitude },
+                storeId?.let { todo.geo?.longitude },
+                localId,
+            ),
+        )
+    }
+}
+
+private fun extractScheduleAgain(db: SupportSQLiteDatabase) {
+    val shown = "COALESCE(localIcs, baseIcs)"
+    val rows = db.query(
+        "SELECT localId, $shown FROM tasks " +
+            "WHERE $shown LIKE '%X-KOMBU-MONTHS%' OR $shown LIKE '%X-KOMBU-ANYTIME%'",
+    ).use { cursor ->
+        buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1)) }
+    }
+    rows.forEach { (localId, ics) ->
+        val todo = VTodo.parse(ics) ?: return@forEach
+        db.execSQL(
+            "UPDATE tasks SET kind = ?, choreMonths = ?, choreAnytime = ? WHERE localId = ?",
+            arrayOf<Any?>(todo.kind().name, todo.months, if (todo.isAnytime) 1 else 0, localId),
+        )
+    }
+}
 
 private val HISTORY_TABLES = listOf(
     "CREATE TABLE IF NOT EXISTS `purchase` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +

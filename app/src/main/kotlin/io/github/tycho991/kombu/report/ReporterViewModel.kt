@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.report
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +22,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** Where the report UI is (design D8 of in-app-bug-reporter). */
 sealed interface ReportPhase {
@@ -116,6 +120,27 @@ data class ReporterUiState(
 class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     private val phase = MutableStateFlow<ReportPhase>(ReportPhase.Closed)
     private val drafts = MutableStateFlow(ReportDraft())
+
+    /** Counts each opening and closing, so that a load that finishes after the sheet was closed opens nothing. */
+    private val openings = AtomicInteger(0)
+
+    /** The opening whose draft is still loading, or 0; the crash prompt waits while one loads. */
+    private val loading = AtomicInteger(0)
+
+    /**
+     * Whether a crash prompt was held back because the sheet was open or loading; closing the sheet checks again.
+     * A report the user sent by hand does not clear it: Kombu cannot tell whether the crash reached GitHub, since the
+     * issue text drops the oldest log entries to fit, so it rather asks once more.
+     */
+    private val crashWaiting = AtomicBoolean(false)
+
+    /** The time of the crash the prompt last showed for, or 0; stored too, but this is known at once. */
+    private val shownCrash = AtomicLong(0L)
+
+    /** Whether a crash prompt is held back until the sheet closes; for tests. */
+    @get:VisibleForTesting
+    internal val crashPromptWaiting: Boolean get() = crashWaiting.get()
+
     private val draftState = mutableStateOf(ReportDraft())
     private var snapshot: Deferred<AppState>? = null
     private var work: Job? = null
@@ -141,7 +166,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
 
     /** Opens the report sheet for [screen], the screen the button was tapped on, with the stored draft. */
     fun open(screen: Screen) {
-        start(screen) { reporting.drafts.current() ?: ReportDraft() }
+        start(screen) { it ?: ReportDraft() }
     }
 
     /**
@@ -153,9 +178,21 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
             val crash = withContext(Dispatchers.IO) { reporting.errorLog.newestCrash() } ?: return@launch
             val prompted = reporting.preferences.promptedCrashAt.first()
             if (!reporting.preferences.enabled.first() || (prompted != null && crash.time <= prompted)) return@launch
-            if (phase.value == ReportPhase.Closed) {
+            // Checked after the last suspension: another check may have shown the prompt meanwhile.
+            if (crash.time <= shownCrash.get()) return@launch
+            // Not while the sheet is open or a sheet the user opened is loading: a loading sheet would replace the
+            // prompt, which would then never show again. Closing the sheet checks again.
+            if (phase.value != ReportPhase.Closed || loading.get() != 0) {
+                crashWaiting.set(true)
+            } else {
                 phase.value = ReportPhase.CrashPrompt
-                reporting.preferences.setPromptedCrashAt(crash.time)
+                // Kept at once, so that no other check sees the crash as new before the stored time is written.
+                shownCrash.set(crash.time)
+                try {
+                    reporting.preferences.setPromptedCrashAt(crash.time)
+                } catch (_: IOException) {
+                    // Not stored: shownCrash still keeps the prompt from coming back in this session.
+                }
             }
         }
     }
@@ -163,7 +200,7 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
     /** Opens the sheet for the crash as a bug with the app state and the error log. */
     fun reportCrash(screen: Screen) {
         start(screen) {
-            (reporting.drafts.current() ?: ReportDraft()).copy(
+            (it ?: ReportDraft()).copy(
                 kind = ReportKind.BUG,
                 includeState = true,
                 includeLog = true,
@@ -234,7 +271,10 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         if (phase.value == ReportPhase.Working) return
         signInCancelled.set(true)
         work?.cancel()
+        openings.incrementAndGet()
+        loading.set(0)
         phase.value = ReportPhase.Closed
+        if (crashWaiting.getAndSet(false)) checkCrash()
     }
 
     /** Discards the draft. */
@@ -243,13 +283,18 @@ class ReporterViewModel(private val reporting: Reporting) : ViewModel() {
         viewModelScope.launch { reporting.drafts.clear() }
     }
 
-    private fun start(screen: Screen, initial: suspend () -> ReportDraft) {
+    private fun start(screen: Screen, initial: (ReportDraft?) -> ReportDraft) {
+        val opening = openings.incrementAndGet()
+        loading.set(opening)
         lastText = null
         snapshot = viewModelScope.async { reporting.state.snapshot(screen) }
         viewModelScope.launch {
-            val loaded = initial()
+            // A load for an opening dropped before it read the draft stores nothing, so the stored draft stays as the
+            // user left it.
+            val loaded = reporting.drafts.load { stored -> if (opening == openings.get()) initial(stored) else null }
+            loading.compareAndSet(opening, 0)
+            if (loaded == null || opening != openings.get()) return@launch
             draft = loaded
-            reporting.drafts.save(loaded)
             phase.value = ReportPhase.Draft
         }
     }

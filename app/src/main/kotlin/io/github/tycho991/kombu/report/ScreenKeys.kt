@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.tycho991.kombu.bugreport.Screen
+import io.github.tycho991.kombu.data.sharing.ShareKind
 import io.github.tycho991.kombu.ui.login.LoginStep
 import io.github.tycho991.kombu.ui.navigation.Route
 
@@ -20,18 +21,25 @@ fun Route?.screen(): Screen = when (this) {
     is Route.Conflict -> Screen.RECIPE_CONFLICT
     is Route.Cooking -> Screen.COOKING
     Route.ShoppingList -> Screen.SHOPPING_LIST
-    Route.ManageLists -> Screen.MANAGE_LISTS
+    is Route.ManageLists -> Screen.MANAGE_LISTS
     is Route.Categories -> Screen.CATEGORIES
     is Route.TaskConflict -> Screen.ITEM_CONFLICT
     is Route.Plan -> Screen.PLAN
-    Route.PlanCalendars -> Screen.PLAN_CALENDARS
+    is Route.PlanCalendars -> Screen.PLAN_CALENDARS
     is Route.MealConflict -> Screen.MEAL_CONFLICT
-    Route.SlotTimes -> Screen.SLOT_TIMES
-    Route.Household -> Screen.HOUSEHOLD
-    Route.ChoreLists -> Screen.CHORE_LISTS
-    Route.Fairness -> Screen.FAIRNESS
-    Route.Account -> Screen.ACCOUNT
-    Route.SignInAgain -> Screen.SIGN_IN_AGAIN
+    is Route.SlotTimes -> Screen.SLOT_TIMES
+    is Route.Household -> Screen.HOUSEHOLD
+    is Route.ChoreLists -> Screen.CHORE_LISTS
+    is Route.Fairness -> Screen.FAIRNESS
+    is Route.Account -> Screen.ACCOUNT
+    is Route.SignInAgain -> Screen.SIGN_IN_AGAIN
+    is Route.Share -> kind.shareScreen()
+}
+
+private fun ShareKind.shareScreen(): Screen = when (this) {
+    ShareKind.SHOPPING_LIST -> Screen.SHARE_SHOPPING_LIST
+    ShareKind.CHORE_LIST -> Screen.SHARE_CHORE_LIST
+    ShareKind.PLAN_CALENDAR -> Screen.SHARE_PLAN_CALENDAR
 }
 
 /** The screen key of a step of the login. */

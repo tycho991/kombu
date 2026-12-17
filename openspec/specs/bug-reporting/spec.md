@@ -7,7 +7,7 @@ Lets people who use Kombu report bugs and wishes from inside the app as GitHub i
 ## Requirements
 
 ### Requirement: Turning the reporter on
-The account screen's section "App" SHALL offer a switch to report bugs and wishes, off by default. While it is off, Kombu SHALL show no report button and no crash prompt, and SHALL NOT contact GitHub for reports.
+The settings screen's section "App" SHALL offer a switch to report bugs and wishes, off by default. While it is off, Kombu SHALL show no report button and no crash prompt, and SHALL NOT contact GitHub for reports.
 
 #### Scenario: Default
 - **WHEN** Kombu is installed and the user opens the section "App"
@@ -141,7 +141,7 @@ Kombu SHALL keep an unsent draft when the report sheet is closed, when Kombu is 
 - **THEN** the sheet is empty the next time it opens
 
 ### Requirement: Crash prompt at the next start
-When the reporter is on and Kombu ended with a crash, Kombu SHALL ask at the next start whether to report it, once per crash. Accepting SHALL open the report sheet as a bug with the app state and the error log included, and the crash in the log.
+When the reporter is on and Kombu ended with a crash, Kombu SHALL ask at the next start whether to report it, once per crash. While the report sheet is open or opening, the prompt SHALL wait until it closes. Accepting SHALL open the report sheet as a bug with the app state and the error log included, and the crash in the log.
 
 #### Scenario: After a crash
 - **WHEN** Kombu crashed while the reporter was on, and the user starts it again
@@ -154,6 +154,14 @@ When the reporter is on and Kombu ended with a crash, Kombu SHALL ask at the nex
 #### Scenario: Reporter off
 - **WHEN** Kombu crashed while the reporter was off
 - **THEN** the next start shows no crash prompt
+
+#### Scenario: Sheet open
+- **WHEN** the user opens the report sheet right after starting Kombu, before the crash prompt shows, and closes it later
+- **THEN** the crash prompt shows when the sheet closes, not over it
+
+#### Scenario: Reported by hand
+- **WHEN** the crash prompt waits for the open sheet and the user sends a report with the error log from it
+- **THEN** the crash prompt still shows when the sheet closes, because Kombu cannot tell whether the report held the crash
 
 ### Requirement: The issue text
 An issue from Kombu SHALL have the user's title, and a text that holds the user's description, the app state and the error log when included, each folded under its own heading, and a hidden marker naming the kind of report. The text SHALL be written in English apart from what the user wrote.

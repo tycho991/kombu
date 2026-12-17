@@ -36,18 +36,18 @@ import io.github.tycho991.kombu.caldavclient.TaskStatus
 import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.caldavclient.dueDate
 import io.github.tycho991.kombu.caldavclient.effort
-import io.github.tycho991.kombu.caldavclient.interval
-import io.github.tycho991.kombu.chores.ChoreInterval
+import io.github.tycho991.kombu.chores.ChoreSchedule
 import io.github.tycho991.kombu.chores.Effort
 import io.github.tycho991.kombu.data.recipes.Resolution
 import io.github.tycho991.kombu.data.tasks.LocalTask
 import io.github.tycho991.kombu.data.tasks.TaskConflict
 import io.github.tycho991.kombu.data.tasks.TaskRepository
 import io.github.tycho991.kombu.data.tasks.TaskState
+import io.github.tycho991.kombu.data.tasks.choreSchedule
 import io.github.tycho991.kombu.sync.SyncControl
 import io.github.tycho991.kombu.ui.household.dueDateText
 import io.github.tycho991.kombu.ui.household.effortText
-import io.github.tycho991.kombu.ui.household.intervalText
+import io.github.tycho991.kombu.ui.household.scheduleText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,7 +57,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** The chore fields of one side of a conflict (spec household-chores, "Conflicts on chores"). */
-data class ChoreFields(val interval: ChoreInterval, val effort: Effort, val due: LocalDate?)
+data class ChoreFields(val schedule: ChoreSchedule, val effort: Effort, val due: LocalDate?)
 
 /**
  * One side of a task conflict: the fields the shopping list shows, and for a chore its [chore] fields instead of the
@@ -134,8 +134,8 @@ class TaskConflictViewModel(
     }
 
     private fun version(ics: String?): ItemVersion? = ics?.let { VTodo.parse(it) }?.let {
-        val chore = ChoreInterval.parse(it.interval)?.let { interval ->
-            ChoreFields(interval, Effort.parse(it.effort), it.dueDate(zone()))
+        val chore = it.choreSchedule()?.let { schedule ->
+            ChoreFields(schedule, Effort.parse(it.effort), it.dueDate(zone()))
         }
         ItemVersion(
             it.summary.orEmpty(),
@@ -226,9 +226,11 @@ private fun VersionCard(title: String, version: ItemVersion?, modifier: Modifier
                     Text(stringResource(if (version.done) R.string.item_conflict_done else R.string.item_conflict_open))
                 } else {
                     Text(version.category ?: stringResource(R.string.household_no_room))
-                    Text(intervalText(chore.interval))
+                    Text(scheduleText(chore.schedule))
                     Text(effortText(chore.effort))
-                    Text(chore.due?.let { dueDateText(it) } ?: stringResource(R.string.chore_no_due))
+                    if (chore.schedule != ChoreSchedule.Anytime) {
+                        Text(chore.due?.let { dueDateText(it) } ?: stringResource(R.string.chore_no_due))
+                    }
                 }
             }
         }

@@ -1,12 +1,17 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -62,6 +67,67 @@ class ShoppingListTest : ShoppingTestBase() {
         composeRule.onNodeWithText("Einkauf").assertIsDisplayed()
         val einkauf = runBlocking { app.taskLists.lists().first() }.single { it.name == "Einkauf" }
         assertEquals(einkauf.localId, runBlocking { app.shopping.lastListId.first() })
+    }
+
+    /** Task 4.4 of shared-list-names: the title and its menu show the share symbol (spec sharing). */
+    @Test
+    fun theTitleAndItsMenuMarkSharedLists() {
+        start {
+            runBlocking {
+                val einkauf = app.lists.add("einkauf_shared_by_bob", "Einkauf", owned = false, ownerName = "Bob")
+                app.taskLists.choose(einkauf)
+                app.taskLists.choose(app.lists.add("drogerie", "Drogerie", sharedByMe = true))
+                app.taskLists.choose(app.lists.add("baumarkt", "Baumarkt"))
+            }
+        }
+        waitFor("Baumarkt")
+        composeRule.onAllNodesWithContentDescription("Shared", substring = true, useUnmergedTree = true)
+            .assertCountEquals(0)
+
+        composeRule.onNode(hasContentDescription("Switch list")).performClick()
+
+        val inMenu = hasAnyAncestor(isPopup())
+        composeRule.onNode(hasContentDescription("Shared by Bob") and inMenu, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasContentDescription("Shared by you") and inMenu, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasText("Einkauf") and inMenu).performClick()
+        waitUntilGone("Baumarkt")
+        composeRule.onNodeWithContentDescription("Shared by Bob", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theTitleMenuOffersOnlyTheListsAndTheAreaMenuManagesThem() {
+        start {
+            chosen("einkauf", "Einkauf")
+            chosen("drogerie", "Drogerie")
+        }
+        waitFor("Drogerie")
+
+        composeRule.onNode(hasContentDescription("Switch list")).performClick()
+        composeRule.onNode(hasText("Einkauf") and hasAnyAncestor(isPopup())).assertExists()
+        composeRule.onNode(hasText("Manage lists") and hasAnyAncestor(isPopup())).assertDoesNotExist()
+        composeRule.onNode(hasText("Einkauf") and hasAnyAncestor(isPopup())).performClick()
+
+        composeRule.onNode(hasContentDescription("More options")).performClick()
+        val manage = composeRule.onNode(hasText("Manage lists") and hasAnyAncestor(isPopup()))
+        val settings = composeRule.onNode(hasText("Settings") and hasAnyAncestor(isPopup()))
+        assertTrue(manage.getUnclippedBoundsInRoot().top < settings.getUnclippedBoundsInRoot().top)
+        manage.performClick()
+        waitUntil("the screen \"Manage lists\" shown") {
+            count(hasText("Manage lists") and !hasAnyAncestor(isPopup())) > 0
+        }
+    }
+
+    @Test
+    fun withoutAListTheTitleOpensNoMenuAndSettingsAreStillOffered() {
+        start()
+
+        waitFor("No list chosen yet", substring = true)
+        composeRule.onNode(hasContentDescription("Switch list")).assertDoesNotExist()
+        // The empty state keeps its own way to the lists (spec shopping-list, "No list yet").
+        composeRule.onNode(hasText("Manage lists") and !hasAnyAncestor(isPopup())).assertExists()
+        composeRule.onNode(hasContentDescription("More options")).performClick()
+        composeRule.onNode(hasText("Settings") and hasAnyAncestor(isPopup())).performClick()
+        waitFor("Sign out")
     }
 
     @Test
