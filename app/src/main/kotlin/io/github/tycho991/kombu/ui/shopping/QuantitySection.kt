@@ -36,8 +36,10 @@ private val UNITS: List<ShoppingUnit?> = listOf(null) + ShoppingUnit.entries
 /**
  * The quantity of the item details (spec "Setting a quantity with a wheel", "The unit and typed quantities"): the
  * chosen quantity at the end of the heading, a wheel over the positions of [editor] with the unit under its center,
- * and, after tapping the center, the units and a field for a typed quantity. Every change goes to [onEdit] as an
- * edit of the details as they are then, so that a late callback never brings back older values.
+ * and, after tapping the center, the units and a field for a typed quantity. While the editor suggests a quantity,
+ * the wheel rests at it faded, and the first tap on it chooses it (design D6 of smarter-quantities). Every change
+ * goes to [onEdit] as an edit of the details as they are then, so that a late callback never brings back older
+ * values.
  */
 @Composable
 internal fun QuantitySection(
@@ -62,20 +64,33 @@ internal fun QuantitySection(
                 step?.let { numberText(it) } ?: stringResource(R.string.shopping_quantity_wheel_none)
             },
             position = editor.position,
+            faded = editor.suggesting,
             unit = unit,
             unitOpen = entryOpen && editable,
             label = stringResource(R.string.shopping_item_quantity),
             // Where the heading names no unit or another one (no quantity, a count, unreadable text), the screen
             // reader hears the wheel's unit here.
-            description = if (headingLacksWheelUnit(editor)) {
-                stringResource(R.string.shopping_quantity_state_with_unit, heading, unit)
-            } else {
-                heading
+            description = when {
+                editor.suggesting -> stringResource(
+                    R.string.shopping_quantity_suggested,
+                    quantityText(checkNotNull(editor.suggested)),
+                )
+
+                headingLacksWheelUnit(editor) -> stringResource(
+                    R.string.shopping_quantity_state_with_unit,
+                    heading,
+                    unit,
+                )
+
+                else -> heading
             },
             unitAction = stringResource(R.string.shopping_quantity_choose_unit),
             enabled = editable,
             onChoose = { position -> onEdit { it.slide(position) } },
-            onCenterTap = { entryOpen = !entryOpen },
+            // The first tap on a suggestion takes it; the next one opens the units (design D6 of smarter-quantities).
+            onCenterTap = {
+                if (editor.suggesting) onEdit { it.slide(it.position) } else entryOpen = !entryOpen
+            },
         )
         if (entryOpen && editable) QuantityEntry(editor, onEdit)
     }

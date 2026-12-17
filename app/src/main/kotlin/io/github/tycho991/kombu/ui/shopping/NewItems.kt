@@ -35,11 +35,17 @@ internal fun newItemCategory(
 }
 
 /**
- * The unit the wheel of [item]'s details starts with (design D4 of item-details-redesign, spec "Unit given in
- * advance"): the unit of its own readable quantity, else that of an item of the same name in [everyList] with a
- * readable quantity, in the order of [newItemCategory]. `null` is a count, also when nothing is known.
+ * The unit the wheel of [item]'s details starts with (design D4 of item-details-redesign, design D5 of
+ * smarter-quantities, spec "Unit given in advance"): the unit of its own readable quantity, else that of the
+ * [suggestion], else that of an item of the same name in [everyList] with a readable quantity, in the order of
+ * [newItemCategory]. `null` is a count, also when nothing is known.
  */
-internal fun presetUnit(item: ShoppingItem, everyList: List<ShoppingItem>, collator: Collator): ShoppingUnit? {
+internal fun presetUnit(
+    item: ShoppingItem,
+    everyList: List<ShoppingItem>,
+    collator: Collator,
+    suggestion: ShoppingQuantity? = null,
+): ShoppingUnit? {
     val own = item.quantity?.let(ShoppingQuantity::parse)
     val learned = everyList
         .filter { it.localId != item.localId && collator.equals(it.summary, item.summary) }
@@ -52,8 +58,30 @@ internal fun presetUnit(item: ShoppingItem, everyList: List<ShoppingItem>, colla
         )
         .firstOrNull()
         ?.second
-    return (own ?: learned)?.unit
+    return (own ?: suggestion ?: learned)?.unit
 }
+
+/**
+ * The most likely quantity of each name in the [purchases] of the open list (design D4 of smarter-quantities, spec
+ * "Most likely quantity"), under the name of its latest tick-off. Names are grouped with [collator]; per name, each
+ * readable quantity is weighted by [likelihood] of its tick-offs at [now], and of equal weight the one ticked off last
+ * wins. Tick-offs without a readable quantity do not count, and a name without any is left out.
+ */
+internal fun likelyQuantities(purchases: List<Purchase>, now: Long, collator: Collator): Map<String, ShoppingQuantity> =
+    purchases.groupBy { collator.getCollationKey(it.name) }.values.mapNotNull { same ->
+        same.mapNotNull { purchase -> purchase.quantity?.let(ShoppingQuantity::parse)?.let { it to purchase.boughtAt } }
+            .groupBy({ it.first }, { it.second })
+            .entries
+            .maxWithOrNull(compareBy({ likelihood(it.value, now) }, { it.value.max() }))
+            ?.let { same.maxBy { purchase -> purchase.boughtAt }.name to it.key }
+    }.toMap()
+
+/** The most likely quantity of [name] in [likely], with names compared by [collator]. */
+internal fun likelyQuantity(
+    name: String,
+    likely: Map<String, ShoppingQuantity>,
+    collator: Collator,
+): ShoppingQuantity? = likely.entries.firstOrNull { collator.equals(it.key, name) }?.value
 
 /**
  * The household's past items from the [purchases] of the open list (design D6 of thumb-reach-layout): the purchases

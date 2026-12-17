@@ -129,7 +129,7 @@ class TaskRepository(
      * keep it; stopping to use the list and logout delete it with the list.
      */
     fun purchases(listId: Long): Flow<List<Purchase>> =
-        purchases.observeForList(listId).map { rows -> rows.map { Purchase(it.name, it.boughtAt) } }
+        purchases.observeForList(listId).map { rows -> rows.map { Purchase(it.name, it.boughtAt, it.quantity) } }
 
     /** The task [localId] as stored, for a conflict view; `null` when there is none. */
     suspend fun task(localId: Long): LocalTask? = tasks.byLocalId(localId)?.toModel()

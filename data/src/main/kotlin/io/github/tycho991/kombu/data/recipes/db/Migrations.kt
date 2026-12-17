@@ -117,7 +117,7 @@ internal val MIGRATION_5_6: Migration =
     object : Migration(5, 6) {
         override fun migrate(db: SupportSQLiteDatabase) {
             HISTORY_TABLES.forEach(db::execSQL)
-            PurchaseTriggers.create(db)
+            PurchaseTriggers.create(db, withQuantity = false)
             db.execSQL(
                 "INSERT OR IGNORE INTO purchase (listId, name, boughtAt) SELECT listId, summary, completedAt " +
                     "FROM tasks WHERE completed = 1 AND completedAt IS NOT NULL AND summary != ''",
@@ -140,7 +140,7 @@ internal val MIGRATION_6_7: Migration =
             db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueDay` INTEGER")
             db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueFromTick` INTEGER NOT NULL DEFAULT 0")
             PurchaseTriggers.drop(db)
-            PurchaseTriggers.create(db)
+            PurchaseTriggers.create(db, withQuantity = false)
         }
     }
 
@@ -194,6 +194,25 @@ internal val MIGRATION_9_10: Migration =
                 "DELETE FROM purchase WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.kind = 'STORE' " +
                     "AND t.listId = purchase.listId AND t.summary = purchase.name " +
                     "AND t.completedAt = purchase.boughtAt)",
+            )
+            PurchaseTriggers.drop(db)
+            PurchaseTriggers.create(db, withQuantity = false)
+        }
+    }
+
+/**
+ * Adds the quantity of a purchase (design D3 of smarter-quantities): each tick-off whose done task is still in its
+ * list takes that task's quantity, the others stay without one, and the purchase triggers are re-created so that
+ * they record the quantity from now on.
+ */
+internal val MIGRATION_10_11: Migration =
+    object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `purchase` ADD COLUMN `quantity` TEXT")
+            db.execSQL(
+                "UPDATE purchase SET quantity = (SELECT t.quantity FROM tasks t WHERE t.listId = purchase.listId " +
+                    "AND t.summary = purchase.name AND t.completed = 1 AND t.completedAt = purchase.boughtAt " +
+                    "AND t.quantity IS NOT NULL LIMIT 1)",
             )
             PurchaseTriggers.drop(db)
             PurchaseTriggers.create(db)

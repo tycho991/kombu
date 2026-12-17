@@ -6,6 +6,7 @@ import io.github.tycho991.kombu.caldavclient.VTodo
 import io.github.tycho991.kombu.data.recipes.ImageStore
 import io.github.tycho991.kombu.data.recipes.RecipeRepository
 import io.github.tycho991.kombu.data.recipes.db.KombuDatabase
+import io.github.tycho991.kombu.data.recipes.db.MIGRATION_10_11
 import io.github.tycho991.kombu.data.recipes.db.MIGRATION_5_6
 import io.github.tycho991.kombu.data.recipes.inMemoryDatabase
 import io.github.tycho991.kombu.data.recipes.recipe
@@ -259,6 +260,86 @@ class PurchaseHistoryTest {
         assertEquals(listOf("Suppe", "Milch", "Eier", "Suppe", "https://x/l/"), kept)
         assertEquals(PurchaseTriggers.names.sorted(), triggers)
         assertEquals(listOf("0"), uses)
+    }
+
+    @Test
+    fun aTickOffRecordsTheQuantity() = runTest {
+        val listId = list()
+        val milch = (repository.create(listId, "Milch", quantity = "1 l") as EditResult.Done).localId
+        repository.change(milch, TaskEdit.Complete)
+        tickOff(listId, "Brot")
+        val yesterday = clock.instant().minus(Duration.ofDays(1))
+        val mehl = checkNotNull(VTodo.parse(ics("m", "Mehl"), taskClock)).apply {
+            quantity = "1 kg"
+            complete(yesterday)
+        }
+        store.insert(synced(listId, "m", "Mehl").copy(base = mehl.toIcs()))
+
+        assertEquals(
+            setOf(
+                Purchase("Milch", millis(clock.instant()), "1 l"),
+                Purchase("Brot", millis(clock.instant())),
+                Purchase("Mehl", millis(yesterday), "1 kg"),
+            ),
+            history(listId).toSet(),
+        )
+    }
+
+    @Test
+    fun theEchoOfATickOffKeepsTheFirstQuantity() = runTest {
+        val listId = list()
+        val localId = (repository.create(listId, "Milch", quantity = "1 l") as EditResult.Done).localId
+        repository.change(localId, TaskEdit.Complete)
+        val milch = checkNotNull(repository.task(localId))
+        val settled = milch.copy(base = milch.local, baseEtag = "\"m-1\"", local = null, state = TaskState.SYNCED)
+        store.replace(milch, settled)
+        val echo = checkNotNull(VTodo.parse(checkNotNull(milch.local), taskClock)).apply { quantity = "2 l" }.toIcs()
+        store.replace(settled, settled.copy(base = echo, baseEtag = "\"m-2\""))
+
+        assertEquals(listOf(Purchase("Milch", millis(clock.instant()), "1 l")), history(listId))
+    }
+
+    @Test
+    fun migrationElevenFillsTheQuantitiesOfDoneTasks() {
+        val name = "migration-11-test.db"
+        val done = millis(taskClock.instant())
+        migrations.createDatabase(name, 10).use { db ->
+            db.execSQL(
+                "INSERT INTO task_lists (localId, href, writable, state, purpose, owned, sharedByMe) " +
+                    "VALUES (1, 'https://x/l/', 1, 'ACTIVE', 'SHOPPING', 1, 0)",
+            )
+            fun task(id: Int, summary: String, completed: Int, completedAt: Long?, quantity: String?) = db.execSQL(
+                "INSERT INTO tasks (localId, listId, href, baseIcs, state, summary, categories, completed, " +
+                    "completedAt, readable, quantity, dueFromTick, choreAnytime) " +
+                    "VALUES (?, 1, ?, 'b', 'SYNCED', ?, '', ?, ?, 1, ?, 0, 0)",
+                arrayOf<Any?>(id, "https://x/l/$id.ics", summary, completed, completedAt, quantity),
+            )
+            // Mehl is still done; Zucker was opened again after its tick-off; Salz was ticked off without quantity.
+            task(1, "Mehl", 1, done, "1 kg")
+            task(2, "Zucker", 0, null, "500 g")
+            task(3, "Salz", 1, done, null)
+            listOf("Mehl", "Zucker", "Salz").forEach {
+                db.execSQL(
+                    "INSERT INTO purchase (listId, name, boughtAt) VALUES (1, ?, ?)",
+                    arrayOf<Any?>(it, if (it == "Zucker") done - 1000 else done),
+                )
+            }
+        }
+
+        val migrated = migrations.runMigrationsAndValidate(name, 11, true, MIGRATION_10_11)
+        fun strings(sql: String): List<String> = migrated.query(sql).use {
+            buildList { while (it.moveToNext()) add(it.getString(0)) }
+        }
+        val before = strings("SELECT name || '=' || IFNULL(quantity, '-') FROM purchase ORDER BY name")
+        migrated.execSQL("UPDATE tasks SET completed = 1, completedAt = ${done + 1000} WHERE localId = 2")
+        val after = strings("SELECT name || '=' || IFNULL(quantity, '-') FROM purchase ORDER BY name, boughtAt")
+        val triggers = strings("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name")
+        migrated.close()
+        RuntimeEnvironment.getApplication().deleteDatabase(name)
+
+        assertEquals(listOf("Mehl=1 kg", "Salz=-", "Zucker=-"), before)
+        assertEquals(listOf("Mehl=1 kg", "Salz=-", "Zucker=-", "Zucker=500 g"), after)
+        assertEquals(PurchaseTriggers.names.sorted(), triggers)
     }
 
     @Test

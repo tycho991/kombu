@@ -100,6 +100,11 @@ data class ShoppingUiState(
     val everyList: List<ShoppingItem> = emptyList(),
     /** The groups hidden from the category grid on this device (design D7 of item-details-redesign). */
     val hiddenGroups: Set<CatalogGroup> = emptySet(),
+    /**
+     * The most likely quantity per name in the open list's purchase history, under the name of its latest tick-off
+     * (design D4 of smarter-quantities).
+     */
+    val likelyQuantities: Map<String, ShoppingQuantity> = emptyMap(),
 ) {
     /** Whether the user may add, tick off and edit items. */
     val editable: Boolean get() = list != null && list.writable && list.state == TaskListState.ACTIVE
@@ -175,6 +180,7 @@ class ShoppingListViewModel(
         val past: List<PastItem>,
         val everyList: List<ShoppingItem>,
         val hidden: Set<CatalogGroup>,
+        val likely: Map<String, ShoppingQuantity>,
     )
 
     private val sources: Flow<Sources> = combine(
@@ -184,7 +190,15 @@ class ShoppingListViewModel(
         tasks.items(null),
         preferences.hiddenGroups,
     ) { catalog, order, purchases, everyList, hidden ->
-        Sources(catalog, order, pastItems(purchases, clock(), collator), everyList, hidden)
+        val now = clock()
+        Sources(
+            catalog,
+            order,
+            pastItems(purchases, now, collator),
+            everyList,
+            hidden,
+            likelyQuantities(purchases, now, collator),
+        )
     }
 
     /** The state of the screen. */
@@ -235,6 +249,7 @@ class ShoppingListViewModel(
                 catalog = sources.catalog,
                 everyList = sources.everyList,
                 hiddenGroups = sources.hidden,
+                likelyQuantities = sources.likely,
             ).let { shown ->
                 val typed = ShoppingQuantity.fromInput(current.input).second
                 val offered = current.focused && shown.editable

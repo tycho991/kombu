@@ -37,6 +37,8 @@ internal data class PurchaseEntity(
     val name: String,
     /** The task's `completedAt`, in epoch milliseconds. */
     val boughtAt: Long,
+    /** The task's quantity as stored at the tick-off (design D3 of smarter-quantities), or `null` without one. */
+    val quantity: String? = null,
 )
 
 /** Reads the `purchase` table; [PurchaseTriggers] writes it. */
@@ -54,8 +56,9 @@ internal interface PurchaseDao {
  * triggers, so [create] runs in [io.github.tycho991.kombu.data.recipes.db.MIGRATION_5_6] and in [HistoryCallback] for
  * new installs. A migration that recreates `tasks` drops them and must call [create] again.
  *
- * A done task with a summary records its tick-off when it is inserted, which covers a list's first download, and
- * when an update ticks it off or changes its `completedAt`, which covers local tick-offs and every sync path.
+ * A done task with a summary records its tick-off, with its quantity, when it is inserted, which covers a list's
+ * first download, and when an update ticks it off or changes its `completedAt`, which covers local tick-offs and every
+ * sync path.
  * Reopening adds nothing. The triggers delete nothing: [forgetOldHistory] forgets old entries when the database opens,
  * by the app's clock, so that a wrong date from another client cannot erase the history.
  *
@@ -63,11 +66,22 @@ internal interface PurchaseDao {
  * statement overrides the trigger's, and Room writes `UPDATE OR ABORT`.
  */
 internal object PurchaseTriggers {
+    private const val NOT_RECORDED =
+        "WHERE NOT EXISTS (SELECT 1 FROM purchase " +
+            "WHERE listId = NEW.listId AND name = NEW.summary AND boughtAt = NEW.completedAt); "
+
     private const val RECORD =
         "BEGIN " +
+            "INSERT INTO purchase (listId, name, boughtAt, quantity) " +
+            "SELECT NEW.listId, NEW.summary, NEW.completedAt, NEW.quantity " +
+            NOT_RECORDED +
+            "END"
+
+    // The form before the purchase table had its quantity (version 11), for the migrations up to version 10.
+    private const val RECORD_WITHOUT_QUANTITY =
+        "BEGIN " +
             "INSERT INTO purchase (listId, name, boughtAt) SELECT NEW.listId, NEW.summary, NEW.completedAt " +
-            "WHERE NOT EXISTS (SELECT 1 FROM purchase " +
-            "WHERE listId = NEW.listId AND name = NEW.summary AND boughtAt = NEW.completedAt); " +
+            NOT_RECORDED +
             "END"
 
     // Only shopping lists keep a purchase history; ticks in the chore list are no purchases (design D2 of
@@ -76,19 +90,22 @@ internal object PurchaseTriggers {
         "AND (NEW.kind IS NULL OR NEW.kind != 'STORE') " +
         "AND (SELECT purpose FROM task_lists WHERE localId = NEW.listId) = 'SHOPPING'"
 
-    private val STATEMENTS = listOf(
-        "CREATE TRIGGER IF NOT EXISTS `purchase_on_insert` AFTER INSERT ON `tasks` WHEN $DONE $RECORD",
+    private fun statements(record: String) = listOf(
+        "CREATE TRIGGER IF NOT EXISTS `purchase_on_insert` AFTER INSERT ON `tasks` WHEN $DONE $record",
         "CREATE TRIGGER IF NOT EXISTS `purchase_on_update` AFTER UPDATE OF `completed`, `completedAt` ON `tasks` " +
             "WHEN $DONE AND (OLD.completed = 0 OR OLD.completedAt IS NULL OR OLD.completedAt != NEW.completedAt) " +
-            RECORD,
+            record,
     )
 
     /** Names of the triggers, for tests. */
     val names = listOf("purchase_on_insert", "purchase_on_update")
 
-    /** Creates the triggers if they do not exist. */
-    fun create(db: SupportSQLiteDatabase) {
-        STATEMENTS.forEach(db::execSQL)
+    /**
+     * Creates the triggers if they do not exist. The migrations to versions before 11 pass [withQuantity] `false`:
+     * their purchase table has no quantity yet, and a trigger that wrote one would fail on the next tick-off.
+     */
+    fun create(db: SupportSQLiteDatabase, withQuantity: Boolean = true) {
+        statements(if (withQuantity) RECORD else RECORD_WITHOUT_QUANTITY).forEach(db::execSQL)
     }
 
     /** Drops the triggers, so that [create] can make them again in their current form. */

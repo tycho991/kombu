@@ -183,9 +183,12 @@ fun ShoppingListScreen(
 private fun Details(open: ShoppingItem, state: ShoppingUiState, actions: ShoppingActions, onClose: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val collator = remember(locale) { Collator.getInstance(locale).apply { strength = Collator.PRIMARY } }
+    // Taken once when the details open, like the unit, so that a sync meanwhile does not move the wheel.
+    val suggestion = remember(open.localId) { likelyQuantity(open.summary, state.likelyQuantities, collator) }
     ItemDetailsSheet(
         item = open,
-        unit = remember(open.localId) { presetUnit(open, state.everyList, collator) },
+        unit = remember(open.localId) { presetUnit(open, state.everyList, collator, suggestion) },
+        suggestion = suggestion,
         choicesFor = { current ->
             with(state) { categoryChoices(current, categories, hiddenGroups, catalog, groupOrder, collator) }
         },

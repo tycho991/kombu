@@ -77,6 +77,22 @@ public data class ShoppingQuantity(
         }
     }
 
+    /**
+     * Returns this quantity in [target] (design D2 of smarter-quantities): the same quantity when [target] is its
+     * unit, the converted number between grams and kilograms or between millilitres and litres, and `null` for every
+     * other pair and for a converted number with more than three decimals.
+     */
+    public fun convertedTo(target: ShoppingUnit?): ShoppingQuantity? {
+        val pair = METRIC_PAIRS.firstOrNull { (small, large) -> setOf(unit, target) == setOf(small, large) }
+        val converted = when {
+            target == unit -> value
+            pair == null -> null
+            target == pair.second -> value / THOUSAND
+            else -> value * THOUSAND
+        }
+        return converted?.takeIf(::fitsDecimals)?.let { ShoppingQuantity(it, target) }
+    }
+
     private fun metricSum(other: ShoppingQuantity, small: ShoppingUnit, large: ShoppingUnit): ShoppingQuantity? {
         val total = inSmall(this, large) + inSmall(other, large)
         val inLarge = total / THOUSAND
@@ -144,11 +160,14 @@ public data class ShoppingQuantity(
             return typed(trimmed) ?: (null to trimmed)
         }
 
-        private fun typed(text: String): Pair<ShoppingQuantity, String>? {
+        /** Reads [text] as in [fromInput]; a number without unit text is an amount in [default] unless it is `null`. */
+        private fun typed(text: String, default: ShoppingUnit? = null): Pair<ShoppingQuantity, String>? {
             val line = (IngredientParser.parse(text) as? IngredientLine.Measured)
                 ?.takeIf { !it.approximate && !it.amount.isRange }
-            val counted = line?.unit == null || line.unit == IngredientUnit.PIECE
-            val unit = line?.unit?.let(SHOPPING_UNITS::get)
+            val typedUnit = line?.unit
+            val bare = typedUnit == null
+            val counted = if (bare) default == null else typedUnit == IngredientUnit.PIECE
+            val unit = if (bare) default else SHOPPING_UNITS[typedUnit]
             val name = line?.let { nameAfter(text, it) }
             val value = line?.amount?.min
             val fits = when {
@@ -181,10 +200,17 @@ public data class ShoppingQuantity(
          * amount must be in a [ShoppingUnit] and have at most three decimals. Returns `null` for anything else,
          * including text after the quantity and its unit.
          */
-        public fun fromEntry(text: String): ShoppingQuantity? =
+        public fun fromEntry(text: String): ShoppingQuantity? = fromEntry(text, null)
+
+        /**
+         * Reads a quantity typed on its own like [fromEntry] (design D1 of smarter-quantities), except that a number
+         * typed without unit, such as `750` or `1,5`, is an amount in [unit] with at most three decimals. With
+         * [unit] `null` it is a count, as in [fromEntry]. A typed unit, `Stück` included, always wins.
+         */
+        public fun fromEntry(text: String, unit: ShoppingUnit?): ShoppingQuantity? =
             // A placeholder name lets the parsing of fromInput check the quantity; nothing may come before it.
             text.trim().takeIf { it.isNotEmpty() }
-                ?.let { typed("$it $ENTRY_NAME") }
+                ?.let { typed("$it $ENTRY_NAME", unit) }
                 ?.takeIf { (_, name) -> name == ENTRY_NAME }
                 ?.first
 

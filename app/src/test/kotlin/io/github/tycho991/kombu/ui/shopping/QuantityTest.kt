@@ -1,6 +1,8 @@
 package io.github.tycho991.kombu.ui.shopping
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -24,7 +26,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Tasks 3.1 to 3.4 of shopping-quantities and tasks 3.2 and 4.3 of item-details-redesign in English. */
+/**
+ * Tasks 3.1 to 3.4 of shopping-quantities, tasks 3.2 and 4.3 of item-details-redesign and tasks 4.3 and 4.4 of
+ * smarter-quantities in English.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w411dp-h1400dp")
 class QuantityTest : ShoppingTestBase() {
@@ -248,6 +253,160 @@ class QuantityTest : ShoppingTestBase() {
 
         open("Hafermilch")
         composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Pieces")
+    }
+
+    // Typing in the wheel's unit, converting and the suggestion (tasks 4.3 and 4.4 of smarter-quantities)
+
+    private fun wheel() = composeRule.onNodeWithTag(QUANTITY_WHEEL_TAG)
+
+    private fun wheelDescription(): String? = wheel().fetchSemanticsNode().config
+        .getOrNull(SemanticsProperties.StateDescription)?.replace('\u00A0', ' ')
+
+    private fun wheelPosition(): Int =
+        checkNotNull(wheel().fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo))
+            .current.toInt()
+
+    /** `Milch` ticked off with 1 l a minute ago, and a new `milch` without quantity in the list. */
+    private fun milkBoughtBefore() = start {
+        list = chosen("einkauf", "Einkauf")
+        bought(list, "Milch", at = app.now - 60_000, quantity = "1 l")
+        item(list, "milch", category = null) { copy(href = "${list.href}milch-2.ics") }
+    }
+
+    private fun milch() = items(list).single { it.summary == "milch" }
+
+    @Test
+    fun aNumberAloneTakesTheWheelsUnit() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Mehl", quantity = "500 g")
+        }
+
+        open("Mehl")
+        openEntry()
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).performTextInput("750")
+        waitFor(shown("750 g"))
+        closeDetails()
+
+        waitUntilRead("750 g stored", { items(list).single() }) { it.quantity == "750 g" }
+    }
+
+    @Test
+    fun gramsBecomeKilograms() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            item(list, "Mehl", quantity = "500 g")
+        }
+
+        open("Mehl")
+        openEntry()
+        unit("Kilograms").performClick()
+        waitFor(shown("0.5 kg"))
+        closeDetails()
+
+        waitUntilRead("0.5 kg stored", { items(list).single() }) { it.quantity == "0.5 kg" }
+    }
+
+    @Test
+    fun theWheelRestsAtTheSuggestionAndATapTakesIt() {
+        milkBoughtBefore()
+
+        open("milch")
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Litres")
+        waitFor("No quantity")
+        assertEquals("No quantity, suggested: 1 l", wheelDescription())
+        assertEquals(7, wheelPosition())
+
+        // The first tap takes the suggestion, the next one opens the units.
+        openEntry()
+        waitUntil("1 l chosen") { wheelDescription() == "1 l" }
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertDoesNotExist()
+        openEntry()
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertExists()
+        closeDetails()
+
+        waitUntilRead("1 l stored", { milch() }) { it.quantity == "1 l" }
+    }
+
+    @Test
+    fun closingWithoutChoosingStoresNoQuantity() {
+        milkBoughtBefore()
+
+        open("milch")
+        waitUntil("the suggestion") { wheelDescription() == "No quantity, suggested: 1 l" }
+        closeDetails()
+
+        assertHoldsFor("no sync call and no quantity") {
+            app.sync.calls.none { it == "afterLocalChange" } && milch().quantity == null
+        }
+    }
+
+    @Test
+    fun turningFromTheSuggestionChoosesWhereTheWheelRests() {
+        milkBoughtBefore()
+
+        open("milch")
+        slide(8)
+        waitFor(shown("1.5 l"))
+        closeDetails()
+        waitUntilRead("1.5 l stored", { milch() }) { it.quantity == "1.5 l" }
+    }
+
+    @Test
+    fun turningToTheFirstPositionLeavesNoSuggestion() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            bought(list, "Mehl", at = app.now - 60_000, quantity = "500 g")
+            item(list, "mehl", category = null) { copy(href = "${list.href}mehl-2.ics") }
+        }
+
+        open("mehl")
+        waitUntil("the suggestion") { wheelPosition() > 0 }
+        slide(0)
+        waitUntil("no suggestion") { wheelDescription() == "No quantity, unit Grams" }
+        assertEquals(0, wheelPosition())
+        // Without a suggestion, the first tap opens the units.
+        openEntry()
+        composeRule.onNodeWithTag(QUANTITY_ENTRY_TAG).assertExists()
+        assertEquals("No quantity, unit Grams", wheelDescription())
+    }
+
+    @Test
+    fun aTakenSuggestionConvertsToKilograms() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            bought(list, "Mehl", at = app.now - 60_000, quantity = "500 g")
+            item(list, "mehl", category = null) { copy(href = "${list.href}mehl-2.ics") }
+        }
+
+        open("mehl")
+        waitUntil("the suggestion") { wheelDescription() == "No quantity, suggested: 500 g" }
+        openEntry()
+        waitUntil("500 g chosen") { wheelDescription() == "500 g" }
+        openEntry()
+        unit("Kilograms").performClick()
+        waitUntil("0.5 kg chosen") { wheelDescription() == "0.5 kg" }
+        closeDetails()
+
+        waitUntilRead("0.5 kg stored", { items(list).single { it.summary == "mehl" } }) { it.quantity == "0.5 kg" }
+    }
+
+    @Test
+    fun milkAddedAgainRestsAtItsUsualQuantity() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            bought(list, "Milch", at = app.now - 60_000, quantity = "1 l")
+        }
+        waitFor("Add an item")
+
+        add("milch")
+        waitUntilRead("Milch open again", { items(list).single() }) { !it.completed && it.quantity == null }
+        // The done row leaves as the open one comes.
+        waitUntil("one row of Milch") { count(hasText("Milch")) == 1 }
+        open("Milch")
+
+        waitUntil("the suggestion") { wheelDescription() == "No quantity, suggested: 1 l" }
+        composeRule.onNodeWithTag(WHEEL_UNIT_TAG).assertTextEquals("Litres")
     }
 
     private fun add(text: String) {

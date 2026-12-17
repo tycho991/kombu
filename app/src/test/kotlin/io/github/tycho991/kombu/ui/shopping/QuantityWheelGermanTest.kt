@@ -24,7 +24,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Task 6.3 of item-details-redesign: the quantity wheel in the item details, in German. */
+/**
+ * Task 6.3 of item-details-redesign and task 4.3 of smarter-quantities: the quantity wheel in the item details, in
+ * German.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "de-w411dp-h1400dp")
 class QuantityWheelGermanTest : ShoppingTestBase() {
@@ -49,6 +52,23 @@ class QuantityWheelGermanTest : ShoppingTestBase() {
 
     private fun stateDescription(): String? =
         wheel().fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+
+    @Test
+    fun theSuggestionInGerman() {
+        start {
+            list = chosen("einkauf", "Einkauf")
+            bought(list, "Saft", at = app.now - 60_000, quantity = "0.7 l")
+            item(list, "saft", category = null) { copy(href = "${list.href}saft-2.ics") }
+        }
+
+        open("saft")
+        waitUntil("the suggestion") { stateDescription()?.replace('\u00A0', ' ') == "Keine Menge, Vorschlag: 0,7 l" }
+        wheel().performClick()
+        waitUntil("0,7 l chosen") { stateDescription()?.replace('\u00A0', ' ') == "0,7 l" }
+        closeDetails()
+
+        waitUntilRead("0.7 l stored", { items(list).single { it.summary == "saft" } }) { it.quantity == "0.7 l" }
+    }
 
     @Test
     fun twoPackages() {

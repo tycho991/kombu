@@ -1,5 +1,6 @@
 package io.github.tycho991.kombu.ui.shopping
 
+import io.github.tycho991.kombu.data.tasks.Purchase
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskState
 import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
@@ -17,7 +18,10 @@ import org.junit.Test
 import java.text.Collator
 import java.util.Locale
 
-/** Tasks 3.1 to 3.3 and 6.2 of item-details-redesign: the editor, the unit given in advance and the category grid. */
+/**
+ * Tasks 3.1 to 3.3 and 6.2 of item-details-redesign and tasks 3.1, 3.2, 4.1 and 4.2 of smarter-quantities: the editor,
+ * the unit given in advance, the most likely quantity and the category grid.
+ */
 class ItemDetailsLogicTest {
     private val collator = Collator.getInstance(Locale.GERMAN).apply { strength = Collator.PRIMARY }
     private val german = ShoppingCatalog.load(CatalogLanguage.GERMAN)
@@ -86,12 +90,14 @@ class ItemDetailsLogicTest {
     @Test
     fun aHalfTypedQuantityIsNotKept() {
         val one = editor("500 g", ShoppingUnit.GRAM).type("1")
-        assertEquals("1" to null, one.quantity to one.unit)
+        assertEquals("1 g" to ShoppingUnit.GRAM, one.quantity to one.unit)
 
-        val oneAndAHalf = one.type("1,5")
-        assertEquals("500 g" to ShoppingUnit.GRAM, oneAndAHalf.quantity to oneAndAHalf.unit)
-        assertTrue(oneAndAHalf.unreadable)
-        val kilograms = oneAndAHalf.type("1,5 kg")
+        val oneAndAHalf = one.type("1,5 ")
+        assertEquals("1.5 g" to ShoppingUnit.GRAM, oneAndAHalf.quantity to oneAndAHalf.unit)
+        val half = one.type("1,5 k")
+        assertEquals("500 g" to ShoppingUnit.GRAM, half.quantity to half.unit)
+        assertTrue(half.unreadable)
+        val kilograms = half.type("1,5 kg")
         assertEquals("1.5 kg" to ShoppingUnit.KILOGRAM, kilograms.quantity to kilograms.unit)
 
         val emptied = one.type("")
@@ -158,7 +164,7 @@ class ItemDetailsLogicTest {
 
     @Test
     fun clearingTheFieldBringsBackThePositionBetweenTheSteps() {
-        val typedAnotherUnit = editor("0.4 l", ShoppingUnit.LITER).slide(5).type("1")
+        val typedAnotherUnit = editor("0.4 l", ShoppingUnit.LITER).slide(5).type("1 kg")
         assertNull(typedAnotherUnit.between)
 
         val cleared = typedAnotherUnit.type("")
@@ -195,6 +201,125 @@ class ItemDetailsLogicTest {
         // Saved while typing a step of the same unit: the position of 0.4 l stays on the wheel.
         val step = editor("0.4 l", ShoppingUnit.LITER).type("1 l")
         assertEquals(step, ItemDetailsEditor.restore(ItemDetailsEditor.save(step).take(8)))
+    }
+
+    // Typing in the wheel's unit and converting (tasks 3.1 and 3.2 of smarter-quantities)
+
+    @Test
+    fun aNumberAloneIsReadInTheUnitFromBeforeTyping() {
+        val grams = editor(null, ShoppingUnit.GRAM)
+        assertEquals(listOf("7 g", "75 g", "750 g"), listOf("7", "75", "750").map { grams.type(it).quantity })
+        val keyByKey = grams.type("7").type("75").type("750")
+        assertEquals("750 g" to ShoppingUnit.GRAM, keyByKey.quantity to keyByKey.unit)
+        assertEquals(stored(keyByKey).indexOf("750 g"), keyByKey.position)
+
+        assertEquals("1.5 kg", editor(null, ShoppingUnit.KILOGRAM).type("1,5").quantity)
+        val kilograms = grams.type("1 kg")
+        assertEquals("1 kg" to ShoppingUnit.KILOGRAM, kilograms.quantity to kilograms.unit)
+        // After a typed unit, a number still reads in the unit from before typing.
+        assertEquals("2 g" to ShoppingUnit.GRAM, kilograms.type("2").let { it.quantity to it.unit })
+        assertTrue(editor("500 g", ShoppingUnit.GRAM).type("etwa").unreadable)
+        assertTrue(editor(null, null).type("1,5").unreadable)
+        assertEquals("2", editor(null, null).type("2").quantity)
+    }
+
+    @Test
+    fun gramsAndKilogramsConvert() {
+        val kilograms = editor("500 g", ShoppingUnit.GRAM).chooseUnit(ShoppingUnit.KILOGRAM)
+        assertEquals("0.5 kg", kilograms.quantity)
+        assertNull(kilograms.between)
+        assertEquals(stored(kilograms).indexOf("0.5 kg"), kilograms.position)
+        assertEquals("330 ml", editor("0.33 l", ShoppingUnit.LITER).chooseUnit(ShoppingUnit.MILLILITER).quantity)
+        assertEquals("500 g", kilograms.chooseUnit(ShoppingUnit.GRAM).quantity)
+    }
+
+    @Test
+    fun aConvertedValueWithoutStepGetsItsOwnPosition() {
+        val butter = editor("125 g", ShoppingUnit.GRAM).chooseUnit(ShoppingUnit.KILOGRAM)
+        assertEquals("0.125 kg" to "0.125 kg", butter.quantity to butter.between)
+        assertEquals(listOf(null, "0.125 kg", "0.25 kg"), stored(butter).take(3))
+        assertEquals(1, butter.position)
+    }
+
+    @Test
+    fun aValueTooSmallToConvertIsCleared() {
+        val saffron = editor("0.1 g", ShoppingUnit.GRAM).chooseUnit(ShoppingUnit.KILOGRAM)
+        assertNull(saffron.quantity)
+        assertEquals(0, saffron.position)
+        assertEquals(ShoppingUnit.KILOGRAM, saffron.unit)
+    }
+
+    // The suggestion (task 4.2 of smarter-quantities)
+
+    private val litre = checkNotNull(ShoppingQuantity.parse("1 l"))
+
+    private fun suggested(quantity: ShoppingQuantity = litre, unit: ShoppingUnit? = quantity.unit) =
+        ItemDetailsEditor.open(item(1, "Milch"), unit, quantity)
+
+    @Test
+    fun theWheelRestsAtTheSuggestionWithoutStoringIt() {
+        val milch = suggested()
+        assertTrue(milch.suggesting)
+        assertNull(milch.quantity)
+        assertEquals(stored(milch).indexOf("1 l"), milch.position)
+        assertEquals(ItemValues("Milch", null, null), milch.values)
+        assertEquals(milch.values, milch.choose("Kühlregal", chosen = false).values.copy(category = null))
+
+        val withQuantity = ItemDetailsEditor.open(item(1, "Milch", quantity = "2 l"), ShoppingUnit.LITER, litre)
+        assertNull(withQuantity.suggested)
+        assertFalse(withQuantity.suggesting)
+        assertEquals(stored(withQuantity).indexOf("2 l"), withQuantity.position)
+    }
+
+    @Test
+    fun choosingTheSuggestionOrAnotherPositionEndsIt() {
+        val milch = suggested()
+        val taken = milch.slide(milch.position)
+        assertEquals("1 l", taken.quantity)
+        assertFalse(taken.suggesting)
+        assertEquals("1.5 l", milch.slide(milch.position + 1).quantity)
+        val none = milch.slide(0)
+        assertNull(none.quantity)
+        assertFalse(none.suggesting)
+        assertEquals(0, none.position)
+    }
+
+    @Test
+    fun anotherUnitOrTypingEndsTheSuggestion() {
+        val flour = suggested(checkNotNull(ShoppingQuantity.parse("500 g")))
+        val kilograms = flour.chooseUnit(ShoppingUnit.KILOGRAM)
+        assertFalse(kilograms.suggesting)
+        assertNull(kilograms.quantity)
+        assertEquals(0, kilograms.position)
+        // Once taken, the quantity converts like any other.
+        assertEquals("0.5 kg", flour.slide(flour.position).chooseUnit(ShoppingUnit.KILOGRAM).quantity)
+
+        val milch = suggested()
+        val typed = milch.type("2")
+        assertEquals("2 l", typed.quantity)
+        assertFalse(typed.suggesting)
+        val unreadable = milch.type("etwa")
+        assertFalse(unreadable.suggesting)
+        assertEquals(0, unreadable.position)
+    }
+
+    @Test
+    fun aSuggestionWithoutStepGetsItsOwnPosition() {
+        val juice = suggested(checkNotNull(ShoppingQuantity.parse("0.4 l")))
+        assertEquals("0.4 l", juice.between)
+        assertEquals(stored(juice).indexOf("0.4 l"), juice.position)
+        assertEquals(4, juice.position)
+    }
+
+    @Test
+    fun aSuggestionSurvivesSavingAndOlderSavesHaveNone() {
+        val milch = suggested()
+        assertEquals(milch, ItemDetailsEditor.restore(ItemDetailsEditor.save(milch)))
+        val ten = ItemDetailsEditor.restore(ItemDetailsEditor.save(milch).take(10))
+        assertNull(ten.suggested)
+        assertEquals(0, ten.position)
+        val tenBetween = ItemDetailsEditor.restore(ItemDetailsEditor.save(editor("0.4 l", ShoppingUnit.LITER)).take(10))
+        assertEquals("0.4 l", tenBetween.between)
     }
 
     @Test
@@ -256,6 +381,64 @@ class ItemDetailsLogicTest {
 
         val karte = item(4, "Geburtstagskarte")
         assertNull(presetUnit(karte, listOf(karte, doneMilch), collator))
+    }
+
+    @Test
+    fun theSuggestionGivesTheUnitAfterTheItemsOwn() {
+        val kilogram = checkNotNull(ShoppingQuantity.parse("1 kg"))
+        val otherMehl = item(1, "Mehl", quantity = "500 g", listId = 2)
+        val newMehl = item(2, "Mehl")
+        assertEquals(ShoppingUnit.KILOGRAM, presetUnit(newMehl, listOf(otherMehl, newMehl), collator, kilogram))
+        val ownMehl = item(3, "Mehl", quantity = "2 package")
+        assertEquals(ShoppingUnit.PACKAGE, presetUnit(ownMehl, listOf(ownMehl), collator, kilogram))
+        val counted = checkNotNull(ShoppingQuantity.parse("6"))
+        assertNull(presetUnit(newMehl, listOf(otherMehl, newMehl), collator, counted))
+    }
+
+    // The most likely quantity (task 4.1 of smarter-quantities)
+
+    private val day = 24L * 60 * 60 * 1000
+    private val now = 400 * day
+
+    private fun bought(name: String, daysAgo: Long, quantity: String?) = Purchase(name, now - daysAgo * day, quantity)
+
+    @Test
+    fun theUsualQuantityBeatsARecentOne() {
+        val purchases = listOf(1L, 8, 15, 22).map { bought("Milch", it, "1 l") } + bought("Milch", 0, "2 l")
+        assertEquals(mapOf("Milch" to ShoppingQuantity.parse("1 l")), likelyQuantities(purchases, now, collator))
+    }
+
+    @Test
+    fun recentPurchasesBeatOldOnes() {
+        val purchases = listOf(bought("Mehl", 180, "1 kg"), bought("Mehl", 181, "1 kg")) +
+            listOf(bought("Mehl", 5, "500 g"), bought("Mehl", 20, "500 g"))
+        assertEquals(ShoppingQuantity.parse("500 g"), likelyQuantities(purchases, now, collator)["Mehl"])
+    }
+
+    @Test
+    fun ofEqualWeightTheLatestWins() {
+        val purchases = listOf(bought("Saft", 10, "1 l"), bought("Saft", 10, "0.7 l"), bought("Saft", 3, "1 l"))
+            .let { it + bought("Saft", 3, "0.7 l").copy(boughtAt = now - 3 * day + 1) }
+        assertEquals(ShoppingQuantity.parse("0.7 l"), likelyQuantities(purchases, now, collator)["Saft"])
+    }
+
+    @Test
+    fun onlyReadableQuantitiesCountAndNamesIgnoreCase() {
+        val purchases = listOf(
+            bought("milch", 9, "1 l"),
+            bought("Milch", 2, null),
+            bought("Milch", 1, "zwei Flaschen"),
+            bought("Brot", 1, null),
+            bought("Wasser", 3, "1 l"),
+            bought("Wasser", 2, "1000 ml"),
+            bought("Wasser", 1, "1000 ml"),
+        )
+        val likely = likelyQuantities(purchases, now, collator)
+        assertEquals(setOf("Milch", "Wasser"), likely.keys)
+        assertEquals(ShoppingQuantity.parse("1 l"), likely["Milch"])
+        assertEquals(ShoppingQuantity.parse("1000 ml"), likely["Wasser"])
+        assertEquals(ShoppingQuantity.parse("1 l"), likelyQuantity("MILCH", likely, collator))
+        assertNull(likelyQuantity("Brot", likely, collator))
     }
 
     @Test

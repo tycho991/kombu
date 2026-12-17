@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.ShoppingItem
 import io.github.tycho991.kombu.data.tasks.TaskUploadError
+import io.github.tycho991.kombu.ingredientparser.ShoppingQuantity
 import io.github.tycho991.kombu.ingredientparser.ShoppingUnit
 import io.github.tycho991.kombu.ui.BusyWhile
 
@@ -50,7 +51,8 @@ private val EditorSaver = listSaver<ItemDetailsEditor, Any?>(
 
 /**
  * The details of one item (design D3 of item-details-redesign, spec "Layout of the item details"): the name with a
- * delete button beside it, the quantity with its wheel in [unit] at first, and the category grid made by
+ * delete button beside it, the quantity with its wheel in [unit] at first, resting at the [suggestion] while the item
+ * has no quantity (design D5 of smarter-quantities), and the category grid made by
  * [choicesFor] for the chosen category. There is no button to finish: closing the sheet calls [onSave] with the
  * values the details opened with and the edited ones, all together (design D1 of atomic-item-edits), so that only what
  * the user changed is stored. The gear stores the details in the same way and then calls [onManageCategories].
@@ -60,6 +62,7 @@ private val EditorSaver = listSaver<ItemDetailsEditor, Any?>(
 internal fun ItemDetailsSheet(
     item: ShoppingItem,
     unit: ShoppingUnit?,
+    suggestion: ShoppingQuantity?,
     choicesFor: (String?) -> List<CategoryChoice>,
     editable: Boolean,
     onSave: (opened: ItemValues, edited: ItemValues) -> Unit,
@@ -68,7 +71,7 @@ internal fun ItemDetailsSheet(
     onDismiss: () -> Unit,
 ) {
     // The values when the details opened, kept apart from the editor: a sync may change the item meanwhile.
-    val opened = rememberSaveable(item.localId, saver = EditorSaver) { ItemDetailsEditor.open(item, unit) }
+    val opened = rememberSaveable(item.localId, saver = EditorSaver) { ItemDetailsEditor.open(item, unit, suggestion) }
     var editor by rememberSaveable(item.localId, stateSaver = EditorSaver) { mutableStateOf(opened) }
     val close = {
         if (editable) onSave(opened.values, editor.values)

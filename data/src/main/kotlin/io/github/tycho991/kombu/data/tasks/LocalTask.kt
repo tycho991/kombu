@@ -151,6 +151,7 @@ data class ShoppingItem(
 
 /**
  * One tick-off of the purchase history (spec "Purchase history" of shopping-list, design D4 of thumb-reach-layout):
- * the item's [name] as stored and the time [boughtAt] in epoch milliseconds.
+ * the item's [name] as stored, the time [boughtAt] in epoch milliseconds and the item's [quantity] as stored at the
+ * tick-off, or `null` without one (design D3 of smarter-quantities).
  */
-data class Purchase(val name: String, val boughtAt: Long)
+data class Purchase(val name: String, val boughtAt: Long, val quantity: String? = null)
