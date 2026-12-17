@@ -76,7 +76,7 @@
 
 ## 5. Checks
 
-- [ ] 5.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors) and check that it is green, then that CI is green on the pushed commit.
+- [x] 5.1 Run `./gradlew build` (tests, coverage thresholds, detekt, ktlint, Android Lint, warnings as errors) and check that it is green, then that CI is green on the pushed commit.
 - [ ] 5.2 Check on the phone with the maintainer:
   - typing `750` in grams;
   - grams to kilograms and back;
