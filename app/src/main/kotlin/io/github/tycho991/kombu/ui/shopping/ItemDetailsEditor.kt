@@ -79,7 +79,12 @@ internal data class ItemDetailsEditor(
     fun chooseUnit(newUnit: ShoppingUnit?): ItemDetailsEditor {
         if (newUnit == unit) return this
         val kept = quantity?.let(ShoppingQuantity::parse)?.let { read ->
-            read.convertedTo(newUnit) ?: ShoppingQuantity.steps(newUnit).firstOrNull { it.value == read.value }
+            // A metric amount converts or is cleared; it never keeps its number in the other unit, 2.5 g as 2.5 kg.
+            if (read.convertsTo(newUnit)) {
+                read.convertedTo(newUnit)
+            } else {
+                ShoppingQuantity.steps(newUnit).firstOrNull { it.value == read.value }
+            }
         }?.toStored()
         return copy(
             unit = newUnit,

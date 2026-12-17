@@ -247,6 +247,9 @@ class ItemDetailsLogicTest {
         assertNull(saffron.quantity)
         assertEquals(0, saffron.position)
         assertEquals(ShoppingUnit.KILOGRAM, saffron.unit)
+        // A number that is also a step of the larger unit is not kept as it is.
+        assertNull(editor("2.5 g", ShoppingUnit.GRAM).chooseUnit(ShoppingUnit.KILOGRAM).quantity)
+        assertNull(editor("0.5 ml", ShoppingUnit.MILLILITER).chooseUnit(ShoppingUnit.LITER).quantity)
     }
 
     // The suggestion (task 4.2 of smarter-quantities)

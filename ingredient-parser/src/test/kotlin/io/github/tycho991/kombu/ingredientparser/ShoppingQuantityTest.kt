@@ -291,5 +291,14 @@ class ShoppingQuantityTest {
         fun `other pairs and too many decimals give nothing`(stored: String, unit: ShoppingUnit) {
             assertNull(q(stored).convertedTo(unit))
         }
+
+        @Test
+        fun `the kind tells whether a quantity converts`() {
+            assertTrue(q("2.5 g").convertsTo(ShoppingUnit.KILOGRAM))
+            assertTrue(q("1 l").convertsTo(ShoppingUnit.MILLILITER))
+            assertTrue(q("2").convertsTo(null))
+            assertTrue(!q("1 l").convertsTo(ShoppingUnit.GRAM))
+            assertTrue(!q("2").convertsTo(ShoppingUnit.PACKAGE))
+        }
     }
 }

@@ -83,7 +83,7 @@ public data class ShoppingQuantity(
      * other pair and for a converted number with more than three decimals.
      */
     public fun convertedTo(target: ShoppingUnit?): ShoppingQuantity? {
-        val pair = METRIC_PAIRS.firstOrNull { (small, large) -> setOf(unit, target) == setOf(small, large) }
+        val pair = metricPair(target)
         val converted = when {
             target == unit -> value
             pair == null -> null
@@ -92,6 +92,15 @@ public data class ShoppingQuantity(
         }
         return converted?.takeIf(::fitsDecimals)?.let { ShoppingQuantity(it, target) }
     }
+
+    /**
+     * Whether [convertedTo] converts this quantity to [target] by its kind: the same unit, grams and kilograms, or
+     * millilitres and litres. A converted number may still have too many decimals, so that [convertedTo] gives `null`.
+     */
+    public fun convertsTo(target: ShoppingUnit?): Boolean = target == unit || metricPair(target) != null
+
+    private fun metricPair(target: ShoppingUnit?): Pair<ShoppingUnit, ShoppingUnit>? =
+        METRIC_PAIRS.firstOrNull { (small, large) -> setOf(unit, target) == setOf(small, large) }
 
     private fun metricSum(other: ShoppingQuantity, small: ShoppingUnit, large: ShoppingUnit): ShoppingQuantity? {
         val total = inSmall(this, large) + inSmall(other, large)
