@@ -86,6 +86,10 @@
 
   Note the results in this task, then answer issue #7.
 
+## 6. Review fixes
+
+- [x] 6.1 From the review at level high over `v0.2.0-dev.25..61dfcbb` with nits: a suggestion that is no step has its own position only while the wheel rests at it, so turning away leaves no position behind that the item never had; a turn to that position keeps it (spec "Suggested quantity"). Verify with `ItemDetailsEditorTest`, and `./gradlew build` is green.
+
 ## Workflow follow-up
 
 - Review the change at level high before the next dev tag, as AGENTS.md requires.

@@ -35,14 +35,15 @@ internal data class ItemDetailsEditor(
     val values: ItemValues get() = ItemValues(name, category, quantity)
 
     /**
-     * The positions of the wheel: `null` for no quantity, then the steps of [unit] with the quantity [between] them
-     * in order of size.
+     * The positions of the wheel: `null` for no quantity, then the steps of [unit] with the quantity [between] them,
+     * and the [suggested] one while the wheel rests at it, in order of size.
      */
     val positions: List<ShoppingQuantity?>
         get() {
-            val extra = between?.let(ShoppingQuantity::parse)?.takeIf { it.unit == unit }
-            val values = ShoppingQuantity.steps(unit) + listOfNotNull(extra)
-            return listOf(null) + values.sortedBy { it.value }
+            val extras = listOfNotNull(between, suggested.takeIf { suggesting })
+                .mapNotNull { ShoppingQuantity.parse(it)?.takeIf { read -> read.unit == unit } }
+            val values = ShoppingQuantity.steps(unit) + extras
+            return listOf(null) + values.distinctBy { it.value }.sortedBy { it.value }
         }
 
     /** Whether the wheel rests at the [suggested] quantity: the item has none, and no text is typed. */
@@ -61,14 +62,18 @@ internal data class ItemDetailsEditor(
 
     /**
      * Sets the quantity of the wheel's [position], or clears it at 0; the position between the steps stays, and the
-     * suggestion is gone.
+     * suggestion is gone, with its own position unless the user chose it.
      */
-    fun slide(position: Int): ItemDetailsEditor = copy(
-        quantity = positions.getOrNull(position)?.toStored(),
-        typed = "",
-        unreadable = false,
-        suggested = null,
-    )
+    fun slide(position: Int): ItemDetailsEditor {
+        val chosen = positions.getOrNull(position)?.toStored()
+        return copy(
+            quantity = chosen,
+            typed = "",
+            unreadable = false,
+            between = betweenSteps(chosen, unit) ?: between,
+            suggested = null,
+        )
+    }
 
     /**
      * Uses [newUnit] for the wheel (spec "Changing the unit"): grams and kilograms, and millilitres and litres,
@@ -154,7 +159,8 @@ internal data class ItemDetailsEditor(
          */
         fun open(item: ShoppingItem, unit: ShoppingUnit?, suggestion: ShoppingQuantity? = null): ItemDetailsEditor {
             val suggested = suggestion?.takeIf { item.quantity == null }?.toStored()
-            val between = betweenSteps(item.quantity ?: suggested, unit)
+            // The suggestion's own position comes from positions while the wheel rests at it, not from between.
+            val between = betweenSteps(item.quantity, unit)
             return ItemDetailsEditor(
                 name = item.summary,
                 category = item.category,
