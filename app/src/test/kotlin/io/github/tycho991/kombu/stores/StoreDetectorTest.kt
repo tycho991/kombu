@@ -545,9 +545,17 @@ class StoreDetectorTest {
         assertEquals("Markt am Platz", detector.visit.value.store?.name)
         assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
 
+        // In the chosen store itself, the choice goes on (task 7.13).
+        val visit = detector.visit.value.number
         location.fix = Fix(this@StoreDetectorTest.markt.latitude, this@StoreDetectorTest.markt.longitude, 5.0)
         later()
-        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+        assertEquals(visit, detector.visit.value.number)
+
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 5.0)
+        later()
+        assertEquals(null, detector.visit.value.source)
+        assertNotEquals(visit, detector.visit.value.number)
     }
 
     @Test
