@@ -681,6 +681,42 @@ class StoreDetectorTest {
     }
 
     @Test
+    fun aVisitEndsAfterAnHourAlsoWithoutANewPosition() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+
+        // The next day, indoors without a fix.
+        location.fix = null
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = true)
+
+        assertEquals(Visit(), detector.visit.value)
+    }
+
+    @Test
+    fun aChoiceFromBeforeTheLookupGoesTheUsualWay() = runTest {
+        // A shop nothing matched, chosen by hand.
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 10.0)
+        later()
+        assertNull(detector.visit.value.matched)
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+        val visit = detector.visit.value.number
+
+        // Then in a block not loaded yet, where the lookup finds a shop.
+        val far = GeoPoint(52.5600, 13.4050)
+        shops.result = OverpassResult.Shops(listOf(shop(3, "Getränke Eck", far)))
+        location.fix = Fix(far.latitude, far.longitude, 10.0)
+        later()
+
+        assertEquals("Getränke Eck", detector.visit.value.store?.name)
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertNotEquals(visit, detector.visit.value.number)
+    }
+
+    @Test
     fun turningOnAgainReadsAPositionAtOnce() = runTest {
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
         later()
