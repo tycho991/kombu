@@ -221,6 +221,24 @@ class StoreSettingsTest {
         assertFalse(settings().agreed)
     }
 
+    /** Task 7.9: the question follows from the stored state, so one left open comes back with the settings. */
+    @Test
+    fun anUnansweredNewServerIsAskedForAgain() {
+        show {
+            runBlocking {
+                storePreferences.agree("overpass-api.de")
+                storePreferences.setEnabled(true)
+                storePreferences.setEndpoint("https://overpass.example.org/api/interpreter")
+            }
+        }
+
+        waitFor("server overpass.example.org", substring = true)
+        composeRule.onNodeWithText("Cancel").performClick()
+
+        waitUntil { !settings().enabled }
+        assertFalse(shown("server overpass.example.org", substring = true))
+    }
+
     @Test
     fun anAddressWithoutHttpsIsRefused() {
         show()

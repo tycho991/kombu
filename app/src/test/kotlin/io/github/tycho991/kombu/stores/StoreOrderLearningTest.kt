@@ -149,6 +149,32 @@ class StoreOrderLearningTest {
         assertEquals(setOf(StoreAisle("Tiefkühl", 1, 0)), aisles())
     }
 
+    /** Task 7.9 of store-detection: a store that a tick would not record does not sort the list either. */
+    @Test
+    fun theListIsNotSortedWhileTheShopsAroundStillLoad() {
+        start()
+        tick("Obst & Gemüse", "Kühlregal")
+        val order = SortingStore("Markt am Platz", StoreOrder(mapOf("Obst & Gemüse" to 0.0, "Kühlregal" to 1.0)))
+        assertEquals(order, runBlocking { app.stores.sorting(wochen.localId).first() })
+        // Forgotten shops must be loaded again, now slowly.
+        runBlocking { app.stores.detector.forget() }
+        val gate = CompletableDeferred<Unit>()
+        app.shops.gate = gate
+        val detection = Thread { arrive(atMarkt) }.apply { start() }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!app.stores.detector.visit.value.pending) {
+            check(System.currentTimeMillis() < deadline) { "The lookup did not start" }
+            Thread.sleep(10)
+        }
+
+        assertEquals("Markt am Platz", app.stores.detector.visit.value.store?.name)
+        assertNull(runBlocking { app.stores.sorting(wochen.localId).first() })
+
+        gate.complete(Unit)
+        detection.join()
+        assertEquals(order, runBlocking { app.stores.sorting(wochen.localId).first() })
+    }
+
     @Test
     fun aNewVisitStartsAtPlaceZero() {
         start()

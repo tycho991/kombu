@@ -60,6 +60,7 @@ fun StoreTop(
         current.enabled -> StoreLine(stores, list, editable, sorted, afterChange)
         !current.hintAnswered -> StoreHint(stores, turnOn)
     }
+    AgreeAgain(stores, current)
 }
 
 /** The hint that Kombu can detect the store, with "Turn on" and "No thanks"; both answers hide it for good. */

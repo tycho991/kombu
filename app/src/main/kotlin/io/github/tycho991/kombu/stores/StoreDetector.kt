@@ -86,8 +86,9 @@ enum class VisitSource {
 /**
  * The current visit (design D5 of store-detection): its [store], how it came about, the stores [nearby] the last
  * position, and whether the last lookup of shops failed. [matched] is the store the last position matched; a
- * position that matches another store or none ends the visit. [number] changes with every new visit and with every
- * other store chosen, so that what was ticked off can be told apart per visit (design D4 of store-order). While
+ * position that matches another store or none ends the visit, and so does one after [VISIT_GAP_MILLIS] without any.
+ * [number] changes with every new visit and with every other store chosen, so that what was ticked off can be told
+ * apart per visit (design D4 of store-order). While
  * [pending], a lookup of the shops around still runs and a nearer shop may come, so a detected [store] is shown but
  * not recorded (design D11).
  */
@@ -114,6 +115,12 @@ internal const val LOOKUP_BACKOFF_MILLIS = 5 * 60_000L
  * only while Kombu is open"); a return to the foreground always reads one.
  */
 internal const val MIN_READ_INTERVAL_MILLIS = 60_000L
+
+/**
+ * How long without a position ends a visit, in milliseconds (spec "The store of a visit"): the process may live on in
+ * the background until the next trip to the same store.
+ */
+internal const val VISIT_GAP_MILLIS = 60 * 60_000L
 
 /** How many blocks of shops stay in memory. */
 private const val CACHED_BLOCKS = 9
@@ -146,6 +153,7 @@ class StoreDetector(
     private val failedAt = mutableMapOf<GridCell, Long>()
     private var cachedFrom: String? = null
     private var lastRead: Long? = null
+    private var lastPositioned: Long? = null
     private val visits = AtomicLong()
 
     /** The current visit. */
@@ -166,6 +174,9 @@ class StoreDetector(
         if (latest != seenGeneration) {
             blocks.clear()
             failedAt.clear()
+            // Turned off and on again: a position is read at once.
+            lastRead = null
+            lastPositioned = null
             seenGeneration = latest
         }
         val current = settings.first()
@@ -227,12 +238,12 @@ class StoreDetector(
         val failed = !known && recentlyFailed(cell)
         val asking = !known && !failed
         val step = Step(fix, position, cell, since)
-        publish(step, failed = failed, arrival = arrival && !asking, pending = asking)
+        publish(step, failed = failed, arrival = arrival && !asking, pending = asking, afterLookup = false)
         if (asking && generation.get() == since) {
             var ended = false
             try {
                 val missing = lookUp(cell, endpoint, since)
-                publish(step, failed = missing, arrival = arrival, pending = false)
+                publish(step, failed = missing, arrival = arrival, pending = false, afterLookup = true)
                 ended = true
             } finally {
                 if (!ended) {
@@ -252,28 +263,27 @@ class StoreDetector(
     /** What one detection updates the visit for: the [fix], its [position] and [cell], and the generation [since]. */
     private class Step(val fix: Fix, val position: GeoPoint, val cell: GridCell, val since: Long)
 
-    private suspend fun publish(step: Step, failed: Boolean, arrival: Boolean, pending: Boolean) {
+    /**
+     * Updates the visit for [step]. A position that matches another store or none ends the visit, and so does one
+     * read after [VISIT_GAP_MILLIS] without any. The update [afterLookup] belongs to the same position as the one
+     * before it, so it keeps a visit the user answered meanwhile by a choice or "Not in a store".
+     */
+    private suspend fun publish(step: Step, failed: Boolean, arrival: Boolean, pending: Boolean, afterLookup: Boolean) {
         val known = known(linked.first(), shopsAround(step.cell), step.position)
         val match = matchStore(step.position, step.fix.accuracyMeters, known)
+        val time = now()
+        val gap = !afterLookup && lastPositioned?.let { time - it >= VISIT_GAP_MILLIS } == true
         var event: Arrival? = null
         visitState.update { old ->
             event = null
             // Checked in the update, so that a forget between the check and the write cannot be overwritten.
             if (generation.get() != step.since) return@update old
-            val next = if (old.positioned && old.matched == match?.id) {
-                val store = when (old.source) {
-                    VisitSource.DETECTED -> match
-                    VisitSource.CHOSEN -> known.firstOrNull { it.id == old.store?.id } ?: old.store
-                    else -> old.store
-                }
-                old.copy(store = store, pending = pending && old.source == VisitSource.DETECTED)
+            val answered = afterLookup && old.source.answered
+            val continues = old.positioned && !gap && (old.matched == match?.id || answered)
+            val next = if (continues) {
+                old.continued(match, known, pending)
             } else {
-                Visit(
-                    visits.incrementAndGet(),
-                    store = match,
-                    source = match?.let { VisitSource.DETECTED },
-                    pending = pending,
-                )
+                newVisit(visits.incrementAndGet(), match, pending)
             }
             event = next.store
                 ?.takeIf { arrival && !next.arrived && it.links.isNotEmpty() }
@@ -286,6 +296,7 @@ class StoreDetector(
                 arrived = next.arrived || event != null,
             )
         }
+        if (generation.get() == step.since) lastPositioned = time
         event?.takeIf { generation.get() == step.since }?.let(arrivalEvents::tryEmit)
     }
 
@@ -331,6 +342,30 @@ class StoreDetector(
         .flatMap { (rows, columns) -> blocks[GridCell(cell.row + rows, cell.column + columns)].orEmpty() }
         .filter { cell.block.holds(it.center) }
         .distinctBy { it.id }
+}
+
+/** A new visit with [number] at [match], detected. */
+private fun newVisit(number: Long, match: KnownStore?, pending: Boolean) = Visit(
+    number,
+    store = match,
+    source = match?.let { VisitSource.DETECTED },
+    pending = pending,
+)
+
+/** Whether the user answered the visit: by a choice or by "Not in a store". */
+private val VisitSource?.answered: Boolean get() = this == VisitSource.CHOSEN || this == VisitSource.NOT_IN_STORE
+
+/**
+ * This visit going on at a position that matched [match] among [known]: a detected store follows the match, a chosen
+ * one takes its newest details, and "Not in a store" stays.
+ */
+private fun Visit.continued(match: KnownStore?, known: List<KnownStore>, pending: Boolean): Visit {
+    val next = when (source) {
+        VisitSource.DETECTED -> match
+        VisitSource.CHOSEN -> known.firstOrNull { it.id == store?.id } ?: store
+        else -> store
+    }
+    return copy(store = next, pending = pending && source == VisitSource.DETECTED)
 }
 
 private val NEIGHBOURS = (-1..1).flatMap { rows -> (-1..1).map { columns -> rows to columns } } - (0 to 0)

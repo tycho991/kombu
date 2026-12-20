@@ -60,11 +60,14 @@ class StoreDetection(
         learner.place(visit.number, id, listId, category)?.let { links.learn(listId, id, category, it) }
     }
 
-    /** The store of the visit with its learned order in the list [listId], while detection is on. */
+    /**
+     * The store of the visit with its learned order in the list [listId], while detection is on; none while a lookup
+     * may still bring a nearer shop, as for ticks (design D11).
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun sorting(listId: Long): Flow<SortingStore?> =
         combine(preferences.settings, detector.visit) { settings, visit ->
-            visit.store?.takeIf { settings.enabled }?.let { it.id.toString() to it.name }
+            visit.store?.takeIf { settings.enabled && !visit.pending }?.let { it.id.toString() to it.name }
         }
             .distinctUntilChanged()
             .flatMapLatest { store ->

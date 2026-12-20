@@ -230,6 +230,15 @@ Found on the phone on 2026-12-16: the store sheet said that nearby shops could n
 
 The detector looks into its memory first, then into the stored blocks, then asks Overpass, and stores every answer.
 
+**Found in the review before `v0.2.0-dev.31`** (task 7.9):
+
+- A visit also ends after an hour without a position (`VISIT_GAP_MILLIS`), since the process, and with it the visit, may live on in the background until the next day's trip to the same store; its arrival and its learning start anew.
+- The update after a lookup belongs to the same position as the one before it. When the user chose a store or "Not in a store" in between, it keeps that visit and updates only the nearby stores and the matched store.
+- The arrival checks the quiet screen once more after reading the lists, right before it switches.
+- The agreement question after a new server follows from the stored state (on, but not agreed for the current host), not from the screen: the settings and the store line in the shopping list ask it while that holds, and cancelling turns detection off.
+- Turning detection off forgets the time of the last position, so turning it on again reads one at once.
+- Sorting ignores a pending store as ticks do.
+
 Alternatives:
 
 - Falling back to another public server: the agreement names one host, and the other public servers failed that day too.

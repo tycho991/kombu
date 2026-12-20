@@ -82,15 +82,18 @@ private fun StoreSettingsContent(stores: StoreDetection, settings: StoreSettings
         }
         ServerField(stores, settings)
     }
+    AgreeAgain(stores, settings)
 }
 
-/** The server's address, which only an `https` address replaces; a new host while detection is on asks again. */
+/**
+ * The server's address, which only an `https` address replaces; a new host while detection is on asks again, through
+ * [AgreeAgain].
+ */
 @Composable
 private fun ServerField(stores: StoreDetection, settings: StoreSettings) {
     val scope = rememberCoroutineScope()
     var text by rememberSaveable(settings.endpoint) { mutableStateOf(settings.endpoint) }
     var refused by rememberSaveable { mutableStateOf(false) }
-    var askAgain by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = text,
         onValueChange = {
@@ -110,26 +113,10 @@ private fun ServerField(stores: StoreDetection, settings: StoreSettings) {
     )
     TextButton(
         onClick = {
-            scope.launch {
-                refused = !stores.preferences.setEndpoint(text)
-                askAgain = !refused && settings.enabled
-            }
+            scope.launch { refused = !stores.preferences.setEndpoint(text) }
         },
         enabled = text.trim() != settings.endpoint,
     ) { Text(stringResource(R.string.store_server_save)) }
-    if (askAgain && settings.enabled && !settings.agreed) {
-        AgreementDialog(
-            host = settings.host,
-            onAgree = {
-                askAgain = false
-                scope.launch { stores.preferences.agree(settings.host) }
-            },
-            onCancel = {
-                askAgain = false
-                scope.launch { stores.turnOff() }
-            },
-        )
-    }
 }
 
 @Composable

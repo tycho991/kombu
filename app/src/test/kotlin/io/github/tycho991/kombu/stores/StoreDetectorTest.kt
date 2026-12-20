@@ -26,9 +26,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tasks 4.1, 7.1, 7.2 and 7.3 of store-detection: the specs "Position only while Kombu is open", "Finding the store",
- * "Limits of the lookup", "No positions are kept" and "The store of a visit", on fake positions, a fake shop source
- * and fake kept blocks.
+ * Tasks 4.1, 7.1, 7.2, 7.3 and 7.9 of store-detection: the specs "Position only while Kombu is open", "Finding the
+ * store", "Limits of the lookup", "No positions are kept" and "The store of a visit", on fake positions, a fake shop
+ * source and fake kept blocks.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoreDetectorTest {
@@ -613,6 +613,83 @@ class StoreDetectorTest {
 
         assertNull(detector.visit.value.store)
         assertTrue(arrivals.isEmpty())
+    }
+
+    // Task 7.9: the findings of the review before v0.2.0-dev.31
+
+    @Test
+    fun aVisitEndsAfterAnHourWithoutAPosition() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+        val visit = detector.visit.value.number
+        clock += VISIT_GAP_MILLIS - 1
+        detector.detect(arrival = true)
+        assertEquals(visit, detector.visit.value.number)
+        assertEquals(1, arrivals.size)
+
+        // The next day, with the process still alive.
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = true)
+
+        assertNotEquals(visit, detector.visit.value.number)
+        assertEquals(2, arrivals.size)
+    }
+
+    @Test
+    fun aChoiceWhileTheShopsLoadHoldsAfterTheLookup() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        assertNull(slow.visit.value.store)
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        slow.choose(market)
+        val visit = slow.visit.value.number
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
+        assertEquals(visit, slow.visit.value.number)
+        assertEquals(listOf("Bäckerei Korn"), slow.visit.value.nearby.map { it.name })
+        // The next position at the same place continues the visit.
+        clock += MIN_READ_INTERVAL_MILLIS
+        slow.detect(arrival = false)
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertEquals(visit, slow.visit.value.number)
+    }
+
+    @Test
+    fun notInAStoreWhileTheShopsLoadHoldsAfterTheLookup() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        slow.notInStore()
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals(VisitSource.NOT_IN_STORE, slow.visit.value.source)
+        assertNull(slow.visit.value.store)
+    }
+
+    @Test
+    fun turningOnAgainReadsAPositionAtOnce() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        assertEquals(1, location.reads)
+
+        detector.forget()
+        detector.detect(arrival = false)
+
+        assertEquals(2, location.reads)
     }
 
     private class FakeLocation : LocationSource {
