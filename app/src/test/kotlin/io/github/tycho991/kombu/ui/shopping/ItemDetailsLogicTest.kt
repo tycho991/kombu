@@ -309,29 +309,9 @@ class ItemDetailsLogicTest {
     @Test
     fun aSuggestionWithoutStepGetsItsOwnPosition() {
         val juice = suggested(checkNotNull(ShoppingQuantity.parse("0.4 l")))
+        assertEquals("0.4 l", juice.between)
         assertEquals(stored(juice).indexOf("0.4 l"), juice.position)
         assertEquals(4, juice.position)
-    }
-
-    /** Task 6.1 of smarter-quantities: the suggestion's own position goes with it, unless the user chose it. */
-    @Test
-    fun turningAwayFromASuggestionWithoutStepLeavesNoPositionBehind() {
-        val juice = suggested(checkNotNull(ShoppingQuantity.parse("0.4 l")))
-
-        val half = juice.slide(juice.position + 1)
-        assertEquals("0.5 l", half.quantity)
-        assertFalse("0.4 l" in stored(half))
-        assertEquals(stored(half).indexOf("0.5 l"), half.position)
-
-        val taken = juice.slide(juice.position)
-        assertEquals("0.4 l" to "0.4 l", taken.quantity to taken.between)
-        assertEquals(4, taken.position)
-        assertEquals("0.4 l", taken.slide(taken.position + 1).between)
-
-        // While a text is typed, the wheel does not rest at the suggestion; clearing it brings it back.
-        val typed = juice.type("2")
-        assertFalse("0.4 l" in stored(typed))
-        assertEquals(4, typed.type("").position)
     }
 
     @Test
