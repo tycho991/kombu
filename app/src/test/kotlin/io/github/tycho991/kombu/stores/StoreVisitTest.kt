@@ -1,0 +1,322 @@
+package io.github.tycho991.kombu.stores
+
+import io.github.tycho991.kombu.data.tasks.LinkedStore
+import io.github.tycho991.kombu.data.tasks.StoreSettings
+import io.github.tycho991.kombu.osmclient.ElementType
+import io.github.tycho991.kombu.osmclient.GeoPoint
+import io.github.tycho991.kombu.osmclient.OverpassFailure
+import io.github.tycho991.kombu.osmclient.OverpassResult
+import io.github.tycho991.kombu.osmclient.ShopCandidate
+import io.github.tycho991.kombu.osmclient.StoreId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Tasks 7.9 to 7.12 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
+ * hour without a position or an answer, an answer at its place, turning on again), on fake positions and shops.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class StoreVisitTest {
+    private val settings = MutableStateFlow(StoreSettings(enabled = true, agreedHost = "overpass-api.de"))
+    private val links = MutableStateFlow<List<LinkedStore>>(emptyList())
+    private val location = FakeLocation()
+    private val shops = FakeShops()
+    private var clock = 0L
+    private val stored = FakeShopBlockStore()
+    private val detector = StoreDetector(settings, links, location, shops, stored) { clock }
+
+    // Invented places; the bakery is 40 m east of the market, the other place about 300 m north.
+    private val markt = GeoPoint(52.5200, 13.4050)
+    private val baeckerei = GeoPoint(52.5200, 13.40559)
+    private val elsewhere = GeoPoint(52.5227, 13.4050)
+
+    private fun link(listId: Long, at: Long) = LinkedStore(
+        listId = listId,
+        id = "way/456",
+        name = "Markt am Platz",
+        address = "Hauptstraße 1",
+        latitude = markt.latitude,
+        longitude = markt.longitude,
+        radiusMeters = 60,
+        linkedAt = at,
+    )
+
+    /** A detection while Kombu stays in the foreground, a minute after the last. */
+    private suspend fun later() {
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = false)
+    }
+
+    private fun shop(number: Long, name: String, point: GeoPoint, radius: Int = 40) =
+        ShopCandidate(StoreId(ElementType.NODE, number), name, null, point, radius)
+
+    @Test
+    fun aVisitEndsAfterAnHourWithoutAPosition() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+        val visit = detector.visit.value.number
+        clock += VISIT_GAP_MILLIS - 1
+        detector.detect(arrival = true)
+        assertEquals(visit, detector.visit.value.number)
+        assertEquals(1, arrivals.size)
+
+        // The next day, with the process still alive.
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = true)
+
+        assertNotEquals(visit, detector.visit.value.number)
+        assertEquals(2, arrivals.size)
+    }
+
+    @Test
+    fun aChoiceWhileTheShopsLoadHoldsAfterTheLookup() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        assertNull(slow.visit.value.store)
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        slow.choose(market)
+        val visit = slow.visit.value.number
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
+        assertEquals(visit, slow.visit.value.number)
+        assertEquals(listOf("Bäckerei Korn"), slow.visit.value.nearby.map { it.name })
+        // The next position at the same place continues the visit.
+        clock += MIN_READ_INTERVAL_MILLIS
+        slow.detect(arrival = false)
+        assertEquals("Markt am Platz", slow.visit.value.store?.name)
+        assertEquals(visit, slow.visit.value.number)
+    }
+
+    @Test
+    fun notInAStoreWhileTheShopsLoadHoldsAfterTheLookup() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        slow.notInStore()
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals(VisitSource.NOT_IN_STORE, slow.visit.value.source)
+        assertNull(slow.visit.value.store)
+    }
+
+    @Test
+    fun aVisitEndsAfterAnHourAlsoWithoutANewPosition() = runTest {
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+
+        // The next day, indoors without a fix.
+        location.fix = null
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = true)
+
+        assertEquals(Visit(), detector.visit.value)
+    }
+
+    @Test
+    fun aChoiceFromBeforeTheLookupGoesTheUsualWay() = runTest {
+        // A shop nothing matched, chosen by hand.
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 10.0)
+        later()
+        assertNull(detector.visit.value.matched)
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+        val visit = detector.visit.value.number
+
+        // Then in a block not loaded yet, where the lookup finds a shop.
+        val far = GeoPoint(52.5600, 13.4050)
+        shops.result = OverpassResult.Shops(listOf(shop(3, "Getränke Eck", far)))
+        location.fix = Fix(far.latitude, far.longitude, 10.0)
+        later()
+
+        assertEquals("Getränke Eck", detector.visit.value.store?.name)
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertNotEquals(visit, detector.visit.value.number)
+    }
+
+    @Test
+    fun aChoiceHoldsAtItsPlaceWhenTheShopsLoadLater() = runTest {
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+        later()
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+        val visit = detector.visit.value.number
+
+        // After the back-off, the same place is looked up again and a shop matches there.
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei)))
+        clock += LOOKUP_BACKOFF_MILLIS
+        detector.detect(arrival = false)
+
+        assertEquals("Bäckerei Korn", detector.visit.value.nearby.single().name)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+        assertEquals(visit, detector.visit.value.number)
+    }
+
+    @Test
+    fun anAnswerCountsAsActivityForTheHour() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+        clock += VISIT_GAP_MILLIS - MIN_READ_INTERVAL_MILLIS
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+
+        location.fix = null
+        clock += 2 * MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = false)
+
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+    }
+
+    @Test
+    fun anAnswerAfterTheHourGoesOnWithTheFirstPosition() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = false)
+        location.fix = null
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = false)
+        assertEquals(Visit(), detector.visit.value)
+
+        detector.notInStore()
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+        assertNull(detector.visit.value.store)
+        assertTrue(arrivals.isEmpty())
+    }
+
+    @Test
+    fun anInaccurateFixInTheShopNextDoorEndsAChoice() = runTest {
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei, radius = 10)))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+
+        // 40 m away in the bakery, with an accuracy of 50 m indoors.
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 50.0)
+        later()
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
+        later()
+
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertEquals("Bäckerei Korn", detector.visit.value.store?.name)
+    }
+
+    @Test
+    fun aChoiceWhileTheShopsLoadHoldsWithoutAccuracy() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        location.fix = Fix(52.5200, 13.40530, Double.NaN)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        slow.choose(KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60))
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
+    }
+
+    @Test
+    fun aChoiceHeldAtItsPlaceEndsInTheShopNextDoor() = runTest {
+        // Two shops 34 m apart; the user chose the first 10 m from its center.
+        val first = GeoPoint(52.5200, 13.4050)
+        val second = GeoPoint(52.5200, 13.4055)
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Erster", first, 15), shop(2, "Zweiter", second, 15)))
+        location.fix = Fix(52.5200, 13.40515, 5.0)
+        later()
+        assertEquals("Erster", detector.visit.value.store?.name)
+        detector.choose(checkNotNull(detector.visit.value.store))
+
+        // 14 m on, the second shop matches; still the place of the choice.
+        location.fix = Fix(52.5200, 13.40535, 5.0)
+        later()
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+        // Inside the second shop, away from the place.
+        location.fix = Fix(second.latitude, second.longitude, 5.0)
+        later()
+
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertEquals("Zweiter", detector.visit.value.store?.name)
+    }
+
+    @Test
+    fun anAnswerWithoutAPlaceTakesTheFirstPositionAsItsPlace() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        slow.notInStore()
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 10.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei))))
+        detection.join()
+
+        assertEquals(VisitSource.NOT_IN_STORE, slow.visit.value.source)
+        assertNull(slow.visit.value.store)
+    }
+
+    @Test
+    fun anOldPositionIsNoPlaceOfAnAnswer() = runTest {
+        // At home, 50 minutes ago.
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 10.0)
+        later()
+        clock += 50 * 60_000L
+        location.fix = null
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+        assertNull(detector.visit.value.answeredAt)
+
+        // In the store, where the shops load and the bakery matches.
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei)))
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 10.0)
+        later()
+
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+    }
+
+    @Test
+    fun turningOnAgainReadsAPositionAtOnce() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        later()
+        assertEquals(1, location.reads)
+
+        detector.forget()
+        detector.detect(arrival = false)
+
+        assertEquals(2, location.reads)
+    }
+}

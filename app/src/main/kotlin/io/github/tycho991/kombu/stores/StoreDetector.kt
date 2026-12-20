@@ -90,7 +90,8 @@ enum class VisitSource {
  * [number] changes with every new visit and with every other store chosen, so that what was ticked off can be told
  * apart per visit (design D4 of store-order). While
  * [pending], a lookup of the shops around still runs and a nearer shop may come, so a detected [store] is shown but
- * not recorded (design D11). [answeredAt] is the last position when the user chose the store or "Not in a store".
+ * not recorded (design D11). [answeredAt] is the place where the user chose the store or "Not in a store": the
+ * position just before, or the first one after when there was no recent one.
  */
 data class Visit(
     val number: Long = 0,
@@ -124,11 +125,14 @@ internal const val MIN_READ_INTERVAL_MILLIS = 60_000L
 internal const val VISIT_GAP_MILLIS = 60 * 60_000L
 
 /**
- * How near the place of a choice or "Not in a store" a position counts as the same place, in metres, when the fix is
- * more accurate than that (spec "The store of a visit"): wide enough for the jitter of a fix, narrow enough that the
- * shop next door is another place.
+ * How near the place of a choice or "Not in a store" a position counts as the same place, in metres (spec "The store
+ * of a visit"): wide enough for some jitter of a fix, narrow enough that the shop next door is another place. The
+ * fix's accuracy does not widen it, so that an inaccurate fix indoors cannot hold an answer in the next shop.
  */
 private const val ANSWER_PLACE_METERS = 20.0
+
+/** How old the last position may be to count as the place of an answer, in milliseconds. */
+private const val ANSWER_POSITION_MILLIS = 2 * MIN_READ_INTERVAL_MILLIS
 
 /** How many blocks of shops stay in memory. */
 private const val CACHED_BLOCKS = 9
@@ -166,7 +170,13 @@ class StoreDetector(
     // The last position and the time of the last position or answer; written by the answers too, off the mutex.
     @Volatile private var lastPosition: GeoPoint? = null
 
+    @Volatile private var lastPositionAt: Long? = null
+
     @Volatile private var lastSeen: Long? = null
+
+    /** The last position when it is recent enough to be the place of an answer; otherwise `null`. */
+    private val recentPosition: GeoPoint?
+        get() = lastPosition.takeIf { lastPositionAt?.let { now() - it <= ANSWER_POSITION_MILLIS } == true }
 
     /** The current visit. */
     val visit: StateFlow<Visit> = visitState.asStateFlow()
@@ -189,12 +199,14 @@ class StoreDetector(
             // Turned off and on again: a position is read at once.
             lastRead = null
             lastPosition = null
+            lastPositionAt = null
             lastSeen = null
             seenGeneration = latest
         }
         // A visit ends after an hour without a position or an answer, also when this detection reads none.
         if (lastSeen?.let { now() - it >= VISIT_GAP_MILLIS } == true) {
             lastPosition = null
+            lastPositionAt = null
             lastSeen = null
             visitState.update { if (generation.get() == latest) Visit() else it }
         }
@@ -228,7 +240,7 @@ class StoreDetector(
     /** Makes [store] the store of the visit (spec "The store of a visit"). */
     fun choose(store: KnownStore) {
         lastSeen = now()
-        val here = lastPosition
+        val here = recentPosition
         visitState.update {
             // The store the last position matched counts as this visit's store when a detected visit shows none, as
             // after a cancelled lookup, so choosing it keeps the visit and what it learned; "Not in a store" ended
@@ -243,7 +255,7 @@ class StoreDetector(
     /** Clears the store of the visit until a position away from here matches another store or none. */
     fun notInStore() {
         lastSeen = now()
-        val here = lastPosition
+        val here = recentPosition
         visitState.update {
             it.copy(store = null, source = VisitSource.NOT_IN_STORE, pending = false, answeredAt = here)
         }
@@ -307,29 +319,20 @@ class StoreDetector(
             event = null
             // Checked in the update, so that a forget between the check and the write cannot be overwritten.
             if (generation.get() != step.since) return@update old
-            val continues = if (old.positioned) {
-                old.matched == match?.id || (old.source.answered && old.answeredAt.near(step.fix))
-            } else {
-                old.source.answered
-            }
-            val next = if (continues) {
-                old.continued(match, known, pending)
-            } else {
-                newVisit(visits.incrementAndGet(), match, pending)
-            }
+            val next = old.after(step.position, match, known, pending) { visits.incrementAndGet() }
             event = next.store
                 ?.takeIf { arrival && !next.arrived && it.links.isNotEmpty() }
                 ?.let { Arrival(it, it.links.map(LinkedStore::listId)) }
             next.copy(
                 nearby = known,
                 lookupFailed = failed,
-                matched = match?.id,
                 positioned = true,
                 arrived = next.arrived || event != null,
             )
         }
         if (generation.get() == step.since) {
             lastPosition = step.position
+            lastPositionAt = time
             lastSeen = time
         }
         event?.takeIf { generation.get() == step.since }?.let(arrivalEvents::tryEmit)
@@ -387,9 +390,31 @@ private fun newVisit(number: Long, match: KnownStore?, pending: Boolean) = Visit
     pending = pending,
 )
 
-/** Whether [fix] is at this place of an answer, within its accuracy or [ANSWER_PLACE_METERS]. */
-private fun GeoPoint?.near(fix: Fix): Boolean =
-    this != null && distanceTo(GeoPoint(fix.latitude, fix.longitude)) <= maxOf(ANSWER_PLACE_METERS, fix.accuracyMeters)
+/**
+ * The visit after a position at [position] that matched [match] among [known] (spec "The store of a visit"). The
+ * same match continues it. A choice or "Not in a store" also holds at its place, keeping the store matched before, so
+ * that the next position in the shop next door still ends it; an answer without a place takes this position as its
+ * place. Otherwise a new visit starts, numbered by [newNumber].
+ */
+private fun Visit.after(
+    position: GeoPoint,
+    match: KnownStore?,
+    known: List<KnownStore>,
+    pending: Boolean,
+    newNumber: () -> Long,
+): Visit {
+    val answered = source.answered
+    val atPlace = answered && (answeredAt?.let { it.distanceTo(position) <= ANSWER_PLACE_METERS } ?: true)
+    val place = answeredAt ?: position.takeIf { answered }
+    return when {
+        (positioned && matched == match?.id) || (!positioned && answered) ->
+            continued(match, known, pending).copy(matched = match?.id, answeredAt = place)
+
+        atPlace -> continued(match, known, pending).copy(answeredAt = place)
+
+        else -> newVisit(newNumber(), match, pending).copy(matched = match?.id)
+    }
+}
 
 /** Whether the user answered the visit: by a choice or by "Not in a store". */
 private val VisitSource?.answered: Boolean get() = this == VisitSource.CHOSEN || this == VisitSource.NOT_IN_STORE
