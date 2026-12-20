@@ -90,7 +90,7 @@ enum class VisitSource {
  * [number] changes with every new visit and with every other store chosen, so that what was ticked off can be told
  * apart per visit (design D4 of store-order). While
  * [pending], a lookup of the shops around still runs and a nearer shop may come, so a detected [store] is shown but
- * not recorded (design D11).
+ * not recorded (design D11). [answeredAt] is the last position when the user chose the store or "Not in a store".
  */
 data class Visit(
     val number: Long = 0,
@@ -102,6 +102,7 @@ data class Visit(
     val positioned: Boolean = false,
     val arrived: Boolean = false,
     val pending: Boolean = false,
+    val answeredAt: GeoPoint? = null,
 )
 
 /** Kombu came to the foreground in [store], which is linked to [lists], newest link first (spec "Which list opens"). */
@@ -121,6 +122,13 @@ internal const val MIN_READ_INTERVAL_MILLIS = 60_000L
  * the background until the next trip to the same store.
  */
 internal const val VISIT_GAP_MILLIS = 60 * 60_000L
+
+/**
+ * How near the place of a choice or "Not in a store" a position counts as the same place, in metres, when the fix is
+ * more accurate than that (spec "The store of a visit"): wide enough for the jitter of a fix, narrow enough that the
+ * shop next door is another place.
+ */
+private const val ANSWER_PLACE_METERS = 20.0
 
 /** How many blocks of shops stay in memory. */
 private const val CACHED_BLOCKS = 9
@@ -153,11 +161,12 @@ class StoreDetector(
     private val failedAt = mutableMapOf<GridCell, Long>()
     private var cachedFrom: String? = null
     private var lastRead: Long? = null
-    private var lastPositioned: Long? = null
     private val visits = AtomicLong()
 
-    // Counts the user's answers, so that the update after a lookup can tell whether one came while it ran.
-    private val answers = AtomicLong()
+    // The last position and the time of the last position or answer; written by the answers too, off the mutex.
+    @Volatile private var lastPosition: GeoPoint? = null
+
+    @Volatile private var lastSeen: Long? = null
 
     /** The current visit. */
     val visit: StateFlow<Visit> = visitState.asStateFlow()
@@ -179,12 +188,14 @@ class StoreDetector(
             failedAt.clear()
             // Turned off and on again: a position is read at once.
             lastRead = null
-            lastPositioned = null
+            lastPosition = null
+            lastSeen = null
             seenGeneration = latest
         }
-        // A visit ends after an hour without a position, also when this detection reads none.
-        if (lastPositioned?.let { now() - it >= VISIT_GAP_MILLIS } == true) {
-            lastPositioned = null
+        // A visit ends after an hour without a position or an answer, also when this detection reads none.
+        if (lastSeen?.let { now() - it >= VISIT_GAP_MILLIS } == true) {
+            lastPosition = null
+            lastSeen = null
             visitState.update { if (generation.get() == latest) Visit() else it }
         }
         val current = settings.first()
@@ -216,7 +227,8 @@ class StoreDetector(
 
     /** Makes [store] the store of the visit (spec "The store of a visit"). */
     fun choose(store: KnownStore) {
-        answers.incrementAndGet()
+        lastSeen = now()
+        val here = lastPosition
         visitState.update {
             // The store the last position matched counts as this visit's store when a detected visit shows none, as
             // after a cancelled lookup, so choosing it keeps the visit and what it learned; "Not in a store" ended
@@ -224,14 +236,17 @@ class StoreDetector(
             val cancelled = it.store == null && it.source == VisitSource.DETECTED && it.matched == store.id
             val same = it.store?.id == store.id || cancelled
             val number = if (same) it.number else visits.incrementAndGet()
-            it.copy(number = number, store = store, source = VisitSource.CHOSEN, pending = false)
+            it.copy(number = number, store = store, source = VisitSource.CHOSEN, pending = false, answeredAt = here)
         }
     }
 
-    /** Clears the store of the visit until a position matches another store or none. */
+    /** Clears the store of the visit until a position away from here matches another store or none. */
     fun notInStore() {
-        answers.incrementAndGet()
-        visitState.update { it.copy(store = null, source = VisitSource.NOT_IN_STORE, pending = false) }
+        lastSeen = now()
+        val here = lastPosition
+        visitState.update {
+            it.copy(store = null, source = VisitSource.NOT_IN_STORE, pending = false, answeredAt = here)
+        }
     }
 
     /**
@@ -252,13 +267,13 @@ class StoreDetector(
         val known = cell in blocks
         val failed = !known && recentlyFailed(cell)
         val asking = !known && !failed
-        val step = Step(fix, position, cell, since, answers.get())
-        publish(step, failed = failed, arrival = arrival && !asking, pending = asking, afterLookup = false)
+        val step = Step(fix, position, cell, since)
+        publish(step, failed = failed, arrival = arrival && !asking, pending = asking)
         if (asking && generation.get() == since) {
             var ended = false
             try {
                 val missing = lookUp(cell, endpoint, since)
-                publish(step, failed = missing, arrival = arrival, pending = false, afterLookup = true)
+                publish(step, failed = missing, arrival = arrival, pending = false)
                 ended = true
             } finally {
                 if (!ended) {
@@ -275,18 +290,15 @@ class StoreDetector(
         }
     }
 
-    /**
-     * What one detection updates the visit for: the [fix], its [position] and [cell], the generation [since], and the
-     * count of the user's [answers] when it began.
-     */
-    private class Step(val fix: Fix, val position: GeoPoint, val cell: GridCell, val since: Long, val answers: Long)
+    /** What one detection updates the visit for: the [fix], its [position] and [cell], and the generation [since]. */
+    private class Step(val fix: Fix, val position: GeoPoint, val cell: GridCell, val since: Long)
 
     /**
-     * Updates the visit for [step]. A position that matches another store or none ends the visit. The update
-     * [afterLookup] belongs to the same position as the one before it, so it keeps a visit the user answered by a
-     * choice or "Not in a store" while the lookup ran; an answer from before goes the usual way.
+     * Updates the visit for [step]. A position that matches another store or none ends the visit, except at the
+     * place of the user's choice or "Not in a store": there the answer holds, whatever the shops loaded later match
+     * (spec "The store of a visit"). An answer given before any position goes on with the first one.
      */
-    private suspend fun publish(step: Step, failed: Boolean, arrival: Boolean, pending: Boolean, afterLookup: Boolean) {
+    private suspend fun publish(step: Step, failed: Boolean, arrival: Boolean, pending: Boolean) {
         val known = known(linked.first(), shopsAround(step.cell), step.position)
         val match = matchStore(step.position, step.fix.accuracyMeters, known)
         val time = now()
@@ -295,8 +307,11 @@ class StoreDetector(
             event = null
             // Checked in the update, so that a forget between the check and the write cannot be overwritten.
             if (generation.get() != step.since) return@update old
-            val answered = afterLookup && old.source.answered && answers.get() != step.answers
-            val continues = old.positioned && (old.matched == match?.id || answered)
+            val continues = if (old.positioned) {
+                old.matched == match?.id || (old.source.answered && old.answeredAt.near(step.fix))
+            } else {
+                old.source.answered
+            }
             val next = if (continues) {
                 old.continued(match, known, pending)
             } else {
@@ -313,7 +328,10 @@ class StoreDetector(
                 arrived = next.arrived || event != null,
             )
         }
-        if (generation.get() == step.since) lastPositioned = time
+        if (generation.get() == step.since) {
+            lastPosition = step.position
+            lastSeen = time
+        }
         event?.takeIf { generation.get() == step.since }?.let(arrivalEvents::tryEmit)
     }
 
@@ -368,6 +386,10 @@ private fun newVisit(number: Long, match: KnownStore?, pending: Boolean) = Visit
     source = match?.let { VisitSource.DETECTED },
     pending = pending,
 )
+
+/** Whether [fix] is at this place of an answer, within its accuracy or [ANSWER_PLACE_METERS]. */
+private fun GeoPoint?.near(fix: Fix): Boolean =
+    this != null && distanceTo(GeoPoint(fix.latitude, fix.longitude)) <= maxOf(ANSWER_PLACE_METERS, fix.accuracyMeters)
 
 /** Whether the user answered the visit: by a choice or by "Not in a store". */
 private val VisitSource?.answered: Boolean get() = this == VisitSource.CHOSEN || this == VisitSource.NOT_IN_STORE

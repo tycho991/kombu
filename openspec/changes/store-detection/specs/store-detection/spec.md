@@ -187,7 +187,7 @@ The store sheet SHALL list the stores near the last position, linked stores firs
 - **THEN** the sheet lists `Markt am Platz`, `Bäckerei Korn` and `Getränke Eck` in this order, with "© OpenStreetMap contributors"
 
 ### Requirement: The store of a visit
-Choosing a store in the sheet SHALL make it the store of the visit. "Not in a store" SHALL clear the store of the visit, so that ticks record no store and no list is opened. A visit SHALL end when a new position matches another store or no store, and when Kombu read no position for an hour; a choice or "Not in a store" SHALL hold until then. A lookup of shops that ends after the user chose a store or "Not in a store" SHALL NOT end the visit, since it belongs to the position the user answered.
+Choosing a store in the sheet SHALL make it the store of the visit. "Not in a store" SHALL clear the store of the visit, so that ticks record no store and no list is opened. A visit SHALL end when a new position matches another store or no store, and when for an hour Kombu read no position and the user gave no answer. A choice or "Not in a store" SHALL hold until then; at the place where the user gave it, it SHALL hold whatever the shops loaded later match there.
 
 #### Scenario: Correcting the store
 - **WHEN** Kombu detected `Bäckerei Korn` and the user chooses `Markt am Platz` in the sheet

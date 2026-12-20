@@ -232,8 +232,8 @@ The detector looks into its memory first, then into the stored blocks, then asks
 
 **Found in the review before `v0.2.0-dev.31`** (task 7.9):
 
-- A visit also ends after an hour without a position (`VISIT_GAP_MILLIS`), since the process, and with it the visit, may live on in the background until the next day's trip to the same store; its arrival and its learning start anew. Every detection checks this first, also one that then reads no position, so yesterday's store records no tick today.
-- The update after a lookup belongs to the same position as the one before it. When the user chose a store or "Not in a store" while the lookup ran, it keeps that visit and updates only the nearby stores and the matched store. The detector counts the answers to tell; an answer from before the lookup goes the usual way.
+- A visit also ends after an hour without a position or an answer (`VISIT_GAP_MILLIS`), since the process, and with it the visit, may live on in the background until the next day's trip to the same store; its arrival and its learning start anew. Every detection checks this first, also one that then reads no position, so yesterday's store records no tick today.
+- A choice or "Not in a store" keeps the last position as the place of the answer. At that place, within the fix's accuracy or 20 m, the answer holds whatever the shops loaded later match there: after a lookup that ran while the user answered, or one repeated after a failure or a cancel. Away from it, the usual rule applies, so the shop next door ends it. An answer given before any position goes on with the first one, as after the hour without a position.
 - The arrival checks the quiet screen once more after reading the lists, right before it switches.
 - The agreement question after a new server follows from the stored state (on, but not agreed for the current host), not from the screen: the settings and the store line in the shopping list ask it while that holds, and cancelling turns detection off.
 - Turning detection off forgets the time of the last position, so turning it on again reads one at once.

@@ -717,6 +717,62 @@ class StoreDetectorTest {
     }
 
     @Test
+    fun aChoiceHoldsAtItsPlaceWhenTheShopsLoadLater() = runTest {
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        location.fix = Fix(52.5200, 13.40530, 10.0)
+        later()
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+        val visit = detector.visit.value.number
+
+        // After the back-off, the same place is looked up again and a shop matches there.
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei)))
+        clock += LOOKUP_BACKOFF_MILLIS
+        detector.detect(arrival = false)
+
+        assertEquals("Bäckerei Korn", detector.visit.value.nearby.single().name)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+        assertEquals(visit, detector.visit.value.number)
+    }
+
+    @Test
+    fun anAnswerCountsAsActivityForTheHour() = runTest {
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+        clock += VISIT_GAP_MILLIS - MIN_READ_INTERVAL_MILLIS
+        val market = KnownStore(StoreId(ElementType.WAY, 456), "Markt am Platz", null, markt, 60)
+        detector.choose(market)
+
+        location.fix = null
+        clock += 2 * MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = false)
+
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+    }
+
+    @Test
+    fun anAnswerAfterTheHourGoesOnWithTheFirstPosition() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = false)
+        location.fix = null
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = false)
+        assertEquals(Visit(), detector.visit.value)
+
+        detector.notInStore()
+        location.fix = Fix(markt.latitude, markt.longitude, 10.0)
+        detector.detect(arrival = true)
+
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+        assertNull(detector.visit.value.store)
+        assertTrue(arrivals.isEmpty())
+    }
+
+    @Test
     fun turningOnAgainReadsAPositionAtOnce() = runTest {
         location.fix = Fix(markt.latitude, markt.longitude, 10.0)
         later()
