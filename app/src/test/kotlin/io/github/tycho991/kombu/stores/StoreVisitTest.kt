@@ -24,7 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tasks 7.9 to 7.15 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
+ * Tasks 7.9 to 7.16 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
  * hour without a position or an answer, an answer at its place, turning on again), on fake positions and shops.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -530,5 +530,34 @@ class StoreVisitTest {
         later()
 
         assertFalse(detector.visit.value.blind)
+    }
+
+    // Task 7.16
+
+    @Test
+    fun notInAStoreWithoutAPlaceIgnoresAnOlderMatchElsewhere() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        // The visit shows the bakery, and no position came for five minutes.
+        shops.result = OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei, radius = 10), marketShop))
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
+        later()
+        assertEquals("Bäckerei Korn", detector.visit.value.store?.name)
+        location.fix = null
+        clock += 5 * MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = false)
+
+        // In the market, linked now, "Not in a store"; then through the market.
+        links.value = listOf(link(1, 10))
+        detector.notInStore()
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = true)
+        location.fix = Fix(52.5200, 13.40463, 5.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = true)
+
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+        assertTrue(arrivals.isEmpty())
     }
 }

@@ -456,7 +456,8 @@ private fun Visit.placeFor(step: Step): GeoPoint? = when {
  * not known yet or the answer had no place.
  */
 private fun Visit.adopting(match: KnownStore?, blindNow: Boolean): StoreId? {
-    val noneBefore = matched == null && (blind || answeredAt == null)
+    // An answer without a place has no match there before, whatever an older position somewhere else matched.
+    val noneBefore = answeredAt == null || (matched == null && blind)
     return if (source == VisitSource.NOT_IN_STORE && noneBefore && !blindNow) match?.id else matched
 }
 
