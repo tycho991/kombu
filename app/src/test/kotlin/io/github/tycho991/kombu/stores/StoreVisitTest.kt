@@ -23,7 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tasks 7.9 to 7.13 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
+ * Tasks 7.9 to 7.14 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
  * hour without a position or an answer, an answer at its place, turning on again), on fake positions and shops.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -401,5 +401,67 @@ class StoreVisitTest {
 
         assertEquals(VisitSource.DETECTED, detector.visit.value.source)
         assertEquals("Getränke Eck", detector.visit.value.store?.name)
+    }
+
+    // Task 7.14
+
+    @Test
+    fun aChoiceWhileTheShopsLoadEndsInTheNearerShop() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        // 23 m from the bakery's center, which this fix of 20 m still matches once the shops are loaded.
+        location.fix = Fix(52.5200, 13.40525, 20.0)
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        slow.choose(KnownStore(marketShop.id, marketShop.name, null, markt, 60))
+        answer.complete(OverpassResult.Shops(listOf(shop(1, "Bäckerei Korn", baeckerei, radius = 10))))
+        detection.join()
+        assertEquals(VisitSource.CHOSEN, slow.visit.value.source)
+
+        // Into the bakery, 23 m from the place of the choice.
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        slow.detect(arrival = false)
+
+        assertEquals(VisitSource.DETECTED, slow.visit.value.source)
+        assertEquals("Bäckerei Korn", slow.visit.value.store?.name)
+    }
+
+    @Test
+    fun aJitteredMatchAtThePlaceIsNotTaken() = runTest {
+        // The shops are known and nothing matches where the user says "Not in a store".
+        val small = GeoPoint(52.5200, 13.40560)
+        shops.result = OverpassResult.Shops(listOf(shop(2, "Kiosk", small, radius = 8)))
+        location.fix = Fix(52.5200, 13.40530, 5.0)
+        later()
+        assertNull(detector.visit.value.matched)
+        detector.notInStore()
+
+        // A fix 10 m on just matches the kiosk; then the user walks into it.
+        location.fix = Fix(52.5200, 13.40545, 5.0)
+        later()
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+        location.fix = Fix(small.latitude, small.longitude, 5.0)
+        later()
+
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertEquals("Kiosk", detector.visit.value.store?.name)
+    }
+
+    @Test
+    fun anInaccurateFixOpensNoListForAChosenStore() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 10.0)
+        later()
+        detector.choose(KnownStore(marketShop.id, "Markt am Platz", null, markt, 60, links.value))
+
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 150.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = true)
+
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+        assertTrue(arrivals.isEmpty())
     }
 }

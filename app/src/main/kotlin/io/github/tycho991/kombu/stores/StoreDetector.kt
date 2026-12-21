@@ -92,7 +92,8 @@ enum class VisitSource {
  * apart per visit (design D4 of store-order). While
  * [pending], a lookup of the shops around still runs and a nearer shop may come, so a detected [store] is shown but
  * not recorded (design D11). [answeredAt] is the place where the user chose the store or "Not in a store", at the
- * time [answeredWhen]: the position just before, or the first one soon after when there was no recent one.
+ * time [answeredWhen]: the position just before, or the first one soon after when there was no recent one. [blind]
+ * says that the last position came before the shops around it were known, so that its empty match says little.
  */
 data class Visit(
     val number: Long = 0,
@@ -106,6 +107,7 @@ data class Visit(
     val pending: Boolean = false,
     val answeredAt: GeoPoint? = null,
     val answeredWhen: Long? = null,
+    val blind: Boolean = false,
 )
 
 /** Kombu came to the foreground in [store], which is linked to [lists], newest link first (spec "Which list opens"). */
@@ -326,11 +328,12 @@ class StoreDetector(
             if (generation.get() != step.since) return@update old
             val next = old.after(step, match, known, pending) { visits.incrementAndGet() }
             event = next.store
-                ?.takeIf { arrival && !next.arrived && it.links.isNotEmpty() }
+                ?.takeIf { arrival && step.fix.usable && !next.arrived && it.links.isNotEmpty() }
                 ?.let { Arrival(it, it.links.map(LinkedStore::listId)) }
             next.copy(
                 nearby = known,
                 lookupFailed = failed,
+                blind = pending || failed,
                 positioned = true,
                 arrived = next.arrived || event != null,
             )
@@ -425,8 +428,9 @@ private fun Visit.after(
     return when {
         sameMatch || ownStore -> continued(match, known, pending).copy(matched = match?.id, answeredAt = place)
 
-        // Held by the place: the store matched before stays, unless none was known there yet.
-        atPlace -> continued(match, known, pending).copy(matched = matched ?: match?.id, answeredAt = place)
+        // Held by the place: the store matched before stays. Only "Not in a store" takes the match when the shops
+        // were not known before; a choice is continued by its own store instead.
+        atPlace -> continued(match, known, pending).copy(matched = adopting(match), answeredAt = place)
 
         else -> newVisit(newNumber(), match, pending).copy(matched = match?.id)
     }
@@ -442,6 +446,13 @@ private fun Visit.placeFor(step: Step): GeoPoint? = when {
     answeredWhen?.let { step.time - it <= ANSWER_POSITION_MILLIS } == true -> step.position
     else -> null
 }
+
+/**
+ * The match a position held at the place of an answer keeps: the one before, or [match] after "Not in a store" when
+ * nothing matched before only because the shops were not known yet.
+ */
+private fun Visit.adopting(match: KnownStore?): StoreId? =
+    if (matched == null && blind && source == VisitSource.NOT_IN_STORE) match?.id else matched
 
 /** Whether this fix is accurate enough to match a store at all. */
 private val Fix.usable: Boolean get() = !accuracyMeters.isNaN() && accuracyMeters <= MAX_USABLE_ACCURACY_METERS
