@@ -326,14 +326,15 @@ class StoreDetector(
             event = null
             // Checked in the update, so that a forget between the check and the write cannot be overwritten.
             if (generation.get() != step.since) return@update old
-            val next = old.after(step, match, known, pending) { visits.incrementAndGet() }
+            val blind = pending || failed
+            val next = old.after(step, match, known, pending, blind)
+                ?: newVisit(visits.incrementAndGet(), match, pending).copy(matched = match?.id, blind = blind)
             event = next.store
                 ?.takeIf { arrival && step.fix.usable && !next.arrived && it.links.isNotEmpty() }
                 ?.let { Arrival(it, it.links.map(LinkedStore::listId)) }
             next.copy(
                 nearby = known,
                 lookupFailed = failed,
-                blind = pending || failed,
                 positioned = true,
                 arrived = next.arrived || event != null,
             )
@@ -409,16 +410,16 @@ private fun newVisit(number: Long, match: KnownStore?, pending: Boolean) = Visit
  * continues it, and so does the chosen store anywhere in it. A choice or "Not in a store" also holds at its place,
  * keeping the store matched before, so that the next position in the shop next door still ends it; an answer without
  * a place takes this position as its place when it comes soon after the answer, and ignores a fix too inaccurate to
- * match a store. Otherwise a new visit starts, numbered by [newNumber].
+ * match a store. [blind] says that the shops around [step] are not known. `null` means that a new visit starts.
  */
 private fun Visit.after(
     step: Step,
     match: KnownStore?,
     known: List<KnownStore>,
     pending: Boolean,
-    newNumber: () -> Long,
-): Visit {
-    // A fix too inaccurate to match any store says nothing about an answer.
+    blind: Boolean,
+): Visit? {
+    // A fix too inaccurate to match any store says nothing about an answer, nor about the shops around it.
     if (source.answered && !step.fix.usable) return this
     val place = placeFor(step)
     val atPlace = place != null && place.distanceTo(step.position) <= ANSWER_PLACE_METERS
@@ -426,13 +427,15 @@ private fun Visit.after(
     // A position in the chosen store continues its visit wherever in the store it is.
     val ownStore = match != null && source == VisitSource.CHOSEN && match.id == store?.id
     return when {
-        sameMatch || ownStore -> continued(match, known, pending).copy(matched = match?.id, answeredAt = place)
+        sameMatch || ownStore ->
+            continued(match, known, pending).copy(matched = match?.id, answeredAt = place, blind = blind)
 
-        // Held by the place: the store matched before stays. Only "Not in a store" takes the match when the shops
-        // were not known before; a choice is continued by its own store instead.
-        atPlace -> continued(match, known, pending).copy(matched = adopting(match), answeredAt = place)
+        // Held by the place: the store matched before stays. Only "Not in a store" takes a match from loaded shops
+        // when none could be had there before; a choice is continued by its own store instead.
+        atPlace ->
+            continued(match, known, pending).copy(matched = adopting(match, blind), answeredAt = place, blind = blind)
 
-        else -> newVisit(newNumber(), match, pending).copy(matched = match?.id)
+        else -> null
     }
 }
 
@@ -449,10 +452,13 @@ private fun Visit.placeFor(step: Step): GeoPoint? = when {
 
 /**
  * The match a position held at the place of an answer keeps: the one before, or [match] after "Not in a store" when
- * nothing matched before only because the shops were not known yet.
+ * it comes from loaded shops ([blindNow] is false) and none could be had at the place before, because the shops were
+ * not known yet or the answer had no place.
  */
-private fun Visit.adopting(match: KnownStore?): StoreId? =
-    if (matched == null && blind && source == VisitSource.NOT_IN_STORE) match?.id else matched
+private fun Visit.adopting(match: KnownStore?, blindNow: Boolean): StoreId? {
+    val noneBefore = matched == null && (blind || answeredAt == null)
+    return if (source == VisitSource.NOT_IN_STORE && noneBefore && !blindNow) match?.id else matched
+}
 
 /** Whether this fix is accurate enough to match a store at all. */
 private val Fix.usable: Boolean get() = !accuracyMeters.isNaN() && accuracyMeters <= MAX_USABLE_ACCURACY_METERS

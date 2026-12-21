@@ -17,13 +17,14 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tasks 7.9 to 7.14 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
+ * Tasks 7.9 to 7.15 of store-detection: the spec "The store of a visit" after the reviews before v0.2.0-dev.31 (the
  * hour without a position or an answer, an answer at its place, turning on again), on fake positions and shops.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -463,5 +464,71 @@ class StoreVisitTest {
 
         assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
         assertTrue(arrivals.isEmpty())
+    }
+
+    // Task 7.15
+
+    @Test
+    fun notInAStoreAfterTheHourHoldsThroughTheStore() = runTest {
+        val arrivals = mutableListOf<Arrival>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { detector.arrivals.toList(arrivals) }
+        links.value = listOf(link(1, 10))
+        shops.result = OverpassResult.Shops(listOf(marketShop))
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        detector.detect(arrival = false)
+        location.fix = null
+        clock += VISIT_GAP_MILLIS
+        detector.detect(arrival = false)
+
+        detector.notInStore()
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = true)
+        location.fix = inTheMarket
+        clock += MIN_READ_INTERVAL_MILLIS
+        detector.detect(arrival = true)
+
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+        assertTrue(arrivals.isEmpty())
+    }
+
+    @Test
+    fun aMatchWhileTheShopsStayUnknownIsNotTaken() = runTest {
+        // Offline: nothing matches at the place, and "Not in a store".
+        links.value = listOf(link(1, 10))
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        // 70 m from the market's center, just outside its 60 m and the fix's 5 m.
+        location.fix = Fix(52.5200, 13.40603, 5.0)
+        later()
+        assertNull(detector.visit.value.matched)
+        detector.notInStore()
+
+        // Within the back-off, 9 m on, the linked market just matches; then the user walks into it.
+        location.fix = Fix(52.5200, 13.40590, 5.0)
+        later()
+        assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
+        assertNull(detector.visit.value.matched)
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        later()
+
+        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertEquals("Markt am Platz", detector.visit.value.store?.name)
+    }
+
+    @Test
+    fun anInaccurateFixLeavesWhatIsKnownAboutThePlace() = runTest {
+        val small = GeoPoint(52.5200, 13.40560)
+        shops.result = OverpassResult.Shops(listOf(shop(2, "Kiosk", small, radius = 8)))
+        location.fix = Fix(52.5200, 13.40530, 5.0)
+        later()
+        detector.notInStore()
+        assertFalse(detector.visit.value.blind)
+
+        // A wild fix far away, in a cell whose lookup fails.
+        shops.result = OverpassResult.Failure(OverpassFailure.NETWORK)
+        location.fix = Fix(52.6000, 13.4050, 150.0)
+        later()
+
+        assertFalse(detector.visit.value.blind)
     }
 }
