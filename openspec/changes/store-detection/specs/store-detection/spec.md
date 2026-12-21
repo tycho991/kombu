@@ -52,6 +52,13 @@ The settings SHALL show, under the switch, the address of the server Kombu asks 
 - **WHEN** the user enters an address that starts with `http://`
 - **THEN** Kombu keeps the previous address and says that the address must start with `https://`
 
+### Requirement: Agreeing again after a new server
+While store detection is on and the user has not agreed to the current server, Kombu SHALL ask no server and SHALL ask for the agreement whenever the settings or the shopping list show. Cancelling the question SHALL turn store detection off.
+
+#### Scenario: Question left open
+- **WHEN** store detection is on, the user sets another address and leaves Kombu before answering the question
+- **THEN** Kombu asks no server, and the question comes again when the user opens the shopping list or the settings
+
 ### Requirement: Position only while Kombu is open
 Kombu SHALL read the device position only while store detection is on, the precise location is granted and Kombu is in the foreground: when Kombu starts or comes back to the foreground, and while the shopping list is shown, at most once a minute. It SHALL NOT read the position in the background. It SHALL use only the location service of Android and SHALL NOT need Google Play Services.
 
@@ -122,7 +129,7 @@ Kombu SHALL ask about a cell at most once in 30 days, keeping the answer on the 
 - **THEN** the linked store is detected, and the store sheet says that nearby shops could not be loaded
 
 ### Requirement: A linked store before the lookup
-The store line SHALL show a linked store without waiting for a lookup of shops. Its list SHALL open on arrival only once the shops around the position are known or could not be loaded. Until then, ticking an item off SHALL record no store and teach no order, unless the user chose the store.
+The store line SHALL show a linked store without waiting for a lookup of shops. Its list SHALL open on arrival only once the shops around the position are known or could not be loaded. Until then, ticking an item off SHALL record no store and teach no order, and the list SHALL NOT be sorted by the store's learned order, unless the user chose the store.
 
 #### Scenario: Slow server
 - **GIVEN** the shops around a linked store were never loaded
@@ -137,7 +144,7 @@ The store line SHALL show a linked store without waiting for a lookup of shops. 
 #### Scenario: Tick while loading
 - **GIVEN** the store line shows a linked store while the shops around are still loading
 - **WHEN** the user ticks off an item
-- **THEN** the item records no store, and the store learns no place
+- **THEN** the item records no store, the store learns no place, and the list keeps its usual order until the shops are loaded
 
 ### Requirement: Trying a busy server again
 When the server is busy, because it asks to wait or answers `502`, `503` or `504`, or does not answer in time, Kombu SHALL try the lookup again at most twice, after a growing pause, or after the wait the server asks for when that is at most 30 seconds. Other errors SHALL NOT be tried again.
@@ -180,7 +187,7 @@ The store sheet SHALL list the stores near the last position, linked stores firs
 - **THEN** the sheet lists `Markt am Platz`, `Bäckerei Korn` and `Getränke Eck` in this order, with "© OpenStreetMap contributors"
 
 ### Requirement: The store of a visit
-Choosing a store in the sheet SHALL make it the store of the visit. "Not in a store" SHALL clear the store of the visit, so that ticks record no store and no list is opened. A visit SHALL end when a new position matches another store or no store; a choice or "Not in a store" SHALL hold until then.
+Choosing a store in the sheet SHALL make it the store of the visit. "Not in a store" SHALL clear the store of the visit, so that ticks record no store and no list is opened. A visit SHALL end when a new position matches another store or no store, and when for an hour Kombu read no position and the user gave no answer. A choice or "Not in a store" SHALL hold until then; at the place where the user gave it, it SHALL hold whatever the shops loaded later match there.
 
 #### Scenario: Correcting the store
 - **WHEN** Kombu detected `Bäckerei Korn` and the user chooses `Markt am Platz` in the sheet
@@ -189,6 +196,16 @@ Choosing a store in the sheet SHALL make it the store of the visit. "Not in a st
 #### Scenario: Not in a store
 - **WHEN** the user chooses "Not in a store" while a store is detected
 - **THEN** the line reads "Choose store", and items ticked off record no store
+
+#### Scenario: Choosing while the shops load
+- **GIVEN** the shops around the position are still loading
+- **WHEN** the user chooses `Markt am Platz` in the sheet, and the lookup then finds `Bäckerei Korn` nearer
+- **THEN** the line keeps `Markt am Platz`, and items ticked off record `Markt am Platz`
+
+#### Scenario: The next day
+- **GIVEN** Kombu opened `Wocheneinkauf` for `Markt am Platz` and then stayed in the background without reading a position
+- **WHEN** the user opens Kombu in `Markt am Platz` again the next day
+- **THEN** a new visit starts: Kombu opens `Wocheneinkauf` again, and the store learns the places of that day
 
 #### Scenario: Leaving
 - **WHEN** the user chose "Not in a store" and a later position matches no store

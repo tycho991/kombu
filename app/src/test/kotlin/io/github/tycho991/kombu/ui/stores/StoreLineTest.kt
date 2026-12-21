@@ -229,6 +229,21 @@ class StoreLineTest {
         assertEquals(0, app.location.reads)
     }
 
+    /** Task 7.9: a new server left without an answer asks again in the shopping list, and reads no position. */
+    @Test
+    fun anUnansweredNewServerIsAskedForInTheList() {
+        start {
+            runBlocking { storePreferences.setEndpoint("https://overpass.example.org/api/interpreter") }
+        }
+
+        waitFor("server overpass.example.org", substring = true)
+        assertEquals(0, app.location.reads)
+        composeRule.onNodeWithText("Agree").performClick()
+
+        waitUntil { runBlocking { app.storePreferences.settings.first() }.agreed }
+        assertFalse(shown("server overpass.example.org", substring = true))
+    }
+
     /** Lets [minutes] pass in steps of ten seconds, on the app's clock and the screen's. */
     private fun pass(minutes: Int) = repeat(minutes * 6) {
         app.now += 10_000

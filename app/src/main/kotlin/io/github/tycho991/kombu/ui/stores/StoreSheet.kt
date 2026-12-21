@@ -112,7 +112,8 @@ internal fun StoreSheet(
 private fun StoreRow(store: KnownStore, selected: Boolean, linkedToList: Boolean, onChoose: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val details = listOfNotNull(store.address, store.distanceMeters?.let { distance(it, locale) })
-    Choice(store.name, selected, details.joinToString(" · ").takeIf { it.isNotEmpty() }, onChoose = onChoose) {
+    val separator = stringResource(R.string.list_separator)
+    Choice(store.name, selected, details.joinToString(separator).takeIf { it.isNotEmpty() }, onChoose = onChoose) {
         if (linkedToList) {
             Icon(painterResource(R.drawable.ic_link), contentDescription = stringResource(R.string.store_linked_mark))
         }

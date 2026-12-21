@@ -56,6 +56,16 @@ class ReporterViewModelTest {
 
     private val ReporterViewModel.phase get() = state.value.phase
 
+    /**
+     * Closes the sheet and waits until [ReporterViewModel.state] shows it closed. Loads resume on DataStore's threads
+     * here, so the combined state can lag behind a close for a moment and still show the last draft as open; a test
+     * that reopened at once would then take that stale phase for the new draft. The stored draft is not waited for.
+     */
+    private fun ReporterViewModel.closeAndSettle() {
+        close()
+        eventually { phase == ReportPhase.Closed }
+    }
+
     /** Opens the sheet, writes [draft] and shows its preview. */
     private fun ReporterViewModel.previewOf(draft: ReportDraft = bug): ReporterViewModel = apply {
         open(Screen.SHOPPING_LIST)
@@ -97,12 +107,12 @@ class ReporterViewModelTest {
             model.open(Screen.RECIPE_LIST)
             eventually { model.phase == ReportPhase.Draft }
             model.edit { it.copy(title = "Round $round") }
-            model.close()
+            model.closeAndSettle()
             model.open(Screen.RECIPE_LIST)
 
             eventually { model.phase == ReportPhase.Draft }
             assertEquals("Round $round", model.state.value.draft.title)
-            model.close()
+            model.closeAndSettle()
         }
     }
 

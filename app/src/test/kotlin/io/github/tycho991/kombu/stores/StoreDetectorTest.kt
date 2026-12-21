@@ -26,9 +26,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tasks 4.1, 7.1, 7.2 and 7.3 of store-detection: the specs "Position only while Kombu is open", "Finding the store",
- * "Limits of the lookup", "No positions are kept" and "The store of a visit", on fake positions, a fake shop source
- * and fake kept blocks.
+ * Tasks 4.1, 7.1, 7.2 and 7.3 of store-detection: the specs "Position only while Kombu is open", "Finding the
+ * store", "Limits of the lookup", "No positions are kept" and "The store of a visit", on fake positions, a fake shop
+ * source and fake kept blocks.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoreDetectorTest {
@@ -545,9 +545,17 @@ class StoreDetectorTest {
         assertEquals("Markt am Platz", detector.visit.value.store?.name)
         assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
 
+        // In the chosen store itself, the choice goes on (task 7.13).
+        val visit = detector.visit.value.number
         location.fix = Fix(this@StoreDetectorTest.markt.latitude, this@StoreDetectorTest.markt.longitude, 5.0)
         later()
-        assertEquals(VisitSource.DETECTED, detector.visit.value.source)
+        assertEquals(VisitSource.CHOSEN, detector.visit.value.source)
+        assertEquals(visit, detector.visit.value.number)
+
+        location.fix = Fix(elsewhere.latitude, elsewhere.longitude, 5.0)
+        later()
+        assertEquals(null, detector.visit.value.source)
+        assertNotEquals(visit, detector.visit.value.number)
     }
 
     @Test
@@ -614,25 +622,27 @@ class StoreDetectorTest {
         assertNull(detector.visit.value.store)
         assertTrue(arrivals.isEmpty())
     }
+}
 
-    private class FakeLocation : LocationSource {
-        override var precise = true
-        var fix: Fix? = null
-        var reads = 0
+/** A pretend location: [fix] when read, counting the [reads]. */
+internal class FakeLocation : LocationSource {
+    override var precise = true
+    var fix: Fix? = null
+    var reads = 0
 
-        override suspend fun current(): Fix? {
-            reads++
-            return fix
-        }
+    override suspend fun current(): Fix? {
+        reads++
+        return fix
     }
+}
 
-    private class FakeShops : ShopSource {
-        var result: OverpassResult = OverpassResult.Shops(emptyList())
-        val asked = mutableListOf<Pair<String, Bounds>>()
+/** A pretend Overpass server that answers [result] and records what it was [asked]. */
+internal class FakeShops : ShopSource {
+    var result: OverpassResult = OverpassResult.Shops(emptyList())
+    val asked = mutableListOf<Pair<String, Bounds>>()
 
-        override suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult {
-            asked += endpoint to bounds
-            return result
-        }
+    override suspend fun shops(endpoint: String, bounds: Bounds): OverpassResult {
+        asked += endpoint to bounds
+        return result
     }
 }

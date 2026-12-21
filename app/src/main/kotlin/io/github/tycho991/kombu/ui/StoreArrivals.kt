@@ -33,8 +33,8 @@ internal fun StoreArrivals(
     // Listens before the first detection starts, so that the arrival on start is not missed.
     LaunchedEffect(detector) {
         detector.arrivals.collect { arrival ->
-            val quiet = backStack.size == 1 && backStack.lastOrNull().isAreaRoot() && !dependencies.busy.busy
-            val opened = if (quiet) open(arrival, dependencies, backStack, scope) else null
+            val quiet = { backStack.size == 1 && backStack.lastOrNull().isAreaRoot() && !dependencies.busy.busy }
+            val opened = if (quiet()) open(arrival, dependencies, backStack, scope, quiet) else null
             opened?.let {
                 scope.launch {
                     snackbars.showSnackbar(
@@ -56,19 +56,21 @@ private fun NavKey?.isAreaRoot(): Boolean =
 
 /**
  * Opens the list for [arrival] (spec "Which list opens"): the open list when it is linked to the store, else the one
- * linked last. Returns the list's name, or `null` when none of the lists is known on this device.
+ * linked last. Returns the list's name, or `null` when none of the lists is known on this device or the screen is no
+ * longer [quiet] after reading them: the user may have opened something meanwhile.
  */
 private suspend fun open(
     arrival: Arrival,
     dependencies: KombuDependencies,
     backStack: NavBackStack<NavKey>,
     scope: CoroutineScope,
+    quiet: () -> Boolean,
 ): String? {
     val lists = dependencies.taskLists.lists().first()
     val current = dependencies.shopping.lastListId.first()
     val listId = current?.takeIf { it in arrival.lists }
         ?: arrival.lists.firstOrNull { id -> lists.any { it.localId == id } }
-    val list = lists.firstOrNull { it.localId == listId } ?: return null
+    val list = lists.firstOrNull { it.localId == listId }?.takeIf { quiet() } ?: return null
     dependencies.shopping.setLastListId(list.localId)
     backStack.showArea(Area.SHOPPING, scope, dependencies.shopping)
     return list.name.orEmpty()

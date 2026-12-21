@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import io.github.tycho991.kombu.R
 import io.github.tycho991.kombu.data.tasks.StorePreferences
 import io.github.tycho991.kombu.data.tasks.StoreSettings
+import io.github.tycho991.kombu.stores.StoreDetection
 import io.github.tycho991.kombu.ui.BusyWhile
 import kotlinx.coroutines.launch
 
@@ -99,6 +100,22 @@ internal fun rememberTurnOnStores(
         )
     }
     return { if (settings.agreed) askLocation() else asking = true }
+}
+
+/**
+ * Asks for the agreement again while store detection is on but not agreed for the current server, as after the
+ * server changed (spec "Agreeing again after a new server"). It follows from the stored state, so a question left
+ * open comes back on the next visit of the screen; cancelling turns detection off.
+ */
+@Composable
+internal fun AgreeAgain(stores: StoreDetection, settings: StoreSettings) {
+    if (!settings.enabled || settings.agreed) return
+    val scope = rememberCoroutineScope()
+    AgreementDialog(
+        host = settings.host,
+        onAgree = { scope.launch { stores.preferences.agree(settings.host) } },
+        onCancel = { scope.launch { stores.turnOff() } },
+    )
 }
 
 /** Asks whether Kombu may send a rounded position to the OpenStreetMap server at [host]. */
