@@ -455,10 +455,16 @@ private fun Visit.placeFor(step: Step): GeoPoint? = when {
  * it comes from loaded shops ([blindNow] is false) and none could be had at the place before, because the shops were
  * not known yet or the answer had no place.
  */
-private fun Visit.adopting(match: KnownStore?, blindNow: Boolean): StoreId? {
-    // An answer without a place has no match there before, whatever an older position somewhere else matched.
-    val noneBefore = answeredAt == null || (matched == null && blind)
-    return if (source == VisitSource.NOT_IN_STORE && noneBefore && !blindNow) match?.id else matched
+private fun Visit.adopting(match: KnownStore?, blindNow: Boolean): StoreId? = when {
+    source != VisitSource.NOT_IN_STORE -> matched
+
+    // An answer without a place has no match there before, whatever an older position somewhere else matched; while
+    // the shops of its first position load, it has none yet, so that the position after the lookup takes it.
+    answeredAt == null -> match?.id.takeUnless { blindNow }
+
+    matched == null && blind && !blindNow -> match?.id
+
+    else -> matched
 }
 
 /** Whether this fix is accurate enough to match a store at all. */

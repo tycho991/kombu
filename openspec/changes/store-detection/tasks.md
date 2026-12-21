@@ -93,6 +93,7 @@
 - [x] 7.14 Fix the important findings of the review at level high over 7.13: a position held at the place takes its match only after "Not in a store" and only when the shops were not known before, so a choice ends in the nearer shop and a jittered match is not taken; a fix too inaccurate to match opens no list (design D11). Verify with `StoreVisitTest`, and `./gradlew build` is green.
 - [x] 7.15 Fix the important findings of the review at level high over 7.14: "Not in a store" takes only a match from loaded shops, also when the answer had no place, and a fix too inaccurate to match leaves the blind mark as it is (design D11). Verify with `StoreVisitTest`, and `./gradlew build` is green.
 - [x] 7.16 Fix the important finding of the review at level high over 7.15 that touches a plain trip: "Not in a store" without a place takes the match of its first position, whatever an older position elsewhere matched (design D11). Rejected: a jittered match at the place after a blind position in a neighbouring cell within 20 m of the place, since that needs a cell border at the place and a step back, and guarding it needs another mark on the visit for this alone. Verify with `StoreVisitTest`, and `./gradlew build` is green.
+- [x] 7.17 Fix the important finding of the review at level high over 7.16: while the shops of the first position after such an answer load, the answer has no match yet, so the position after the lookup takes the match (design D11). Verify with `StoreVisitTest`, and `./gradlew build` is green.
 
 ## Workflow follow-up
 

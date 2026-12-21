@@ -560,4 +560,39 @@ class StoreVisitTest {
         assertEquals(VisitSource.NOT_IN_STORE, detector.visit.value.source)
         assertTrue(arrivals.isEmpty())
     }
+
+    @Test
+    fun notInAStoreWithoutAPlaceTakesTheMatchAfterTheLookup() = runTest {
+        val answer = CompletableDeferred<OverpassResult>()
+        val arrivals = mutableListOf<Arrival>()
+        val slow = StoreDetector(settings, links, location, { _, _ -> answer.await() }, stored) { clock }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { slow.arrivals.toList(arrivals) }
+        // The bakery is linked, so it matched before any lookup; no position came for five minutes since.
+        links.value = listOf(link(1, 10).copy(id = "node/1", name = "Bäckerei Korn", radiusMeters = 10).at(baeckerei))
+        location.fix = Fix(baeckerei.latitude, baeckerei.longitude, 5.0)
+        val first = launch { slow.detect(arrival = false) }
+        runCurrent()
+        first.cancel()
+        first.join()
+        location.fix = null
+        clock += 5 * MIN_READ_INTERVAL_MILLIS
+        slow.detect(arrival = false)
+
+        // In the market, "Not in a store"; its shops load slowly.
+        slow.notInStore()
+        location.fix = Fix(markt.latitude, markt.longitude, 5.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        val detection = launch { slow.detect(arrival = true) }
+        runCurrent()
+        answer.complete(OverpassResult.Shops(listOf(marketShop)))
+        detection.join()
+        location.fix = Fix(52.5200, 13.40463, 5.0)
+        clock += MIN_READ_INTERVAL_MILLIS
+        slow.detect(arrival = true)
+
+        assertEquals(VisitSource.NOT_IN_STORE, slow.visit.value.source)
+        assertTrue(arrivals.isEmpty())
+    }
+
+    private fun LinkedStore.at(point: GeoPoint) = copy(latitude = point.latitude, longitude = point.longitude)
 }
